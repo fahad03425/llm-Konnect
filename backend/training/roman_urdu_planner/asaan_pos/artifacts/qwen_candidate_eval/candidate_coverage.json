@@ -1,0 +1,19 @@
+{
+  "gold_validation": {
+    "ready_n": 35,
+    "candidate_coverage": 0.9714285714285714,
+    "missing": [
+      "asaan-inventory_value_at_sale_price-08"
+    ]
+  },
+  "cpu_audit_test": {
+    "ready_n": 30,
+    "candidate_coverage": 1.0,
+    "missing": []
+  },
+  "cpu_confirmation_test": {
+    "ready_n": 27,
+    "candidate_coverage": 1.0,
+    "missing": []
+  }
+}

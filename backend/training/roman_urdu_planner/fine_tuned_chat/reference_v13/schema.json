@@ -1,0 +1,1664 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": [
+            "account_balance",
+            "cash_balance",
+            "champion_products",
+            "cost_amount",
+            "customer_balance",
+            "customer_collected_total",
+            "customer_count",
+            "customer_visits",
+            "daily_sales_extreme",
+            "daily_sales_trend",
+            "demand",
+            "discount_amount",
+            "discount_events",
+            "do_not_reorder_now",
+            "exchange_rate",
+            "expiry_batches",
+            "expiry_cost",
+            "expiry_loss",
+            "expiry_quantity",
+            "expiry_slow_risk",
+            "fast_selling_low_margin",
+            "fefo_batch",
+            "high_inventory_low_sales",
+            "high_margin_low_sales",
+            "immediate_management_attention",
+            "inventory_capital_allocation",
+            "invoice_amount",
+            "invoice_count",
+            "margin",
+            "medicine_use",
+            "no_recent_sales",
+            "order_status",
+            "payment_amount",
+            "payment_method_breakdown",
+            "payment_status",
+            "people_count",
+            "percentage_sales_paid",
+            "prescription",
+            "price_difference",
+            "product_lookup",
+            "product_pairs",
+            "product_price",
+            "product_recommendation",
+            "profit",
+            "profitable_low_stock",
+            "purchase_amount",
+            "quick_selling_below_reorder",
+            "refund_amount",
+            "reorder_priority",
+            "reorder_recommendation",
+            "revenue_profit_contributors",
+            "runout_risk",
+            "sales_line_amount",
+            "sales_stock_efficiency",
+            "sold_quantity",
+            "stock_events",
+            "stock_movement",
+            "stock_quantity",
+            "stock_receipt",
+            "stock_turnover",
+            "stock_value",
+            "supplier_balance",
+            "supplier_best_sellers",
+            "supplier_payables",
+            "supplier_products",
+            "tax_collected",
+            "treatment",
+            "unknown"
+          ]
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "average",
+            "check",
+            "compare",
+            "count",
+            "earliest",
+            "exists",
+            "list",
+            "max",
+            "rank",
+            "ratio",
+            "sum",
+            "unknown"
+          ]
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^(all|before_eid|current_month|current_month_vs_previous_month|current_quarter|current_week|last_time|morning_to_now|next_month|now|past_three_days_unspecified|previous_month|previous_month_last_5_days|previous_occurrence|previous_week|previous_week_to_now|previous_week_vs_now|today|today_12_to_16|today_vs_yesterday|tomorrow|unspecified|week_before_eid|year_to_date|yesterday|yesterday_14_to_18|(last|next)_days:[1-9][0-9]{0,3}|last_months:[1-9][0-9]?|previous_weekday:[0-6]|month:(0[1-9]|1[0-2])|month_compare:(0[1-9]|1[0-2]):(0[1-9]|1[0-2])|month_day_range:((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9])):((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))|previous_month_day:([1-9]|[12][0-9]|3[01])|same_day_months_ago:[1-9][0-9]?|current_month_first_days:([1-9]|[12][0-9]|3[01])|month_last_week:(0[1-9]|1[0-2]))$"
+        },
+        "group": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "batch",
+              "cashier",
+              "category",
+              "company",
+              "customer",
+              "day",
+              "form",
+              "hour",
+              "month",
+              "payment_method",
+              "prescription_class",
+              "price_range",
+              "product",
+              "reference",
+              "shift",
+              "supplier",
+              "unit",
+              "week",
+              "weekday"
+            ]
+          },
+          "maxItems": 19
+        },
+        "filters": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "balance_type": {
+              "type": "string",
+              "enum": [
+                "advance"
+              ]
+            },
+            "batches": {
+              "type": "string",
+              "enum": [
+                "multiple"
+              ]
+            },
+            "category": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "classification": {
+              "type": "string",
+              "enum": [
+                "doctor",
+                "doctor_referred",
+                "prescription_otc"
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "enum": [
+                "USD"
+              ]
+            },
+            "discount": {
+              "type": "string",
+              "enum": [
+                "positive"
+              ]
+            },
+            "dispatch": {
+              "type": "string",
+              "enum": [
+                "first"
+              ]
+            },
+            "distinct": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "product"
+              ]
+            },
+            "event": {
+              "type": "string",
+              "enum": [
+                "became_zero",
+                "repeated_zero"
+              ]
+            },
+            "expiry": {
+              "type": "string",
+              "enum": [
+                "earliest",
+                "expired",
+                "missing",
+                "near"
+              ]
+            },
+            "expiry_within_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9999
+            },
+            "form": {
+              "type": "string",
+              "enum": [
+                "injection",
+                "syrup",
+                "tablet"
+              ]
+            },
+            "forms": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "injection",
+                  "syrup",
+                  "tablet"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 10
+            },
+            "inactive_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9999
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9999
+            },
+            "margin": {
+              "type": "string",
+              "enum": [
+                "high"
+              ]
+            },
+            "measure": {
+              "type": "string",
+              "enum": [
+                "share_of_total",
+                "turnover"
+              ]
+            },
+            "movement": {
+              "type": "string",
+              "enum": [
+                "daily",
+                "fast",
+                "slow"
+              ]
+            },
+            "net": {
+              "type": "string",
+              "enum": [
+                "requested"
+              ]
+            },
+            "order": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "packaging": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "payment_method": {
+              "type": "string",
+              "enum": [
+                "card_or_digital",
+                "cash"
+              ]
+            },
+            "payment_state": {
+              "type": "string",
+              "enum": [
+                "duplicate",
+                "old",
+                "overdue_month",
+                "uncleared"
+              ]
+            },
+            "payment_type": {
+              "type": "string",
+              "enum": [
+                "cash_and_credit",
+                "credit",
+                "old_debt"
+              ]
+            },
+            "physical_compare": {
+              "type": "boolean"
+            },
+            "positive_stock": {
+              "type": "boolean"
+            },
+            "price": {
+              "type": "string",
+              "enum": [
+                "expensive"
+              ]
+            },
+            "price_type": {
+              "type": "string",
+              "enum": [
+                "purchase",
+                "selling"
+              ]
+            },
+            "product": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "products": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "minItems": 1,
+              "maxItems": 10
+            },
+            "profit": {
+              "type": "string",
+              "enum": [
+                "low"
+              ]
+            },
+            "profit_type": {
+              "type": "string",
+              "enum": [
+                "gross",
+                "real"
+              ]
+            },
+            "ranking": {
+              "type": "string",
+              "enum": [
+                "earliest",
+                "highest",
+                "lowest",
+                "popular"
+              ]
+            },
+            "recommendation": {
+              "type": "string",
+              "enum": [
+                "discount",
+                "focus_sales",
+                "increase_stock",
+                "reduce_stock",
+                "sell_soon"
+              ]
+            },
+            "reference_type": {
+              "type": "string",
+              "enum": [
+                "doctor_or_prescription"
+              ]
+            },
+            "relation": {
+              "type": "string",
+              "enum": [
+                "co_purchased"
+              ]
+            },
+            "returns": {
+              "type": "string",
+              "enum": [
+                "exclude",
+                "only"
+              ]
+            },
+            "sales": {
+              "type": "string",
+              "enum": [
+                "high",
+                "low",
+                "never",
+                "occasional"
+              ]
+            },
+            "scenario": {
+              "type": "string",
+              "enum": [
+                "top_seller_stockout"
+              ]
+            },
+            "shift": {
+              "type": "string",
+              "enum": [
+                "evening",
+                "night"
+              ]
+            },
+            "sort": {
+              "type": "string",
+              "enum": [
+                "ascending",
+                "descending"
+              ]
+            },
+            "stock": {
+              "type": "string",
+              "enum": [
+                "below_reorder_level",
+                "dead",
+                "high",
+                "low",
+                "overstock",
+                "running_out",
+                "zero"
+              ]
+            },
+            "storage": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "strength": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "tax": {
+              "type": "string",
+              "enum": [
+                "exclude"
+              ]
+            },
+            "trend": {
+              "type": "string",
+              "enum": [
+                "decreasing",
+                "increasing"
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "valuation": {
+              "type": "string",
+              "enum": [
+                "purchase_cost",
+                "selling_price"
+              ]
+            },
+            "weekday": {
+              "type": "string",
+              "enum": [
+                "monday",
+                "weekend_vs_weekdays"
+              ]
+            },
+            "selection": {
+              "type": "object",
+              "properties": {
+                "metric": {
+                  "type": "string",
+                  "enum": [
+                    "account_balance",
+                    "cash_balance",
+                    "champion_products",
+                    "cost_amount",
+                    "customer_balance",
+                    "customer_collected_total",
+                    "customer_count",
+                    "customer_visits",
+                    "daily_sales_extreme",
+                    "daily_sales_trend",
+                    "demand",
+                    "discount_amount",
+                    "discount_events",
+                    "do_not_reorder_now",
+                    "exchange_rate",
+                    "expiry_batches",
+                    "expiry_cost",
+                    "expiry_loss",
+                    "expiry_quantity",
+                    "expiry_slow_risk",
+                    "fast_selling_low_margin",
+                    "fefo_batch",
+                    "high_inventory_low_sales",
+                    "high_margin_low_sales",
+                    "immediate_management_attention",
+                    "inventory_capital_allocation",
+                    "invoice_amount",
+                    "invoice_count",
+                    "margin",
+                    "medicine_use",
+                    "no_recent_sales",
+                    "order_status",
+                    "payment_amount",
+                    "payment_method_breakdown",
+                    "payment_status",
+                    "people_count",
+                    "percentage_sales_paid",
+                    "prescription",
+                    "price_difference",
+                    "product_lookup",
+                    "product_pairs",
+                    "product_price",
+                    "product_recommendation",
+                    "profit",
+                    "profitable_low_stock",
+                    "purchase_amount",
+                    "quick_selling_below_reorder",
+                    "refund_amount",
+                    "reorder_priority",
+                    "reorder_recommendation",
+                    "revenue_profit_contributors",
+                    "runout_risk",
+                    "sales_line_amount",
+                    "sales_stock_efficiency",
+                    "sold_quantity",
+                    "stock_events",
+                    "stock_movement",
+                    "stock_quantity",
+                    "stock_receipt",
+                    "stock_turnover",
+                    "stock_value",
+                    "supplier_balance",
+                    "supplier_best_sellers",
+                    "supplier_payables",
+                    "supplier_products",
+                    "tax_collected",
+                    "treatment",
+                    "unknown"
+                  ]
+                },
+                "operation": {
+                  "type": "string",
+                  "enum": [
+                    "average",
+                    "check",
+                    "compare",
+                    "count",
+                    "earliest",
+                    "exists",
+                    "list",
+                    "max",
+                    "rank",
+                    "ratio",
+                    "sum",
+                    "unknown"
+                  ]
+                },
+                "time": {
+                  "type": "string",
+                  "pattern": "^(all|before_eid|current_month|current_month_vs_previous_month|current_quarter|current_week|last_time|morning_to_now|next_month|now|past_three_days_unspecified|previous_month|previous_month_last_5_days|previous_occurrence|previous_week|previous_week_to_now|previous_week_vs_now|today|today_12_to_16|today_vs_yesterday|tomorrow|unspecified|week_before_eid|year_to_date|yesterday|yesterday_14_to_18|(last|next)_days:[1-9][0-9]{0,3}|last_months:[1-9][0-9]?|previous_weekday:[0-6]|month:(0[1-9]|1[0-2])|month_compare:(0[1-9]|1[0-2]):(0[1-9]|1[0-2])|month_day_range:((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9])):((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))|previous_month_day:([1-9]|[12][0-9]|3[01])|same_day_months_ago:[1-9][0-9]?|current_month_first_days:([1-9]|[12][0-9]|3[01])|month_last_week:(0[1-9]|1[0-2]))$"
+                },
+                "group": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "batch",
+                      "cashier",
+                      "category",
+                      "company",
+                      "customer",
+                      "day",
+                      "form",
+                      "hour",
+                      "month",
+                      "payment_method",
+                      "prescription_class",
+                      "price_range",
+                      "product",
+                      "reference",
+                      "shift",
+                      "supplier",
+                      "unit",
+                      "week",
+                      "weekday"
+                    ]
+                  },
+                  "maxItems": 19
+                },
+                "filters": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "balance_type": {
+                      "type": "string",
+                      "enum": [
+                        "advance"
+                      ]
+                    },
+                    "batches": {
+                      "type": "string",
+                      "enum": [
+                        "multiple"
+                      ]
+                    },
+                    "category": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "classification": {
+                      "type": "string",
+                      "enum": [
+                        "doctor",
+                        "doctor_referred",
+                        "prescription_otc"
+                      ]
+                    },
+                    "currency": {
+                      "type": "string",
+                      "enum": [
+                        "USD"
+                      ]
+                    },
+                    "discount": {
+                      "type": "string",
+                      "enum": [
+                        "positive"
+                      ]
+                    },
+                    "dispatch": {
+                      "type": "string",
+                      "enum": [
+                        "first"
+                      ]
+                    },
+                    "distinct": {
+                      "type": "string",
+                      "enum": [
+                        "customer",
+                        "product"
+                      ]
+                    },
+                    "event": {
+                      "type": "string",
+                      "enum": [
+                        "became_zero",
+                        "repeated_zero"
+                      ]
+                    },
+                    "expiry": {
+                      "type": "string",
+                      "enum": [
+                        "earliest",
+                        "expired",
+                        "missing",
+                        "near"
+                      ]
+                    },
+                    "expiry_within_days": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9999
+                    },
+                    "form": {
+                      "type": "string",
+                      "enum": [
+                        "injection",
+                        "syrup",
+                        "tablet"
+                      ]
+                    },
+                    "forms": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "injection",
+                          "syrup",
+                          "tablet"
+                        ]
+                      },
+                      "minItems": 1,
+                      "maxItems": 10
+                    },
+                    "inactive_days": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9999
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9999
+                    },
+                    "margin": {
+                      "type": "string",
+                      "enum": [
+                        "high"
+                      ]
+                    },
+                    "measure": {
+                      "type": "string",
+                      "enum": [
+                        "share_of_total",
+                        "turnover"
+                      ]
+                    },
+                    "movement": {
+                      "type": "string",
+                      "enum": [
+                        "daily",
+                        "fast",
+                        "slow"
+                      ]
+                    },
+                    "net": {
+                      "type": "string",
+                      "enum": [
+                        "requested"
+                      ]
+                    },
+                    "order": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "packaging": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "payment_method": {
+                      "type": "string",
+                      "enum": [
+                        "card_or_digital",
+                        "cash"
+                      ]
+                    },
+                    "payment_state": {
+                      "type": "string",
+                      "enum": [
+                        "duplicate",
+                        "old",
+                        "overdue_month",
+                        "uncleared"
+                      ]
+                    },
+                    "payment_type": {
+                      "type": "string",
+                      "enum": [
+                        "cash_and_credit",
+                        "credit",
+                        "old_debt"
+                      ]
+                    },
+                    "physical_compare": {
+                      "type": "boolean"
+                    },
+                    "positive_stock": {
+                      "type": "boolean"
+                    },
+                    "price": {
+                      "type": "string",
+                      "enum": [
+                        "expensive"
+                      ]
+                    },
+                    "price_type": {
+                      "type": "string",
+                      "enum": [
+                        "purchase",
+                        "selling"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "minItems": 1,
+                      "maxItems": 10
+                    },
+                    "profit": {
+                      "type": "string",
+                      "enum": [
+                        "low"
+                      ]
+                    },
+                    "profit_type": {
+                      "type": "string",
+                      "enum": [
+                        "gross",
+                        "real"
+                      ]
+                    },
+                    "ranking": {
+                      "type": "string",
+                      "enum": [
+                        "earliest",
+                        "highest",
+                        "lowest",
+                        "popular"
+                      ]
+                    },
+                    "recommendation": {
+                      "type": "string",
+                      "enum": [
+                        "discount",
+                        "focus_sales",
+                        "increase_stock",
+                        "reduce_stock",
+                        "sell_soon"
+                      ]
+                    },
+                    "reference_type": {
+                      "type": "string",
+                      "enum": [
+                        "doctor_or_prescription"
+                      ]
+                    },
+                    "relation": {
+                      "type": "string",
+                      "enum": [
+                        "co_purchased"
+                      ]
+                    },
+                    "returns": {
+                      "type": "string",
+                      "enum": [
+                        "exclude",
+                        "only"
+                      ]
+                    },
+                    "sales": {
+                      "type": "string",
+                      "enum": [
+                        "high",
+                        "low",
+                        "never",
+                        "occasional"
+                      ]
+                    },
+                    "scenario": {
+                      "type": "string",
+                      "enum": [
+                        "top_seller_stockout"
+                      ]
+                    },
+                    "shift": {
+                      "type": "string",
+                      "enum": [
+                        "evening",
+                        "night"
+                      ]
+                    },
+                    "sort": {
+                      "type": "string",
+                      "enum": [
+                        "ascending",
+                        "descending"
+                      ]
+                    },
+                    "stock": {
+                      "type": "string",
+                      "enum": [
+                        "below_reorder_level",
+                        "dead",
+                        "high",
+                        "low",
+                        "overstock",
+                        "running_out",
+                        "zero"
+                      ]
+                    },
+                    "storage": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "strength": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "tax": {
+                      "type": "string",
+                      "enum": [
+                        "exclude"
+                      ]
+                    },
+                    "trend": {
+                      "type": "string",
+                      "enum": [
+                        "decreasing",
+                        "increasing"
+                      ]
+                    },
+                    "unit": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "valuation": {
+                      "type": "string",
+                      "enum": [
+                        "purchase_cost",
+                        "selling_price"
+                      ]
+                    },
+                    "weekday": {
+                      "type": "string",
+                      "enum": [
+                        "monday",
+                        "weekend_vs_weekdays"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "action",
+                    "clinical",
+                    "external",
+                    "forecast",
+                    "observation",
+                    "own"
+                  ]
+                },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "classification",
+                      "comparison",
+                      "definition",
+                      "entity",
+                      "metric",
+                      "referent",
+                      "threshold",
+                      "time",
+                      "time_boundary",
+                      "unit",
+                      "year"
+                    ]
+                  },
+                  "maxItems": 11
+                }
+              },
+              "required": [
+                "metric",
+                "operation",
+                "time",
+                "group",
+                "filters",
+                "scope",
+                "needs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "action",
+            "clinical",
+            "external",
+            "forecast",
+            "observation",
+            "own"
+          ]
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "classification",
+              "comparison",
+              "definition",
+              "entity",
+              "metric",
+              "referent",
+              "threshold",
+              "time",
+              "time_boundary",
+              "unit",
+              "year"
+            ]
+          },
+          "maxItems": 11
+        }
+      },
+      "required": [
+        "metric",
+        "operation",
+        "time",
+        "group",
+        "filters",
+        "scope",
+        "needs"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": [
+            "champion_products",
+            "customer_collected_total",
+            "daily_sales_extreme",
+            "daily_sales_trend",
+            "do_not_reorder_now",
+            "expiry_slow_risk",
+            "fast_selling_low_margin",
+            "fefo_batch",
+            "high_inventory_low_sales",
+            "high_margin_low_sales",
+            "immediate_management_attention",
+            "inventory_capital_allocation",
+            "multi_request",
+            "no_recent_sales",
+            "payment_method_breakdown",
+            "percentage_sales_paid",
+            "profitable_low_stock",
+            "quick_selling_below_reorder",
+            "reorder_priority",
+            "revenue_profit_contributors",
+            "runout_risk",
+            "sales_stock_efficiency",
+            "supplier_best_sellers",
+            "supplier_payables",
+            "supplier_products"
+          ]
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "earliest",
+            "list",
+            "ratio"
+          ]
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^(all|before_eid|current_month|current_month_vs_previous_month|current_quarter|current_week|last_time|morning_to_now|next_month|now|past_three_days_unspecified|previous_month|previous_month_last_5_days|previous_occurrence|previous_week|previous_week_to_now|previous_week_vs_now|today|today_12_to_16|today_vs_yesterday|tomorrow|unspecified|week_before_eid|year_to_date|yesterday|yesterday_14_to_18|(last|next)_days:[1-9][0-9]{0,3}|last_months:[1-9][0-9]?|previous_weekday:[0-6]|month:(0[1-9]|1[0-2])|month_compare:(0[1-9]|1[0-2]):(0[1-9]|1[0-2])|month_day_range:((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9])):((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))|previous_month_day:([1-9]|[12][0-9]|3[01])|same_day_months_ago:[1-9][0-9]?|current_month_first_days:([1-9]|[12][0-9]|3[01])|month_last_week:(0[1-9]|1[0-2]))$"
+        },
+        "group": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "batch",
+              "cashier",
+              "category",
+              "company",
+              "customer",
+              "day",
+              "form",
+              "hour",
+              "month",
+              "payment_method",
+              "prescription_class",
+              "price_range",
+              "product",
+              "reference",
+              "shift",
+              "supplier",
+              "unit",
+              "week",
+              "weekday"
+            ]
+          },
+          "maxItems": 0
+        },
+        "filters": {
+          "type": "object",
+          "properties": {
+            "outputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "metric": {
+                    "type": "string",
+                    "enum": [
+                      "account_balance",
+                      "cash_balance",
+                      "champion_products",
+                      "cost_amount",
+                      "customer_balance",
+                      "customer_collected_total",
+                      "customer_count",
+                      "customer_visits",
+                      "daily_sales_extreme",
+                      "daily_sales_trend",
+                      "demand",
+                      "discount_amount",
+                      "discount_events",
+                      "do_not_reorder_now",
+                      "exchange_rate",
+                      "expiry_batches",
+                      "expiry_cost",
+                      "expiry_loss",
+                      "expiry_quantity",
+                      "expiry_slow_risk",
+                      "fast_selling_low_margin",
+                      "fefo_batch",
+                      "high_inventory_low_sales",
+                      "high_margin_low_sales",
+                      "immediate_management_attention",
+                      "inventory_capital_allocation",
+                      "invoice_amount",
+                      "invoice_count",
+                      "margin",
+                      "medicine_use",
+                      "no_recent_sales",
+                      "order_status",
+                      "payment_amount",
+                      "payment_method_breakdown",
+                      "payment_status",
+                      "people_count",
+                      "percentage_sales_paid",
+                      "prescription",
+                      "price_difference",
+                      "product_lookup",
+                      "product_pairs",
+                      "product_price",
+                      "product_recommendation",
+                      "profit",
+                      "profitable_low_stock",
+                      "purchase_amount",
+                      "quick_selling_below_reorder",
+                      "refund_amount",
+                      "reorder_priority",
+                      "reorder_recommendation",
+                      "revenue_profit_contributors",
+                      "runout_risk",
+                      "sales_line_amount",
+                      "sales_stock_efficiency",
+                      "sold_quantity",
+                      "stock_events",
+                      "stock_movement",
+                      "stock_quantity",
+                      "stock_receipt",
+                      "stock_turnover",
+                      "stock_value",
+                      "supplier_balance",
+                      "supplier_best_sellers",
+                      "supplier_payables",
+                      "supplier_products",
+                      "tax_collected",
+                      "treatment",
+                      "unknown"
+                    ]
+                  },
+                  "operation": {
+                    "type": "string",
+                    "enum": [
+                      "average",
+                      "check",
+                      "compare",
+                      "count",
+                      "earliest",
+                      "exists",
+                      "list",
+                      "max",
+                      "rank",
+                      "ratio",
+                      "sum",
+                      "unknown"
+                    ]
+                  },
+                  "time": {
+                    "type": "string",
+                    "pattern": "^(all|before_eid|current_month|current_month_vs_previous_month|current_quarter|current_week|last_time|morning_to_now|next_month|now|past_three_days_unspecified|previous_month|previous_month_last_5_days|previous_occurrence|previous_week|previous_week_to_now|previous_week_vs_now|today|today_12_to_16|today_vs_yesterday|tomorrow|unspecified|week_before_eid|year_to_date|yesterday|yesterday_14_to_18|(last|next)_days:[1-9][0-9]{0,3}|last_months:[1-9][0-9]?|previous_weekday:[0-6]|month:(0[1-9]|1[0-2])|month_compare:(0[1-9]|1[0-2]):(0[1-9]|1[0-2])|month_day_range:((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9])):((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))|previous_month_day:([1-9]|[12][0-9]|3[01])|same_day_months_ago:[1-9][0-9]?|current_month_first_days:([1-9]|[12][0-9]|3[01])|month_last_week:(0[1-9]|1[0-2]))$"
+                  },
+                  "group": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "batch",
+                        "cashier",
+                        "category",
+                        "company",
+                        "customer",
+                        "day",
+                        "form",
+                        "hour",
+                        "month",
+                        "payment_method",
+                        "prescription_class",
+                        "price_range",
+                        "product",
+                        "reference",
+                        "shift",
+                        "supplier",
+                        "unit",
+                        "week",
+                        "weekday"
+                      ]
+                    },
+                    "maxItems": 19
+                  },
+                  "filters": {
+                    "type": "object",
+                    "properties": {
+                      "account": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "balance_type": {
+                        "type": "string",
+                        "enum": [
+                          "advance"
+                        ]
+                      },
+                      "batches": {
+                        "type": "string",
+                        "enum": [
+                          "multiple"
+                        ]
+                      },
+                      "category": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "classification": {
+                        "type": "string",
+                        "enum": [
+                          "doctor",
+                          "doctor_referred",
+                          "prescription_otc"
+                        ]
+                      },
+                      "currency": {
+                        "type": "string",
+                        "enum": [
+                          "USD"
+                        ]
+                      },
+                      "discount": {
+                        "type": "string",
+                        "enum": [
+                          "positive"
+                        ]
+                      },
+                      "dispatch": {
+                        "type": "string",
+                        "enum": [
+                          "first"
+                        ]
+                      },
+                      "distinct": {
+                        "type": "string",
+                        "enum": [
+                          "customer",
+                          "product"
+                        ]
+                      },
+                      "event": {
+                        "type": "string",
+                        "enum": [
+                          "became_zero",
+                          "repeated_zero"
+                        ]
+                      },
+                      "expiry": {
+                        "type": "string",
+                        "enum": [
+                          "earliest",
+                          "expired",
+                          "missing",
+                          "near"
+                        ]
+                      },
+                      "expiry_within_days": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9999
+                      },
+                      "form": {
+                        "type": "string",
+                        "enum": [
+                          "injection",
+                          "syrup",
+                          "tablet"
+                        ]
+                      },
+                      "forms": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "injection",
+                            "syrup",
+                            "tablet"
+                          ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 10
+                      },
+                      "inactive_days": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9999
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9999
+                      },
+                      "margin": {
+                        "type": "string",
+                        "enum": [
+                          "high"
+                        ]
+                      },
+                      "measure": {
+                        "type": "string",
+                        "enum": [
+                          "share_of_total",
+                          "turnover"
+                        ]
+                      },
+                      "movement": {
+                        "type": "string",
+                        "enum": [
+                          "daily",
+                          "fast",
+                          "slow"
+                        ]
+                      },
+                      "net": {
+                        "type": "string",
+                        "enum": [
+                          "requested"
+                        ]
+                      },
+                      "order": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "packaging": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "payment_method": {
+                        "type": "string",
+                        "enum": [
+                          "card_or_digital",
+                          "cash"
+                        ]
+                      },
+                      "payment_state": {
+                        "type": "string",
+                        "enum": [
+                          "duplicate",
+                          "old",
+                          "overdue_month",
+                          "uncleared"
+                        ]
+                      },
+                      "payment_type": {
+                        "type": "string",
+                        "enum": [
+                          "cash_and_credit",
+                          "credit",
+                          "old_debt"
+                        ]
+                      },
+                      "physical_compare": {
+                        "type": "boolean"
+                      },
+                      "positive_stock": {
+                        "type": "boolean"
+                      },
+                      "price": {
+                        "type": "string",
+                        "enum": [
+                          "expensive"
+                        ]
+                      },
+                      "price_type": {
+                        "type": "string",
+                        "enum": [
+                          "purchase",
+                          "selling"
+                        ]
+                      },
+                      "product": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "products": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "minItems": 1,
+                        "maxItems": 10
+                      },
+                      "profit": {
+                        "type": "string",
+                        "enum": [
+                          "low"
+                        ]
+                      },
+                      "profit_type": {
+                        "type": "string",
+                        "enum": [
+                          "gross",
+                          "real"
+                        ]
+                      },
+                      "ranking": {
+                        "type": "string",
+                        "enum": [
+                          "earliest",
+                          "highest",
+                          "lowest",
+                          "popular"
+                        ]
+                      },
+                      "recommendation": {
+                        "type": "string",
+                        "enum": [
+                          "discount",
+                          "focus_sales",
+                          "increase_stock",
+                          "reduce_stock",
+                          "sell_soon"
+                        ]
+                      },
+                      "reference_type": {
+                        "type": "string",
+                        "enum": [
+                          "doctor_or_prescription"
+                        ]
+                      },
+                      "relation": {
+                        "type": "string",
+                        "enum": [
+                          "co_purchased"
+                        ]
+                      },
+                      "returns": {
+                        "type": "string",
+                        "enum": [
+                          "exclude",
+                          "only"
+                        ]
+                      },
+                      "sales": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "low",
+                          "never",
+                          "occasional"
+                        ]
+                      },
+                      "scenario": {
+                        "type": "string",
+                        "enum": [
+                          "top_seller_stockout"
+                        ]
+                      },
+                      "shift": {
+                        "type": "string",
+                        "enum": [
+                          "evening",
+                          "night"
+                        ]
+                      },
+                      "sort": {
+                        "type": "string",
+                        "enum": [
+                          "ascending",
+                          "descending"
+                        ]
+                      },
+                      "stock": {
+                        "type": "string",
+                        "enum": [
+                          "below_reorder_level",
+                          "dead",
+                          "high",
+                          "low",
+                          "overstock",
+                          "running_out",
+                          "zero"
+                        ]
+                      },
+                      "storage": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "strength": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "tax": {
+                        "type": "string",
+                        "enum": [
+                          "exclude"
+                        ]
+                      },
+                      "trend": {
+                        "type": "string",
+                        "enum": [
+                          "decreasing",
+                          "increasing"
+                        ]
+                      },
+                      "unit": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "valuation": {
+                        "type": "string",
+                        "enum": [
+                          "purchase_cost",
+                          "selling_price"
+                        ]
+                      },
+                      "weekday": {
+                        "type": "string",
+                        "enum": [
+                          "monday",
+                          "weekend_vs_weekdays"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "action",
+                      "clinical",
+                      "external",
+                      "forecast",
+                      "observation",
+                      "own"
+                    ]
+                  },
+                  "needs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "classification",
+                        "comparison",
+                        "definition",
+                        "entity",
+                        "metric",
+                        "referent",
+                        "threshold",
+                        "time",
+                        "time_boundary",
+                        "unit",
+                        "year"
+                      ]
+                    },
+                    "maxItems": 11
+                  }
+                },
+                "required": [
+                  "metric",
+                  "operation",
+                  "time",
+                  "group",
+                  "filters",
+                  "scope",
+                  "needs"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 2,
+              "maxItems": 4
+            }
+          },
+          "required": [
+            "outputs"
+          ],
+          "additionalProperties": false
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "action",
+            "clinical",
+            "external",
+            "forecast",
+            "observation",
+            "own"
+          ]
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "classification",
+              "comparison",
+              "definition",
+              "entity",
+              "metric",
+              "referent",
+              "threshold",
+              "time",
+              "time_boundary",
+              "unit",
+              "year"
+            ]
+          },
+          "maxItems": 11
+        }
+      },
+      "required": [
+        "metric",
+        "operation",
+        "time",
+        "group",
+        "filters",
+        "scope",
+        "needs"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

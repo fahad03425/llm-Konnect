@@ -1,0 +1,229 @@
+{
+  "training_n": 7455,
+  "v2_training_n": 768,
+  "route_classes": 44,
+  "normalized_question_route_conflicts": 0,
+  "coverage": [
+    {
+      "route": "clarification|clarify_accounting_policy:sales_returns_and_status",
+      "full_training_examples": 4,
+      "v2_examples": 8
+    },
+    {
+      "route": "clarification|clarify_inventory_value_basis:purchase_cost_or_sale_price",
+      "full_training_examples": 77,
+      "v2_examples": 21
+    },
+    {
+      "route": "clarification|clarify_profit_basis:gross_or_net",
+      "full_training_examples": 86,
+      "v2_examples": 21
+    },
+    {
+      "route": "clarification|clarify_purchase_basis:sent_or_received",
+      "full_training_examples": 37,
+      "v2_examples": 21
+    },
+    {
+      "route": "clarification|clarify_purchase_basis_and_status",
+      "full_training_examples": 101,
+      "v2_examples": 21
+    },
+    {
+      "route": "clarification|clarify_purchase_status:sent_status_code_unmapped",
+      "full_training_examples": 37,
+      "v2_examples": 21
+    },
+    {
+      "route": "clarification|clarify_referent:product",
+      "full_training_examples": 135,
+      "v2_examples": 21
+    },
+    {
+      "route": "clarification|clarify_reorder_scope:batch_or_product",
+      "full_training_examples": 26,
+      "v2_examples": 21
+    },
+    {
+      "route": "clarification|clarify_threshold:critical_stock",
+      "full_training_examples": 56,
+      "v2_examples": 21
+    },
+    {
+      "route": "clarification|clarify_time_range:since_last_year",
+      "full_training_examples": 18,
+      "v2_examples": 18
+    },
+    {
+      "route": "clarification|clarify_unit_basis:cross_product_quantity",
+      "full_training_examples": 203,
+      "v2_examples": 20
+    },
+    {
+      "route": "clarification|clarify_unit_basis:cross_product_quantity_ranking",
+      "full_training_examples": 87,
+      "v2_examples": 21
+    },
+    {
+      "route": "clarification|clarify_unit_basis:pack_or_sub_item",
+      "full_training_examples": 26,
+      "v2_examples": 21
+    },
+    {
+      "route": "ready|balances.customer",
+      "full_training_examples": 118,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|balances.supplier",
+      "full_training_examples": 118,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|expenses.total",
+      "full_training_examples": 676,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.at_or_below_reorder_batch_count",
+      "full_training_examples": 490,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.batch_at_or_below_reorder",
+      "full_training_examples": 488,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.batch_below_reorder",
+      "full_training_examples": 492,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.below_reorder_batch_count",
+      "full_training_examples": 488,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.estimated_sale_value",
+      "full_training_examples": 76,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.expired_batch_count",
+      "full_training_examples": 30,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.expired_batches",
+      "full_training_examples": 34,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.near_expiry_batch_count",
+      "full_training_examples": 109,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.near_expiry_batches",
+      "full_training_examples": 113,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.near_expiry_quantity",
+      "full_training_examples": 49,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.near_expiry_stock_value",
+      "full_training_examples": 51,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.on_hand_quantity",
+      "full_training_examples": 53,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.value_at_purchase_cost",
+      "full_training_examples": 76,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|inventory.zero_stock_products",
+      "full_training_examples": 8,
+      "v2_examples": 8
+    },
+    {
+      "route": "ready|purchases.last_received_unit_price",
+      "full_training_examples": 10,
+      "v2_examples": 10
+    },
+    {
+      "route": "ready|purchases.order_total",
+      "full_training_examples": 122,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|sales.compare_periods",
+      "full_training_examples": 16,
+      "v2_examples": 11
+    },
+    {
+      "route": "ready|sales.invoice_count",
+      "full_training_examples": 162,
+      "v2_examples": 10
+    },
+    {
+      "route": "ready|sales.invoice_total",
+      "full_training_examples": 175,
+      "v2_examples": 10
+    },
+    {
+      "route": "ready|sales.line_subtotal",
+      "full_training_examples": 1770,
+      "v2_examples": 10
+    },
+    {
+      "route": "ready|sales.units_recorded",
+      "full_training_examples": 418,
+      "v2_examples": 10
+    },
+    {
+      "route": "unsupported|unsupported_missing_amount:split_tender",
+      "full_training_examples": 32,
+      "v2_examples": 32
+    },
+    {
+      "route": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+      "full_training_examples": 72,
+      "v2_examples": 39
+    },
+    {
+      "route": "unsupported|unsupported_missing_concept:supplier_due_date",
+      "full_training_examples": 31,
+      "v2_examples": 31
+    },
+    {
+      "route": "unsupported|unsupported_operation:counterfactual_forecast",
+      "full_training_examples": 74,
+      "v2_examples": 39
+    },
+    {
+      "route": "unsupported|unsupported_operation:demand_forecast",
+      "full_training_examples": 73,
+      "v2_examples": 39
+    },
+    {
+      "route": "unsupported|unsupported_operation:price_trend_not_in_plan_catalog",
+      "full_training_examples": 49,
+      "v2_examples": 38
+    },
+    {
+      "route": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+      "full_training_examples": 89,
+      "v2_examples": 38
+    }
+  ],
+  "interpretation": "V2 includes all route classes but many classes have sparse supervision; class coverage alone does not establish understanding. Dataset labels marked reviewed are authored policy examples, not independent production certification."
+}

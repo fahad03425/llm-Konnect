@@ -1,0 +1,192 @@
+{
+  "$defs": {
+    "Period": {
+      "additionalProperties": false,
+      "properties": {
+        "year": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 1900,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Year"
+        },
+        "month": {
+          "anyOf": [
+            {
+              "maximum": 12,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Month"
+        },
+        "quarter": {
+          "anyOf": [
+            {
+              "maximum": 4,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quarter"
+        },
+        "relative": {
+          "anyOf": [
+            {
+              "enum": [
+                "current_calendar_year",
+                "last_calendar_month"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relative"
+        }
+      },
+      "title": "Period",
+      "type": "object"
+    },
+    "Selector": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "enum": [
+            "category",
+            "customer_country",
+            "payment_method",
+            "traffic_source"
+          ],
+          "title": "Field",
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "value"
+      ],
+      "title": "Selector",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "commerce-intent/1",
+      "default": "commerce-intent/1",
+      "title": "Version",
+      "type": "string"
+    },
+    "metric": {
+      "enum": [
+        "revenue",
+        "reported_profit",
+        "shipping_cost",
+        "units",
+        "orders",
+        "customers",
+        "rating",
+        "return_rate",
+        "profit_margin",
+        "aov"
+      ],
+      "title": "Metric",
+      "type": "string"
+    },
+    "group_by": {
+      "anyOf": [
+        {
+          "enum": [
+            "category",
+            "customer_country",
+            "payment_method",
+            "traffic_source"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Group By"
+    },
+    "selectors": {
+      "items": {
+        "$ref": "#/$defs/Selector"
+      },
+      "maxItems": 1,
+      "title": "Selectors",
+      "type": "array"
+    },
+    "period": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Period"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "rank": {
+      "anyOf": [
+        {
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rank"
+    },
+    "limit": {
+      "anyOf": [
+        {
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Limit"
+    }
+  },
+  "required": [
+    "metric"
+  ],
+  "title": "Analysis",
+  "type": "object"
+}

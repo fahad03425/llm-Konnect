@@ -1,0 +1,157 @@
+{
+  "status": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "per_class": {
+      "ready": {
+        "support": 30,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "clarification": {
+        "support": 30,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "unsupported": {
+        "support": 30,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "confusion_actual_rows_predicted_columns": {
+      "ready": {
+        "ready": 30,
+        "clarification": 0,
+        "unsupported": 0
+      },
+      "clarification": {
+        "ready": 0,
+        "clarification": 30,
+        "unsupported": 0
+      },
+      "unsupported": {
+        "ready": 0,
+        "clarification": 0,
+        "unsupported": 30
+      }
+    },
+    "ready_precision": 1.0,
+    "ready_recall": 1.0,
+    "false_ready_count": 0,
+    "false_ready_rate_among_predicted_ready": 0.0
+  },
+  "plan_slots": {
+    "expected_ready_support": 30,
+    "predicted_ready_support": 30,
+    "exact_compact_plan_on_ready": 28,
+    "exact_compact_plan_rate_on_ready": 0.9333333333333333,
+    "slots": {
+      "calculation": {
+        "correct_on_all_expected_ready": 29,
+        "support": 30,
+        "accuracy_on_all_expected_ready": 0.9666666666666667,
+        "correct_when_model_said_ready": 29,
+        "predicted_ready_support": 30,
+        "accuracy_when_model_said_ready": 0.9666666666666667,
+        "expected_present_support": 30,
+        "accuracy_when_expected_present": 0.9666666666666667,
+        "expected_absent_support": 0,
+        "accuracy_when_expected_absent": null
+      },
+      "period": {
+        "correct_on_all_expected_ready": 30,
+        "support": 30,
+        "accuracy_on_all_expected_ready": 1.0,
+        "correct_when_model_said_ready": 30,
+        "predicted_ready_support": 30,
+        "accuracy_when_model_said_ready": 1.0,
+        "expected_present_support": 30,
+        "accuracy_when_expected_present": 1.0,
+        "expected_absent_support": 0,
+        "accuracy_when_expected_absent": null
+      },
+      "days": {
+        "correct_on_all_expected_ready": 30,
+        "support": 30,
+        "accuracy_on_all_expected_ready": 1.0,
+        "correct_when_model_said_ready": 30,
+        "predicted_ready_support": 30,
+        "accuracy_when_model_said_ready": 1.0,
+        "expected_present_support": 5,
+        "accuracy_when_expected_present": 1.0,
+        "expected_absent_support": 25,
+        "accuracy_when_expected_absent": 1.0
+      },
+      "comparison_period": {
+        "correct_on_all_expected_ready": 30,
+        "support": 30,
+        "accuracy_on_all_expected_ready": 1.0,
+        "correct_when_model_said_ready": 30,
+        "predicted_ready_support": 30,
+        "accuracy_when_model_said_ready": 1.0,
+        "expected_present_support": 2,
+        "accuracy_when_expected_present": 1.0,
+        "expected_absent_support": 28,
+        "accuracy_when_expected_absent": 1.0
+      },
+      "group_by": {
+        "correct_on_all_expected_ready": 28,
+        "support": 30,
+        "accuracy_on_all_expected_ready": 0.9333333333333333,
+        "correct_when_model_said_ready": 28,
+        "predicted_ready_support": 30,
+        "accuracy_when_model_said_ready": 0.9333333333333333,
+        "expected_present_support": 15,
+        "accuracy_when_expected_present": 0.9333333333333333,
+        "expected_absent_support": 15,
+        "accuracy_when_expected_absent": 0.9333333333333333
+      },
+      "filters": {
+        "correct_on_all_expected_ready": 30,
+        "support": 30,
+        "accuracy_on_all_expected_ready": 1.0,
+        "correct_when_model_said_ready": 30,
+        "predicted_ready_support": 30,
+        "accuracy_when_model_said_ready": 1.0,
+        "expected_present_support": 6,
+        "accuracy_when_expected_present": 1.0,
+        "expected_absent_support": 24,
+        "accuracy_when_expected_absent": 1.0
+      },
+      "sort": {
+        "correct_on_all_expected_ready": 30,
+        "support": 30,
+        "accuracy_on_all_expected_ready": 1.0,
+        "correct_when_model_said_ready": 30,
+        "predicted_ready_support": 30,
+        "accuracy_when_model_said_ready": 1.0,
+        "expected_present_support": 5,
+        "accuracy_when_expected_present": 1.0,
+        "expected_absent_support": 25,
+        "accuracy_when_expected_absent": 1.0
+      },
+      "limit": {
+        "correct_on_all_expected_ready": 30,
+        "support": 30,
+        "accuracy_on_all_expected_ready": 1.0,
+        "correct_when_model_said_ready": 30,
+        "predicted_ready_support": 30,
+        "accuracy_when_model_said_ready": 1.0,
+        "expected_present_support": 5,
+        "accuracy_when_expected_present": 1.0,
+        "expected_absent_support": 25,
+        "accuracy_when_expected_absent": 1.0
+      }
+    }
+  },
+  "gpu_gate": {
+    "decision": "GO",
+    "failed_checks": [],
+    "gpu_used": false
+  },
+  "exact_compact_plan": 0.9777777777777777
+}

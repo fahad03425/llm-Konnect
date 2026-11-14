@@ -1,0 +1,10 @@
+{
+  "adapter_config.json": "f36866745533a1fd53c6b5d404f262b45723829cc59a6df9cd4ea7e54e0f5bcd",
+  "adapter_model.safetensors": "33f6e96e41ddb6cad3b144e663877bd7799ac5b182f5eb15ebb8236cf69393b4",
+  "contract_repair.py": "443830e0ee16108207616b5de472dfca00cf97b66ae27e20d734e0f6952f6cd5",
+  "legacy_plan.py": "d94ff83f648dbde74ddb59b8b7bb06b6215910fbc4614f2f2811a76e38a5674d",
+  "plan.py": "839da9a08182a4bd885fc02e05558e00e59ffdb2a070fec78eec8dff228633cf",
+  "schema.json": "14f777b8888610abde811fd7346d55d4f617b820fe47d9383c2af7bf55c371f7",
+  "system.txt": "1b3d20ec1bbf046b668b96222fc6e4d89b0b329b8a37bd0a54bce9a8f284af0b",
+  "v8_temporal_parser.py": "55cc8dd53ab830807b48db7154c0eb0943a832889dd5d498ca83aeb9aade135b"
+}

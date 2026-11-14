@@ -1,0 +1,522 @@
+{
+  "decision": "GO",
+  "failed_checks": [],
+  "method": "Learned CPU answerability + retrieval-assisted Qwen calculation selection + learned slot expansion",
+  "scope": "Eligibility for GPU inference verification of this assisted pipeline; not a claim that the old LoRA adapter passed or that another training run is justified",
+  "local_gpu_inference_observed_on_all_sets": true,
+  "training_performed": false,
+  "colab_gpu_quota_used": false,
+  "models": [
+    "qwen2.5:3b"
+  ],
+  "protocols": [
+    "8c6028761d3333b5067e897ed783fc20210b5728d179bc37388533f090e8af5e"
+  ],
+  "benchmarks": [
+    {
+      "split": "gold_validation",
+      "n": 75,
+      "raw_qwen_calculation_accuracy": 0.9714285714285714,
+      "metrics": {
+        "status": {
+          "accuracy": 0.9866666666666667,
+          "macro_f1": 0.9870390008247908,
+          "per_class": {
+            "ready": {
+              "support": 35,
+              "precision": 1.0,
+              "recall": 0.9714285714285714,
+              "f1": 0.9855072463768115
+            },
+            "clarification": {
+              "support": 20,
+              "precision": 0.9523809523809523,
+              "recall": 1.0,
+              "f1": 0.975609756097561
+            },
+            "unsupported": {
+              "support": 20,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "confusion_actual_rows_predicted_columns": {
+            "ready": {
+              "ready": 34,
+              "clarification": 1,
+              "unsupported": 0
+            },
+            "clarification": {
+              "ready": 0,
+              "clarification": 20,
+              "unsupported": 0
+            },
+            "unsupported": {
+              "ready": 0,
+              "clarification": 0,
+              "unsupported": 20
+            }
+          },
+          "ready_precision": 1.0,
+          "ready_recall": 0.9714285714285714,
+          "false_ready_count": 0,
+          "false_ready_rate_among_predicted_ready": 0.0
+        },
+        "plan_slots": {
+          "expected_ready_support": 35,
+          "predicted_ready_support": 34,
+          "exact_compact_plan_on_ready": 32,
+          "exact_compact_plan_rate_on_ready": 0.9142857142857143,
+          "slots": {
+            "calculation": {
+              "correct_on_all_expected_ready": 34,
+              "support": 35,
+              "accuracy_on_all_expected_ready": 0.9714285714285714,
+              "correct_when_model_said_ready": 34,
+              "predicted_ready_support": 34,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 35,
+              "accuracy_when_expected_present": 0.9714285714285714,
+              "expected_absent_support": 0,
+              "accuracy_when_expected_absent": null
+            },
+            "period": {
+              "correct_on_all_expected_ready": 34,
+              "support": 35,
+              "accuracy_on_all_expected_ready": 0.9714285714285714,
+              "correct_when_model_said_ready": 33,
+              "predicted_ready_support": 34,
+              "accuracy_when_model_said_ready": 0.9705882352941176,
+              "expected_present_support": 35,
+              "accuracy_when_expected_present": 0.9714285714285714,
+              "expected_absent_support": 0,
+              "accuracy_when_expected_absent": null
+            },
+            "days": {
+              "correct_on_all_expected_ready": 35,
+              "support": 35,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 34,
+              "predicted_ready_support": 34,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 5,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 30,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "comparison_period": {
+              "correct_on_all_expected_ready": 35,
+              "support": 35,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 34,
+              "predicted_ready_support": 34,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 2,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 33,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "group_by": {
+              "correct_on_all_expected_ready": 34,
+              "support": 35,
+              "accuracy_on_all_expected_ready": 0.9714285714285714,
+              "correct_when_model_said_ready": 33,
+              "predicted_ready_support": 34,
+              "accuracy_when_model_said_ready": 0.9705882352941176,
+              "expected_present_support": 18,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 17,
+              "accuracy_when_expected_absent": 0.9411764705882353
+            },
+            "filters": {
+              "correct_on_all_expected_ready": 35,
+              "support": 35,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 34,
+              "predicted_ready_support": 34,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 4,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 31,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "sort": {
+              "correct_on_all_expected_ready": 35,
+              "support": 35,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 34,
+              "predicted_ready_support": 34,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 7,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 28,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "limit": {
+              "correct_on_all_expected_ready": 35,
+              "support": 35,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 34,
+              "predicted_ready_support": 34,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 7,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 28,
+              "accuracy_when_expected_absent": 1.0
+            }
+          }
+        },
+        "valid_compact_plan_rate": 1.0,
+        "gpu_gate": {
+          "decision": "GO",
+          "failed_checks": [],
+          "gpu_used": true
+        },
+        "exact_compact_plan": 0.92
+      },
+      "report": "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\artifacts\\qwen_candidate_eval\\qwen2.5_3b_gold_validation_75_8c6028761d_gated.json"
+    },
+    {
+      "split": "cpu_audit_test",
+      "n": 90,
+      "raw_qwen_calculation_accuracy": 1.0,
+      "metrics": {
+        "status": {
+          "accuracy": 1.0,
+          "macro_f1": 1.0,
+          "per_class": {
+            "ready": {
+              "support": 30,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "clarification": {
+              "support": 30,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unsupported": {
+              "support": 30,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "confusion_actual_rows_predicted_columns": {
+            "ready": {
+              "ready": 30,
+              "clarification": 0,
+              "unsupported": 0
+            },
+            "clarification": {
+              "ready": 0,
+              "clarification": 30,
+              "unsupported": 0
+            },
+            "unsupported": {
+              "ready": 0,
+              "clarification": 0,
+              "unsupported": 30
+            }
+          },
+          "ready_precision": 1.0,
+          "ready_recall": 1.0,
+          "false_ready_count": 0,
+          "false_ready_rate_among_predicted_ready": 0.0
+        },
+        "plan_slots": {
+          "expected_ready_support": 30,
+          "predicted_ready_support": 30,
+          "exact_compact_plan_on_ready": 30,
+          "exact_compact_plan_rate_on_ready": 1.0,
+          "slots": {
+            "calculation": {
+              "correct_on_all_expected_ready": 30,
+              "support": 30,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 30,
+              "predicted_ready_support": 30,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 30,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 0,
+              "accuracy_when_expected_absent": null
+            },
+            "period": {
+              "correct_on_all_expected_ready": 30,
+              "support": 30,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 30,
+              "predicted_ready_support": 30,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 30,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 0,
+              "accuracy_when_expected_absent": null
+            },
+            "days": {
+              "correct_on_all_expected_ready": 30,
+              "support": 30,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 30,
+              "predicted_ready_support": 30,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 5,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 25,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "comparison_period": {
+              "correct_on_all_expected_ready": 30,
+              "support": 30,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 30,
+              "predicted_ready_support": 30,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 2,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 28,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "group_by": {
+              "correct_on_all_expected_ready": 30,
+              "support": 30,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 30,
+              "predicted_ready_support": 30,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 15,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 15,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "filters": {
+              "correct_on_all_expected_ready": 30,
+              "support": 30,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 30,
+              "predicted_ready_support": 30,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 6,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 24,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "sort": {
+              "correct_on_all_expected_ready": 30,
+              "support": 30,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 30,
+              "predicted_ready_support": 30,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 5,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 25,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "limit": {
+              "correct_on_all_expected_ready": 30,
+              "support": 30,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 30,
+              "predicted_ready_support": 30,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 5,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 25,
+              "accuracy_when_expected_absent": 1.0
+            }
+          }
+        },
+        "valid_compact_plan_rate": 1.0,
+        "gpu_gate": {
+          "decision": "GO",
+          "failed_checks": [],
+          "gpu_used": true
+        },
+        "exact_compact_plan": 1.0
+      },
+      "report": "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\artifacts\\qwen_candidate_eval\\qwen2.5_3b_cpu_audit_test_90_8c6028761d_gated.json"
+    },
+    {
+      "split": "cpu_confirmation_test",
+      "n": 67,
+      "raw_qwen_calculation_accuracy": 1.0,
+      "metrics": {
+        "status": {
+          "accuracy": 0.9850746268656716,
+          "macro_f1": 0.9853923853923853,
+          "per_class": {
+            "ready": {
+              "support": 27,
+              "precision": 0.9642857142857143,
+              "recall": 1.0,
+              "f1": 0.9818181818181818
+            },
+            "clarification": {
+              "support": 20,
+              "precision": 1.0,
+              "recall": 0.95,
+              "f1": 0.9743589743589743
+            },
+            "unsupported": {
+              "support": 20,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "confusion_actual_rows_predicted_columns": {
+            "ready": {
+              "ready": 27,
+              "clarification": 0,
+              "unsupported": 0
+            },
+            "clarification": {
+              "ready": 1,
+              "clarification": 19,
+              "unsupported": 0
+            },
+            "unsupported": {
+              "ready": 0,
+              "clarification": 0,
+              "unsupported": 20
+            }
+          },
+          "ready_precision": 0.9642857142857143,
+          "ready_recall": 1.0,
+          "false_ready_count": 1,
+          "false_ready_rate_among_predicted_ready": 0.03571428571428571
+        },
+        "plan_slots": {
+          "expected_ready_support": 27,
+          "predicted_ready_support": 27,
+          "exact_compact_plan_on_ready": 27,
+          "exact_compact_plan_rate_on_ready": 1.0,
+          "slots": {
+            "calculation": {
+              "correct_on_all_expected_ready": 27,
+              "support": 27,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 27,
+              "predicted_ready_support": 27,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 27,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 0,
+              "accuracy_when_expected_absent": null
+            },
+            "period": {
+              "correct_on_all_expected_ready": 27,
+              "support": 27,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 27,
+              "predicted_ready_support": 27,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 27,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 0,
+              "accuracy_when_expected_absent": null
+            },
+            "days": {
+              "correct_on_all_expected_ready": 27,
+              "support": 27,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 27,
+              "predicted_ready_support": 27,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 5,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 22,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "comparison_period": {
+              "correct_on_all_expected_ready": 27,
+              "support": 27,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 27,
+              "predicted_ready_support": 27,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 1,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 26,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "group_by": {
+              "correct_on_all_expected_ready": 27,
+              "support": 27,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 27,
+              "predicted_ready_support": 27,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 13,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 14,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "filters": {
+              "correct_on_all_expected_ready": 27,
+              "support": 27,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 27,
+              "predicted_ready_support": 27,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 5,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 22,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "sort": {
+              "correct_on_all_expected_ready": 27,
+              "support": 27,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 27,
+              "predicted_ready_support": 27,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 5,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 22,
+              "accuracy_when_expected_absent": 1.0
+            },
+            "limit": {
+              "correct_on_all_expected_ready": 27,
+              "support": 27,
+              "accuracy_on_all_expected_ready": 1.0,
+              "correct_when_model_said_ready": 27,
+              "predicted_ready_support": 27,
+              "accuracy_when_model_said_ready": 1.0,
+              "expected_present_support": 5,
+              "accuracy_when_expected_present": 1.0,
+              "expected_absent_support": 22,
+              "accuracy_when_expected_absent": 1.0
+            }
+          }
+        },
+        "valid_compact_plan_rate": 1.0,
+        "gpu_gate": {
+          "decision": "GO",
+          "failed_checks": [],
+          "gpu_used": true
+        },
+        "exact_compact_plan": 0.9701492537313433
+      },
+      "report": "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\artifacts\\qwen_candidate_eval\\qwen2.5_3b_cpu_confirmation_test_67_8c6028761d_gated.json"
+    }
+  ],
+  "runtime_files": {
+    "predict_qwen_assisted.py": "7d8e711de893caf3487509ec68f27d5fd0a92f86d3d2e8efff2bd75c3325155a",
+    "cpu_planner.py": "f0f9590d6fc1b2179c71020b2a0cd2b97fd14f9a34d1c8c28a4d3da6cd521fd6",
+    "compact_planner.py": "00959fdaf6dd2f45dfe955803db7f27e1badc9e1106f2aaf695aeba086a6e72b",
+    "deterministic_slot_repair.py": "b3e7879c5f2569a3dbec18947766a7c78f222bc598ae136213da870456460634",
+    "planner_policy.json": "18c4742fbeacb91e45598e5754af1cb17e736561cd4fe4362cf7b1e68cc613c0",
+    "calculation_catalog.json": "3e640c998172edb7df74408975ae118b3bc66cdf7e285aa78594004df623a3f3",
+    "schema.json": "1885bd94019f9b04b0cb5e7d876c2a8ee063157c61d55bca83d5e737d6bb0a0f",
+    "artifacts/cpu_planner.joblib": "213139bbd500c61dcd49475dfb84c706c0ef28d4766100288ce023907eb140c4",
+    "data/gold_train.jsonl": "fae4b55cfdcc7ae9f814cc9d08291c33a2d6166ea1d7c732c6ea6ecc1dfa25b4",
+    "data/cpu_synthetic_train.jsonl": "92290f505f2de345155ded91dc19952ec78d915e5326c36ae733878faa9e09c0"
+  },
+  "limitations": "Authored development benchmarks, not independent real-user or database-answer certification."
+}

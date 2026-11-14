@@ -1,0 +1,926 @@
+{
+  "cases": [
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "How much money left us in August 2025 for refunds, using the actual refund date?",
+      "family": "refund basis",
+      "filters": {
+        "month": 8,
+        "options": {
+          "date_basis": "refund_date"
+        },
+        "year": 2025
+      },
+      "group": null,
+      "id": "H01",
+      "limit": null,
+      "lookup": null,
+      "metric": "total_refunds_ecom",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items",
+        "merchant-credits"
+      ],
+      "selectors": [],
+      "unit": "USD",
+      "ur": "August 2025 mein refund date ke hisaab se kitni cash wapas gayi?",
+      "value": 70
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "Count the refund dollars against the July 2025 order cohort.",
+      "family": "refund basis",
+      "filters": {
+        "month": 7,
+        "options": {
+          "date_basis": "order_cohort"
+        },
+        "year": 2025
+      },
+      "group": null,
+      "id": "H02",
+      "limit": null,
+      "lookup": null,
+      "metric": "total_refunds_ecom",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items",
+        "merchant-credits"
+      ],
+      "selectors": [],
+      "unit": "USD",
+      "ur": "July 2025 ki order cohort se judi refund raqam kitni hai?",
+      "value": 70
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "For purchases made in August 2025, how much money did we send back to shoppers?",
+      "family": "refund basis",
+      "filters": {
+        "month": 8,
+        "options": {
+          "date_basis": "order_cohort"
+        },
+        "year": 2025
+      },
+      "group": null,
+      "id": "H03",
+      "limit": null,
+      "lookup": null,
+      "metric": "total_refunds_ecom",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items",
+        "merchant-credits"
+      ],
+      "selectors": [],
+      "unit": "USD",
+      "ur": "August 2025 mein khareedi gayi cheezon par buyers ko kul kitne paise lautaye?",
+      "value": 15
+    },
+    {
+      "breakdown": [],
+      "context": [
+        "In August 2025, show the total by refund date.",
+        "August 2025 mein refund date ke mutabiq total bata dein."
+      ],
+      "en": "Use the order date basis for those same August orders.",
+      "family": "follow-up",
+      "filters": {
+        "month": 8,
+        "options": {
+          "date_basis": "order_cohort"
+        },
+        "year": 2025
+      },
+      "group": null,
+      "id": "H04",
+      "limit": null,
+      "lookup": null,
+      "metric": "total_refunds_ecom",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items",
+        "merchant-credits"
+      ],
+      "selectors": [],
+      "unit": "USD",
+      "ur": "Ussi August ka order date basis laga dein.",
+      "value": 15
+    },
+    {
+      "breakdown": [],
+      "context": [
+        "Report July 2025 revenue for country \"Kenya\".",
+        "July 2025 ki country \"Kenya\" wali aamdani batao."
+      ],
+      "en": "What about August 2025?",
+      "family": "follow-up",
+      "filters": {
+        "month": 8,
+        "year": 2025
+      },
+      "group": null,
+      "id": "H05",
+      "limit": null,
+      "lookup": null,
+      "metric": "commerce_revenue",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items"
+      ],
+      "selectors": [
+        [
+          "customer_country",
+          "kenya"
+        ]
+      ],
+      "unit": "USD",
+      "ur": "August 2025 wala bhi bata dein?",
+      "value": 110
+    },
+    {
+      "breakdown": [],
+      "context": [
+        "Report July 2025 revenue for country \"Kenya\".",
+        "July 2025 ki country \"Kenya\" wali aamdani batao."
+      ],
+      "en": "And for country \"Ghana\"?",
+      "family": "follow-up",
+      "filters": {
+        "month": 7,
+        "year": 2025
+      },
+      "group": null,
+      "id": "H06",
+      "limit": null,
+      "lookup": null,
+      "metric": "commerce_revenue",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items"
+      ],
+      "selectors": [
+        [
+          "customer_country",
+          "ghana"
+        ]
+      ],
+      "unit": "USD",
+      "ur": "Aur country \"Ghana\" ke liye?",
+      "value": 150
+    },
+    {
+      "breakdown": [],
+      "context": [
+        "Report July 2025 revenue for country \"Kenya\".",
+        "July 2025 ki country \"Kenya\" wali aamdani batao."
+      ],
+      "en": "Keep July, but swap the country to \"Ghana\".",
+      "family": "follow-up",
+      "filters": {
+        "month": 7,
+        "year": 2025
+      },
+      "group": null,
+      "id": "H07",
+      "limit": null,
+      "lookup": null,
+      "metric": "commerce_revenue",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items"
+      ],
+      "selectors": [
+        [
+          "customer_country",
+          "ghana"
+        ]
+      ],
+      "unit": "USD",
+      "ur": "July rehne do, mulk \"Ghana\" kar dein.",
+      "value": 150
+    },
+    {
+      "breakdown": [],
+      "context": [
+        "In August 2025, show the total by refund date.",
+        "August 2025 mein refund date ke mutabiq total bata dein."
+      ],
+      "en": "How about July 2025?",
+      "family": "scope and evidence",
+      "filters": {
+        "month": 7,
+        "options": {
+          "date_basis": "refund_date"
+        },
+        "year": 2025
+      },
+      "group": null,
+      "id": "H08",
+      "limit": null,
+      "lookup": null,
+      "metric": "total_refunds_ecom",
+      "prior_scope": [
+        "fulfilment-items",
+        "merchant-credits"
+      ],
+      "rank": null,
+      "reason": "event date|refund evidence",
+      "scope": [
+        "kiosk-shifts"
+      ],
+      "selectors": [],
+      "unit": null,
+      "ur": "Aur July 2025 mein?",
+      "value": null
+    },
+    {
+      "breakdown": [
+        [
+          "Decor",
+          7
+        ],
+        [
+          "Lighting",
+          5
+        ]
+      ],
+      "context": [],
+      "en": "Rank the top 2 categories by units in Q3 2025 for country \"Kenya\".",
+      "family": "ranking and filters",
+      "filters": {
+        "date_from": "2025-07-01",
+        "date_to": "2025-09-30"
+      },
+      "group": "category",
+      "id": "H09",
+      "limit": 2,
+      "lookup": null,
+      "metric": "commerce_units",
+      "prior_scope": null,
+      "rank": "desc",
+      "reason": null,
+      "scope": [
+        "fulfilment-items"
+      ],
+      "selectors": [
+        [
+          "customer_country",
+          "kenya"
+        ]
+      ],
+      "unit": "units",
+      "ur": "Q3 2025 mein country \"Kenya\" ki categories units ke mutabiq top 2 dikhao.",
+      "value": 7
+    },
+    {
+      "breakdown": [
+        [
+          "Decor",
+          100
+        ]
+      ],
+      "context": [],
+      "en": "For Q3 2025, which category earned least through channel \"Email\"?",
+      "family": "ranking and filters",
+      "filters": {
+        "date_from": "2025-07-01",
+        "date_to": "2025-09-30"
+      },
+      "group": "category",
+      "id": "H10",
+      "limit": 1,
+      "lookup": null,
+      "metric": "commerce_revenue",
+      "prior_scope": null,
+      "rank": "asc",
+      "reason": null,
+      "scope": [
+        "fulfilment-items"
+      ],
+      "selectors": [
+        [
+          "traffic_source",
+          "email"
+        ]
+      ],
+      "unit": "USD",
+      "ur": "Q3 2025 mein channel \"Email\" ki sab se kam aamdani wali category kaunsi thi?",
+      "value": 100
+    },
+    {
+      "breakdown": [
+        [
+          "Lighting",
+          3
+        ],
+        [
+          "Decor",
+          2
+        ]
+      ],
+      "context": [],
+      "en": "In Q3 2025, rank categories by units for country \"Kenya\" and channel \"Email\", highest to lowest.",
+      "family": "ranking and filters",
+      "filters": {
+        "date_from": "2025-07-01",
+        "date_to": "2025-09-30"
+      },
+      "group": "category",
+      "id": "H11",
+      "limit": 20,
+      "lookup": null,
+      "metric": "commerce_units",
+      "prior_scope": null,
+      "rank": "desc",
+      "reason": null,
+      "scope": [
+        "fulfilment-items"
+      ],
+      "selectors": [
+        [
+          "customer_country",
+          "kenya"
+        ],
+        [
+          "traffic_source",
+          "email"
+        ]
+      ],
+      "unit": "units",
+      "ur": "Q3 2025 mein country \"Kenya\" aur channel \"Email\" ki categories units par zyada se kam rank karo.",
+      "value": 3
+    },
+    {
+      "breakdown": [
+        [
+          "Lighting",
+          110
+        ]
+      ],
+      "context": [],
+      "en": "Which category led by revenue in August 2025 for country \"Kenya\"?",
+      "family": "ranking and filters",
+      "filters": {
+        "month": 8,
+        "year": 2025
+      },
+      "group": "category",
+      "id": "H12",
+      "limit": 1,
+      "lookup": null,
+      "metric": "commerce_revenue",
+      "prior_scope": null,
+      "rank": "desc",
+      "reason": null,
+      "scope": [
+        "fulfilment-items"
+      ],
+      "selectors": [
+        [
+          "customer_country",
+          "kenya"
+        ]
+      ],
+      "unit": "USD",
+      "ur": "August 2025 mein country \"Kenya\" ki aamdani mein kaunsi category pehle number par thi?",
+      "value": 110
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "How many pieces are still in the depot for product code 006?",
+      "family": "exact identity",
+      "filters": {},
+      "group": null,
+      "id": "H13",
+      "limit": null,
+      "lookup": "SKU 006",
+      "metric": "ecommerce_sku_lookup",
+      "prior_scope": null,
+      "rank": null,
+      "reason": "multiple variants",
+      "scope": [
+        "depot-audit"
+      ],
+      "selectors": [],
+      "unit": null,
+      "ur": "Product code 006 ka depot mein stock kitna bacha hai?",
+      "value": null
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "What is the latest stock for variant OP-61 across its depots?",
+      "family": "exact identity",
+      "filters": {},
+      "group": null,
+      "id": "H14",
+      "limit": null,
+      "lookup": "variant OP-61",
+      "metric": "ecommerce_sku_lookup",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "depot-audit"
+      ],
+      "selectors": [],
+      "unit": "units",
+      "ur": "Variant OP-61 ke tamam depots ka latest stock kitna hai?",
+      "value": 16
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "What money was refunded on order #00061 in the selected ledger?",
+      "family": "exact identity",
+      "filters": {},
+      "group": null,
+      "id": "H15",
+      "limit": null,
+      "lookup": "order #00061",
+      "metric": "ecommerce_order_lookup",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items",
+        "merchant-credits"
+      ],
+      "selectors": [],
+      "unit": "USD",
+      "ur": "Selected ledger mein order #00061 par kitna refund mila?",
+      "value": 25
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "Look up stock for item code 6.",
+      "family": "exact identity",
+      "filters": {},
+      "group": null,
+      "id": "H16",
+      "limit": null,
+      "lookup": "SKU 6",
+      "metric": "ecommerce_sku_lookup",
+      "prior_scope": null,
+      "rank": null,
+      "reason": "not found",
+      "scope": [
+        "depot-audit"
+      ],
+      "selectors": [],
+      "unit": null,
+      "ur": "Item code 6 ka stock dekh kar batao.",
+      "value": null
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "What was the recorded revenue across the selected sources in August 2025?",
+      "family": "scope and evidence",
+      "filters": {
+        "month": 8,
+        "year": 2025
+      },
+      "group": null,
+      "id": "H17",
+      "limit": null,
+      "lookup": null,
+      "metric": "commerce_revenue",
+      "prior_scope": null,
+      "rank": null,
+      "reason": "mixed currencies",
+      "scope": [
+        "fulfilment-items",
+        "kiosk-shifts"
+      ],
+      "selectors": [],
+      "unit": null,
+      "ur": "August 2025 mein selected sources ki recorded aamdani kitni thi?",
+      "value": null
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "For country \"Kenya\", report recorded profit in August 2025.",
+      "family": "scope and evidence",
+      "filters": {
+        "month": 8,
+        "year": 2025
+      },
+      "group": null,
+      "id": "H18",
+      "limit": null,
+      "lookup": null,
+      "metric": "commerce_reported_profit",
+      "prior_scope": null,
+      "rank": null,
+      "reason": "reported profit",
+      "scope": [
+        "kiosk-shifts"
+      ],
+      "selectors": [
+        [
+          "customer_country",
+          "kenya"
+        ]
+      ],
+      "unit": null,
+      "ur": "August 2025 mein country \"Kenya\" ka recorded munafa bata dein.",
+      "value": null
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "Give the August 2025 average order value.",
+      "family": "sales controls",
+      "filters": {
+        "month": 8,
+        "year": 2025
+      },
+      "group": null,
+      "id": "H19",
+      "limit": null,
+      "lookup": null,
+      "metric": "average_order_value_ecom",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items"
+      ],
+      "selectors": [],
+      "unit": "USD",
+      "ur": "August 2025 mein order ki average value kya thi?",
+      "value": 85
+    },
+    {
+      "breakdown": [],
+      "context": [],
+      "en": "How many units sold through channel \"Email\" in Q3 2025?",
+      "family": "sales controls",
+      "filters": {
+        "date_from": "2025-07-01",
+        "date_to": "2025-09-30"
+      },
+      "group": null,
+      "id": "H20",
+      "limit": null,
+      "lookup": null,
+      "metric": "commerce_units",
+      "prior_scope": null,
+      "rank": null,
+      "reason": null,
+      "scope": [
+        "fulfilment-items"
+      ],
+      "selectors": [
+        [
+          "traffic_source",
+          "email"
+        ]
+      ],
+      "unit": "units",
+      "ur": "Q3 2025 mein channel \"Email\" se kitne units bike?",
+      "value": 10
+    }
+  ],
+  "fixtures": {
+    "depot-audit": [
+      {
+        "currency": "USD",
+        "file_id": "depot-audit",
+        "location_id": "A",
+        "observed_at": "2025-08-14",
+        "product_sku": "006",
+        "record_grain": "inventory_observation",
+        "source_file": "depot-audit.csv",
+        "source_row": 2,
+        "stock_qty": 20,
+        "store_id": "cedar-web",
+        "variant_id": "OP-61"
+      },
+      {
+        "currency": "USD",
+        "file_id": "depot-audit",
+        "location_id": "A",
+        "observed_at": "2025-08-20",
+        "product_sku": "006",
+        "record_grain": "inventory_observation",
+        "source_file": "depot-audit.csv",
+        "source_row": 3,
+        "stock_qty": 12,
+        "store_id": "cedar-web",
+        "variant_id": "OP-61"
+      },
+      {
+        "currency": "USD",
+        "file_id": "depot-audit",
+        "location_id": "B",
+        "observed_at": "2025-08-21",
+        "product_sku": "006",
+        "record_grain": "inventory_observation",
+        "source_file": "depot-audit.csv",
+        "source_row": 4,
+        "stock_qty": 4,
+        "store_id": "cedar-web",
+        "variant_id": "OP-61"
+      },
+      {
+        "currency": "USD",
+        "file_id": "depot-audit",
+        "location_id": "A",
+        "observed_at": "2025-08-21",
+        "product_sku": "006",
+        "record_grain": "inventory_observation",
+        "source_file": "depot-audit.csv",
+        "source_row": 5,
+        "stock_qty": 5,
+        "store_id": "cedar-web",
+        "variant_id": "OP-62"
+      }
+    ],
+    "fulfilment-items": [
+      {
+        "category": "Lighting",
+        "currency": "USD",
+        "customer_country": "Kenya",
+        "date": "2025-06-30",
+        "file_id": "fulfilment-items",
+        "line_id": "1",
+        "order_id": "00061",
+        "payment_status": "paid",
+        "quantity": 2,
+        "record_grain": "order_line",
+        "sale_amount": 70,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 2,
+        "store_id": "cedar-web",
+        "traffic_source": "Email"
+      },
+      {
+        "category": "Decor",
+        "currency": "USD",
+        "customer_country": "Kenya",
+        "date": "2025-06-30",
+        "file_id": "fulfilment-items",
+        "line_id": "2",
+        "order_id": "00061",
+        "payment_status": "paid",
+        "quantity": 1,
+        "record_grain": "order_line",
+        "sale_amount": 30,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 3,
+        "store_id": "cedar-web",
+        "traffic_source": "Email"
+      },
+      {
+        "category": "Lighting",
+        "currency": "USD",
+        "customer_country": "Kenya",
+        "date": "2025-07-02",
+        "file_id": "fulfilment-items",
+        "line_id": "1",
+        "order_id": "00062",
+        "payment_status": "paid",
+        "quantity": 3,
+        "record_grain": "order_line",
+        "sale_amount": 90,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 4,
+        "store_id": "cedar-web",
+        "traffic_source": "Email"
+      },
+      {
+        "category": "Decor",
+        "currency": "USD",
+        "customer_country": "Kenya",
+        "date": "2025-07-12",
+        "file_id": "fulfilment-items",
+        "line_id": "1",
+        "order_id": "00063",
+        "payment_status": "paid",
+        "quantity": 5,
+        "record_grain": "order_line",
+        "sale_amount": 120,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 5,
+        "store_id": "cedar-web",
+        "traffic_source": "Affiliate"
+      },
+      {
+        "category": "Lighting",
+        "currency": "USD",
+        "customer_country": "Ghana",
+        "date": "2025-07-23",
+        "file_id": "fulfilment-items",
+        "line_id": "1",
+        "order_id": "00064",
+        "payment_status": "paid",
+        "quantity": 4,
+        "record_grain": "order_line",
+        "sale_amount": 150,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 6,
+        "store_id": "cedar-web",
+        "traffic_source": "Email"
+      },
+      {
+        "category": "Lighting",
+        "currency": "USD",
+        "customer_country": "Kenya",
+        "date": "2025-08-04",
+        "file_id": "fulfilment-items",
+        "line_id": "1",
+        "order_id": "00065",
+        "payment_status": "paid",
+        "quantity": 2,
+        "record_grain": "order_line",
+        "sale_amount": 110,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 7,
+        "store_id": "cedar-web",
+        "traffic_source": "Affiliate"
+      },
+      {
+        "category": "Decor",
+        "currency": "USD",
+        "customer_country": "Ghana",
+        "date": "2025-08-28",
+        "file_id": "fulfilment-items",
+        "line_id": "1",
+        "order_id": "00066",
+        "payment_status": "paid",
+        "quantity": 1,
+        "record_grain": "order_line",
+        "sale_amount": 60,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 8,
+        "store_id": "cedar-web",
+        "traffic_source": "Email"
+      },
+      {
+        "category": "Decor",
+        "currency": "USD",
+        "customer_country": "Kenya",
+        "date": "2025-09-30",
+        "file_id": "fulfilment-items",
+        "line_id": "1",
+        "order_id": "00067",
+        "payment_status": "paid",
+        "quantity": 2,
+        "record_grain": "order_line",
+        "sale_amount": 40,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 9,
+        "store_id": "cedar-web",
+        "traffic_source": "Email"
+      },
+      {
+        "category": "Lighting",
+        "currency": "USD",
+        "customer_country": "Ghana",
+        "date": "2025-10-01",
+        "file_id": "fulfilment-items",
+        "line_id": "1",
+        "order_id": "00068",
+        "payment_status": "paid",
+        "quantity": 20,
+        "record_grain": "order_line",
+        "sale_amount": 900,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 10,
+        "store_id": "cedar-web",
+        "traffic_source": "Email"
+      },
+      {
+        "category": "Lighting",
+        "currency": "USD",
+        "customer_country": "Kenya",
+        "date": "2025-08-29",
+        "file_id": "fulfilment-items",
+        "line_id": "1",
+        "order_id": "00069",
+        "payment_status": "cancelled",
+        "quantity": 99,
+        "record_grain": "order_line",
+        "sale_amount": 999,
+        "source_file": "fulfilment-items.csv",
+        "source_row": 11,
+        "store_id": "cedar-web",
+        "traffic_source": "Email"
+      }
+    ],
+    "kiosk-shifts": [
+      {
+        "currency": "GBP",
+        "customer_country": "Kenya",
+        "date": "2025-08-08",
+        "file_id": "kiosk-shifts",
+        "order_id": "00061",
+        "payment_status": "paid",
+        "record_grain": "order_header",
+        "sale_amount": 500,
+        "source_file": "kiosk-shifts.csv",
+        "source_row": 2,
+        "store_id": "cedar-kiosk"
+      },
+      {
+        "currency": "GBP",
+        "customer_country": "Ghana",
+        "date": "2025-08-09",
+        "file_id": "kiosk-shifts",
+        "order_id": "00071",
+        "payment_status": "paid",
+        "record_grain": "order_header",
+        "sale_amount": 100,
+        "source_file": "kiosk-shifts.csv",
+        "source_row": 3,
+        "store_id": "cedar-kiosk"
+      }
+    ],
+    "merchant-credits": [
+      {
+        "currency": "USD",
+        "date": "2025-07-03",
+        "file_id": "merchant-credits",
+        "merchandise_refund_amount": 20,
+        "order_id": "00061",
+        "record_grain": "refund_event",
+        "refund_amount": 25,
+        "refund_date": "2025-07-03",
+        "refund_id": "KX-51",
+        "source_file": "merchant-credits.csv",
+        "source_row": 2,
+        "store_id": "cedar-web",
+        "unallocated_order_refund_amount": 5
+      },
+      {
+        "currency": "USD",
+        "date": "2025-08-02",
+        "file_id": "merchant-credits",
+        "merchandise_refund_amount": 40,
+        "order_id": "00062",
+        "record_grain": "refund_event",
+        "refund_amount": 40,
+        "refund_date": "2025-08-02",
+        "refund_id": "KX-52",
+        "source_file": "merchant-credits.csv",
+        "source_row": 3,
+        "store_id": "cedar-web",
+        "unallocated_order_refund_amount": 0
+      },
+      {
+        "currency": "USD",
+        "date": "2025-08-15",
+        "file_id": "merchant-credits",
+        "merchandise_refund_amount": 25,
+        "order_id": "00063",
+        "record_grain": "refund_event",
+        "refund_amount": 30,
+        "refund_date": "2025-08-15",
+        "refund_id": "KX-53",
+        "source_file": "merchant-credits.csv",
+        "source_row": 4,
+        "store_id": "cedar-web",
+        "unallocated_order_refund_amount": 5
+      },
+      {
+        "currency": "USD",
+        "date": "2025-09-20",
+        "file_id": "merchant-credits",
+        "merchandise_refund_amount": 15,
+        "order_id": "00065",
+        "record_grain": "refund_event",
+        "refund_amount": 15,
+        "refund_date": "2025-09-20",
+        "refund_id": "KX-54",
+        "source_file": "merchant-credits.csv",
+        "source_row": 5,
+        "store_id": "cedar-web",
+        "unallocated_order_refund_amount": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+[
+  {
+    "report": "qwen2.5_3b_cpu_audit_test_90_8c6028761d_gated.json",
+    "ready_precision": 1.0,
+    "ready_recall": 0.9666666666666667,
+    "false_ready": 0,
+    "exact_ready": 0.9666666666666667,
+    "blocked": [
+      {
+        "question": "Batch quantity apni reorder limit ko touch karay ya kam ho to woh batches dikha dein.",
+        "expected": "ready",
+        "status_veto": false,
+        "route_disagreement": true
+      }
+    ]
+  },
+  {
+    "report": "qwen2.5_3b_cpu_confirmation_test_67_8c6028761d_gated.json",
+    "ready_precision": 1.0,
+    "ready_recall": 0.9259259259259259,
+    "false_ready": 0,
+    "exact_ready": 0.9259259259259259,
+    "blocked": [
+      {
+        "question": "Batch reorder level ke barabar ya below stock walay batch names dikhao.",
+        "expected": "ready",
+        "status_veto": false,
+        "route_disagreement": true
+      },
+      {
+        "question": "Diclofenac ka stock batch quantities mila kar batao.",
+        "expected": "ready",
+        "status_veto": true,
+        "route_disagreement": false
+      },
+      {
+        "question": "Sirf sent purchase-order status ke amounts nikaal dein.",
+        "expected": "clarification",
+        "status_veto": true,
+        "route_disagreement": false
+      }
+    ]
+  },
+  {
+    "report": "qwen2.5_3b_gold_validation_75_8c6028761d_gated.json",
+    "ready_precision": 1.0,
+    "ready_recall": 0.9142857142857143,
+    "false_ready": 0,
+    "exact_ready": 0.8571428571428571,
+    "blocked": [
+      {
+        "question": "Inventory cost valuation ka total batao.",
+        "expected": "ready",
+        "status_veto": true,
+        "route_disagreement": false
+      },
+      {
+        "question": "Sab vendor balances mila kar total batao.",
+        "expected": "ready",
+        "status_veto": true,
+        "route_disagreement": false
+      }
+    ]
+  }
+]

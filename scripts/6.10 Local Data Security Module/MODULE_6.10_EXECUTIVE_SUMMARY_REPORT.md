@@ -1,8 +1,8 @@
 # Module 6.10: Local Data Security — Executive Summary Report
 
-**Execution Timestamp**: `2026-10-04 19:03:43`  
+**Execution Timestamp**: `2026-10-05 16:44:45`  
 **Test Status**: `✅ ALL TESTS PASSED`  
-**Duration**: `3.66 seconds`  
+**Duration**: `13.90 seconds`  
 
 ---
 
@@ -69,10 +69,10 @@
 
 ```text
 ============================= test session starts =============================
-platform win32 -- Python 3.13.14, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\User\Downloads\llm-Konnect-3\llm-Konnect\backend\venv\Scripts\python.exe
+platform win32 -- Python 3.13.14, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\User\AppData\Local\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\python.exe
 cachedir: .pytest_cache
 rootdir: C:\Users\User\Downloads\llm-Konnect-3\llm-Konnect\scripts\6.10 Local Data Security Module
-plugins: anyio-4.14.2
+plugins: anyio-4.14.1, Faker-40.36.0
 collecting ... collected 28 items
 
 test_01_aes_gcm_cryptographic_engine.py::TestAesGcmCryptographicEngine::test_encrypt_decrypt_bytes_roundtrip PASSED [  3%]
@@ -105,12 +105,12 @@ test_05_security_api_and_system_isolation.py::TestSecurityApiAndSystemIsolation:
 test_05_security_api_and_system_isolation.py::TestSecurityApiAndSystemIsolation::test_encryption_disabled_graceful_fallback PASSED [100%]
 
 ============================== warnings summary ===============================
-..\..\backend\venv\Lib\site-packages\fastapi\testclient.py:1
-  C:\Users\User\Downloads\llm-Konnect-3\llm-Konnect\backend\venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+..\..\..\..\..\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\LocalCache\local-packages\Python313\site-packages\fastapi\testclient.py:1
+  C:\Users\User\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\LocalCache\local-packages\Python313\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================== 28 passed, 1 warning in 0.87s ========================
+======================== 28 passed, 1 warning in 3.51s ========================
 ```
 
 ---

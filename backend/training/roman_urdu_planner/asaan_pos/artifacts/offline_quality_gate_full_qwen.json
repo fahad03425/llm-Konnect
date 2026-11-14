@@ -1,0 +1,1622 @@
+{
+  "gpu_used": false,
+  "validation_n": 75,
+  "train_n": 145,
+  "validation_status_counts": {
+    "ready": 35,
+    "clarification": 20,
+    "unsupported": 20
+  },
+  "train_status_counts": {
+    "ready": 92,
+    "clarification": 38,
+    "unsupported": 15
+  },
+  "cpu_tfidf_svm_status_baseline": {
+    "accuracy": 0.6933333333333334,
+    "macro_f1": 0.6732441124597988,
+    "per_class": {
+      "ready": {
+        "support": 35,
+        "precision": 0.6521739130434783,
+        "recall": 0.8571428571428571,
+        "f1": 0.7407407407407407
+      },
+      "clarification": {
+        "support": 20,
+        "precision": 0.6,
+        "recall": 0.45,
+        "f1": 0.5142857142857143
+      },
+      "unsupported": {
+        "support": 20,
+        "precision": 0.9285714285714286,
+        "recall": 0.65,
+        "f1": 0.7647058823529412
+      }
+    },
+    "confusion_actual_rows_predicted_columns": {
+      "ready": {
+        "ready": 30,
+        "clarification": 5,
+        "unsupported": 0
+      },
+      "clarification": {
+        "ready": 10,
+        "clarification": 9,
+        "unsupported": 1
+      },
+      "unsupported": {
+        "ready": 6,
+        "clarification": 1,
+        "unsupported": 13
+      }
+    },
+    "ready_precision": 0.6521739130434783,
+    "ready_recall": 0.8571428571428571,
+    "false_ready_count": 16,
+    "false_ready_rate_among_predicted_ready": 0.34782608695652173
+  },
+  "cpu_tfidf_svm_status_margin_sweep": {
+    "note": "Thresholds are an exploratory sweep on the held-out set, not a selected deployment threshold.",
+    "results": [
+      {
+        "ready_margin_threshold": -0.5,
+        "accuracy": 0.64,
+        "macro_f1": 0.5851621808143548,
+        "ready_precision": 0.5789473684210527,
+        "ready_recall": 0.9428571428571428,
+        "clarification_recall": 0.35,
+        "unsupported_recall": 0.4,
+        "false_ready_count": 24
+      },
+      {
+        "ready_margin_threshold": 0.0,
+        "accuracy": 0.6933333333333334,
+        "macro_f1": 0.6732441124597988,
+        "ready_precision": 0.6521739130434783,
+        "ready_recall": 0.8571428571428571,
+        "clarification_recall": 0.45,
+        "unsupported_recall": 0.65,
+        "false_ready_count": 16
+      },
+      {
+        "ready_margin_threshold": 0.25,
+        "accuracy": 0.7466666666666667,
+        "macro_f1": 0.7375837375837375,
+        "ready_precision": 0.7435897435897436,
+        "ready_recall": 0.8285714285714286,
+        "clarification_recall": 0.55,
+        "unsupported_recall": 0.8,
+        "false_ready_count": 10
+      },
+      {
+        "ready_margin_threshold": 0.5,
+        "accuracy": 0.76,
+        "macro_f1": 0.7612790656268918,
+        "ready_precision": 0.7941176470588235,
+        "ready_recall": 0.7714285714285715,
+        "clarification_recall": 0.7,
+        "unsupported_recall": 0.8,
+        "false_ready_count": 7
+      },
+      {
+        "ready_margin_threshold": 0.75,
+        "accuracy": 0.72,
+        "macro_f1": 0.7251461988304094,
+        "ready_precision": 0.8275862068965517,
+        "ready_recall": 0.6857142857142857,
+        "clarification_recall": 0.7,
+        "unsupported_recall": 0.8,
+        "false_ready_count": 5
+      },
+      {
+        "ready_margin_threshold": 1.0,
+        "accuracy": 0.6533333333333333,
+        "macro_f1": 0.6679957070327922,
+        "ready_precision": 0.8260869565217391,
+        "ready_recall": 0.5428571428571428,
+        "clarification_recall": 0.7,
+        "unsupported_recall": 0.8,
+        "false_ready_count": 4
+      },
+      {
+        "ready_margin_threshold": 1.5,
+        "accuracy": 0.5733333333333334,
+        "macro_f1": 0.5853940831074977,
+        "ready_precision": 1.0,
+        "ready_recall": 0.2857142857142857,
+        "clarification_recall": 0.85,
+        "unsupported_recall": 0.8,
+        "false_ready_count": 0
+      }
+    ]
+  },
+  "cpu_tfidf_svm_grouped_oof_threshold_selection": {
+    "method": "3-fold StratifiedGroupKFold by question-family ID; three fixed seeds",
+    "group_count": 23,
+    "class_counts": {
+      "ready": 92,
+      "clarification": 38,
+      "unsupported": 15
+    },
+    "selection_rule": "Production threshold requires mean grouped-OOF ready precision >= 0.95; if none qualifies, no production threshold is selected.",
+    "candidate_thresholds": [
+      -0.5,
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0,
+      1.5
+    ],
+    "per_seed": {
+      "7": [
+        {
+          "ready_margin_threshold": -0.5,
+          "ready_precision": 0.6776859504132231,
+          "ready_recall": 0.8913043478260869,
+          "clarification_recall": 0.2894736842105263,
+          "unsupported_recall": 0.2,
+          "accuracy": 0.6620689655172414,
+          "macro_f1": 0.49205591363624307,
+          "false_ready_count": 39
+        },
+        {
+          "ready_margin_threshold": 0.0,
+          "ready_precision": 0.7634408602150538,
+          "ready_recall": 0.7717391304347826,
+          "clarification_recall": 0.5263157894736842,
+          "unsupported_recall": 0.6,
+          "accuracy": 0.6896551724137931,
+          "macro_f1": 0.6554014579331034,
+          "false_ready_count": 22
+        },
+        {
+          "ready_margin_threshold": 0.25,
+          "ready_precision": 0.7922077922077922,
+          "ready_recall": 0.6630434782608695,
+          "clarification_recall": 0.631578947368421,
+          "unsupported_recall": 0.6666666666666666,
+          "accuracy": 0.6551724137931034,
+          "macro_f1": 0.650769412556013,
+          "false_ready_count": 16
+        },
+        {
+          "ready_margin_threshold": 0.5,
+          "ready_precision": 0.7727272727272727,
+          "ready_recall": 0.5543478260869565,
+          "clarification_recall": 0.6578947368421053,
+          "unsupported_recall": 0.6666666666666666,
+          "accuracy": 0.593103448275862,
+          "macro_f1": 0.6068872286236138,
+          "false_ready_count": 15
+        },
+        {
+          "ready_margin_threshold": 0.75,
+          "ready_precision": 0.7692307692307693,
+          "ready_recall": 0.43478260869565216,
+          "clarification_recall": 0.6842105263157895,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.5310344827586206,
+          "macro_f1": 0.5556333644568938,
+          "false_ready_count": 12
+        },
+        {
+          "ready_margin_threshold": 1.0,
+          "ready_precision": 0.8,
+          "ready_recall": 0.34782608695652173,
+          "clarification_recall": 0.7631578947368421,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.496551724137931,
+          "macro_f1": 0.5237898106750566,
+          "false_ready_count": 8
+        },
+        {
+          "ready_margin_threshold": 1.5,
+          "ready_precision": 1.0,
+          "ready_recall": 0.10869565217391304,
+          "clarification_recall": 0.9210526315789473,
+          "unsupported_recall": 0.8,
+          "accuracy": 0.3931034482758621,
+          "macro_f1": 0.3986928104575163,
+          "false_ready_count": 0
+        }
+      ],
+      "19": [
+        {
+          "ready_margin_threshold": -0.5,
+          "ready_precision": 0.6771653543307087,
+          "ready_recall": 0.9347826086956522,
+          "clarification_recall": 0.18421052631578946,
+          "unsupported_recall": 0.2,
+          "accuracy": 0.6620689655172414,
+          "macro_f1": 0.45680279025628706,
+          "false_ready_count": 41
+        },
+        {
+          "ready_margin_threshold": 0.0,
+          "ready_precision": 0.7419354838709677,
+          "ready_recall": 0.75,
+          "clarification_recall": 0.4473684210526316,
+          "unsupported_recall": 0.6,
+          "accuracy": 0.6551724137931034,
+          "macro_f1": 0.6228777950296936,
+          "false_ready_count": 24
+        },
+        {
+          "ready_margin_threshold": 0.25,
+          "ready_precision": 0.7469879518072289,
+          "ready_recall": 0.6739130434782609,
+          "clarification_recall": 0.47368421052631576,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.6275862068965518,
+          "macro_f1": 0.6360262725779967,
+          "false_ready_count": 21
+        },
+        {
+          "ready_margin_threshold": 0.5,
+          "ready_precision": 0.7538461538461538,
+          "ready_recall": 0.532608695652174,
+          "clarification_recall": 0.6052631578947368,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.5724137931034483,
+          "macro_f1": 0.6013796989123191,
+          "false_ready_count": 16
+        },
+        {
+          "ready_margin_threshold": 0.75,
+          "ready_precision": 0.78,
+          "ready_recall": 0.42391304347826086,
+          "clarification_recall": 0.7368421052631579,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.5379310344827586,
+          "macro_f1": 0.5534689619196661,
+          "false_ready_count": 11
+        },
+        {
+          "ready_margin_threshold": 1.0,
+          "ready_precision": 0.7419354838709677,
+          "ready_recall": 0.25,
+          "clarification_recall": 0.7894736842105263,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.4413793103448276,
+          "macro_f1": 0.46547489490642935,
+          "false_ready_count": 8
+        },
+        {
+          "ready_margin_threshold": 1.5,
+          "ready_precision": 0.75,
+          "ready_recall": 0.09782608695652174,
+          "clarification_recall": 0.868421052631579,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.36551724137931035,
+          "macro_f1": 0.38208109719737626,
+          "false_ready_count": 3
+        }
+      ],
+      "31": [
+        {
+          "ready_margin_threshold": -0.5,
+          "ready_precision": 0.6821705426356589,
+          "ready_recall": 0.9565217391304348,
+          "clarification_recall": 0.21052631578947367,
+          "unsupported_recall": 0.2,
+          "accuracy": 0.6827586206896552,
+          "macro_f1": 0.48114630467571645,
+          "false_ready_count": 41
+        },
+        {
+          "ready_margin_threshold": 0.0,
+          "ready_precision": 0.7567567567567568,
+          "ready_recall": 0.9130434782608695,
+          "clarification_recall": 0.39473684210526316,
+          "unsupported_recall": 0.6,
+          "accuracy": 0.7448275862068966,
+          "macro_f1": 0.6771523915461625,
+          "false_ready_count": 27
+        },
+        {
+          "ready_margin_threshold": 0.25,
+          "ready_precision": 0.7628865979381443,
+          "ready_recall": 0.8043478260869565,
+          "clarification_recall": 0.4473684210526316,
+          "unsupported_recall": 0.6666666666666666,
+          "accuracy": 0.696551724137931,
+          "macro_f1": 0.6610896610896612,
+          "false_ready_count": 23
+        },
+        {
+          "ready_margin_threshold": 0.5,
+          "ready_precision": 0.8125,
+          "ready_recall": 0.7065217391304348,
+          "clarification_recall": 0.631578947368421,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.6896551724137931,
+          "macro_f1": 0.6845868286133913,
+          "false_ready_count": 15
+        },
+        {
+          "ready_margin_threshold": 0.75,
+          "ready_precision": 0.8059701492537313,
+          "ready_recall": 0.5869565217391305,
+          "clarification_recall": 0.6842105263157895,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.6275862068965518,
+          "macro_f1": 0.6255080648611646,
+          "false_ready_count": 13
+        },
+        {
+          "ready_margin_threshold": 1.0,
+          "ready_precision": 0.8,
+          "ready_recall": 0.391304347826087,
+          "clarification_recall": 0.7894736842105263,
+          "unsupported_recall": 0.7333333333333333,
+          "accuracy": 0.5310344827586206,
+          "macro_f1": 0.5498263563956994,
+          "false_ready_count": 9
+        },
+        {
+          "ready_margin_threshold": 1.5,
+          "ready_precision": 0.9230769230769231,
+          "ready_recall": 0.13043478260869565,
+          "clarification_recall": 0.9210526315789473,
+          "unsupported_recall": 0.8666666666666667,
+          "accuracy": 0.41379310344827586,
+          "macro_f1": 0.42706233344919475,
+          "false_ready_count": 1
+        }
+      ]
+    },
+    "mean_metrics": [
+      {
+        "ready_margin_threshold": -0.5,
+        "ready_precision": 0.6790072824598635,
+        "ready_recall": 0.927536231884058,
+        "clarification_recall": 0.2280701754385965,
+        "unsupported_recall": 0.20000000000000004,
+        "accuracy": 0.6689655172413792,
+        "macro_f1": 0.4766683361894155,
+        "false_ready_count_mean": 40.333333333333336
+      },
+      {
+        "ready_margin_threshold": 0.0,
+        "ready_precision": 0.7540443669475927,
+        "ready_recall": 0.8115942028985508,
+        "clarification_recall": 0.4561403508771929,
+        "unsupported_recall": 0.6,
+        "accuracy": 0.696551724137931,
+        "macro_f1": 0.6518105481696531,
+        "false_ready_count_mean": 24.333333333333332
+      },
+      {
+        "ready_margin_threshold": 0.25,
+        "ready_precision": 0.7673607806510551,
+        "ready_recall": 0.7137681159420289,
+        "clarification_recall": 0.5175438596491228,
+        "unsupported_recall": 0.6888888888888888,
+        "accuracy": 0.6597701149425287,
+        "macro_f1": 0.6492951154078903,
+        "false_ready_count_mean": 20.0
+      },
+      {
+        "ready_margin_threshold": 0.5,
+        "ready_precision": 0.7796911421911421,
+        "ready_recall": 0.5978260869565217,
+        "clarification_recall": 0.631578947368421,
+        "unsupported_recall": 0.7111111111111111,
+        "accuracy": 0.6183908045977011,
+        "macro_f1": 0.6309512520497748,
+        "false_ready_count_mean": 15.333333333333334
+      },
+      {
+        "ready_margin_threshold": 0.75,
+        "ready_precision": 0.785066972828167,
+        "ready_recall": 0.48188405797101447,
+        "clarification_recall": 0.7017543859649122,
+        "unsupported_recall": 0.7333333333333333,
+        "accuracy": 0.5655172413793103,
+        "macro_f1": 0.5782034637459083,
+        "false_ready_count_mean": 12.0
+      },
+      {
+        "ready_margin_threshold": 1.0,
+        "ready_precision": 0.7806451612903226,
+        "ready_recall": 0.3297101449275362,
+        "clarification_recall": 0.7807017543859649,
+        "unsupported_recall": 0.7333333333333333,
+        "accuracy": 0.48965517241379314,
+        "macro_f1": 0.5130303539923952,
+        "false_ready_count_mean": 8.333333333333334
+      },
+      {
+        "ready_margin_threshold": 1.5,
+        "ready_precision": 0.8910256410256411,
+        "ready_recall": 0.11231884057971014,
+        "clarification_recall": 0.9035087719298245,
+        "unsupported_recall": 0.7999999999999999,
+        "accuracy": 0.3908045977011494,
+        "macro_f1": 0.4026120803680291,
+        "false_ready_count_mean": 1.3333333333333333
+      }
+    ],
+    "selected_threshold": null,
+    "selected_oof_metrics": null,
+    "production_threshold_found": false,
+    "conservative_diagnostic_threshold": 1.5,
+    "conservative_diagnostic_oof_metrics": {
+      "ready_margin_threshold": 1.5,
+      "ready_precision": 0.8910256410256411,
+      "ready_recall": 0.11231884057971014,
+      "clarification_recall": 0.9035087719298245,
+      "unsupported_recall": 0.7999999999999999,
+      "accuracy": 0.3908045977011494,
+      "macro_f1": 0.4026120803680291,
+      "false_ready_count_mean": 1.3333333333333333
+    },
+    "caveat": "Only two unsupported question families exist in training; grouped folds are noisy and this is a research diagnostic, not a production safety guarantee.",
+    "heldout_metrics_at_selected_threshold": null,
+    "heldout_metrics_at_conservative_diagnostic_threshold": {
+      "accuracy": 0.5733333333333334,
+      "macro_f1": 0.5853940831074977,
+      "per_class": {
+        "ready": {
+          "support": 35,
+          "precision": 1.0,
+          "recall": 0.2857142857142857,
+          "f1": 0.4444444444444445
+        },
+        "clarification": {
+          "support": 20,
+          "precision": 0.38636363636363635,
+          "recall": 0.85,
+          "f1": 0.53125
+        },
+        "unsupported": {
+          "support": 20,
+          "precision": 0.7619047619047619,
+          "recall": 0.8,
+          "f1": 0.7804878048780488
+        }
+      },
+      "confusion_actual_rows_predicted_columns": {
+        "ready": {
+          "ready": 10,
+          "clarification": 23,
+          "unsupported": 2
+        },
+        "clarification": {
+          "ready": 0,
+          "clarification": 17,
+          "unsupported": 3
+        },
+        "unsupported": {
+          "ready": 0,
+          "clarification": 4,
+          "unsupported": 16
+        }
+      },
+      "ready_precision": 1.0,
+      "ready_recall": 0.2857142857142857,
+      "false_ready_count": 0,
+      "false_ready_rate_among_predicted_ready": 0.0
+    },
+    "note": "No threshold met the 95% grouped-OOF production precision requirement. The conservative diagnostic threshold is chosen from train-only grouped OOF and applied once to validation; it is not approved for deployment."
+  },
+  "cpu_tfidf_svm_ready_calculation_baseline": {
+    "support": 35,
+    "accuracy": 0.7142857142857143,
+    "correct": 25,
+    "predictions": [
+      {
+        "id": "asaan-sales_invoice_total-07",
+        "expected": "sales.invoice_total",
+        "predicted": "sales.invoice_total"
+      },
+      {
+        "id": "asaan-sales_invoice_total-08",
+        "expected": "sales.invoice_total",
+        "predicted": "sales.invoice_count"
+      },
+      {
+        "id": "asaan-sales_line_revenue-07",
+        "expected": "sales.line_subtotal",
+        "predicted": "sales.compare_periods"
+      },
+      {
+        "id": "asaan-sales_line_revenue-08",
+        "expected": "sales.line_subtotal",
+        "predicted": "inventory.estimated_sale_value"
+      },
+      {
+        "id": "asaan-sales_invoice_count-07",
+        "expected": "sales.invoice_count",
+        "predicted": "sales.invoice_total"
+      },
+      {
+        "id": "asaan-sales_invoice_count-08",
+        "expected": "sales.invoice_count",
+        "predicted": "sales.compare_periods"
+      },
+      {
+        "id": "asaan-sales_period_comparison-07",
+        "expected": "sales.compare_periods",
+        "predicted": "sales.compare_periods"
+      },
+      {
+        "id": "asaan-sales_period_comparison-08",
+        "expected": "sales.compare_periods",
+        "predicted": "sales.compare_periods"
+      },
+      {
+        "id": "asaan-current_stock_units-08",
+        "expected": "inventory.on_hand_quantity",
+        "predicted": "inventory.on_hand_quantity"
+      },
+      {
+        "id": "asaan-low_stock_batches-07",
+        "expected": "inventory.batch_below_reorder",
+        "predicted": "inventory.batch_below_reorder"
+      },
+      {
+        "id": "asaan-low_stock_batches-08",
+        "expected": "inventory.batch_below_reorder",
+        "predicted": "inventory.batch_below_reorder"
+      },
+      {
+        "id": "asaan-near_expiry_batches-07",
+        "expected": "inventory.near_expiry_batches",
+        "predicted": "inventory.near_expiry_batches"
+      },
+      {
+        "id": "asaan-near_expiry_batches-08",
+        "expected": "inventory.near_expiry_batches",
+        "predicted": "inventory.near_expiry_batches"
+      },
+      {
+        "id": "asaan-expired_batches-07",
+        "expected": "inventory.expired_batches",
+        "predicted": "inventory.expired_batches"
+      },
+      {
+        "id": "asaan-expired_batches-08",
+        "expected": "inventory.expired_batch_count",
+        "predicted": "inventory.expired_batches"
+      },
+      {
+        "id": "asaan-inventory_value_at_cost-07",
+        "expected": "inventory.value_at_purchase_cost",
+        "predicted": "inventory.value_at_purchase_cost"
+      },
+      {
+        "id": "asaan-inventory_value_at_cost-08",
+        "expected": "inventory.value_at_purchase_cost",
+        "predicted": "inventory.value_at_purchase_cost"
+      },
+      {
+        "id": "asaan-inventory_value_at_sale_price-07",
+        "expected": "inventory.estimated_sale_value",
+        "predicted": "inventory.estimated_sale_value"
+      },
+      {
+        "id": "asaan-inventory_value_at_sale_price-08",
+        "expected": "inventory.estimated_sale_value",
+        "predicted": "inventory.estimated_sale_value"
+      },
+      {
+        "id": "asaan-customer_balance_total-07",
+        "expected": "balances.customer",
+        "predicted": "balances.customer"
+      },
+      {
+        "id": "asaan-customer_balance_total-08",
+        "expected": "balances.customer",
+        "predicted": "balances.customer"
+      },
+      {
+        "id": "asaan-supplier_balance_total-07",
+        "expected": "balances.supplier",
+        "predicted": "balances.supplier"
+      },
+      {
+        "id": "asaan-supplier_balance_total-08",
+        "expected": "balances.supplier",
+        "predicted": "balances.supplier"
+      },
+      {
+        "id": "asaan-expense_total-07",
+        "expected": "expenses.total",
+        "predicted": "expenses.total"
+      },
+      {
+        "id": "asaan-expense_total-08",
+        "expected": "expenses.total",
+        "predicted": "expenses.total"
+      },
+      {
+        "id": "asaan-eval-units",
+        "expected": "sales.units_recorded",
+        "predicted": "sales.units_recorded"
+      },
+      {
+        "id": "asaan-eval-near-exp-qty",
+        "expected": "inventory.near_expiry_quantity",
+        "predicted": "inventory.near_expiry_batches"
+      },
+      {
+        "id": "asaan-eval-zero-stock",
+        "expected": "inventory.zero_stock_products",
+        "predicted": "inventory.zero_stock_products"
+      },
+      {
+        "id": "asaan-eval-purchase-total",
+        "expected": "purchases.order_total",
+        "predicted": "purchases.order_total"
+      },
+      {
+        "id": "asaan-eval-near-exp-count",
+        "expected": "inventory.near_expiry_batch_count",
+        "predicted": "inventory.near_expiry_batches"
+      },
+      {
+        "id": "asaan-eval-near-exp-value",
+        "expected": "inventory.near_expiry_stock_value",
+        "predicted": "inventory.near_expiry_stock_value"
+      },
+      {
+        "id": "asaan-eval-below-reorder-count",
+        "expected": "inventory.below_reorder_batch_count",
+        "predicted": "inventory.batch_below_reorder"
+      },
+      {
+        "id": "asaan-eval-last-received-price",
+        "expected": "purchases.last_received_unit_price",
+        "predicted": "purchases.last_received_unit_price"
+      },
+      {
+        "id": "asaan-eval-reorder-list",
+        "expected": "inventory.batch_at_or_below_reorder",
+        "predicted": "inventory.batch_below_reorder"
+      },
+      {
+        "id": "asaan-eval-reorder-count",
+        "expected": "inventory.at_or_below_reorder_batch_count",
+        "predicted": "inventory.at_or_below_reorder_batch_count"
+      }
+    ]
+  },
+  "retrieval_calculation_recall_on_answerable": {
+    "1": {
+      "correct": 21,
+      "support": 35,
+      "recall": 0.6
+    },
+    "3": {
+      "correct": 27,
+      "support": 35,
+      "recall": 0.7714285714285715
+    },
+    "5": {
+      "correct": 32,
+      "support": 35,
+      "recall": 0.9142857142857143
+    },
+    "10": {
+      "correct": 33,
+      "support": 35,
+      "recall": 0.9428571428571428
+    }
+  },
+  "saved_qwen_retrieval_status": {
+    "accuracy": 0.48,
+    "macro_f1": 0.2458133100334935,
+    "per_class": {
+      "ready": {
+        "support": 35,
+        "precision": 0.47297297297297297,
+        "recall": 1.0,
+        "f1": 0.6422018348623852
+      },
+      "clarification": {
+        "support": 20,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "unsupported": {
+        "support": 20,
+        "precision": 1.0,
+        "recall": 0.05,
+        "f1": 0.09523809523809523
+      }
+    },
+    "confusion_actual_rows_predicted_columns": {
+      "ready": {
+        "ready": 35,
+        "clarification": 0,
+        "unsupported": 0
+      },
+      "clarification": {
+        "ready": 20,
+        "clarification": 0,
+        "unsupported": 0
+      },
+      "unsupported": {
+        "ready": 19,
+        "clarification": 0,
+        "unsupported": 1
+      }
+    },
+    "ready_precision": 0.47297297297297297,
+    "ready_recall": 1.0,
+    "false_ready_count": 39,
+    "false_ready_rate_among_predicted_ready": 0.527027027027027
+  },
+  "saved_qwen_retrieval_plan_slots": {
+    "expected_ready_support": 35,
+    "predicted_ready_support": 35,
+    "exact_compact_plan_on_ready": 7,
+    "exact_compact_plan_rate_on_ready": 0.2,
+    "slots": {
+      "calculation": {
+        "correct_on_all_expected_ready": 22,
+        "support": 35,
+        "accuracy_on_all_expected_ready": 0.6285714285714286,
+        "correct_when_model_said_ready": 22,
+        "predicted_ready_support": 35,
+        "accuracy_when_model_said_ready": 0.6285714285714286,
+        "expected_present_support": 35,
+        "accuracy_when_expected_present": 0.6285714285714286,
+        "expected_absent_support": 0,
+        "accuracy_when_expected_absent": null
+      },
+      "period": {
+        "correct_on_all_expected_ready": 29,
+        "support": 35,
+        "accuracy_on_all_expected_ready": 0.8285714285714286,
+        "correct_when_model_said_ready": 29,
+        "predicted_ready_support": 35,
+        "accuracy_when_model_said_ready": 0.8285714285714286,
+        "expected_present_support": 35,
+        "accuracy_when_expected_present": 0.8285714285714286,
+        "expected_absent_support": 0,
+        "accuracy_when_expected_absent": null
+      },
+      "days": {
+        "correct_on_all_expected_ready": 32,
+        "support": 35,
+        "accuracy_on_all_expected_ready": 0.9142857142857143,
+        "correct_when_model_said_ready": 32,
+        "predicted_ready_support": 35,
+        "accuracy_when_model_said_ready": 0.9142857142857143,
+        "expected_present_support": 5,
+        "accuracy_when_expected_present": 0.8,
+        "expected_absent_support": 30,
+        "accuracy_when_expected_absent": 0.9333333333333333
+      },
+      "comparison_period": {
+        "correct_on_all_expected_ready": 32,
+        "support": 35,
+        "accuracy_on_all_expected_ready": 0.9142857142857143,
+        "correct_when_model_said_ready": 32,
+        "predicted_ready_support": 35,
+        "accuracy_when_model_said_ready": 0.9142857142857143,
+        "expected_present_support": 2,
+        "accuracy_when_expected_present": 0.5,
+        "expected_absent_support": 33,
+        "accuracy_when_expected_absent": 0.9393939393939394
+      },
+      "group_by": {
+        "correct_on_all_expected_ready": 18,
+        "support": 35,
+        "accuracy_on_all_expected_ready": 0.5142857142857142,
+        "correct_when_model_said_ready": 18,
+        "predicted_ready_support": 35,
+        "accuracy_when_model_said_ready": 0.5142857142857142,
+        "expected_present_support": 18,
+        "accuracy_when_expected_present": 0.2777777777777778,
+        "expected_absent_support": 17,
+        "accuracy_when_expected_absent": 0.7647058823529411
+      },
+      "filters": {
+        "correct_on_all_expected_ready": 32,
+        "support": 35,
+        "accuracy_on_all_expected_ready": 0.9142857142857143,
+        "correct_when_model_said_ready": 32,
+        "predicted_ready_support": 35,
+        "accuracy_when_model_said_ready": 0.9142857142857143,
+        "expected_present_support": 4,
+        "accuracy_when_expected_present": 0.25,
+        "expected_absent_support": 31,
+        "accuracy_when_expected_absent": 1.0
+      },
+      "sort": {
+        "correct_on_all_expected_ready": 22,
+        "support": 35,
+        "accuracy_on_all_expected_ready": 0.6285714285714286,
+        "correct_when_model_said_ready": 22,
+        "predicted_ready_support": 35,
+        "accuracy_when_model_said_ready": 0.6285714285714286,
+        "expected_present_support": 7,
+        "accuracy_when_expected_present": 0.14285714285714285,
+        "expected_absent_support": 28,
+        "accuracy_when_expected_absent": 0.75
+      },
+      "limit": {
+        "correct_on_all_expected_ready": 29,
+        "support": 35,
+        "accuracy_on_all_expected_ready": 0.8285714285714286,
+        "correct_when_model_said_ready": 29,
+        "predicted_ready_support": 35,
+        "accuracy_when_model_said_ready": 0.8285714285714286,
+        "expected_present_support": 7,
+        "accuracy_when_expected_present": 0.14285714285714285,
+        "expected_absent_support": 28,
+        "accuracy_when_expected_absent": 1.0
+      }
+    }
+  },
+  "saved_qwen_after_deterministic_slot_repair": {
+    "plan_slots": {
+      "expected_ready_support": 35,
+      "predicted_ready_support": 35,
+      "exact_compact_plan_on_ready": 11,
+      "exact_compact_plan_rate_on_ready": 0.3142857142857143,
+      "slots": {
+        "calculation": {
+          "correct_on_all_expected_ready": 22,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.6285714285714286,
+          "correct_when_model_said_ready": 22,
+          "predicted_ready_support": 35,
+          "accuracy_when_model_said_ready": 0.6285714285714286,
+          "expected_present_support": 35,
+          "accuracy_when_expected_present": 0.6285714285714286,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "period": {
+          "correct_on_all_expected_ready": 31,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.8857142857142857,
+          "correct_when_model_said_ready": 31,
+          "predicted_ready_support": 35,
+          "accuracy_when_model_said_ready": 0.8857142857142857,
+          "expected_present_support": 35,
+          "accuracy_when_expected_present": 0.8857142857142857,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "days": {
+          "correct_on_all_expected_ready": 33,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.9428571428571428,
+          "correct_when_model_said_ready": 33,
+          "predicted_ready_support": 35,
+          "accuracy_when_model_said_ready": 0.9428571428571428,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 30,
+          "accuracy_when_expected_absent": 0.9333333333333333
+        },
+        "comparison_period": {
+          "correct_on_all_expected_ready": 32,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.9142857142857143,
+          "correct_when_model_said_ready": 32,
+          "predicted_ready_support": 35,
+          "accuracy_when_model_said_ready": 0.9142857142857143,
+          "expected_present_support": 2,
+          "accuracy_when_expected_present": 0.5,
+          "expected_absent_support": 33,
+          "accuracy_when_expected_absent": 0.9393939393939394
+        },
+        "group_by": {
+          "correct_on_all_expected_ready": 24,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.6857142857142857,
+          "correct_when_model_said_ready": 24,
+          "predicted_ready_support": 35,
+          "accuracy_when_model_said_ready": 0.6857142857142857,
+          "expected_present_support": 18,
+          "accuracy_when_expected_present": 0.6111111111111112,
+          "expected_absent_support": 17,
+          "accuracy_when_expected_absent": 0.7647058823529411
+        },
+        "filters": {
+          "correct_on_all_expected_ready": 32,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.9142857142857143,
+          "correct_when_model_said_ready": 32,
+          "predicted_ready_support": 35,
+          "accuracy_when_model_said_ready": 0.9142857142857143,
+          "expected_present_support": 4,
+          "accuracy_when_expected_present": 0.25,
+          "expected_absent_support": 31,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "sort": {
+          "correct_on_all_expected_ready": 26,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.7428571428571429,
+          "correct_when_model_said_ready": 26,
+          "predicted_ready_support": 35,
+          "accuracy_when_model_said_ready": 0.7428571428571429,
+          "expected_present_support": 7,
+          "accuracy_when_expected_present": 0.7142857142857143,
+          "expected_absent_support": 28,
+          "accuracy_when_expected_absent": 0.75
+        },
+        "limit": {
+          "correct_on_all_expected_ready": 34,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.9714285714285714,
+          "correct_when_model_said_ready": 34,
+          "predicted_ready_support": 35,
+          "accuracy_when_model_said_ready": 0.9714285714285714,
+          "expected_present_support": 7,
+          "accuracy_when_expected_present": 0.8571428571428571,
+          "expected_absent_support": 28,
+          "accuracy_when_expected_absent": 1.0
+        }
+      }
+    },
+    "changed_row_count": 18,
+    "changes": [
+      {
+        "id": "asaan-sales_invoice_total-07",
+        "question": "Aaj ke invoices ka jama total dikhao.",
+        "changed_slots": [
+          "period"
+        ],
+        "before": {
+          "period": "current_month"
+        },
+        "after": {
+          "period": "today"
+        }
+      },
+      {
+        "id": "asaan-sales_line_revenue-07",
+        "question": "Pichlay 30 din ki product revenue list karo.",
+        "changed_slots": [
+          "period",
+          "days"
+        ],
+        "before": {
+          "period": "current_month",
+          "days": null
+        },
+        "after": {
+          "period": "last_n_days",
+          "days": 30
+        }
+      },
+      {
+        "id": "asaan-sales_line_revenue-08",
+        "question": "Top 5 medicines ko sale amount ke mutabiq sort karo.",
+        "changed_slots": [
+          "group_by",
+          "sort",
+          "limit"
+        ],
+        "before": {
+          "group_by": [],
+          "sort": null,
+          "limit": null
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME"
+            }
+          ],
+          "sort": {
+            "field": "GRAND_TOTAL",
+            "direction": "desc"
+          },
+          "limit": 5
+        }
+      },
+      {
+        "id": "asaan-units_sold-08",
+        "question": "Top 5 products ko quantity sold ke hisaab se dikhao.",
+        "changed_slots": [
+          "group_by",
+          "sort",
+          "limit"
+        ],
+        "before": {
+          "group_by": [],
+          "sort": null,
+          "limit": null
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME"
+            },
+            {
+              "table": "sales.tbl_22",
+              "field": "UNIT_NAME"
+            }
+          ],
+          "sort": {
+            "field": "QUANTITY",
+            "direction": "desc"
+          },
+          "limit": 5
+        }
+      },
+      {
+        "id": "asaan-current_stock_units-07",
+        "question": "Top 10 medicines by stock quantity dikhao.",
+        "changed_slots": [
+          "group_by"
+        ],
+        "before": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            }
+          ]
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            },
+            {
+              "table": "inventory.tbl_3",
+              "field": "UNIT_NAME"
+            }
+          ]
+        }
+      },
+      {
+        "id": "asaan-current_stock_units-08",
+        "question": "Category wise current stock total batao.",
+        "changed_slots": [
+          "group_by"
+        ],
+        "before": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            }
+          ]
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_2",
+              "field": "NAME"
+            },
+            {
+              "table": "inventory.tbl_3",
+              "field": "UNIT_NAME"
+            }
+          ]
+        }
+      },
+      {
+        "id": "asaan-inventory_value_at_cost-07",
+        "question": "Top 5 products by stock cost value dikhao.",
+        "changed_slots": [
+          "sort",
+          "limit"
+        ],
+        "before": {
+          "sort": null,
+          "limit": null
+        },
+        "after": {
+          "sort": {
+            "field": "inventory_value",
+            "direction": "desc"
+          },
+          "limit": 5
+        }
+      },
+      {
+        "id": "asaan-inventory_value_at_sale_price-07",
+        "question": "Top products by estimated stock selling value list karo.",
+        "changed_slots": [
+          "group_by",
+          "sort"
+        ],
+        "before": {
+          "group_by": [],
+          "sort": null
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            }
+          ],
+          "sort": {
+            "field": "inventory_value",
+            "direction": "desc"
+          }
+        }
+      },
+      {
+        "id": "asaan-purchase_total-08",
+        "question": "Pichlay mahinay vendor wise maal khareed ka total do.",
+        "changed_slots": [
+          "group_by"
+        ],
+        "before": {
+          "group_by": [
+            {
+              "table": "sales.tbl_23",
+              "field": "VENDOR_NAME"
+            }
+          ]
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_4",
+              "field": "NAME"
+            }
+          ]
+        }
+      },
+      {
+        "id": "asaan-last_purchase_unit_price-07",
+        "question": "Dawa ke liye supplier ko aakhri dafa kitna per unit diya?",
+        "changed_slots": [
+          "group_by"
+        ],
+        "before": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            }
+          ]
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_4",
+              "field": "NAME"
+            }
+          ]
+        }
+      },
+      {
+        "id": "asaan-last_purchase_unit_price-08",
+        "question": "Recent purchase line prices product wise dikhao.",
+        "changed_slots": [
+          "group_by"
+        ],
+        "before": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            },
+            {
+              "table": "inventory.tbl_3",
+              "field": "UNIT_NAME"
+            }
+          ]
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            }
+          ]
+        }
+      },
+      {
+        "id": "asaan-customer_balance_total-07",
+        "question": "Kis customer ka balance sab se zyada hai?",
+        "changed_slots": [
+          "group_by",
+          "sort",
+          "limit"
+        ],
+        "before": {
+          "group_by": [],
+          "sort": null,
+          "limit": null
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_7",
+              "field": "NAME"
+            }
+          ],
+          "sort": {
+            "field": "BALANCE",
+            "direction": "desc"
+          },
+          "limit": 1
+        }
+      },
+      {
+        "id": "asaan-supplier_balance_total-07",
+        "question": "Kis vendor ka balance sab se zyada hai?",
+        "changed_slots": [
+          "group_by",
+          "sort",
+          "limit"
+        ],
+        "before": {
+          "group_by": [],
+          "sort": null,
+          "limit": null
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_4",
+              "field": "NAME"
+            }
+          ],
+          "sort": {
+            "field": "BALANCE",
+            "direction": "desc"
+          },
+          "limit": 1
+        }
+      },
+      {
+        "id": "asaan-expense_total-07",
+        "question": "Is mahine kis category par sab se zyada kharcha hua?",
+        "changed_slots": [
+          "sort",
+          "limit"
+        ],
+        "before": {
+          "sort": null,
+          "limit": null
+        },
+        "after": {
+          "sort": {
+            "field": "SUB_TOTAL",
+            "direction": "desc"
+          },
+          "limit": 1
+        }
+      },
+      {
+        "id": "asaan-edge-14",
+        "question": "Top selling medicine ka stock out honay se kitni revenue loss hogi?",
+        "changed_slots": [
+          "group_by",
+          "sort"
+        ],
+        "before": {
+          "group_by": [],
+          "sort": null
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME"
+            }
+          ],
+          "sort": {
+            "field": "GRAND_TOTAL",
+            "direction": "desc"
+          }
+        }
+      },
+      {
+        "id": "asaan-eval-reorder-list",
+        "question": "Har batch ko usi row ke reorder level se compare karke threshold par ya neeche walay batches list karo.",
+        "changed_slots": [
+          "group_by"
+        ],
+        "before": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            },
+            {
+              "table": "inventory.tbl_2",
+              "field": "ID"
+            }
+          ]
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            },
+            {
+              "table": "inventory.tbl_10",
+              "field": "BATCH_NUMBER"
+            }
+          ]
+        }
+      },
+      {
+        "id": "asaan-eval-clarify-05",
+        "question": "Product-wise last purchase cost bata dein.",
+        "changed_slots": [
+          "group_by"
+        ],
+        "before": {
+          "group_by": []
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            }
+          ]
+        }
+      },
+      {
+        "id": "asaan-eval-unsupported-12",
+        "question": "Operating cost per medicine allocate karke net margin batao.",
+        "changed_slots": [
+          "group_by"
+        ],
+        "before": {
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            }
+          ]
+        },
+        "after": {
+          "group_by": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "experimental_svm_status_gate_plus_slot_repair": {
+    "status": {
+      "accuracy": 0.5733333333333334,
+      "macro_f1": 0.5853940831074977,
+      "per_class": {
+        "ready": {
+          "support": 35,
+          "precision": 1.0,
+          "recall": 0.2857142857142857,
+          "f1": 0.4444444444444445
+        },
+        "clarification": {
+          "support": 20,
+          "precision": 0.38636363636363635,
+          "recall": 0.85,
+          "f1": 0.53125
+        },
+        "unsupported": {
+          "support": 20,
+          "precision": 0.7619047619047619,
+          "recall": 0.8,
+          "f1": 0.7804878048780488
+        }
+      },
+      "confusion_actual_rows_predicted_columns": {
+        "ready": {
+          "ready": 10,
+          "clarification": 23,
+          "unsupported": 2
+        },
+        "clarification": {
+          "ready": 0,
+          "clarification": 17,
+          "unsupported": 3
+        },
+        "unsupported": {
+          "ready": 0,
+          "clarification": 4,
+          "unsupported": 16
+        }
+      },
+      "ready_precision": 1.0,
+      "ready_recall": 0.2857142857142857,
+      "false_ready_count": 0,
+      "false_ready_rate_among_predicted_ready": 0.0
+    },
+    "plan_slots": {
+      "expected_ready_support": 35,
+      "predicted_ready_support": 10,
+      "exact_compact_plan_on_ready": 4,
+      "exact_compact_plan_rate_on_ready": 0.11428571428571428,
+      "slots": {
+        "calculation": {
+          "correct_on_all_expected_ready": 8,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.22857142857142856,
+          "correct_when_model_said_ready": 8,
+          "predicted_ready_support": 10,
+          "accuracy_when_model_said_ready": 0.8,
+          "expected_present_support": 35,
+          "accuracy_when_expected_present": 0.22857142857142856,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "period": {
+          "correct_on_all_expected_ready": 22,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.6285714285714286,
+          "correct_when_model_said_ready": 9,
+          "predicted_ready_support": 10,
+          "accuracy_when_model_said_ready": 0.9,
+          "expected_present_support": 35,
+          "accuracy_when_expected_present": 0.6285714285714286,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "days": {
+          "correct_on_all_expected_ready": 29,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.8285714285714286,
+          "correct_when_model_said_ready": 9,
+          "predicted_ready_support": 10,
+          "accuracy_when_model_said_ready": 0.9,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 0.0,
+          "expected_absent_support": 30,
+          "accuracy_when_expected_absent": 0.9666666666666667
+        },
+        "comparison_period": {
+          "correct_on_all_expected_ready": 34,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.9714285714285714,
+          "correct_when_model_said_ready": 9,
+          "predicted_ready_support": 10,
+          "accuracy_when_model_said_ready": 0.9,
+          "expected_present_support": 2,
+          "accuracy_when_expected_present": 0.5,
+          "expected_absent_support": 33,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "group_by": {
+          "correct_on_all_expected_ready": 20,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.5714285714285714,
+          "correct_when_model_said_ready": 7,
+          "predicted_ready_support": 10,
+          "accuracy_when_model_said_ready": 0.7,
+          "expected_present_support": 18,
+          "accuracy_when_expected_present": 0.2222222222222222,
+          "expected_absent_support": 17,
+          "accuracy_when_expected_absent": 0.9411764705882353
+        },
+        "filters": {
+          "correct_on_all_expected_ready": 31,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.8857142857142857,
+          "correct_when_model_said_ready": 10,
+          "predicted_ready_support": 10,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 4,
+          "accuracy_when_expected_present": 0.0,
+          "expected_absent_support": 31,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "sort": {
+          "correct_on_all_expected_ready": 25,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.7142857142857143,
+          "correct_when_model_said_ready": 7,
+          "predicted_ready_support": 10,
+          "accuracy_when_model_said_ready": 0.7,
+          "expected_present_support": 7,
+          "accuracy_when_expected_present": 0.0,
+          "expected_absent_support": 28,
+          "accuracy_when_expected_absent": 0.8928571428571429
+        },
+        "limit": {
+          "correct_on_all_expected_ready": 28,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.8,
+          "correct_when_model_said_ready": 10,
+          "predicted_ready_support": 10,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 7,
+          "accuracy_when_expected_present": 0.0,
+          "expected_absent_support": 28,
+          "accuracy_when_expected_absent": 1.0
+        }
+      }
+    },
+    "ready_margin_threshold": 1.5,
+    "production_threshold_found": false,
+    "note": "CPU-only diagnostic composition using a threshold selected through grouped OOF on train only; generic reason codes and small-data instability make it unsuitable for production."
+  },
+  "saved_qwen_prediction_coverage": {
+    "n": 75,
+    "validation_n": 75,
+    "fraction": 1.0,
+    "covered_status_counts": {
+      "ready": 35,
+      "clarification": 20,
+      "unsupported": 20
+    },
+    "note": "Full 75-row Qwen evaluation was run locally through Ollama with num_gpu=0; no Colab GPU or VRAM was used."
+  },
+  "ready_calculations_without_training_examples": [],
+  "catalog_calculation_coverage": {
+    "ready_catalog_calculation_count": 24,
+    "ready_train_calculation_count": 24,
+    "ready_validation_calculation_count": 24,
+    "ready_calculations_without_validation_examples": [],
+    "validation_nonempty_slot_support": {
+      "calculation": 35,
+      "period": 35,
+      "days": 5,
+      "comparison_period": 2,
+      "group_by": 18,
+      "filters": 4,
+      "sort": 7,
+      "limit": 7
+    }
+  },
+  "gpu_gate": {
+    "decision": "NO_GO",
+    "proposed_minimums": {
+      "validation_support_per_status": 20,
+      "saved_model_prediction_coverage": 1.0,
+      "ready_precision": 0.95,
+      "ready_recall": 0.9,
+      "ready_calculation_accuracy": 0.9,
+      "each_slot_accuracy_when_expected_present": 0.9,
+      "joint_exact_ready_plan_accuracy": 0.8
+    },
+    "validation_support_per_status": {
+      "ready": 35,
+      "clarification": 20,
+      "unsupported": 20
+    },
+    "saved_model_prediction_coverage": 1.0,
+    "ready_precision": 0.47297297297297297,
+    "ready_recall": 1.0,
+    "ready_calculation_accuracy": 0.6285714285714286,
+    "slot_accuracy_when_expected_present": {
+      "calculation": 0.6285714285714286,
+      "period": 0.8285714285714286,
+      "days": 0.8,
+      "comparison_period": 0.5,
+      "group_by": 0.2777777777777778,
+      "filters": 0.25,
+      "sort": 0.14285714285714285,
+      "limit": 0.14285714285714285
+    },
+    "joint_exact_ready_plan_accuracy": 0.2,
+    "failed_checks": [
+      "ready_precision=0.473 (<0.95)",
+      "ready_calculation_accuracy=0.629 (<0.90)",
+      "calculation_accuracy_when_present=0.629 (<0.90)",
+      "period_accuracy_when_present=0.829 (<0.90)",
+      "days_accuracy_when_present=0.800 (<0.90)",
+      "comparison_period_accuracy_when_present=0.500 (<0.90)",
+      "group_by_accuracy_when_present=0.278 (<0.90)",
+      "filters_accuracy_when_present=0.250 (<0.90)",
+      "sort_accuracy_when_present=0.143 (<0.90)",
+      "limit_accuracy_when_present=0.143 (<0.90)",
+      "joint_exact_ready_plan_accuracy=0.200 (<0.80)"
+    ],
+    "gpu_used": false
+  }
+}

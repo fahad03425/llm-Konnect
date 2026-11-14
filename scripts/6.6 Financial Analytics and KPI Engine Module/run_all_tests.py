@@ -12,7 +12,7 @@ from datetime import datetime
 
 CURRENT_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = CURRENT_DIR.parent.parent / "backend"
-PYTHON_EXE = BACKEND_DIR / "venv" / "Scripts" / "python.exe"
+PYTHON_EXE = Path(sys.executable)
 
 TEST_FILES = [
     "test_01_core_financial_kpis.py",

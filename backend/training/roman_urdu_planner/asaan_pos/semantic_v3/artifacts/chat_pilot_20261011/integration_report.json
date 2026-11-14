@@ -1,0 +1,18 @@
+{
+  "pilot_default_enabled": false,
+  "allowed_sessions_default": [],
+  "live_chat_checks_passed": 3,
+  "sql_invoice_count": 11,
+  "broad_suite": {
+    "passed": 267,
+    "failed": 6,
+    "all_six_failures_reproduced_with_pilot_hook_disabled": true
+  },
+  "focused_test_count": 112,
+  "new_training": false,
+  "source_sha256": {
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\app\\analytics\\asaan_semantic.py": "6e675616920cfa795982944b04df14005ec1d7ef79950f7f8e29717ed4c55361",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\app\\rag\\chat.py": "89a0b58dcc442842672e87315092d8f8605c0b8ad2fe6326931bd8ebcba320c4",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\app\\core\\config.py": "cfff359f2213fdc20cff5451d257cfe5fb6c4b9f56772c540e2f8bf4e3a781ce"
+  }
+}

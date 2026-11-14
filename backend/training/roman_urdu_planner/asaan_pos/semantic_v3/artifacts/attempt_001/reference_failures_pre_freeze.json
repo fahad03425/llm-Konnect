@@ -1,0 +1,33 @@
+[
+  {
+    "suite": "qualification",
+    "id": "qualification-041",
+    "actual": [
+      {
+        "product_id": 5,
+        "product_name": "Augmentin 625mg Tablets",
+        "unit_price": 563.84,
+        "date": "2026-09-07",
+        "date_field": "DELIVERY_DATE",
+        "purchase_order_id": 11
+      }
+    ],
+    "ref": {
+      "sql": "SELECT p.ID AS product_id,p.NAME AS product_name,l.UNIT_PRICE AS unit_price,date(h.DELIVERY_DATE) AS date,h.ID AS purchase_order_id FROM main.tbl_15 l JOIN main.tbl_14 h ON h.ID=l.PORDER_ID JOIN main.tbl_3 p ON p.ID=l.PRODUCT_ID WHERE p.NAME=? AND l.RECEIVED_QUANTITY>0 AND date(h.DELIVERY_DATE)=(SELECT MAX(date(h2.DELIVERY_DATE)) FROM main.tbl_15 l2 JOIN main.tbl_14 h2 ON h2.ID=l2.PORDER_ID JOIN main.tbl_3 p2 ON p2.ID=l2.PRODUCT_ID WHERE p2.NAME=? AND l2.RECEIVED_QUANTITY>0) ORDER BY h.ID",
+      "parameters": [
+        "Augmentin 625mg Tablets",
+        "Augmentin 625mg Tablets"
+      ],
+      "value": [
+        {
+          "product_id": 5,
+          "product_name": "Augmentin 625mg Tablets",
+          "unit_price": 563.84,
+          "date": "2026-09-07",
+          "purchase_order_id": 11
+        }
+      ],
+      "binding": "Augmentin 625mg Tablets"
+    }
+  }
+]

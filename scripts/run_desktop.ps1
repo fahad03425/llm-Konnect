@@ -1,11 +1,11 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$backendUrl = 'http://127.0.0.1:8756/api/health'
-$frontendUrl = 'http://localhost:5173/'
+$backendUrl = 'http://127.0.0.1:8760/api/health'
+$frontendUrl = 'http://127.0.0.1:5173/'
 
 function Test-BackendReady {
     try {
-        $response = Invoke-WebRequest -Uri $backendUrl -TimeoutSec 2 -UseBasicParsing
+        $response = Invoke-WebRequest -Uri $backendUrl -TimeoutSec 1 -UseBasicParsing
         if ($response.StatusCode -ne 200) { return $false }
         $health = $response.Content | ConvertFrom-Json
         return $health.status -eq 'ok'
@@ -28,32 +28,38 @@ function Wait-ForService([scriptblock]$Probe, [int]$Seconds) {
 }
 
 Write-Host 'Starting LLM-Konnect desktop application.' -ForegroundColor Cyan
-try { $ollama = Test-NetConnection -ComputerName '127.0.0.1' -Port 11434 -WarningAction SilentlyContinue } catch { $ollama = $null }
-if (-not $ollama -or -not $ollama.TcpTestSucceeded) {
-    $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs/Ollama/ollama.exe'
-    if (Test-Path -LiteralPath $ollamaExe) {
-        Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden
-    }
-}
 
 if (-not (Test-BackendReady)) {
-    $backendListeners = @(Get-NetTCPConnection -State Listen -LocalPort 8756 -ErrorAction SilentlyContinue)
+    $backendListeners = @(Get-NetTCPConnection -State Listen -LocalPort 8760 -ErrorAction SilentlyContinue)
     if ($backendListeners.Count -gt 0) {
-        Write-Host 'Port 8756 is already occupied. Waiting for the existing backend health endpoint; no process will be terminated.' -ForegroundColor Yellow
-        if (-not (Wait-ForService { Test-BackendReady } 30)) {
-            throw 'Port 8756 has a listener, but it did not become a healthy LLM-Konnect backend. Inspect that process before retrying.'
-        }
+        Write-Host 'Port 8760 is occupied. Waiting for its API to become healthy.' -ForegroundColor Yellow
     } else {
-        Write-Host 'Starting backend API on port 8756.' -ForegroundColor Yellow
-        $python = Join-Path $root 'backend/venv/Scripts/python.exe'
-        if (-not (Test-Path -LiteralPath $python)) { $python = 'python' }
-        Start-Process -FilePath $python -ArgumentList @('-m','uvicorn','app.main:app','--port','8756','--host','127.0.0.1') -WorkingDirectory (Join-Path $root 'backend') -WindowStyle Hidden
-        if (-not (Wait-ForService { Test-BackendReady } 45)) {
-            throw 'Backend did not become healthy on port 8756. Check the backend startup log and Ollama status.'
+        $globalPython = (Get-Command python -ErrorAction SilentlyContinue).Source
+        $candidates = @(
+            (Join-Path $root 'backend/venv/Scripts/python.exe'),
+            (Join-Path $root '.test-python313/python.exe'),
+            $globalPython
+        ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+        $python = $null
+        foreach ($candidate in $candidates) {
+            & $candidate -c 'import fastapi, uvicorn' 2>$null
+            if ($LASTEXITCODE -eq 0) { $python = $candidate; break }
+        }
+        if (-not $python) { throw 'No working Python with FastAPI and Uvicorn was found. Install backend/requirements.txt in a Python environment.' }
+        $logDir = Join-Path $root 'data/logs'
+        New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+        try {
+            Start-Process -FilePath $python -ArgumentList @('-m','uvicorn','app.main:app','--port','8760','--host','127.0.0.1') -WorkingDirectory (Join-Path $root 'backend') -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logDir 'backend.log') -RedirectStandardError (Join-Path $logDir 'backend-error.log')
+        } catch {
+            throw "Could not start the backend API. See $logDir. $($_.Exception.Message)"
         }
     }
 } else {
-    Write-Host 'Backend is healthy on port 8756.' -ForegroundColor Green
+    Write-Host 'Backend is healthy on port 8760.' -ForegroundColor Green
+}
+
+if (-not (Wait-ForService { Test-BackendReady } 30)) {
+    throw "Backend did not become healthy on port 8760. Check $root/data/logs/backend-error.log."
 }
 
 if (-not (Test-FrontendReady)) {
@@ -74,5 +80,5 @@ if (-not (Test-FrontendReady)) {
     Write-Host 'Frontend is ready on port 5173.' -ForegroundColor Green
 }
 
-Start-Process 'msedge.exe' -ArgumentList '--app=http://localhost:5173/','--window-size=1280,820'
+Start-Process 'msedge.exe' -ArgumentList '--app=http://127.0.0.1:5173/','--window-size=1280,820'
 Write-Host 'LLM-Konnect desktop application is ready.' -ForegroundColor Green

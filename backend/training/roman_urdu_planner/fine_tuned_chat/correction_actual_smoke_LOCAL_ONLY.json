@@ -1,0 +1,214 @@
+[
+  {
+    "question": "kal meri kitni sales huwi thin?",
+    "answer": "**Experimental fine-tuned planner result**\n\n{\"value\": 0.0}\n\nSum of recorded sales-line SUB_TOTAL, dated by its invoice; all recorded statuses included. No extra tax, return or discount adjustment applied.\n\n**Model interpretation**\n```json\n{\n  \"metric\": \"sales_line_amount\",\n  \"operation\": \"sum\",\n  \"time\": \"yesterday\",\n  \"group\": [],\n  \"filters\": {},\n  \"scope\": \"own\",\n  \"needs\": []\n}\n```\n\n_Local V11 adapter test · no fallback model · read-only_",
+    "values": {
+      "planner": "preferred_v11_actual_lora",
+      "model": "pharmacy-planner-v11:latest",
+      "experimental": true,
+      "read_only": true,
+      "raw_plan": {
+        "metric": "sales_line_amount",
+        "operation": "sum",
+        "time": "yesterday",
+        "group": [],
+        "filters": {},
+        "scope": "own",
+        "needs": []
+      },
+      "repaired_plan": {
+        "metric": "sales_line_amount",
+        "operation": "sum",
+        "time": "yesterday",
+        "group": [],
+        "filters": {},
+        "scope": "own",
+        "needs": []
+      },
+      "repair_rules": [],
+      "response_text": "{\"metric\":\"sales_line_amount\",\"operation\":\"sum\",\"time\":\"yesterday\",\"group\":[],\"filters\":{},\"scope\":\"own\",\"needs\":[]}",
+      "eval_count": 31,
+      "adapter_sha256": "33f6e96e41ddb6cad3b144e663877bd7799ac5b182f5eb15ebb8236cf69393b4",
+      "runtime": "Ollama quantized local base; JSON syntax decoding plus frozen post-validation; not Kaggle-equivalent",
+      "actual_model_inference": true,
+      "execution_plan": {
+        "metric": "sales_line_amount",
+        "operation": "sum",
+        "time": "yesterday",
+        "group": [],
+        "filters": {},
+        "scope": "own",
+        "needs": []
+      },
+      "request_details": {},
+      "execution_constraint_rules": [],
+      "execution": {
+        "status": "answer",
+        "result": {
+          "value": 0.0
+        },
+        "sources": [],
+        "source_count": 0,
+        "provenance": {
+          "reference_date": "2026-10-21",
+          "date_range": [
+            "2026-10-20",
+            "2026-10-21"
+          ],
+          "measure": "Sum of recorded sales-line SUB_TOTAL, dated by its invoice; all recorded statuses included. No extra tax, return or discount adjustment applied.",
+          "monetary_currency": "not independently verified",
+          "read_only": true,
+          "source_rows_capped": false
+        }
+      },
+      "status": "answer"
+    },
+    "sources": []
+  },
+  {
+    "question": "meri agly maheene kitni sales ho skti hai?",
+    "answer": "Aap aglay period ki sales ka andaza pooch rahe hain. Yeh adapter intent samajhta hai, lekin verified forecast calculate nahin karta. Is ke liye dated sales history, forecasting method aur uncertainty range chahiye; main koi future amount invent nahin karunga.\n\n**Model interpretation**\n```json\n{\n  \"metric\": \"sales_line_amount\",\n  \"operation\": \"sum\",\n  \"time\": \"next_month\",\n  \"group\": [\n    \"product\"\n  ],\n  \"filters\": {},\n  \"scope\": \"forecast\",\n  \"needs\": [\n    \"definition\"\n  ]\n}\n```\n\n_Local V11 adapter test · no fallback model · read-only_",
+    "values": {
+      "planner": "preferred_v11_actual_lora",
+      "model": "pharmacy-planner-v11:latest",
+      "experimental": true,
+      "read_only": true,
+      "raw_plan": {
+        "metric": "sales_line_amount",
+        "operation": "sum",
+        "time": "next_month",
+        "group": [
+          "product"
+        ],
+        "filters": {},
+        "scope": "forecast",
+        "needs": [
+          "definition"
+        ]
+      },
+      "repaired_plan": {
+        "metric": "sales_line_amount",
+        "operation": "sum",
+        "time": "next_month",
+        "group": [
+          "product"
+        ],
+        "filters": {},
+        "scope": "forecast",
+        "needs": [
+          "definition"
+        ]
+      },
+      "repair_rules": [],
+      "response_text": "{\"metric\":\"sales_line_amount\",\"operation\":\"sum\",\"time\":\"next_month\",\"group\":[\"product\"],\"filters\":{},\"scope\":\"forecast\",\"needs\":[\"definition\"]}",
+      "eval_count": 33,
+      "adapter_sha256": "33f6e96e41ddb6cad3b144e663877bd7799ac5b182f5eb15ebb8236cf69393b4",
+      "runtime": "Ollama quantized local base; JSON syntax decoding plus frozen post-validation; not Kaggle-equivalent",
+      "actual_model_inference": true,
+      "execution_plan": {
+        "metric": "sales_line_amount",
+        "operation": "sum",
+        "time": "next_month",
+        "group": [
+          "product"
+        ],
+        "filters": {},
+        "scope": "forecast",
+        "needs": [
+          "definition"
+        ]
+      },
+      "request_details": {},
+      "execution_constraint_rules": [],
+      "execution": {
+        "status": "unsupported",
+        "reasons": [
+          "forecast_not_available_in_adapter"
+        ]
+      },
+      "status": "unsupported"
+    },
+    "sources": []
+  },
+  {
+    "question": "konsi 10 dawaiyan expire hone wali hen?",
+    "answer": "Supplied data aur verified mappings is calculation ko support nahin kartay.\n\nReason: unmapped_filter\n\n**Model interpretation**\n```json\n{\n  \"metric\": \"expiry_batches\",\n  \"operation\": \"list\",\n  \"time\": \"now\",\n  \"group\": [],\n  \"filters\": {\n    \"positive_stock\": true,\n    \"sort\": \"descending\"\n  },\n  \"scope\": \"own\",\n  \"needs\": [\n    \"definition\"\n  ]\n}\n```\n\n_Local V11 adapter test · no fallback model · read-only_",
+    "values": {
+      "planner": "preferred_v11_actual_lora",
+      "model": "pharmacy-planner-v11:latest",
+      "experimental": true,
+      "read_only": true,
+      "raw_plan": {
+        "metric": "expiry_batches",
+        "operation": "list",
+        "time": "now",
+        "group": [],
+        "filters": {
+          "positive_stock": true,
+          "sort": "descending"
+        },
+        "scope": "own",
+        "needs": [
+          "definition"
+        ]
+      },
+      "repaired_plan": {
+        "metric": "expiry_batches",
+        "operation": "list",
+        "time": "now",
+        "group": [],
+        "filters": {
+          "positive_stock": true,
+          "sort": "descending"
+        },
+        "scope": "own",
+        "needs": [
+          "definition"
+        ]
+      },
+      "repair_rules": [],
+      "response_text": "{\"metric\":\"expiry_batches\",\"operation\":\"list\",\"time\":\"now\",\"group\":[],\"filters\":{\"positive_stock\":true,\"sort\":\"descending\"},\"scope\":\"own\",\"needs\":[\"definition\"]}",
+      "eval_count": 37,
+      "adapter_sha256": "33f6e96e41ddb6cad3b144e663877bd7799ac5b182f5eb15ebb8236cf69393b4",
+      "runtime": "Ollama quantized local base; JSON syntax decoding plus frozen post-validation; not Kaggle-equivalent",
+      "actual_model_inference": true,
+      "execution_plan": {
+        "metric": "expiry_batches",
+        "operation": "list",
+        "time": "now",
+        "group": [],
+        "filters": {
+          "positive_stock": true,
+          "sort": "descending"
+        },
+        "scope": "own",
+        "needs": [
+          "definition"
+        ]
+      },
+      "request_details": {},
+      "execution_constraint_rules": [],
+      "execution": {
+        "status": "unsupported",
+        "reasons": [
+          "unmapped_filter"
+        ]
+      },
+      "status": "unsupported"
+    },
+    "sources": []
+  },
+  {
+    "question": "30 din",
+    "answer": "Fine-tuned planner test could not complete: Planner returned a semantically invalid plan; no calculation executed\n\n_Local V11 adapter test · no fallback model · read-only_",
+    "values": {
+      "planner": "preferred_v11_actual_lora",
+      "model": "pharmacy-planner-v11:latest",
+      "experimental": true,
+      "read_only": true,
+      "status": "unavailable",
+      "error": "Planner returned a semantically invalid plan; no calculation executed"
+    },
+    "sources": []
+  }
+]

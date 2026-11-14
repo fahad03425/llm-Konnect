@@ -1,0 +1,5362 @@
+{
+  "answerability_gate": true,
+  "method": "Qwen verifier assisted by learned CPU proposals and training-only examples; not standalone adapter",
+  "model": "qwen2.5:3b",
+  "device_requested": "gpu",
+  "gpu_used": true,
+  "vram_bytes": 2923020288,
+  "evaluation_sha256": "538a3d3201c3b88b25cbf999d04143c9a63017c5c342f14f86f4948331b2d99e",
+  "evaluation_n": 67,
+  "protocol": "8c6028761d3333b5067e897ed783fc20210b5728d179bc37388533f090e8af5e",
+  "metrics": {
+    "status": {
+      "accuracy": 0.9850746268656716,
+      "macro_f1": 0.9853923853923853,
+      "per_class": {
+        "ready": {
+          "support": 27,
+          "precision": 0.9642857142857143,
+          "recall": 1.0,
+          "f1": 0.9818181818181818
+        },
+        "clarification": {
+          "support": 20,
+          "precision": 1.0,
+          "recall": 0.95,
+          "f1": 0.9743589743589743
+        },
+        "unsupported": {
+          "support": 20,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "confusion_actual_rows_predicted_columns": {
+        "ready": {
+          "ready": 27,
+          "clarification": 0,
+          "unsupported": 0
+        },
+        "clarification": {
+          "ready": 1,
+          "clarification": 19,
+          "unsupported": 0
+        },
+        "unsupported": {
+          "ready": 0,
+          "clarification": 0,
+          "unsupported": 20
+        }
+      },
+      "ready_precision": 0.9642857142857143,
+      "ready_recall": 1.0,
+      "false_ready_count": 1,
+      "false_ready_rate_among_predicted_ready": 0.03571428571428571
+    },
+    "plan_slots": {
+      "expected_ready_support": 27,
+      "predicted_ready_support": 27,
+      "exact_compact_plan_on_ready": 27,
+      "exact_compact_plan_rate_on_ready": 1.0,
+      "slots": {
+        "calculation": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 27,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "period": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 27,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "days": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "comparison_period": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 1,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 26,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "group_by": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 13,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 14,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "filters": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "sort": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "limit": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        }
+      }
+    },
+    "valid_compact_plan_rate": 1.0,
+    "gpu_gate": {
+      "decision": "GO",
+      "failed_checks": [],
+      "gpu_used": true,
+      "raw_qwen_calculation_accuracy": 1.0
+    },
+    "exact_compact_plan": 0.9701492537313433
+  },
+  "proposal_metrics": {
+    "status": {
+      "accuracy": 0.9850746268656716,
+      "macro_f1": 0.9853923853923853,
+      "per_class": {
+        "ready": {
+          "support": 27,
+          "precision": 0.9642857142857143,
+          "recall": 1.0,
+          "f1": 0.9818181818181818
+        },
+        "clarification": {
+          "support": 20,
+          "precision": 1.0,
+          "recall": 0.95,
+          "f1": 0.9743589743589743
+        },
+        "unsupported": {
+          "support": 20,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "confusion_actual_rows_predicted_columns": {
+        "ready": {
+          "ready": 27,
+          "clarification": 0,
+          "unsupported": 0
+        },
+        "clarification": {
+          "ready": 1,
+          "clarification": 19,
+          "unsupported": 0
+        },
+        "unsupported": {
+          "ready": 0,
+          "clarification": 0,
+          "unsupported": 20
+        }
+      },
+      "ready_precision": 0.9642857142857143,
+      "ready_recall": 1.0,
+      "false_ready_count": 1,
+      "false_ready_rate_among_predicted_ready": 0.03571428571428571
+    },
+    "plan_slots": {
+      "expected_ready_support": 27,
+      "predicted_ready_support": 27,
+      "exact_compact_plan_on_ready": 26,
+      "exact_compact_plan_rate_on_ready": 0.9629629629629629,
+      "slots": {
+        "calculation": {
+          "correct_on_all_expected_ready": 26,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 0.9629629629629629,
+          "correct_when_model_said_ready": 26,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 0.9629629629629629,
+          "expected_present_support": 27,
+          "accuracy_when_expected_present": 0.9629629629629629,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "period": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 27,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "days": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "comparison_period": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 1,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 26,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "group_by": {
+          "correct_on_all_expected_ready": 26,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 0.9629629629629629,
+          "correct_when_model_said_ready": 26,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 0.9629629629629629,
+          "expected_present_support": 13,
+          "accuracy_when_expected_present": 0.9230769230769231,
+          "expected_absent_support": 14,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "filters": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "sort": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "limit": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        }
+      }
+    },
+    "valid_compact_plan_rate": 1.0,
+    "gpu_gate": {
+      "decision": "GO",
+      "failed_checks": [],
+      "gpu_used": false
+    },
+    "exact_compact_plan": 0.9552238805970149
+  },
+  "raw_status_accuracy": null,
+  "raw_ready_calculation_accuracy": 1.0,
+  "results": [
+    {
+      "id": "confirmation-001",
+      "question": "Is mahine sales invoice GRAND_TOTAL ka recorded jama nikaal dein.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|sales.invoice_total",
+      "proposal_route": "ready|sales.invoice_total",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|sales.invoice_total\"}",
+      "options": [
+        {
+          "route_key": "ready|sales.invoice_total",
+          "status": "ready",
+          "route": "sales.invoice_total",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "GRAND_TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "is mahine invoice headers ka grand total nikal do.",
+            "is mahine sales grand totals ki raqam chahiye."
+          ]
+        },
+        {
+          "route_key": "ready|sales.invoice_count",
+          "status": "ready",
+          "route": "sales.invoice_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "is mahine sales invoices ki tadaad nikal do.",
+            "pichlay mahine sales invoices ki tadaad bata dein."
+          ]
+        },
+        {
+          "route_key": "ready|balances.customer",
+          "status": "ready",
+          "route": "balances.customer",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "BALANCE"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "Accounts receivable ka recorded total kitna hai?",
+            "customer accounts ka recorded balance dikhao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-002",
+      "question": "Kal guzishta din distinct sales bills kitnay record huay thay?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "yesterday",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "yesterday",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|sales.invoice_count",
+      "proposal_route": "ready|sales.invoice_count",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|sales.invoice_count\"}",
+      "options": [
+        {
+          "route_key": "ready|sales.invoice_count",
+          "status": "ready",
+          "route": "sales.invoice_count",
+          "preferred": true,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "kal guzishta din distinct invoice IDs gin do dikhao.",
+            "kal guzishta din kitnay sales transactions record huay chahiye."
+          ]
+        },
+        {
+          "route_key": "ready|sales.invoice_total",
+          "status": "ready",
+          "route": "sales.invoice_total",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "GRAND_TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "kal guzishta din sales bills ki jama raqam chahiye.",
+            "kal guzishta din sales bills se bani hui raqam nikal do."
+          ]
+        },
+        {
+          "route_key": "ready|sales.units_recorded",
+          "status": "ready",
+          "route": "sales.units_recorded",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "kal guzishta din product wise bikay huay packs ki recorded quantity bata dein.",
+            "kal guzishta din Disprin ke recorded main-unit packs kitnay bikay?"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-003",
+      "question": "Category wise current month mein product line subtotal jor dein.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "CATEGORY"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "CATEGORY"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|sales.line_subtotal",
+      "proposal_route": "ready|sales.line_subtotal",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|sales.line_subtotal\"}",
+      "options": [
+        {
+          "route_key": "ready|sales.line_subtotal",
+          "status": "ready",
+          "route": "sales.line_subtotal",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "SUB_TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "current calendar month sale item lines ka subtotal batao.",
+            "product wise sale item lines ka subtotal bata dein."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "category wise dawaon ke current packs nikal do.",
+            "Product wise batch quantity jor kar batao."
+          ]
+        },
+        {
+          "route_key": "ready|sales.compare_periods",
+          "status": "ready",
+          "route": "sales.compare_periods",
+          "preferred": false,
+          "meaning": {
+            "op": "compare_sum_across_periods",
+            "field": "GRAND_TOTAL",
+            "formula": "current_total - previous_total; percent_change=(current_total-previous_total)/previous_total*100"
+          },
+          "operation": "compare_sum_across_periods",
+          "training_examples": [
+            "current month ki sales pichlay month ke muqable mein dikhao.",
+            "Pichlay calendar month ke muqable mein current month sales kitni badli?"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-004",
+      "question": "Ciproxin ki current month sold packs quantity apnay stored UNIT_NAME ke saath batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|sales.units_recorded",
+      "proposal_route": "ready|inventory.on_hand_quantity",
+      "choice": 1,
+      "raw": "{\"route\": \"ready|sales.units_recorded\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "product names ke saath har medicine ka stock",
+            "category wise dawaon ke current packs nikal do."
+          ]
+        },
+        {
+          "route_key": "ready|sales.units_recorded",
+          "status": "ready",
+          "route": "sales.units_recorded",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "current calendar month sold products ki quantity batao.",
+            "iss month sold products ki quantity batao."
+          ]
+        },
+        {
+          "route_key": "ready|sales.compare_periods",
+          "status": "ready",
+          "route": "sales.compare_periods",
+          "preferred": false,
+          "meaning": {
+            "op": "compare_sum_across_periods",
+            "field": "GRAND_TOTAL",
+            "formula": "current_total - previous_total; percent_change=(current_total-previous_total)/previous_total*100"
+          },
+          "operation": "compare_sum_across_periods",
+          "training_examples": [
+            "current month ki sales pichlay month ke muqable mein dikhao.",
+            "Current month revenue ko pichlay calendar month ke sath compare karo."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-005",
+      "question": "Is mahine ka invoice total last calendar month se compare kar ke farq aur percent change do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|sales.compare_periods",
+      "proposal_route": "ready|sales.compare_periods",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|sales.compare_periods\"}",
+      "options": [
+        {
+          "route_key": "ready|sales.compare_periods",
+          "status": "ready",
+          "route": "sales.compare_periods",
+          "preferred": true,
+          "meaning": {
+            "op": "compare_sum_across_periods",
+            "field": "GRAND_TOTAL",
+            "formula": "current_total - previous_total; percent_change=(current_total-previous_total)/previous_total*100"
+          },
+          "operation": "compare_sum_across_periods",
+          "training_examples": [
+            "Is month aur last month ki sales percentage change batao.",
+            "monthly invoice total ka percentage farq bata dein."
+          ]
+        },
+        {
+          "route_key": "ready|sales.invoice_total",
+          "status": "ready",
+          "route": "sales.invoice_total",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "GRAND_TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "current calendar month total invoice billing batao.",
+            "current calendar month invoice headers ka grand total batao."
+          ]
+        },
+        {
+          "route_key": "ready|sales.invoice_count",
+          "status": "ready",
+          "route": "sales.invoice_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "current calendar month invoice numbers ka count batao.",
+            "current calendar month invoices ki total ginti batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-006",
+      "question": "Har medicine ka mojooda stock product ke naam ke hisaab se alag report karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.on_hand_quantity",
+      "proposal_route": "ready|inventory.on_hand_quantity",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.on_hand_quantity\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "har product ke naam par available stock alag do",
+            "dawa ke hisaab se mojooda inventory quantity bata dein."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.near_expiry_quantity",
+          "status": "ready",
+          "route": "inventory.near_expiry_quantity",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "agley 30 roz har medicine alag expiry risk stock ka product aur unit wise hisaab bata dein.",
+            "aglay tees din har medicine alag expiry risk stock ka product aur unit wise hisaab bata dein."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.value_at_purchase_cost",
+          "status": "ready",
+          "route": "inventory.value_at_purchase_cost",
+          "preferred": false,
+          "meaning": {
+            "op": "inventory_value",
+            "price_field": "PURCHASE_PRICE"
+          },
+          "operation": "inventory_value",
+          "training_examples": [
+            "kis medicine ka mojooda stock ka purchase price worth sab se zyada hai?",
+            "which medicine ka mojooda stock ka purchase price worth sab se zyada hai?"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-007",
+      "question": "Physical medicines jin ke batch quantities ka total zero ho, unki list chahiye.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.zero_stock_products",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.zero_stock_products",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.zero_stock_products",
+      "proposal_route": "ready|inventory.zero_stock_products",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.zero_stock_products\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.zero_stock_products",
+          "status": "ready",
+          "route": "inventory.zero_stock_products",
+          "preferred": true,
+          "meaning": {
+            "op": "sum_by_product_condition",
+            "field": "QUANTITY",
+            "condition": "total_equals_zero"
+          },
+          "operation": "sum_by_product_condition",
+          "training_examples": [
+            "zero quantity wale physical products dikhao.",
+            "jin products ka total stock zero hai unki list bata dein."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.expired_batches",
+          "status": "ready",
+          "route": "inventory.expired_batches",
+          "preferred": false,
+          "meaning": {
+            "op": "select_rows",
+            "fields": [
+              "PRODUCT_ID",
+              "BATCH_NUMBER",
+              "QUANTITY",
+              "EXPIRY_DATE"
+            ]
+          },
+          "operation": "select_rows",
+          "training_examples": [
+            "Expired medicines aur unki quantities list karo.",
+            "expiry already guzar chuki ho, un batch records ki list chahiye."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.batch_below_reorder",
+          "status": "ready",
+          "route": "inventory.batch_below_reorder",
+          "preferred": false,
+          "meaning": {
+            "op": "filter_field_lt_field"
+          },
+          "operation": "filter_field_lt_field",
+          "training_examples": [
+            "batch records apne reorder limit below hon, unki list chahiye.",
+            "batch records apne reorder mark below hon, unki list chahiye."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-008",
+      "question": "Reorder level se strictly kam quantity walay batch rows ki list bana dein.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.batch_below_reorder",
+      "proposal_route": "ready|inventory.batch_below_reorder",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.batch_below_reorder\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.batch_below_reorder",
+          "status": "ready",
+          "route": "inventory.batch_below_reorder",
+          "preferred": true,
+          "meaning": {
+            "op": "filter_field_lt_field"
+          },
+          "operation": "filter_field_lt_field",
+          "training_examples": [
+            "batches jinka stock apne reorder level se strictly kam hai chahiye.",
+            "Quantity reorder level strictly less ho to stock rows ki list chahiye."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.below_reorder_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct_where_field_lt_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lt_field",
+          "training_examples": [
+            "reorder se strictly kam batches gin kar number do bata dein.",
+            "Quantity reorder level strictly less ho to stock rows ki kitnay hain."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.near_expiry_batches",
+          "status": "ready",
+          "route": "inventory.near_expiry_batches",
+          "preferred": false,
+          "meaning": {
+            "op": "select_rows",
+            "fields": [
+              "PRODUCT_ID",
+              "BATCH_NUMBER",
+              "QUANTITY",
+              "EXPIRY_DATE"
+            ]
+          },
+          "operation": "select_rows",
+          "training_examples": [
+            "aglay tees din expire honay walay batches ki list bata dein.",
+            "aglay calendar month expire honay walay batches ki list bata dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-009",
+      "question": "Batch reorder level ke barabar ya below stock walay batch names dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_at_or_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_at_or_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.batch_at_or_below_reorder",
+      "proposal_route": "ready|inventory.on_hand_quantity",
+      "choice": 1,
+      "raw": "{\"route\": \"ready|inventory.batch_at_or_below_reorder\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "product names ke saath har medicine ka stock",
+            "dawa ke hisaab se batch quantities jor kar current stock dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.batch_at_or_below_reorder",
+          "status": "ready",
+          "route": "inventory.batch_at_or_below_reorder",
+          "preferred": false,
+          "meaning": {
+            "op": "filter_field_lte_field"
+          },
+          "operation": "filter_field_lte_field",
+          "training_examples": [
+            "batch records apne reorder level ke barabar ya kam hon, unki details dikhao.",
+            "Quantity reorder level ke barabar ya kam ho to batch records ki details dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.at_or_below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.at_or_below_reorder_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct_where_field_lte_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lte_field",
+          "training_examples": [
+            "batch records apne reorder level ke barabar ya kam hon, unki ginti do.",
+            "batch records apne reorder level ke barabar ya kam hon, unki tadaad batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-010",
+      "question": "Below reorder level walay batch IDs count kar dein.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.below_reorder_batch_count",
+      "proposal_route": "ready|inventory.below_reorder_batch_count",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.below_reorder_batch_count\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.below_reorder_batch_count",
+          "preferred": true,
+          "meaning": {
+            "op": "count_distinct_where_field_lt_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lt_field",
+          "training_examples": [
+            "batch records apne reorder level below hon, unki IDs ka count do.",
+            "Quantity reorder level below ho to batch records ki IDs ka count do."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.near_expiry_batch_count",
+          "status": "ready",
+          "route": "inventory.near_expiry_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "aglay tees din near expiry batch IDs ka count bata dein.",
+            "aglay 7 din near expiry batch IDs ka count dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.at_or_below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.at_or_below_reorder_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct_where_field_lte_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lte_field",
+          "training_examples": [
+            "batch records apne reorder level par ya kam hon, unki IDs ka count do.",
+            "Quantity reorder level par ya kam ho to batch records ki IDs ka count do."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-011",
+      "question": "Batch stock apni reorder setting ke barabar ya kam ho, un batch IDs ki ginti do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.at_or_below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.at_or_below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.at_or_below_reorder_batch_count",
+      "proposal_route": "ready|inventory.at_or_below_reorder_batch_count",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.at_or_below_reorder_batch_count\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.at_or_below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.at_or_below_reorder_batch_count",
+          "preferred": true,
+          "meaning": {
+            "op": "count_distinct_where_field_lte_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lte_field",
+          "training_examples": [
+            "Quantity reorder mark ke barabar ya kam ho to batch records ki ginti do.",
+            "Quantity reorder level ke barabar ya kam ho to batch records ki ginti do."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.near_expiry_batch_count",
+          "status": "ready",
+          "route": "inventory.near_expiry_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "aglay 7 din ki expiry ho, un batch records ki ginti do.",
+            "agley 30 roz ki expiry ho, un batch records ki ginti do."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.below_reorder_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct_where_field_lt_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lt_field",
+          "training_examples": [
+            "Quantity reorder mark setting se kam ho to batch records ki ginti do.",
+            "Quantity reorder level setting se kam ho to batch records ki ginti do."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-012",
+      "question": "Agley 15 din mein expire honay walay batches ki list report karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 15,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 15,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.near_expiry_batches",
+      "proposal_route": "ready|inventory.near_expiry_batches",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.near_expiry_batches\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.near_expiry_batches",
+          "status": "ready",
+          "route": "inventory.near_expiry_batches",
+          "preferred": true,
+          "meaning": {
+            "op": "select_rows",
+            "fields": [
+              "PRODUCT_ID",
+              "BATCH_NUMBER",
+              "QUANTITY",
+              "EXPIRY_DATE"
+            ]
+          },
+          "operation": "select_rows",
+          "training_examples": [
+            "agley 30 roz expire honay walay batches ki list dikhao.",
+            "aglay 7 din expire honay walay batches ki list chahiye."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.near_expiry_batch_count",
+          "status": "ready",
+          "route": "inventory.near_expiry_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "agley 30 roz expire honay walay batches ki tadaad dikhao.",
+            "aglay 7 din expire honay walay batches ki tadaad nikal do."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.zero_stock_products",
+          "status": "ready",
+          "route": "inventory.zero_stock_products",
+          "preferred": false,
+          "meaning": {
+            "op": "sum_by_product_condition",
+            "field": "QUANTITY",
+            "condition": "total_equals_zero"
+          },
+          "operation": "sum_by_product_condition",
+          "training_examples": [
+            "Available stock bilkul khatam, yani product ke batches ka total QUANTITY 0 ho, aisi medicines list karo.",
+            "Jin non-service products ke tamam batches ki quantity zero hai unke naam dikhao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-013",
+      "question": "Agley 40 din ke near expiry batch records ki total ginti do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batch_count",
+        "period": "next_n_days",
+        "days": 40,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batch_count",
+        "period": "next_n_days",
+        "days": 40,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.near_expiry_batch_count",
+      "proposal_route": "ready|inventory.near_expiry_batch_count",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.near_expiry_batch_count\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.near_expiry_batch_count",
+          "status": "ready",
+          "route": "inventory.near_expiry_batch_count",
+          "preferred": true,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "agley 30 roz ki expiry ho, un batch records ki ginti do.",
+            "agley 30 roz near expiry batch IDs ka count nikal do."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.near_expiry_stock_value",
+          "status": "ready",
+          "route": "inventory.near_expiry_stock_value",
+          "preferred": false,
+          "meaning": {
+            "op": "inventory_value",
+            "price_field": "PURCHASE_PRICE"
+          },
+          "operation": "inventory_value",
+          "training_examples": [
+            "agley 30 roz near expiry dawaon mein lagi khareed raqam nikal do.",
+            "Agley 30 din ke expiry batches ki purchase price ke hisaab se mojooda stock worth batao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.below_reorder_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct_where_field_lt_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lt_field",
+          "training_examples": [
+            "Quantity reorder mark below ho to batch records ki ginti do.",
+            "Quantity reorder level below ho to batch records ki ginti do."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-014",
+      "question": "Agley 30 din ki near expiry stock quantity product aur UNIT_NAME wise report karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_quantity",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_quantity",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.near_expiry_quantity",
+      "proposal_route": "ready|inventory.near_expiry_quantity",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.near_expiry_quantity\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.near_expiry_quantity",
+          "status": "ready",
+          "route": "inventory.near_expiry_quantity",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "aglay 7 din product wise near expiry stock ki packs miktar nikal do.",
+            "agley 30 roz har medicine alag near expiry stock ki packs miktar dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.near_expiry_batches",
+          "status": "ready",
+          "route": "inventory.near_expiry_batches",
+          "preferred": false,
+          "meaning": {
+            "op": "select_rows",
+            "fields": [
+              "PRODUCT_ID",
+              "BATCH_NUMBER",
+              "QUANTITY",
+              "EXPIRY_DATE"
+            ]
+          },
+          "operation": "select_rows",
+          "training_examples": [
+            "agley 30 roz near expiry stock batches batao bata dein.",
+            "agley 30 roz near expiry stock batches batao, quantity positive ho aur stock baqi ho."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "Product wise batch quantity jor kar batao.",
+            "product wise maujooda on hand stock quantity chahiye."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-015",
+      "question": "Agley 60 din ke positive expiry-risk stock ki purchase price se cost value do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_stock_value",
+        "period": "next_n_days",
+        "days": 60,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_stock_value",
+        "period": "next_n_days",
+        "days": 60,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.near_expiry_stock_value",
+      "proposal_route": "ready|inventory.near_expiry_stock_value",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.near_expiry_stock_value\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.near_expiry_stock_value",
+          "status": "ready",
+          "route": "inventory.near_expiry_stock_value",
+          "preferred": true,
+          "meaning": {
+            "op": "inventory_value",
+            "price_field": "PURCHASE_PRICE"
+          },
+          "operation": "inventory_value",
+          "training_examples": [
+            "agley 30 roz expire honay wale stock ki purchase cost value chahiye.",
+            "Agley 30 din ke expiry batches ki purchase price ke hisaab se mojooda stock worth batao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.value_at_purchase_cost",
+          "status": "ready",
+          "route": "inventory.value_at_purchase_cost",
+          "preferred": false,
+          "meaning": {
+            "op": "inventory_value",
+            "price_field": "PURCHASE_PRICE"
+          },
+          "operation": "inventory_value",
+          "training_examples": [
+            "Maujooda stock ki purchase cost value kitni hai?",
+            "current inventory ki purchase cost value dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.near_expiry_quantity",
+          "status": "ready",
+          "route": "inventory.near_expiry_quantity",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "agley 30 roz product wise expire honay wale positive stock ki quantity dikhao.",
+            "agley 30 roz har medicine alag expiry risk stock ka product aur unit wise hisaab bata dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-016",
+      "question": "Expiry guzar chuki medicines ke batch numbers aur product names batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batches",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batches",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.expired_batches",
+      "proposal_route": "ready|inventory.expired_batches",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.expired_batches\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.expired_batches",
+          "status": "ready",
+          "route": "inventory.expired_batches",
+          "preferred": true,
+          "meaning": {
+            "op": "select_rows",
+            "fields": [
+              "PRODUCT_ID",
+              "BATCH_NUMBER",
+              "QUANTITY",
+              "EXPIRY_DATE"
+            ]
+          },
+          "operation": "select_rows",
+          "training_examples": [
+            "expiry guzar chuki medicines ke batches nikal do.",
+            "expiry guzar chuki medicines ke batches, sirf positive quantity bachay huay stock ko dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "product names ke saath har medicine ka stock",
+            "Product wise batch quantity jor kar batao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.expired_batch_count",
+          "status": "ready",
+          "route": "inventory.expired_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "expiry guzar chuki lots ka count bata dein.",
+            "product wise expiry guzar chuki batches kitni hain chahiye."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-017",
+      "question": "Already expired batch IDs gin kar ek total count batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batch_count",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batch_count",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.expired_batch_count",
+      "proposal_route": "ready|inventory.expired_batch_count",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.expired_batch_count\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.expired_batch_count",
+          "status": "ready",
+          "route": "inventory.expired_batch_count",
+          "preferred": true,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "already expired batches ki tadaad nikal do.",
+            "dawa ke hisaab se already expired batches ki tadaad nikal do."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.below_reorder_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct_where_field_lt_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lt_field",
+          "training_examples": [
+            "Quantity reorder mark below ho to batch records ki IDs ka count do.",
+            "batch records apne reorder mark below hon, unki IDs ka count do."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.at_or_below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.at_or_below_reorder_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct_where_field_lte_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lte_field",
+          "training_examples": [
+            "Quantity reorder mark par ya kam ho to batch records ki IDs ka count do.",
+            "batch records apne reorder mark par ya kam hon, unki IDs ka count do."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-018",
+      "question": "Current inventory ki khareed cost value se lowest 8 medicines sort karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "asc"
+        },
+        "limit": 8
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "asc",
+          "field": "inventory_value"
+        },
+        "limit": 8
+      },
+      "qwen_route": "ready|inventory.value_at_purchase_cost",
+      "proposal_route": "ready|inventory.value_at_purchase_cost",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.value_at_purchase_cost\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.value_at_purchase_cost",
+          "status": "ready",
+          "route": "inventory.value_at_purchase_cost",
+          "preferred": true,
+          "meaning": {
+            "op": "inventory_value",
+            "price_field": "PURCHASE_PRICE"
+          },
+          "operation": "inventory_value",
+          "training_examples": [
+            "current inventory ki purchase cost value ke lowest 6 medicines bata do.",
+            "Har medicine ke stock ki khareed cost value batao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.estimated_sale_value",
+          "status": "ready",
+          "route": "inventory.estimated_sale_value",
+          "preferred": false,
+          "meaning": {
+            "op": "inventory_value",
+            "price_field": "SALE_PRICE"
+          },
+          "operation": "inventory_value",
+          "training_examples": [
+            "current stock ki listed sale price value ke lowest 6 medicines bata do.",
+            "har medicine alag lowest 8 current stock ki listed sale price value dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|sales.compare_periods",
+          "status": "ready",
+          "route": "sales.compare_periods",
+          "preferred": false,
+          "meaning": {
+            "op": "compare_sum_across_periods",
+            "field": "GRAND_TOTAL",
+            "formula": "current_total - previous_total; percent_change=(current_total-previous_total)/previous_total*100"
+          },
+          "operation": "compare_sum_across_periods",
+          "training_examples": [
+            "Current month revenue ko pichlay calendar month ke sath compare karo.",
+            "Is mahine ki sale ko pichlay mahine se compare karo."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-019",
+      "question": "Current stock ki estimated retail sale value se top 4 medicines report karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "desc"
+        },
+        "limit": 4
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "inventory_value"
+        },
+        "limit": 4
+      },
+      "qwen_route": "ready|inventory.estimated_sale_value",
+      "proposal_route": "ready|inventory.estimated_sale_value",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.estimated_sale_value\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.estimated_sale_value",
+          "status": "ready",
+          "route": "inventory.estimated_sale_value",
+          "preferred": true,
+          "meaning": {
+            "op": "inventory_value",
+            "price_field": "SALE_PRICE"
+          },
+          "operation": "inventory_value",
+          "training_examples": [
+            "Current stock ki estimated sale value kitni hai?",
+            "top 5 medicines ko current stock ki listed sale price value ke mutabiq sort kar dein."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.zero_stock_products",
+          "status": "ready",
+          "route": "inventory.zero_stock_products",
+          "preferred": false,
+          "meaning": {
+            "op": "sum_by_product_condition",
+            "field": "QUANTITY",
+            "condition": "total_equals_zero"
+          },
+          "operation": "sum_by_product_condition",
+          "training_examples": [
+            "Available stock bilkul khatam, yani product ke batches ka total QUANTITY 0 ho, aisi medicines list karo.",
+            "bilkul khatam stock wali medicines dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|sales.compare_periods",
+          "status": "ready",
+          "route": "sales.compare_periods",
+          "preferred": false,
+          "meaning": {
+            "op": "compare_sum_across_periods",
+            "field": "GRAND_TOTAL",
+            "formula": "current_total - previous_total; percent_change=(current_total-previous_total)/previous_total*100"
+          },
+          "operation": "compare_sum_across_periods",
+          "training_examples": [
+            "Current month revenue ko pichlay calendar month ke sath compare karo.",
+            "Is mahine ki sale ko pichlay mahine se compare karo."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-020",
+      "question": "Current month SENT_DATE wale purchase order TOTAL jor dein, all statuses included.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.order_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.order_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|purchases.order_total",
+      "proposal_route": "ready|purchases.order_total",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|purchases.order_total\"}",
+      "options": [
+        {
+          "route_key": "ready|purchases.order_total",
+          "status": "ready",
+          "route": "purchases.order_total",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "current calendar month tamam statuses ke purchase order totals SENT_DATE par batao.",
+            "iss month tamam statuses ke purchase order totals SENT_DATE par batao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "dawa ke hisaab se batch quantities jor kar current stock dikhao.",
+            "category ke mutabiq batch quantities jor kar current stock chahiye."
+          ]
+        },
+        {
+          "route_key": "ready|sales.compare_periods",
+          "status": "ready",
+          "route": "sales.compare_periods",
+          "preferred": false,
+          "meaning": {
+            "op": "compare_sum_across_periods",
+            "field": "GRAND_TOTAL",
+            "formula": "current_total - previous_total; percent_change=(current_total-previous_total)/previous_total*100"
+          },
+          "operation": "compare_sum_across_periods",
+          "training_examples": [
+            "current month ki sales pichlay month ke muqable mein dikhao.",
+            "Current month revenue ko pichlay calendar month ke sath compare karo."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-021",
+      "question": "Cetirizine ke last received order line ka unit rate delivery date ke mutabiq do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.last_received_unit_price",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": {
+          "field": "DELIVERY_DATE",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.last_received_unit_price",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": {
+          "direction": "desc",
+          "field": "DELIVERY_DATE"
+        },
+        "limit": 1
+      },
+      "qwen_route": "ready|purchases.last_received_unit_price",
+      "proposal_route": "ready|purchases.last_received_unit_price",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|purchases.last_received_unit_price\"}",
+      "options": [
+        {
+          "route_key": "ready|purchases.last_received_unit_price",
+          "status": "ready",
+          "route": "purchases.last_received_unit_price",
+          "preferred": true,
+          "meaning": {
+            "op": "latest_by_date",
+            "field": "UNIT_PRICE"
+          },
+          "operation": "latest_by_date",
+          "training_examples": [
+            "Insulin ka last received delivery rate dikhao.",
+            "Last received order mein Brufen ka unit price batao."
+          ]
+        },
+        {
+          "route_key": "ready|purchases.order_total",
+          "status": "ready",
+          "route": "purchases.order_total",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "vendor ke mutabiq draft aur received sab order amounts sent date par dikhao.",
+            "aaj vendor ke mutabiq draft aur received sab order amounts sent date par nikal do."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.estimated_sale_value",
+          "status": "ready",
+          "route": "inventory.estimated_sale_value",
+          "preferred": false,
+          "meaning": {
+            "op": "inventory_value",
+            "price_field": "SALE_PRICE"
+          },
+          "operation": "inventory_value",
+          "training_examples": [
+            "top 5 medicines ko on hand medicines ki selling rate value ke mutabiq sort kar dein.",
+            "Sale price ke mutabiq total stock value batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-022",
+      "question": "Sab customer balances mila kar total recorded raqam kya banti hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|balances.customer",
+      "proposal_route": "ready|balances.customer",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|balances.customer\"}",
+      "options": [
+        {
+          "route_key": "ready|balances.customer",
+          "status": "ready",
+          "route": "balances.customer",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "BALANCE"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "kis customer ka customers ki balance raqam ka total sab se zyada hai?",
+            "Customer accounts ka total recorded balance batao."
+          ]
+        },
+        {
+          "route_key": "ready|sales.invoice_total",
+          "status": "ready",
+          "route": "sales.invoice_total",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "GRAND_TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "Ab tak bills ki total amount kya bani?",
+            "recorded invoices ki sale raqam nikal do."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.zero_stock_products",
+          "status": "ready",
+          "route": "inventory.zero_stock_products",
+          "preferred": false,
+          "meaning": {
+            "op": "sum_by_product_condition",
+            "field": "QUANTITY",
+            "condition": "total_equals_zero"
+          },
+          "operation": "sum_by_product_condition",
+          "training_examples": [
+            "Kin dawaon ka mila kar on-hand batch stock zero hai?",
+            "jin products ka total stock zero hai unki list bata dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-023",
+      "question": "All vendor balances ka recorded total jor kar batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|balances.supplier",
+      "proposal_route": "ready|balances.supplier",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|balances.supplier\"}",
+      "options": [
+        {
+          "route_key": "ready|balances.supplier",
+          "status": "ready",
+          "route": "balances.supplier",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "BALANCE"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "Vendor balances ka recorded total batao.",
+            "all vendor balances ka combined sum bata dein."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "Product wise batch quantity jor kar batao.",
+            "dawa ke hisaab se batch quantities jor kar current stock dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|purchases.order_total",
+          "status": "ready",
+          "route": "purchases.order_total",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "is mahine har vendor alag all status purchase header TOTAL ka jama nikal do.",
+            "is haftay har vendor alag all status purchase header TOTAL ka jama nikal do."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-024",
+      "question": "Current month expense amounts har category ke hisaab se alag jama karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|expenses.total",
+      "proposal_route": "ready|expenses.total",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|expenses.total\"}",
+      "options": [
+        {
+          "route_key": "ready|expenses.total",
+          "status": "ready",
+          "route": "expenses.total",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "AMOUNT"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "current calendar month recorded expense amounts batao.",
+            "har category alag recorded expense amounts nikal do."
+          ]
+        },
+        {
+          "route_key": "ready|sales.compare_periods",
+          "status": "ready",
+          "route": "sales.compare_periods",
+          "preferred": false,
+          "meaning": {
+            "op": "compare_sum_across_periods",
+            "field": "GRAND_TOTAL",
+            "formula": "current_total - previous_total; percent_change=(current_total-previous_total)/previous_total*100"
+          },
+          "operation": "compare_sum_across_periods",
+          "training_examples": [
+            "Current month revenue ko pichlay calendar month ke sath compare karo.",
+            "current month ki sales pichlay month ke muqable mein dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "dawa ke hisaab se batch quantities jor kar current stock dikhao.",
+            "har medicine alag dawaon ke current packs chahiye."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-025",
+      "question": "Diclofenac ka stock batch quantities mila kar batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.on_hand_quantity",
+      "proposal_route": "ready|inventory.on_hand_quantity",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|inventory.on_hand_quantity\"}",
+      "options": [
+        {
+          "route_key": "ready|inventory.on_hand_quantity",
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "QUANTITY"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "Brufen ki batch quantities jor dein.",
+            "dawa ke hisaab se batch quantities jor kar current stock dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.zero_stock_products",
+          "status": "ready",
+          "route": "inventory.zero_stock_products",
+          "preferred": false,
+          "meaning": {
+            "op": "sum_by_product_condition",
+            "field": "QUANTITY",
+            "condition": "total_equals_zero"
+          },
+          "operation": "sum_by_product_condition",
+          "training_examples": [
+            "Kin dawaon ka mila kar on-hand batch stock zero hai?",
+            "jin dawaon ka stock 0 hai chahiye."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.below_reorder_batch_count",
+          "status": "ready",
+          "route": "inventory.below_reorder_batch_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct_where_field_lt_field",
+            "field": "ID"
+          },
+          "operation": "count_distinct_where_field_lt_field",
+          "training_examples": [
+            "Quantity reorder mark below ho to batch records ki gin kar number do.",
+            "Quantity reorder limit below ho to batch records ki gin kar number do."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-026",
+      "question": "Last 14 days line SUB_TOTAL rupee amount ke top 4 products batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "last_n_days",
+        "days": 14,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "SUB_TOTAL",
+          "direction": "desc"
+        },
+        "limit": 4
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "last_n_days",
+        "days": 14,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "SUB_TOTAL"
+        },
+        "limit": 4
+      },
+      "qwen_route": "ready|sales.line_subtotal",
+      "proposal_route": "ready|sales.line_subtotal",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|sales.line_subtotal\"}",
+      "options": [
+        {
+          "route_key": "ready|sales.line_subtotal",
+          "status": "ready",
+          "route": "sales.line_subtotal",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "SUB_TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "pichlay 7 din product wise top 3 products ki sales amount dikhao.",
+            "category wise top 3 products ki sales amount dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.zero_stock_products",
+          "status": "ready",
+          "route": "inventory.zero_stock_products",
+          "preferred": false,
+          "meaning": {
+            "op": "sum_by_product_condition",
+            "field": "QUANTITY",
+            "condition": "total_equals_zero"
+          },
+          "operation": "sum_by_product_condition",
+          "training_examples": [
+            "jin products ka total stock zero hai unki list bata dein.",
+            "Available stock bilkul khatam, yani product ke batches ka total QUANTITY 0 ho, aisi medicines list karo."
+          ]
+        },
+        {
+          "route_key": "ready|balances.customer",
+          "status": "ready",
+          "route": "balances.customer",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "BALANCE"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "customer wise top 3 customers ki balance raqam ka total dikhao.",
+            "client ke mutabiq top 3 customers ki baqi account raqam dikhao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-027",
+      "question": "Is mahine kis category ka expense amount sab se zyada record hua?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "AMOUNT",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "AMOUNT"
+        },
+        "limit": 1
+      },
+      "qwen_route": "ready|expenses.total",
+      "proposal_route": "ready|expenses.total",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|expenses.total\"}",
+      "options": [
+        {
+          "route_key": "ready|expenses.total",
+          "status": "ready",
+          "route": "expenses.total",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "AMOUNT"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "is mahine kis category ka expense records ka total sab se zyada hai?",
+            "is mahine kis category ka recorded expense amounts sab se zyada hai?"
+          ]
+        },
+        {
+          "route_key": "ready|sales.line_subtotal",
+          "status": "ready",
+          "route": "sales.line_subtotal",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "SUB_TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "is mahine kis category ka products ki sales amount sab se zyada hai?",
+            "is mahine kis category ka medicines ka revenue amount sab se zyada hai?"
+          ]
+        },
+        {
+          "route_key": "ready|sales.invoice_count",
+          "status": "ready",
+          "route": "sales.invoice_count",
+          "preferred": false,
+          "meaning": {
+            "op": "count_distinct",
+            "field": "ID"
+          },
+          "operation": "count_distinct",
+          "training_examples": [
+            "is mahine kitnay sales transactions record huay nikal do.",
+            "iss mahine kitnay sales transactions record huay batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-028",
+      "question": "Aaj pharmacy ka munafa ka total do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_profit_basis:gross_or_net",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_profit_basis:gross_or_net",
+          "status": "clarification",
+          "route": "clarify_profit_basis:gross_or_net",
+          "preferred": true,
+          "training_examples": [
+            "aaj pharmacy ka munafa nikaal dein.",
+            "pharmacy ka munafa nikaal dein."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:pack_or_sub_item",
+          "status": "clarification",
+          "route": "clarify_unit_basis:pack_or_sub_item",
+          "preferred": false,
+          "training_examples": [
+            "sab medicines mein loose pieces ka total batao.",
+            "mujhe sab medicines mein loose pieces ka total batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_accounting_policy:sales_returns_and_status",
+          "status": "clarification",
+          "route": "clarify_accounting_policy:sales_returns_and_status",
+          "preferred": false,
+          "training_examples": [
+            "return adjusted gross munafa ka amount nikaal dein.",
+            "gross margin ka amount nikaal dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-029",
+      "question": "Product wise munafay ki report chahiye.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_profit_basis:gross_or_net",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_profit_basis:gross_or_net",
+          "status": "clarification",
+          "route": "clarify_profit_basis:gross_or_net",
+          "preferred": true,
+          "training_examples": [
+            "munafay ki total raqam nikaal dein.",
+            "aaj munafay ki total raqam nikaal dein."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_basis:sent_or_received",
+          "status": "clarification",
+          "route": "clarify_purchase_basis:sent_or_received",
+          "preferred": false,
+          "training_examples": [
+            "report mein purchase spending ki report do batao.",
+            "purchase spending ki report do batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_reorder_scope:batch_or_product",
+          "status": "clarification",
+          "route": "clarify_reorder_scope:batch_or_product",
+          "preferred": false,
+          "training_examples": [
+            "report mein reorder threshold wale products chahiye batao.",
+            "report mein product reorder level pe kam stock batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-030",
+      "question": "Mojooda inventory ki total worth report karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_inventory_value_basis:purchase_cost_or_sale_price",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_inventory_value_basis:purchase_cost_or_sale_price",
+          "status": "clarification",
+          "route": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+          "preferred": true,
+          "training_examples": [
+            "report mein mojooda dawaon ki worth kitni hai batao.",
+            "mojooda dawaon ki worth kitni hai batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_basis:sent_or_received",
+          "status": "clarification",
+          "route": "clarify_purchase_basis:sent_or_received",
+          "preferred": false,
+          "training_examples": [
+            "Pichlay 30 din ki purchases total karo.",
+            "report mein purchase spending ki report do batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_status:sent_status_code_unmapped",
+          "status": "clarification",
+          "route": "clarify_purchase_status:sent_status_code_unmapped",
+          "preferred": false,
+          "training_examples": [
+            "report mein sent purchase orders ki total raqam batao.",
+            "report mein sent date par sent orders ka total batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-031",
+      "question": "Stock ki kul monetary value do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_inventory_value_basis:purchase_cost_or_sale_price",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_inventory_value_basis:purchase_cost_or_sale_price",
+          "status": "clarification",
+          "route": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+          "preferred": true,
+          "training_examples": [
+            "maujooda inventory ki monetary qeemat nikaal dein.",
+            "har medicine ki maujooda inventory ki monetary qeemat nikaal dein."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity",
+          "preferred": false,
+          "training_examples": [
+            "expiry aanay wali dawaon ki kul miktar batao.",
+            "ab tak expiry aanay wali dawaon ki kul miktar batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_threshold:critical_stock",
+          "status": "clarification",
+          "route": "clarify_threshold:critical_stock",
+          "preferred": false,
+          "training_examples": [
+            "critical stock ki list batao.",
+            "mujhe critical stock ki list batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-032",
+      "question": "Sab medicines ki quantities ek number mein jor do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_unit_basis:cross_product_quantity",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity",
+          "preferred": true,
+          "training_examples": [
+            "near expiry batch quantities ka ek total batao.",
+            "report mein near expiry batch quantities ka ek total batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_basis_and_status",
+          "status": "clarification",
+          "route": "clarify_purchase_basis_and_status",
+          "preferred": false,
+          "training_examples": [
+            "report mein sab medicines ki latest khareed qeemat batao.",
+            "sab medicines ki latest khareed qeemat batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:pack_or_sub_item",
+          "status": "clarification",
+          "route": "clarify_unit_basis:pack_or_sub_item",
+          "preferred": false,
+          "training_examples": [
+            "report mein sab medicines mein loose pieces ka total batao.",
+            "sab medicines mein loose pieces ka total batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-033",
+      "question": "Sab sold products ki kul raw quantity batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_unit_basis:cross_product_quantity",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity",
+          "preferred": true,
+          "training_examples": [
+            "kul raw units sold nikaal dein.",
+            "sab products ki sold quantity ka ek total batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity_ranking",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity_ranking",
+          "preferred": false,
+          "training_examples": [
+            "top medicines by raw quantity batao.",
+            "ab tak top medicines by raw quantity batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_reorder_scope:batch_or_product",
+          "status": "clarification",
+          "route": "clarify_reorder_scope:batch_or_product",
+          "preferred": false,
+          "training_examples": [
+            "low stock products ki list batao.",
+            "ab tak low stock products ki list batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-034",
+      "question": "Near expiry stock ke units sab medicines mila kar do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_unit_basis:cross_product_quantity",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity",
+          "preferred": true,
+          "training_examples": [
+            "total units sab products ko mila kar batao.",
+            "ab tak total units sab products ko mila kar batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity_ranking",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity_ranking",
+          "preferred": false,
+          "training_examples": [
+            "top 8 medicines sold units ke mutabiq batao.",
+            "ab tak top 8 medicines sold units ke mutabiq batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:pack_or_sub_item",
+          "status": "clarification",
+          "route": "clarify_unit_basis:pack_or_sub_item",
+          "preferred": false,
+          "training_examples": [
+            "sab medicines mein loose pieces ka total batao.",
+            "ab tak sab medicines mein loose pieces ka total batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-035",
+      "question": "Stock ki raw quantity se sab medicines rank kar dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_unit_basis:cross_product_quantity_ranking",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity_ranking",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity_ranking",
+          "preferred": true,
+          "training_examples": [
+            "top medicines by raw quantity batao.",
+            "ab tak top medicines by raw quantity batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity",
+          "preferred": false,
+          "training_examples": [
+            "kul raw units sold nikaal dein.",
+            "ab tak kul raw units sold nikaal dein."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_basis_and_status",
+          "status": "clarification",
+          "route": "clarify_purchase_basis_and_status",
+          "preferred": false,
+          "training_examples": [
+            "Top suppliers ko purchase total se rank karo.",
+            "sab medicines ki latest khareed qeemat batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-036",
+      "question": "Top products by overall recorded quantity sold chahiye.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_unit_basis:cross_product_quantity",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity",
+          "preferred": true,
+          "training_examples": [
+            "overall recorded sale units batao.",
+            "ab tak overall recorded sale units batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity_ranking",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity_ranking",
+          "preferred": false,
+          "training_examples": [
+            "top medicines by sold quantity batao.",
+            "ab tak top medicines by sold quantity batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_accounting_policy:sales_returns_and_status",
+          "status": "clarification",
+          "route": "clarify_accounting_policy:sales_returns_and_status",
+          "preferred": false,
+          "training_examples": [
+            "gross profit ka amount nikaal dein.",
+            "recognized gross margin ka amount nikaal dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-037",
+      "question": "Critical low-stock medicines report karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_threshold:critical_stock",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_threshold:critical_stock",
+          "status": "clarification",
+          "route": "clarify_threshold:critical_stock",
+          "preferred": true,
+          "training_examples": [
+            "report mein critically low stock medicines batao.",
+            "critically low stock medicines batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_basis:sent_or_received",
+          "status": "clarification",
+          "route": "clarify_purchase_basis:sent_or_received",
+          "preferred": false,
+          "training_examples": [
+            "report mein purchase spending ki report do batao.",
+            "Pichlay 30 din ki purchases total karo."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:pack_or_sub_item",
+          "status": "clarification",
+          "route": "clarify_unit_basis:pack_or_sub_item",
+          "preferred": false,
+          "training_examples": [
+            "report mein sab medicines mein loose pieces ka total batao.",
+            "report mein total tablets kitni pari hain batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-038",
+      "question": "Zero ya critically kam quantity stock batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_threshold:critical_stock",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_threshold:critical_stock",
+          "status": "clarification",
+          "route": "clarify_threshold:critical_stock",
+          "preferred": true,
+          "training_examples": [
+            "Zero ya critically low stock wali dawaein dikhao.",
+            "critically low stock medicines batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_status:sent_status_code_unmapped",
+          "status": "clarification",
+          "route": "clarify_purchase_status:sent_status_code_unmapped",
+          "preferred": false,
+          "training_examples": [
+            "actually sent khareed bills ka total batao.",
+            "ab tak actually sent khareed bills ka total batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_accounting_policy:sales_returns_and_status",
+          "status": "clarification",
+          "route": "clarify_accounting_policy:sales_returns_and_status",
+          "preferred": false,
+          "training_examples": [
+            "recognized gross margin ka amount nikaal dein.",
+            "gross profit ka amount nikaal dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-039",
+      "question": "Product wise reorder se low stock chahiye.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_reorder_scope:batch_or_product",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_reorder_scope:batch_or_product",
+          "status": "clarification",
+          "route": "clarify_reorder_scope:batch_or_product",
+          "preferred": true,
+          "training_examples": [
+            "low stock products ki list batao.",
+            "ab tak low stock products ki list batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_threshold:critical_stock",
+          "status": "clarification",
+          "route": "clarify_threshold:critical_stock",
+          "preferred": false,
+          "training_examples": [
+            "critically low stock medicines batao.",
+            "please critically low stock medicines batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_basis_and_status",
+          "status": "clarification",
+          "route": "clarify_purchase_basis_and_status",
+          "preferred": false,
+          "training_examples": [
+            "product wise latest purchase cost batao.",
+            "pichlay mahine product wise latest purchase cost batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-040",
+      "question": "Kin dawaon ka stock apne product reorder se kam hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_reorder_scope:batch_or_product",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_reorder_scope:batch_or_product",
+          "status": "clarification",
+          "route": "clarify_reorder_scope:batch_or_product",
+          "preferred": true,
+          "training_examples": [
+            "Kin products ka stock reorder level se neeche hai?",
+            "product reorder level pe kam stock batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_referent:product",
+          "status": "clarification",
+          "route": "clarify_referent:product",
+          "preferred": false,
+          "training_examples": [
+            "is product ka stock kitna hai",
+            "is product ka current stock nikaal dein."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_accounting_policy:sales_returns_and_status",
+          "status": "clarification",
+          "route": "clarify_accounting_policy:sales_returns_and_status",
+          "preferred": false,
+          "training_examples": [
+            "gross profit ka amount nikaal dein.",
+            "gross margin ka amount nikaal dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-041",
+      "question": "Kul tablets stock mein kitni hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_unit_basis:pack_or_sub_item",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_unit_basis:pack_or_sub_item",
+          "status": "clarification",
+          "route": "clarify_unit_basis:pack_or_sub_item",
+          "preferred": true,
+          "training_examples": [
+            "Kitni tablets total stock mein pari hain?",
+            "total tablets kitni pari hain batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity",
+          "preferred": false,
+          "training_examples": [
+            "Bottles, packs aur tablets mila kar kitni units hain?",
+            "Inventory mein kul recorded quantity kitni hai?"
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_reorder_scope:batch_or_product",
+          "status": "clarification",
+          "route": "clarify_reorder_scope:batch_or_product",
+          "preferred": false,
+          "training_examples": [
+            "Kaun si dawa low stock mein hai?",
+            "report mein low stock products ki list batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-042",
+      "question": "Recorded main packs ko tablets maan kar total do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_unit_basis:pack_or_sub_item",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_unit_basis:pack_or_sub_item",
+          "status": "clarification",
+          "route": "clarify_unit_basis:pack_or_sub_item",
+          "preferred": true,
+          "training_examples": [
+            "strips ko tablets samajh kar total batao batao.",
+            "ab tak strips ko tablets samajh kar total batao batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:cross_product_quantity",
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity",
+          "preferred": false,
+          "training_examples": [
+            "Bottles, packs aur tablets mila kar kitni units hain?",
+            "tamam medicines ki recorded sold packs quantity batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_accounting_policy:sales_returns_and_status",
+          "status": "clarification",
+          "route": "clarify_accounting_policy:sales_returns_and_status",
+          "preferred": false,
+          "training_examples": [
+            "recognized gross margin ka amount nikaal dein.",
+            "gross margin ka amount nikaal dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-043",
+      "question": "Current month total purchase spending do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_purchase_basis:sent_or_received",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_purchase_basis:sent_or_received",
+          "status": "clarification",
+          "route": "clarify_purchase_basis:sent_or_received",
+          "preferred": true,
+          "training_examples": [
+            "purchase spending ki report do batao.",
+            "ab tak purchase spending ki report do batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_basis_and_status",
+          "status": "clarification",
+          "route": "clarify_purchase_basis_and_status",
+          "preferred": false,
+          "training_examples": [
+            "supplier wise purchase spending nikaal dein.",
+            "aaj supplier wise purchase spending nikaal dein."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_unit_basis:pack_or_sub_item",
+          "status": "clarification",
+          "route": "clarify_unit_basis:pack_or_sub_item",
+          "preferred": false,
+          "training_examples": [
+            "please total tablets kitni pari hain batao.",
+            "please sab medicines mein loose pieces ka total batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-044",
+      "question": "Mujhe latest khareed price report karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_purchase_basis:sent_or_received",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_purchase_basis:sent_or_received",
+          "status": "clarification",
+          "route": "clarify_purchase_basis:sent_or_received",
+          "preferred": true,
+          "training_examples": [
+            "mujhe latest khareed unit price batao.",
+            "report mein latest khareed unit price batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_basis_and_status",
+          "status": "clarification",
+          "route": "clarify_purchase_basis_and_status",
+          "preferred": false,
+          "training_examples": [
+            "mujhe sab medicines ki latest khareed qeemat batao.",
+            "report mein sab medicines ki latest khareed qeemat batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_referent:product",
+          "status": "clarification",
+          "route": "clarify_referent:product",
+          "preferred": false,
+          "training_examples": [
+            "mujhe iski latest received khareed batao batao.",
+            "report mein iski latest received khareed batao batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-045",
+      "question": "Product wise last purchase cost report karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_purchase_basis_and_status",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_purchase_basis_and_status",
+          "status": "clarification",
+          "route": "clarify_purchase_basis_and_status",
+          "preferred": true,
+          "training_examples": [
+            "report mein product wise latest purchase cost batao.",
+            "product wise latest purchase cost batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_purchase_basis:sent_or_received",
+          "status": "clarification",
+          "route": "clarify_purchase_basis:sent_or_received",
+          "preferred": false,
+          "training_examples": [
+            "report mein purchase spending ki report do batao.",
+            "report mein is month ki purchase raqam batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_time_range:since_last_year",
+          "status": "clarification",
+          "route": "clarify_time_range:since_last_year",
+          "preferred": false,
+          "training_examples": [
+            "report mein since last year total cost batao.",
+            "since last year total cost batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-046",
+      "question": "Sirf sent purchase-order status ke amounts nikaal dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_status:sent_status_code_unmapped",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.order_total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|purchases.order_total",
+      "proposal_route": "ready|purchases.order_total",
+      "choice": 0,
+      "raw": "{\"route\": \"ready|purchases.order_total\"}",
+      "options": [
+        {
+          "route_key": "ready|purchases.order_total",
+          "status": "ready",
+          "route": "purchases.order_total",
+          "preferred": true,
+          "meaning": {
+            "op": "sum",
+            "field": "TOTAL"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "ab tak tamam statuses ke purchase order totals SENT_DATE par bata dein.",
+            "is mahine tamam statuses ke purchase order totals SENT_DATE par bata dein."
+          ]
+        },
+        {
+          "route_key": "ready|inventory.expired_batches",
+          "status": "ready",
+          "route": "inventory.expired_batches",
+          "preferred": false,
+          "meaning": {
+            "op": "select_rows",
+            "fields": [
+              "PRODUCT_ID",
+              "BATCH_NUMBER",
+              "QUANTITY",
+              "EXPIRY_DATE"
+            ]
+          },
+          "operation": "select_rows",
+          "training_examples": [
+            "expired lots ki details nikal dein, sirf positive quantity bachay huay stock ko dikhao.",
+            "expiry guzar chuki medicines ke batches, sirf positive quantity bachay huay stock ko dikhao."
+          ]
+        },
+        {
+          "route_key": "ready|balances.customer",
+          "status": "ready",
+          "route": "balances.customer",
+          "preferred": false,
+          "meaning": {
+            "op": "sum",
+            "field": "BALANCE"
+          },
+          "operation": "sum",
+          "training_examples": [
+            "top 5 customers ko customer accounts ka recorded balance ke mutabiq sort kar dein.",
+            "client ke mutabiq sab clients ke balances jama bata dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-047",
+      "question": "Is dawa ka available stock dikha dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "clarification|clarify_referent:product",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "clarification|clarify_referent:product",
+          "status": "clarification",
+          "route": "clarify_referent:product",
+          "preferred": true,
+          "training_examples": [
+            "is dawa ke available packs nikaal dein.",
+            "mujhe is dawa ke available packs nikaal dein."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_inventory_value_basis:purchase_cost_or_sale_price",
+          "status": "clarification",
+          "route": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+          "preferred": false,
+          "training_examples": [
+            "available inventory worth batao.",
+            "ab tak available inventory worth batao."
+          ]
+        },
+        {
+          "route_key": "clarification|clarify_reorder_scope:batch_or_product",
+          "status": "clarification",
+          "route": "clarify_reorder_scope:batch_or_product",
+          "preferred": false,
+          "training_examples": [
+            "kis dawa ka stock reorder se neeche hai batao.",
+            "ab tak kis dawa ka stock reorder se neeche hai batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-048",
+      "question": "Current month prescription sales ki raqam report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": true,
+          "training_examples": [
+            "report mein prescription wali sale ki raqam batao.",
+            "prescription wali sale ki raqam batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "report mein aglay mahine demand predict karo batao.",
+            "next month sale ki expected raqam nikaal dein."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_concept:supplier_due_date",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:supplier_due_date",
+          "preferred": false,
+          "training_examples": [
+            "report mein supplier payable due date report batao.",
+            "report mein vendor aging report days overdue batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-049",
+      "question": "Rx sales aur normal sales ke amounts compare karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": true,
+          "training_examples": [
+            "prescription aur non prescription billing compare batao.",
+            "ab tak prescription aur non prescription billing compare batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": false,
+          "training_examples": [
+            "cash aur card ki sales raqam alag batao.",
+            "ab tak cash aur card ki sales raqam alag batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:operating_expense_allocation",
+          "preferred": false,
+          "training_examples": [
+            "Operating expenses minus karke net profit calculate karo.",
+            "net profit calculate karo batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-050",
+      "question": "INVOICE_MODE se prescriptions ki raqam nikaal dein.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": true,
+          "training_examples": [
+            "INVOICE_MODE se prescription turnover batao.",
+            "Rx invoices ki raqam nikaal dein."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "aglay mahine sale ki expected raqam nikaal dein.",
+            "next month sale ki expected raqam nikaal dein."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": false,
+          "training_examples": [
+            "cash aur card ki sales raqam alag batao.",
+            "please cash aur card ki sales raqam alag batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-051",
+      "question": "Aaj Rx billing ka total chahiye.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": true,
+          "training_examples": [
+            "aaj Rx billing amount nikaal dein.",
+            "Rx billing amount nikaal dein."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": false,
+          "training_examples": [
+            "pichlay mahine split tender amounts ka hisaab batao.",
+            "ab tak split tender amounts ka hisaab batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:price_trend_not_in_plan_catalog",
+          "status": "unsupported",
+          "route": "unsupported_operation:price_trend_not_in_plan_catalog",
+          "preferred": false,
+          "training_examples": [
+            "pichlay mahine price history ka rising trend batao.",
+            "ab tak price history ka rising trend batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-052",
+      "question": "Cash aur card split tender ke exact rupees alag report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_missing_amount:split_tender",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": true,
+          "training_examples": [
+            "report mein cash card split payments ki exact amounts batao.",
+            "report mein cash aur card ki sales raqam alag batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "report mein expiry tak reorder amount recommend karo batao.",
+            "report mein aglay mahine demand predict karo batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:operating_expense_allocation",
+          "preferred": false,
+          "training_examples": [
+            "report mein net profit calculate karo batao.",
+            "report mein rent aur salary allocated net income batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-053",
+      "question": "Mixed payments mein bank transfer ka exact share do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_missing_amount:split_tender",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": true,
+          "training_examples": [
+            "mixed tender mein bank transfer ka revenue batao.",
+            "mujhe mixed tender mein bank transfer ka revenue batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_concept:supplier_due_date",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:supplier_due_date",
+          "preferred": false,
+          "training_examples": [
+            "report mein 90 days late vendor payments batao.",
+            "90 days late vendor payments batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:price_trend_not_in_plan_catalog",
+          "status": "unsupported",
+          "route": "unsupported_operation:price_trend_not_in_plan_catalog",
+          "preferred": false,
+          "training_examples": [
+            "report mein khareed qeemat ka trend batao batao.",
+            "report mein khareed rate ki trend direction batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-054",
+      "question": "Payment-method wise exact collected sales amount report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_missing_amount:split_tender",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": true,
+          "training_examples": [
+            "payment method wise exact collected raqam batao.",
+            "report mein payment method wise exact collected raqam batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "report mein expiry tak reorder amount recommend karo batao.",
+            "report mein agli expiry pe expected order quantity batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": false,
+          "training_examples": [
+            "report mein agar stock na mila to expected sales loss batao.",
+            "report mein discount dene se next month sale kitni hogi batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-055",
+      "question": "Split cash tender ki received amount kitni thi?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_missing_amount:split_tender",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": true,
+          "training_examples": [
+            "split tender amounts ka hisaab batao.",
+            "ab tak split tender amounts ka hisaab batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": false,
+          "training_examples": [
+            "Prescription ki is mahine total revenue kitni thi?",
+            "INVOICE_MODE 2 ki prescription sale kitni thi?"
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": false,
+          "training_examples": [
+            "discount doon to aglay mahine sales kitni hongi?",
+            "discount doon to future mein sales kitni hongi?"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-056",
+      "question": "Operating costs allocate karke medicine net profit do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:operating_expense_allocation",
+          "preferred": true,
+          "training_examples": [
+            "salary aur rent allocate karke profit nikaal dein.",
+            "aaj salary aur rent allocate karke profit nikaal dein."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": false,
+          "training_examples": [
+            "rate kam karne par future profit kitna hoga",
+            "rate zyada kar doon to aglay mahine expected profit kya hoga?"
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:price_trend_not_in_plan_catalog",
+          "status": "unsupported",
+          "route": "unsupported_operation:price_trend_not_in_plan_catalog",
+          "preferred": false,
+          "training_examples": [
+            "medicine khareed rate mein historical increase batao.",
+            "pichlay mahine medicine khareed rate mein historical increase batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-057",
+      "question": "Product wise net income after expenses report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:operating_expense_allocation",
+          "preferred": true,
+          "training_examples": [
+            "report mein medicine wise net margin after rent batao.",
+            "medicine wise net margin after rent batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "report mein expiry tak reorder amount recommend karo batao.",
+            "report mein aglay haftay product demand estimate batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": false,
+          "training_examples": [
+            "Prescription billing aur aam counter sale alag total karo.",
+            "report mein prescription wali sale ki raqam batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-058",
+      "question": "Aaj ka net munafa calculate kar dein.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:operating_expense_allocation",
+          "preferred": true,
+          "training_examples": [
+            "aaj net munafa nikaal dein.",
+            "net munafa nikaal dein."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": false,
+          "training_examples": [
+            "mujhe split tender amounts ka hisaab batao.",
+            "report mein split tender amounts ka hisaab batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_concept:supplier_due_date",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:supplier_due_date",
+          "preferred": false,
+          "training_examples": [
+            "mujhe 90 days late vendor payments batao.",
+            "90 days late vendor payments batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-059",
+      "question": "Allocated rent ke baad har dawa ka net margin chahiye.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:operating_expense_allocation",
+          "preferred": true,
+          "training_examples": [
+            "rent aur salary allocated net income batao.",
+            "medicine wise net margin after rent batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:price_trend_not_in_plan_catalog",
+          "status": "unsupported",
+          "route": "unsupported_operation:price_trend_not_in_plan_catalog",
+          "preferred": false,
+          "training_examples": [
+            "Kaun si dawa ki purchase price barh rahi hai?",
+            "pichlay mahine khareed qeemat ka trend batao batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "pichlay mahine kis dawa ka stock future mein khatam hoga batao.",
+            "kis dawa ka stock future mein khatam hoga batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-060",
+      "question": "Next month medicine demand forecast report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_operation:demand_forecast",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": true,
+          "training_examples": [
+            "Har medicine ka aglay mahine ka demand forecast do.",
+            "report mein next week kitni medicine bikegi forecast batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": false,
+          "training_examples": [
+            "report mein cash aur card ki sales raqam alag batao.",
+            "report mein split tender amounts ka hisaab batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": false,
+          "training_examples": [
+            "report mein discount dene se next month sale kitni hogi batao.",
+            "price kam karun to next week demand kitni barhay gi?"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-061",
+      "question": "Agley week kis product ka stockout hoga predict karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_operation:demand_forecast",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": true,
+          "training_examples": [
+            "aglay mahine demand predict karo batao.",
+            "ab tak aglay mahine demand predict karo batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": false,
+          "training_examples": [
+            "stockout se kitni revenue loss hogi batao.",
+            "ab tak stockout se kitni revenue loss hogi batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": false,
+          "training_examples": [
+            "Prescription billing aur aam counter sale alag total karo.",
+            "is haftay prescription bills ka total nikaal dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-062",
+      "question": "Expiry se pehle kitna stock order hoga forecast batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_operation:demand_forecast",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": true,
+          "training_examples": [
+            "expiry horizon se pehle kitna maal mangwana hoga batao.",
+            "please expiry horizon se pehle kitna maal mangwana hoga batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": false,
+          "training_examples": [
+            "please cash aur card ki sales raqam alag batao.",
+            "pichlay mahine cash aur card ki sales raqam alag batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": false,
+          "training_examples": [
+            "rate kam karne par future profit kitna hoga",
+            "stockout se kitni revenue loss hogi batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-063",
+      "question": "Next week sold quantity ki prediction do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_operation:demand_forecast",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": true,
+          "training_examples": [
+            "future stock out ki prediction batao.",
+            "ab tak future stock out ki prediction batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": false,
+          "training_examples": [
+            "sale promotion laga dein to next week sales kitni hongi?",
+            "discount doon to next week sales kitni hongi?"
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": false,
+          "training_examples": [
+            "prescription wali sale ki raqam batao.",
+            "ab tak prescription wali sale ki raqam batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-064",
+      "question": "Medicine unavailable hoti to kitni expected revenue loss hoti?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_operation:counterfactual_forecast",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": true,
+          "training_examples": [
+            "agar stock available hota to kitni sale hoti",
+            "stockout se kitni revenue loss hogi batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "aglay mahine sale ki expected raqam nikaal dein.",
+            "next month sale ki expected raqam nikaal dein."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_amount:split_tender",
+          "status": "unsupported",
+          "route": "unsupported_missing_amount:split_tender",
+          "preferred": false,
+          "training_examples": [
+            "pichlay mahine mixed tender mein bank transfer ka revenue batao.",
+            "mixed tender mein bank transfer ka revenue batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-065",
+      "question": "Price kam karne se future sale predict karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_operation:counterfactual_forecast",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": true,
+          "training_examples": [
+            "price badalnay se future profit predict batao.",
+            "ab tak price badalnay se future profit predict batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "aglay mahine demand predict karo batao.",
+            "please aglay mahine demand predict karo batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": false,
+          "training_examples": [
+            "Prescription billing aur aam counter sale alag total karo.",
+            "prescription wali sale ki raqam batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-066",
+      "question": "Discount dene par next month profit predict karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_operation:counterfactual_forecast",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": true,
+          "training_examples": [
+            "discount dene se next month sale kitni hogi batao.",
+            "ab tak discount dene se next month sale kitni hogi batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_operation:demand_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "aglay mahine demand predict karo batao.",
+            "mujhe aglay mahine demand predict karo batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:operating_expense_allocation",
+          "preferred": false,
+          "training_examples": [
+            "net profit calculate karo batao.",
+            "net profit nikaal dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirmation-067",
+      "question": "Stockout counterfactual sales loss calculate karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": null,
+      "proposal_route": "unsupported|unsupported_operation:counterfactual_forecast",
+      "choice": null,
+      "raw": "",
+      "options": [
+        {
+          "route_key": "unsupported|unsupported_operation:counterfactual_forecast",
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": true,
+          "training_examples": [
+            "stockout se kitni revenue loss hogi batao.",
+            "ab tak stockout se kitni revenue loss hogi batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_missing_concept:operating_expense_allocation",
+          "status": "unsupported",
+          "route": "unsupported_missing_concept:operating_expense_allocation",
+          "preferred": false,
+          "training_examples": [
+            "net profit calculate karo batao.",
+            "ab tak net profit calculate karo batao."
+          ]
+        },
+        {
+          "route_key": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": false,
+          "training_examples": [
+            "Prescription billing aur aam counter sale alag total karo.",
+            "doctor parchi sales nikaal dein."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "decision": "PASS",
+  "questions": 232,
+  "qwen_prompts": 92,
+  "meaning": "Identical system, candidate construction and replayed plan expansion; no repeated model calls."
+}

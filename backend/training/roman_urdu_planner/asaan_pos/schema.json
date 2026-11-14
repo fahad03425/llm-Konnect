@@ -1,0 +1,1807 @@
+{
+  "schema_id": "asaan_pos_group_v1",
+  "source_note": "Schema metadata extracted from the two user-provided .stardb files. No table rows were read or saved.",
+  "databases": [
+    {
+      "alias": "sales",
+      "filename": "sales.stardb",
+      "tables": [
+        {
+          "name": "tbl_20",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "DB_VERSION",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_21",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "USER_ID",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "CUSTOMER",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "TIME_STAMP",
+              "type": "DATE",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "GRAND_TOTAL",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "PAID",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "AMOUNT_DUE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "TOTAL_TAX",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "INVOICE_MODE",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "STATUS",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SENT_DATE",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "DUE_DATE",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "CUSTOMER_ID",
+              "type": "INTEGER",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SHIP_TO_CUSTOMER_ADDR",
+              "type": "INTEGER",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SHIP_NAME",
+              "type": "VARCHAR(45)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SHIP_ADDRESS",
+              "type": "VARCHAR(250)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SHIP_CONTACT",
+              "type": "VARCHAR(45)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SHIP_VIA",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "NOTES",
+              "type": "VARCHAR(250)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "TOTAL_DISCOUNT",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "PAYMENT_TYPE",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "REFERENCE_NUMBER",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "STORE_ID",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "TERMINAL_ID",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "TOTAL_ADJUSTMENT",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "LAST_MODIFIED",
+              "type": "DATE",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_22",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "TRANSACTION_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ITEM_INDEX",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "PRODUCT_NAME",
+              "type": "VARCHAR(150)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "QUANTITY",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "PURCHASE_PRICE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SALE_PRICE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SUB_ITEMS",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "DISCOUNT",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SUB_TOTAL",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "PURCHASE_SUB_TOTAL",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SUB_TAX",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "BAR_CODE",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "ITEMS_PER_UNIT",
+              "type": "INTEGER",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "UNIT_NAME",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SUB_UNIT_NAME",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "PRINT_UNIT_NAME",
+              "type": "INTEGER",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "CATEGORY",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "TAX_RATE",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "RETURNED",
+              "type": "INTEGER",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SUB_CAT",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "ATTRIB_1",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "ATTRIB_2",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "ATTRIB_3",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "BATCH_NUMBER",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "P_ORIG_NAME",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "P_ORIG_PRICE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "TRANSACTION_ID",
+              "references_table": "tbl_21",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_23",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "TRANSACTION_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "BUTTON_INDEX",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "PAYMENT_NAME",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "TRANSACTION_ID",
+              "references_table": "tbl_21",
+              "references_column": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "alias": "inventory",
+      "filename": "inventory.stardb",
+      "tables": [
+        {
+          "name": "tbl_1",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "DB_VERSION",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_10",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "PRODUCT_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "VENDOR_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "BAR_CODE",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "BATCH_NUMBER",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "EXPIRY_DATE",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "STORAGE_LOCATION",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "PURCHASE_PRICE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SALE_PRICE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "QUANTITY",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SUB_ITEMS",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SHOW_ON_POS",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "DISCOUNT",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "REORDER_LEVEL",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "REORDER_QUANTITY",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "RECEIVED_DATE",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "LAST_MODIFIED",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "WHOLE_SALE_PRICE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ABS_DISCOUNT",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "VENDOR_ID",
+              "references_table": "tbl_4",
+              "references_column": null
+            },
+            {
+              "column": "PRODUCT_ID",
+              "references_table": "tbl_3",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_10_1",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_11",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_12",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "FIRST_NAME",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "LAST_NAME",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "LOGIN_NAME",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "PASSWORD",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ROLE_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "ROLE_ID",
+              "references_table": "tbl_11",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_13",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "USER_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "QUESTION_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ANSWER",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "USER_ID",
+              "references_table": "tbl_12",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_14",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "VENDOR_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "STATUS",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SENT_DATE",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "DELIVERY_DATE",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SUB_TOTAL",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SALES_TAX",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "TOTAL",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "NOTES",
+              "type": "VARCHAR(250)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "DISABLE_TAX",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SHIP_TO_COMPANY_ADDRESS",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SHIPPING_NAME",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SHIPPING_ADDRESS",
+              "type": "VARCHAR(250)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SHIPPING_CONTACT",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SHIP_VIA",
+              "type": "VARCHAR(250)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "LAST_MODIFIED",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "PAYMENT_STATUS",
+              "type": "INTEGER",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "PAID_AMOUNT",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "VENDOR_ID",
+              "references_table": "tbl_4",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_15",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "PORDER_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "PRODUCT_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "QUANTITY",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "UNIT_PRICE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "LINE_TOTAL",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SALE_PRICE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "BATCH_NUMBER",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "EXPIRY_DATE",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "STORAGE_LOCATION",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "STOCK_ID",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "RECEIVED_QUANTITY",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "DISCOUNT",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "REORDER_LEVEL",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "REORDER_QUANTITY",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "STOCK_CODE",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "WHOLE_SALE_PRICE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ABS_DISCOUNT",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "PORDER_ID",
+              "references_table": "tbl_14",
+              "references_column": null
+            },
+            {
+              "column": "PRODUCT_ID",
+              "references_table": "tbl_3",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_16",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_17",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "CATEGORY_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "DATED",
+              "type": "DATE",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "AMOUNT",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "DESCRIPTION",
+              "type": "VARCHAR(250)",
+              "not_null": false,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "CATEGORY_ID",
+              "references_table": "tbl_16",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_18",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "ROLE_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "MODULE_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "ROLE_ID",
+              "references_table": "tbl_11",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_19",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "USER_NAME",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "STORE_ID",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "TERMINAL_ID",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "LOG_DATE",
+              "type": "DATE",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "LOGGED_IN_TIME",
+              "type": "DATE",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "LOGGED_OUT_TIME",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_2",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_25",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "USER_NAME",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "STORE_ID",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "TERMINAL_ID",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "START_TIME",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "STOP_TIME",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SHIFT_STARTER",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SHIFT_STOPPER",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "INIT_BALANCE",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "END_CASH_BALANCE",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "DRAWER_BALANCE",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "DIFFERENCE",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "CASH_SALE",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "NON_CASH_SALE",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "TOTAL_SALE",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_26",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "STOCK_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SERIAL",
+              "type": "VARCHAR(250)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "STOCK_ID",
+              "references_table": "tbl_10",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_27",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "STOCK_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "BAR_CODE",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "PROD_NAME",
+              "type": "VARCHAR(150)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "USER_INFO",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "REFERENCE",
+              "type": "VARCHAR(250)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "ACTION",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "FIELD",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SERIAL",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "OLD_VALUE",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "NEW_VALUE",
+              "type": "VARCHAR (50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "MODIFICATION_TIME",
+              "type": "DATE",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_2_1",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_2_2",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_2_3",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_2_4",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_3",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "CATEGORY_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "PRODUCT_CODE",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(150)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ITEMS_PER_UNIT",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "DESCRIPTION",
+              "type": "VARCHAR(250)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "IMAGE_FILE",
+              "type": "VARCHAR(150)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "TAX_RATE",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "UNIT_NAME",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "SUB_UNIT_NAME",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "PRINT_UNIT_NAME",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SERVICE_ITEM",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ATTRIB_1_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ATTRIB_2_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ATTRIB_3_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "SUB_CAT_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "SUB_CAT_ID",
+              "references_table": "tbl_2_4",
+              "references_column": null
+            },
+            {
+              "column": "ATTRIB_3_ID",
+              "references_table": "tbl_2_3",
+              "references_column": null
+            },
+            {
+              "column": "ATTRIB_2_ID",
+              "references_table": "tbl_2_2",
+              "references_column": null
+            },
+            {
+              "column": "ATTRIB_1_ID",
+              "references_table": "tbl_2_1",
+              "references_column": null
+            },
+            {
+              "column": "CATEGORY_ID",
+              "references_table": "tbl_2",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_4",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ADDRESS",
+              "type": "VARCHAR(200)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "EMAIL",
+              "type": "VARCHAR(200)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "CONTACT_NUMBER",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_5",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "VENDOR_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ACTIVE",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "LAST_MODIFIED",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "BALANCE",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "VENDOR_ID",
+              "references_table": "tbl_4",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_6",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "LEDGER_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ENTRY_TIME_DATE",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "DETAILS",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "DEBIT",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "CREDIT",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "PO_ID",
+              "type": "INTEGER",
+              "not_null": false,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "LEDGER_ID",
+              "references_table": "tbl_5",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_7",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(50)",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ADDRESS",
+              "type": "VARCHAR(200)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "EMAIL",
+              "type": "VARCHAR(200)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "CONTACT_NUMBER",
+              "type": "VARCHAR(50)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "DISCOUNT",
+              "type": "REAL",
+              "not_null": true,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": []
+        },
+        {
+          "name": "tbl_8",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "CUSTOMER_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ACTIVE",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "NAME",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "LAST_MODIFIED",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "BALANCE",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "CUSTOMER_ID",
+              "references_table": "tbl_7",
+              "references_column": null
+            }
+          ]
+        },
+        {
+          "name": "tbl_9",
+          "kind": "table",
+          "columns": [
+            {
+              "name": "ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": true
+            },
+            {
+              "name": "LEDGER_ID",
+              "type": "INTEGER",
+              "not_null": true,
+              "primary_key": false
+            },
+            {
+              "name": "ENTRY_TIME_DATE",
+              "type": "DATE",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "DETAILS",
+              "type": "VARCHAR(100)",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "DEBIT",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "CREDIT",
+              "type": "REAL",
+              "not_null": false,
+              "primary_key": false
+            },
+            {
+              "name": "INVOICE_ID",
+              "type": "INTEGER",
+              "not_null": false,
+              "primary_key": false
+            }
+          ],
+          "foreign_keys": [
+            {
+              "column": "LEDGER_ID",
+              "references_table": "tbl_8",
+              "references_column": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "inferred_relations": [
+    {
+      "from": "sales.tbl_22.TRANSACTION_ID",
+      "to": "sales.tbl_21.ID",
+      "evidence": "matching transaction key; no declared SQLite foreign key"
+    },
+    {
+      "from": "sales.tbl_23.TRANSACTION_ID",
+      "to": "sales.tbl_21.ID",
+      "evidence": "matching transaction key; no declared SQLite foreign key"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "unnumbered_top_product_limit": 5,
+  "ranking_default_dimensions": {
+    "sales.line_subtotal": "product",
+    "inventory.value_at_purchase_cost": "product",
+    "inventory.estimated_sale_value": "product",
+    "balances.customer": "customer",
+    "balances.supplier": "supplier",
+    "expenses.total": "category"
+  },
+  "notes": [
+    "A ranked monetary list cannot sort a single ungrouped grand total. If the learned grain is empty, use the catalog's natural entity dimension.",
+    "Explicit learned grains take priority. This policy does not authorize ranking mixed product quantities.",
+    "The unnumbered top-product listing default is an explicit pagination policy, not a number inferred from the question."
+  ]
+}

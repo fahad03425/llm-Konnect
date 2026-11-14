@@ -1,0 +1,374 @@
+{
+  "training_questions": {
+    "exact": 10,
+    "total": 10,
+    "results": [
+      {
+        "id": 1,
+        "question": "Aaj dukaan pe kitne rupay ka kaam hua?",
+        "target": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "today",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "today",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"invoice_total\",\"period\":\"today\",\"reason\":null}",
+        "exact": true
+      },
+      {
+        "id": 2,
+        "question": "Subah se ab tak kitni sale nikal aayi?",
+        "target": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "morning_start_time"
+        },
+        "predicted": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "morning_start_time"
+        },
+        "raw": "{\"status\":\"clarification\",\"operation\":null,\"period\":null,\"reason\":\"morning_start_time\"}",
+        "exact": true
+      },
+      {
+        "id": 3,
+        "question": "Kal ke muqable aaj ka hisaab kaisa hai?",
+        "target": {
+          "status": "ready",
+          "operation": "compare_invoice_totals",
+          "period": "today_vs_yesterday",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "compare_invoice_totals",
+          "period": "today_vs_yesterday",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"compare_invoice_totals\",\"period\":\"today_vs_yesterday\",\"reason\":null}",
+        "exact": true
+      },
+      {
+        "id": 4,
+        "question": "Pichlay jumay ki total billing batao.",
+        "target": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "previous_friday",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "previous_friday",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"invoice_total\",\"period\":\"previous_friday\",\"reason\":null}",
+        "exact": true
+      },
+      {
+        "id": 5,
+        "question": "Is mahine ab tak kitne bill katay?",
+        "target": {
+          "status": "ready",
+          "operation": "invoice_count",
+          "period": "month_to_date",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "invoice_count",
+          "period": "month_to_date",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"invoice_count\",\"period\":\"month_to_date\",\"reason\":null}",
+        "exact": true
+      },
+      {
+        "id": 6,
+        "question": "Cash mein kitna paisa aaya aur online kitna?",
+        "target": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "payment_allocation_policy"
+        },
+        "predicted": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "payment_allocation_policy"
+        },
+        "raw": "{\"status\":\"clarification\",\"operation\":null,\"period\":null,\"reason\":\"payment_allocation_policy\"}",
+        "exact": true
+      },
+      {
+        "id": 7,
+        "question": "Jo return hua usay hata ke sale kitni banti hai?",
+        "target": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "return_policy"
+        },
+        "predicted": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "return_policy"
+        },
+        "raw": "{\"status\":\"clarification\",\"operation\":null,\"period\":null,\"reason\":\"return_policy\"}",
+        "exact": true
+      },
+      {
+        "id": 8,
+        "question": "Pichlay 15 din ki net sale nikal do.",
+        "target": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "net_sales_policy"
+        },
+        "predicted": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "net_sales_policy"
+        },
+        "raw": "{\"status\":\"clarification\",\"operation\":null,\"period\":null,\"reason\":\"net_sales_policy\"}",
+        "exact": true
+      },
+      {
+        "id": 9,
+        "question": "Aaj ka sab se bara bill kitne ka tha?",
+        "target": {
+          "status": "ready",
+          "operation": "largest_invoice",
+          "period": "today",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "largest_invoice",
+          "period": "today",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"largest_invoice\",\"period\":\"today\",\"reason\":null}",
+        "exact": true
+      },
+      {
+        "id": 10,
+        "question": "Choti choti sales mila ke aaj total kitna bana?",
+        "target": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "today",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "today",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"invoice_total\",\"period\":\"today\",\"reason\":null}",
+        "exact": true
+      }
+    ]
+  },
+  "unseen_wording": {
+    "exact": 7,
+    "total": 10,
+    "results": [
+      {
+        "id": 1,
+        "question": "Aaj ki kul billing kitni hai?",
+        "target": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "today",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "today",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"invoice_total\",\"period\":\"today\",\"reason\":null}",
+        "exact": true
+      },
+      {
+        "id": 2,
+        "question": "Subah wali sales batao.",
+        "target": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "morning_start_time"
+        },
+        "predicted": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "morning_start_time"
+        },
+        "raw": "{\"status\":\"clarification\",\"operation\":null,\"period\":null,\"reason\":\"morning_start_time\"}",
+        "exact": true
+      },
+      {
+        "id": 3,
+        "question": "Aaj aur kal ki total sale ka farq batao.",
+        "target": {
+          "status": "ready",
+          "operation": "compare_invoice_totals",
+          "period": "today_vs_yesterday",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "compare_invoice_totals",
+          "period": "today_vs_yesterday",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"compare_invoice_totals\",\"period\":\"today_vs_yesterday\",\"reason\":null}",
+        "exact": true
+      },
+      {
+        "id": 4,
+        "question": "Guzray huay Friday ki billing kitni thi?",
+        "target": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "previous_friday",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "invoice_count",
+          "period": "previous_friday",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"invoice_count\",\"period\":\"previous_friday\",\"reason\":null}",
+        "exact": false
+      },
+      {
+        "id": 5,
+        "question": "Is month ab tak total invoices kitni bani?",
+        "target": {
+          "status": "ready",
+          "operation": "invoice_count",
+          "period": "month_to_date",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "compare_invoice_totals",
+          "period": "month_to_date",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"compare_invoice_totals\",\"period\":\"month_to_date\",\"reason\":null}",
+        "exact": false
+      },
+      {
+        "id": 6,
+        "question": "Cash aur online payment alag batao.",
+        "target": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "payment_allocation_policy"
+        },
+        "predicted": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "payment_allocation_policy"
+        },
+        "raw": "{\"status\":\"clarification\",\"operation\":null,\"period\":null,\"reason\":\"payment_allocation_policy\"}",
+        "exact": true
+      },
+      {
+        "id": 7,
+        "question": "Returns minus karke sales batao.",
+        "target": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "return_policy"
+        },
+        "predicted": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "return_policy"
+        },
+        "raw": "{\"status\":\"clarification\",\"operation\":null,\"period\":null,\"reason\":\"return_policy\"}",
+        "exact": true
+      },
+      {
+        "id": 8,
+        "question": "Pichlay pandrah din ki net sales kitni hain?",
+        "target": {
+          "status": "clarification",
+          "operation": null,
+          "period": null,
+          "reason": "net_sales_policy"
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "compare_invoice_totals",
+          "period": "previous_friday",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"compare_invoice_totals\",\"period\":\"previous_friday\",\"reason\":null}",
+        "exact": false
+      },
+      {
+        "id": 9,
+        "question": "Aaj highest amount wala invoice kitne ka hai?",
+        "target": {
+          "status": "ready",
+          "operation": "largest_invoice",
+          "period": "today",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "largest_invoice",
+          "period": "today",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"largest_invoice\",\"period\":\"today\",\"reason\":null}",
+        "exact": true
+      },
+      {
+        "id": 10,
+        "question": "Aaj tamam bills ka total jama kar do.",
+        "target": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "today",
+          "reason": null
+        },
+        "predicted": {
+          "status": "ready",
+          "operation": "invoice_total",
+          "period": "today",
+          "reason": null
+        },
+        "raw": "{\"status\":\"ready\",\"operation\":\"invoice_total\",\"period\":\"today\",\"reason\":null}",
+        "exact": true
+      }
+    ]
+  }
+}

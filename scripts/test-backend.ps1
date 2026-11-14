@@ -17,9 +17,10 @@ function Test-Python([string]$Executable, [string]$Probe) {
 
 Push-Location $backend
 try {
-    # Never repair or replace the application's environment in place.
+    $globalPython = (Get-Command python -ErrorAction SilentlyContinue).Source
     $candidates = @(
         $Python,
+        $globalPython,
         (Join-Path $managed 'Scripts/python.exe'),
         (Join-Path $project '.test-python313/python.exe'),
         (Join-Path $backend 'venv/Scripts/python.exe')

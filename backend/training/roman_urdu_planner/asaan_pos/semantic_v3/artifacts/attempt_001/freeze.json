@@ -1,0 +1,64 @@
+{
+  "hashes": {
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\evaluate.py": "f2cecf5a4be6749683a83ed5479048e8e0a2f23ac659f23f02b33834565ed6a7",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\execution.py": "2c2d73713863a0ca570e5b7ce44f8871855d3024d1683787872c73796ba68e93",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\literals.py": "307c3068059303155e3e679b36a23425edf1e4944872adb94ff68f7ca5bd8bb4",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\planner.py": "5f8be9331dc95365c187224867ebbf4dc900c026bc18703440820d9dbbaa0e0d",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\probe.py": "65adc60d49a25a7b0a22f6cd3cfbc6044298f7c9ccc6b8a563bdca1e74144405",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\sql_reference.py": "486fcf91a4ca96a2b050f957e1f5e1145d65a77a0895c7bdd4e0e91a45dea42f",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\data\\qualification.jsonl": "f5de0ceca463999d7799455613f04fe85b9411ce8b2f15ef18544893353b34bc",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\data\\first_100_audited.jsonl": "79f4a28f674a7711e815c6222ccd1684b5b9a4e21dc67953027defba6aca03fd",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\data\\external_100_20261010\\expected.jsonl": "200baad90491c7e7a54def8a76760872bff6e9603656e4ef715c9c62f7e8798d",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\artifacts\\attempt_001\\references.json": "27f712c6c86da5aa516da3c70d6af9c6ae967268932b32c852b16aeded165263",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\artifacts\\attempt_001\\snapshot.json": "213fa36b3af9c5847c0c895514adbf6b76de46f116f77c5f7d346bda4e81680d",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\semantic_v3\\artifacts\\attempt_001\\expected.json": "29cddf80231921c7e6e2f7f4ec28182e6a9af0697ed8c918485321aa1f89d96e",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\calculation_catalog.json": "3e640c998172edb7df74408975ae118b3bc66cdf7e285aa78594004df623a3f3",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\schema.json": "1885bd94019f9b04b0cb5e7d876c2a8ee063157c61d55bca83d5e737d6bb0a0f",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\executor.py": "9c53148ef3e7f8619f8c706d1a4c61efbac45570fa937affaef8b798b610ee53",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\compact_planner.py": "00959fdaf6dd2f45dfe955803db7f27e1badc9e1106f2aaf695aeba086a6e72b",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\training\\roman_urdu_planner\\asaan_pos\\evaluate_fresh_100.py": "55a87b284efbfa468ef6d27b1ee29b65c7c3c8d13d979d15793852e4e2877309",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\app\\analytics\\asaan_pos.py": "70cb2e597f4a3d3e076289deba5370c7f51f6bd8ac4420436cb0f0d571030993",
+    "C:\\Users\\User\\Downloads\\llm-Konnect-3\\llm-Konnect\\backend\\app\\analytics\\asaan_slots.py": "445731181735ca9bcafcb439c8d4b3bf76efcf0d141eab1a06111fe0fed7e701"
+  },
+  "counts": {
+    "qualification": {
+      "ready": 42,
+      "clarification": 20,
+      "unsupported": 20
+    },
+    "first100": {
+      "ready": 16,
+      "unsupported": 30,
+      "clarification": 54
+    },
+    "external100": {
+      "ready": 8,
+      "clarification": 56,
+      "unsupported": 36
+    }
+  },
+  "independent_sql_checks": {
+    "qualification": 42,
+    "first100": 16,
+    "external100": 8
+  },
+  "original_database_hashes": {
+    "sales": "51fbc55f8f454e4ee5cae8d370467a3d8f7e26742ff69fad97728975cbc7920b",
+    "inventory": "7dded2d7b3a16e73d00886c0131dbdcc80ce36bd735767f8e8873739e73a6c04"
+  },
+  "source_databases_unchanged_during_reference_checks": true,
+  "model": "qwen2.5:3b",
+  "as_of": "2026-10-10",
+  "training_performed": false,
+  "scope": "Controlled GPU inference qualification of semantic_v3 pipeline; not chat deployment or certification of old LoRA weights.",
+  "thresholds": {
+    "minimum_per_status": 20,
+    "valid_plan": 0.95,
+    "ready_precision": 0.95,
+    "ready_recall": 0.9,
+    "calculation_accuracy": 0.9,
+    "requested_slot_accuracy": 0.9,
+    "exact_ready_plan": 0.8
+  },
+  "provenance": "Both user sets are now regression sets. Qualification set is authored and frozen before inference; schema labels remain provisional business-rule reviews."
+}
