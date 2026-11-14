@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
@@ -10,37 +11,48 @@ import {
     Shield,
     Lock,
     Sparkles,
-    RefreshCw
+    RefreshCw,
+    AlertTriangle
 } from 'lucide-react';
+import AppLogo from './common/AppLogo';
 import { useUser } from '../context/UserContext';
+import { useAuth } from '../context/AuthContext';
 import { useReport } from '../context/ReportContext';
 import { useChat } from '../context/ChatContext';
 
 const Sidebar = () => {
-    const { openSettings, activeDomainMeta } = useUser();
+    const { openSettings, activeDomainMeta, toggleAppMode } = useUser();
+    const { lockApp } = useAuth();
     const { weeklyIsGenerating } = useReport();
     const { isLoading, isGenerating } = useChat();
     const chatIsLoading = Boolean(isGenerating || isLoading);
-    const [ollamaActive, setOllamaActive] = useState<boolean>(false);
+    const [ollamaActive, setOllamaActive] = useState<boolean | null>(null);
 
     useEffect(() => {
         let isMounted = true;
         let timerId: ReturnType<typeof setTimeout>;
 
         const checkOllama = async () => {
-            let active = false;
+            let active: boolean | null = null;
             try {
-                const res = await fetch('/api/chat/models');
+                const res = await apiFetch('/api/ollama/status');
                 if (res.ok) {
                     const data = await res.json();
-                    active = data.ollama?.available === true;
+                    active = data.available === true;
+                } else {
+                    active = false;
                 }
             } catch {
-                active = false;
+                active = null;
             }
 
             if (isMounted) {
-                setOllamaActive(active);
+                setOllamaActive(prev => {
+                    if (prev !== true && active === true) {
+                        window.dispatchEvent(new CustomEvent('models:updated'));
+                    }
+                    return prev === true && active === null ? true : active;
+                });
                 // When offline (e.g. while starting up), poll quickly (3s) to show Active ASAP; when active, poll every 10s
                 timerId = setTimeout(checkOllama, active ? 10000 : 3000);
             }
@@ -57,14 +69,12 @@ const Sidebar = () => {
         <aside className="sidebar">
             <div className="brand">
                 <div className="brand-header">
-                    <div className="brand-logo-mark">
-                        <Sparkles size={16} />
-                    </div>
+                    <AppLogo size={18} className="brand-logo-mark" />
                     <div className="brand-title">LLM-Konnect</div>
                 </div>
                 <div className="status-badge" style={{ borderColor: ollamaActive ? 'rgba(74, 222, 128, 0.25)' : 'rgba(239, 68, 68, 0.25)' }}>
                     <div className="status-dot" style={{ background: ollamaActive ? '#4ade80' : '#ef4444', boxShadow: ollamaActive ? '0 0 8px rgba(74, 222, 128, 0.6)' : '0 0 8px rgba(239, 68, 68, 0.6)' }} />
-                    <span style={{ color: ollamaActive ? '#4ade80' : '#f87171' }}>{ollamaActive ? 'Ollama: Active' : 'Ollama: Offline'}</span>
+                    <span style={{ color: ollamaActive ? '#4ade80' : '#f87171' }}>{ollamaActive ? 'Ollama: Active' : ollamaActive === false ? 'Ollama: Offline' : 'Backend: Connecting'}</span>
                 </div>
             </div>
 
@@ -95,9 +105,22 @@ const Sidebar = () => {
                         <RefreshCw size={14} className="animate-spin" style={{ color: 'var(--brand-teal)' }} />
                     )}
                 </NavLink>
+                <NavLink to="/anomalies" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                    <AlertTriangle size={19} />
+                    <span style={{ flex: 1 }}>Anomalies</span>
+                </NavLink>
             </nav>
 
             <div className="sidebar-bottom">
+                <button
+                    className="nav-item"
+                    onClick={toggleAppMode}
+                    style={{ marginBottom: '0.25rem', color: '#10b981' }}
+                    title="Switch to LLM-Konnect Lite"
+                >
+                    <Sparkles size={18} />
+                    <span style={{ fontWeight: 600 }}>Switch to Lite</span>
+                </button>
                 <button
                     className="nav-item"
                     onClick={openSettings}
@@ -113,9 +136,9 @@ const Sidebar = () => {
                     <Shield size={18} />
                     <span>Domain: {activeDomainMeta.name}</span>
                 </button>
-                <button className="btn-lock" onClick={openSettings}>
+                <button className="btn-lock" onClick={lockApp} title="Lock Workspace (Ctrl+L)">
                     <Lock size={15} />
-                    Account &amp; Lock
+                    Lock App (Ctrl+L)
                 </button>
             </div>
         </aside>

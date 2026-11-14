@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import React, { createContext, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
 import { useUser } from './UserContext';
 
@@ -251,7 +252,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const fetchSources = async () => {
         try {
-            const res = await fetch(`/api/kb/sources?domain=${encodeURIComponent(user.domain)}`);
+            const res = await apiFetch(`/api/kb/sources?domain=${encodeURIComponent(user.domain)}`);
             if (res.ok) {
                 const data = await res.json();
                 const files: ScopeFile[] = (data.files || []).map((f: any) => ({
@@ -275,20 +276,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const fetchModels = async () => {
         try {
-            const res = await fetch('/api/chat/models');
+            const res = await apiFetch('/api/chat/models');
             if (res.ok) {
                 const data = await res.json();
                 const backendModels = (data.models || []).filter((m: string) => !isReasoningModel(m));
-                const merged = Array.from(new Set<string>(backendModels));
-                const sorted = merged.sort((a, b) => {
-                    const idxA = ORDERED_PRESETS.indexOf(a);
-                    const idxB = ORDERED_PRESETS.indexOf(b);
-                    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-                    if (idxA !== -1) return -1;
-                    if (idxB !== -1) return 1;
-                    return a.localeCompare(b);
-                });
-                setModels(sorted);
+                if (backendModels.length > 0) {
+                    const merged = Array.from(new Set<string>([...ORDERED_PRESETS, ...backendModels]));
+                    const sorted = merged.sort((a, b) => {
+                        const idxA = ORDERED_PRESETS.indexOf(a);
+                        const idxB = ORDERED_PRESETS.indexOf(b);
+                        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+                        if (idxA !== -1) return -1;
+                        if (idxB !== -1) return 1;
+                        return a.localeCompare(b);
+                    });
+                    setModels(sorted);
+                }
                 if (data.active_model) setActiveModel(data.active_model);
             }
         } catch (e) {
@@ -298,8 +301,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const handleModelChange = async (modelOrEvent: string | React.ChangeEvent<HTMLSelectElement>) => {
         const newModel = typeof modelOrEvent === 'string' ? modelOrEvent : modelOrEvent.target.value;
+        const previousModel = activeModel;
+        setActiveModel(newModel);
         try {
-            const response = await fetch('/api/chat/models/select', {
+            const response = await apiFetch('/api/chat/models/select', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ model: newModel })
@@ -310,8 +315,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             }
             const result = await response.json();
             setActiveModel(result.active_model);
+            window.dispatchEvent(new Event('models:updated'));
         } catch (err) {
             console.error('Failed to update active model', err);
+            setActiveModel(previousModel);
             await fetchModels();
         }
     };
@@ -319,7 +326,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const fetchSessions = async () => {
         setIsLoadingSessions(true);
         try {
-            const res = await fetch(`/api/chat/sessions?domain=${encodeURIComponent(user.domain)}`);
+            const res = await apiFetch(`/api/chat/sessions?domain=${encodeURIComponent(user.domain)}`);
             if (res.ok) {
                 const data = await res.json();
                 setSessions(data.sessions || []);
@@ -334,7 +341,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const saveCurrentSession = async (currentMsgs: Message[], targetSessionId: string = sessionId) => {
         if (!currentMsgs || currentMsgs.length === 0) return;
         try {
-            await fetch(`/api/chat/sessions/${targetSessionId}/save`, {
+            await apiFetch(`/api/chat/sessions/${targetSessionId}/save`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -370,7 +377,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         }
 
         try {
-            const res = await fetch(`/api/chat/sessions/${resumeId}`);
+            const res = await apiFetch(`/api/chat/sessions/${resumeId}?domain=${encodeURIComponent(user.domain)}`);
             if (res.ok) {
                 const data = await res.json();
                 setSessionId(resumeId);
@@ -396,7 +403,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const handleDeleteSession = async (delId: string) => {
         try {
-            const res = await fetch(`/api/chat/sessions/${delId}`, { method: 'DELETE' });
+            const res = await apiFetch(`/api/chat/sessions/${delId}?domain=${encodeURIComponent(user.domain)}`, { method: 'DELETE' });
             if (res.ok) {
                 if (sessionId === delId) {
                     handleNewChat();
@@ -410,7 +417,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const handleClearAllSessions = async () => {
         try {
-            const res = await fetch('/api/chat/sessions', { method: 'DELETE' });
+            const res = await apiFetch(`/api/chat/sessions?domain=${encodeURIComponent(user.domain)}`, { method: 'DELETE' });
             if (res.ok) {
                 handleNewChat();
                 fetchSessions();
@@ -506,9 +513,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         }
 
         try {
+            await fetchModels();
             await fetchSources();
             if (sessionId) {
-                const res = await fetch(`/api/chat/sessions/${sessionId}`);
+                const res = await apiFetch(`/api/chat/sessions/${sessionId}?domain=${encodeURIComponent(user.domain)}`);
                 if (res.ok) {
                     const data = await res.json();
                     if (data.messages && Array.isArray(data.messages)) {
@@ -556,6 +564,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
         const botMsgId = Date.now().toString() + 'bot';
         const startTime = Date.now();
+        let chatTimedOut = false;
+        let chatTimeout: ReturnType<typeof setTimeout>;
+        const resetChatTimeout = () => {
+            clearTimeout(chatTimeout);
+            chatTimeout = setTimeout(() => {
+                chatTimedOut = true;
+                controller.abort();
+            }, 120_000);
+        };
+        resetChatTimeout();
 
         try {
             const payload: any = {
@@ -567,7 +585,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 payload.file_ids = selectedFileIds;
             }
 
-            const res = await fetch('/api/chat/stream', {
+            const res = await apiFetch('/api/chat/stream', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
@@ -598,7 +616,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                     if (parsed.chunk !== undefined) fullAnswer += String(parsed.chunk);
                     if (parsed.route) route = parsed.route;
                     if (Array.isArray(parsed.sources)) sources = parsed.sources;
-                    if (parsed.active_model) setActiveModel(parsed.active_model);
+                    if (parsed.active_model) setActiveModel(prev => prev || parsed.active_model);
 
                     const currentAssistantMsg: Message = {
                         id: botMsgId,
@@ -623,6 +641,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                     }
 
                     const { done, value } = await reader.read();
+                    resetChatTimeout();
                     buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
                     if (done) break;
 
@@ -658,7 +677,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 throw new Error(body.detail || body.error || `Chat server returned ${res.status}.`);
             } else {
                 // Older browsers or proxies may not expose a response stream.
-                const nonStreamRes = await fetch('/api/chat', {
+                const nonStreamRes = await apiFetch('/api/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload),
@@ -689,12 +708,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 }
             }
         } catch (err: any) {
-            if (err?.name === 'AbortError' || err?.message?.includes('aborted') || controller.signal.aborted) {
+            if (!chatTimedOut && (err?.name === 'AbortError' || err?.message?.includes('aborted') || controller.signal.aborted)) {
                 // Stopped intentionally by user - do not display error message bubble
                 return;
             }
 
-            const errorDetail = err?.message && !err.message.includes('object Object')
+            const errorDetail = chatTimedOut
+                ? 'Chat stopped responding for two minutes. Please check the backend and Ollama, then retry.'
+                : err?.message && !err.message.includes('object Object')
                 ? err.message
                 : "Local AI engine encountered an issue. Please make sure Ollama and the backend are running.";
             const errorMsg: Message = {
@@ -711,6 +732,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             }
             saveCurrentSession(allFinalMsgs, currentSessionForRequest);
         } finally {
+            clearTimeout(chatTimeout!);
             if (generatingSessionIdRef.current === currentSessionForRequest) {
                 setGeneratingSessionId(null);
                 generatingSessionIdRef.current = null;
@@ -735,6 +757,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
         // Auto-refresh when window gains focus or custom event fires
         const handleFocus = () => {
+            fetchModels();
             fetchSources();
             fetchSessions();
         };

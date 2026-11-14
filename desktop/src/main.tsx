@@ -7,10 +7,17 @@ import ConnectSource from './pages/ConnectSource'
 import Chatbot from './pages/Chatbot'
 import WeeklyReport from './pages/WeeklyReport'
 import UploadedFiles from './pages/UploadedFiles'
+import Anomalies from './pages/Anomalies'
 import { FileProvider } from './context/FileContext'
-import { UserProvider } from './context/UserContext'
+import { UserProvider, useUser } from './context/UserContext'
 import { ReportProvider } from './context/ReportContext'
 import { ChatProvider } from './context/ChatContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
+import { FirstRunSetup } from './components/auth/FirstRunSetup'
+import { SignInScreen } from './components/auth/SignInScreen'
+import { LockOverlay } from './components/auth/LockOverlay'
+import { ForgotPasswordModal } from './components/auth/ForgotPasswordModal'
+import { CleanStartModal } from './components/auth/CleanStartModal'
 import './index.css'
 
 class GlobalErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: Error | null }> {
@@ -45,7 +52,7 @@ class GlobalErrorBoundary extends React.Component<{ children: React.ReactNode },
           }}>
             <div style={{ fontSize: '2rem', marginBottom: '1rem' }}>⚠️</div>
             <h2 style={{ fontSize: '1.4rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: '#F1F5F9' }}>
-              KonnectAI Application Notice
+              LLM-Konnect Application Notice
             </h2>
             <p style={{ color: '#94A3B8', fontSize: '0.9rem', lineHeight: '1.5', margin: '0 0 1.25rem 0' }}>
               The application encountered an unexpected interface error. Your data and knowledge base remain safe.
@@ -108,28 +115,67 @@ class GlobalErrorBoundary extends React.Component<{ children: React.ReactNode },
   }
 }
 
+function DomainWorkspace() {
+  const { user } = useUser();
+  return (
+    <FileProvider key={user.domain}>
+      <ChatProvider>
+        <ReportProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Shell />}>
+                <Route index element={<Dashboard />} />
+                <Route path="connect" element={<ConnectSource />} />
+                <Route path="files" element={<UploadedFiles />} />
+                <Route path="chat" element={<Chatbot />} />
+                <Route path="weekly-report" element={<WeeklyReport />} />
+                <Route path="anomalies" element={<Anomalies />} />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+        </ReportProvider>
+      </ChatProvider>
+    </FileProvider>
+  );
+}
+
+function AuthGate() {
+  const { authState } = useAuth();
+  const [isCleanStartOpen, setIsCleanStartOpen] = React.useState(false);
+
+  if (authState === 'uninitialized') {
+    return <FirstRunSetup />;
+  }
+
+  if (authState === 'signed_out') {
+    return (
+      <>
+        <SignInScreen onOpenCleanStart={() => setIsCleanStartOpen(true)} />
+        <CleanStartModal isOpen={isCleanStartOpen} onClose={() => setIsCleanStartOpen(false)} />
+      </>
+    );
+  }
+
+  if (authState === 'recovering') {
+    return <ForgotPasswordModal />;
+  }
+
+  return (
+    <>
+      <DomainWorkspace />
+      <LockOverlay />
+    </>
+  );
+}
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <GlobalErrorBoundary>
-      <UserProvider>
-        <FileProvider>
-          <ChatProvider>
-            <ReportProvider>
-              <BrowserRouter>
-                <Routes>
-                  <Route path="/" element={<Shell />}>
-                    <Route index element={<Dashboard />} />
-                    <Route path="connect" element={<ConnectSource />} />
-                    <Route path="files" element={<UploadedFiles />} />
-                    <Route path="chat" element={<Chatbot />} />
-                    <Route path="weekly-report" element={<WeeklyReport />} />
-                  </Route>
-                </Routes>
-              </BrowserRouter>
-            </ReportProvider>
-          </ChatProvider>
-        </FileProvider>
-      </UserProvider>
+      <AuthProvider>
+        <UserProvider>
+          <AuthGate />
+        </UserProvider>
+      </AuthProvider>
     </GlobalErrorBoundary>
   </React.StrictMode>,
 )

@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { apiFetch } from '../utils/api';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Files,
     Database,
-    UploadCloud,
     Trash2,
     RefreshCw,
     Search,
@@ -31,6 +31,7 @@ import {
     deleteCustomDbGroup,
     type CustomDbGroup
 } from '../utils/dbGroups';
+import LiteFiles from '../components/lite/LiteFiles';
 import './UploadedFiles.css';
 
 interface FileItem {
@@ -76,7 +77,7 @@ const stepNames: Record<number, string> = {
     6: 'Step 6: Knowledge Base Ingestion'
 };
 
-const UploadedFiles: React.FC = () => {
+const ProUploadedFiles: React.FC = () => {
     const navigate = useNavigate();
     const { user, activeDomainMeta } = useUser();
     const { setActivePath, setFilePath, setFileName, setStep, step: wizardStep, fileName: wizardFileName, filePath: wizardFilePath, resetConnectSession } = useConnectSession();
@@ -87,7 +88,7 @@ const UploadedFiles: React.FC = () => {
         try {
             const cached = sessionStorage.getItem(`llm_konnect_files_cache_${domainKey}`);
             if (cached) return JSON.parse(cached);
-        } catch (_) {}
+        } catch (_) { }
         return {
             files: [],
             total_files: 0,
@@ -124,10 +125,6 @@ const UploadedFiles: React.FC = () => {
     // Toast state
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
-    // Drag-and-drop state
-    const [isDragging, setIsDragging] = useState<boolean>(false);
-    const fileInputRef = useRef<HTMLInputElement>(null);
-
     const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
         setToast({ message, type });
         setTimeout(() => setToast(null), 4000);
@@ -151,13 +148,13 @@ const UploadedFiles: React.FC = () => {
             if (!isSilent && !sessionStorage.getItem(`llm_konnect_files_cache_${curDomain}`)) {
                 setLoading(true);
             }
-            const res = await fetch(`/api/files?domain=${encodeURIComponent(curDomain)}`);
+            const res = await apiFetch(`/api/files?domain=${encodeURIComponent(curDomain)}`);
             if (!res.ok) throw new Error('Failed to fetch files');
             const data: FilesResponse = await res.json();
             setFilesData(data);
             try {
                 sessionStorage.setItem(`llm_konnect_files_cache_${curDomain}`, JSON.stringify(data));
-            } catch (_) {}
+            } catch (_) { }
         } catch (err: any) {
             if (!isSilent) {
                 showToast(err.message || 'Error connecting to backend API', 'error');
@@ -219,44 +216,6 @@ const UploadedFiles: React.FC = () => {
         };
     }, [filesData.files, searchQuery, activeTab]);
 
-    // Upload Handler (Drag & Drop or Manual Selection)
-    const handleFileUpload = async (files: FileList | null) => {
-        if (!files || files.length === 0) return;
-
-        const allowedExtensions = ['.csv', '.xlsx', '.xls', '.json', '.db', '.sqlite', '.txt'];
-        const validFiles = Array.from(files).filter(f =>
-            allowedExtensions.some(ext => f.name.toLowerCase().endsWith(ext))
-        );
-
-        if (validFiles.length === 0) {
-            showToast('Invalid file format. Please upload CSV, Excel, JSON, SQLite or TXT files.', 'error');
-            return;
-        }
-
-        const formData = new FormData();
-        validFiles.forEach(f => formData.append('files', f));
-
-        try {
-            showToast(`Uploading ${validFiles.length} file${validFiles.length > 1 ? 's' : ''}...`, 'info');
-            const res = await fetch('/api/files/upload', {
-                method: 'POST',
-                body: formData
-            });
-
-            if (!res.ok) {
-                const errData = await res.json().catch(() => ({}));
-                throw new Error(errData.detail || 'Failed to upload files');
-            }
-
-            const data = await res.json();
-            showToast(data.message || `Successfully uploaded ${validFiles.length} file${validFiles.length > 1 ? 's' : ''}!`, 'success');
-            markDataChanged();
-            await fetchFiles(false);
-        } catch (err: any) {
-            showToast(err.message || 'Upload error', 'error');
-        }
-    };
-
     // Fast Ingest Handler
     const handleQuickIngest = async (file: FileItem) => {
         if (file.is_duplicate_of) {
@@ -278,7 +237,7 @@ const UploadedFiles: React.FC = () => {
         try {
             setActionLoadingFile(file.filename);
             showToast(`Started ingestion for ${file.filename}...`, 'info');
-            const res = await fetch('/api/files/quick-ingest', {
+            const res = await apiFetch('/api/files/quick-ingest', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -339,9 +298,9 @@ const UploadedFiles: React.FC = () => {
                     }
                 }
                 toRemove.forEach(k => sessionStorage.removeItem(k));
-            } catch (_) {}
+            } catch (_) { }
 
-            const res = await fetch('/api/files/cancel-ingest', {
+            const res = await apiFetch(`/api/files/cancel-ingest?domain=${encodeURIComponent(user.domain)}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -367,7 +326,7 @@ const UploadedFiles: React.FC = () => {
                     }
                 }
                 toRemove.forEach(k => sessionStorage.removeItem(k));
-            } catch (_) {}
+            } catch (_) { }
             markDataChanged();
             await fetchFiles(false);
         } catch (err: any) {
@@ -383,12 +342,13 @@ const UploadedFiles: React.FC = () => {
         try {
             setActionLoadingFile(file.filename);
             showToast(`Un-ingesting ${file.filename}...`, 'info');
-            const res = await fetch('/api/files/un-ingest', {
+            const res = await apiFetch('/api/files/un-ingest', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     file_id: file.file_id,
-                    file_path: file.file_path
+                    file_path: file.file_path,
+                    domain: user.domain
                 })
             });
 
@@ -416,12 +376,12 @@ const UploadedFiles: React.FC = () => {
             setDeleteModalFile(null);
             showToast(`Deleting ${target.filename}...`, 'info');
 
-            const params = new URLSearchParams();
+            const params = new URLSearchParams({ domain: user.domain });
             if (target.file_path) params.append('file_path', target.file_path);
             if (target.file_id) params.append('file_id', target.file_id);
             if (target.filename) params.append('filename', target.filename);
 
-            const res = await fetch(`/api/files?${params.toString()}`, {
+            const res = await apiFetch(`/api/files?${params.toString()}`, {
                 method: 'DELETE'
             });
 
@@ -430,7 +390,7 @@ const UploadedFiles: React.FC = () => {
                 throw new Error(errData.detail || 'Delete failed');
             }
 
-            showToast(`Deleted ${target.filename} from disk and KB!`, 'success');
+            showToast(`Deleted ${target.filename}.`, 'success');
             markDataChanged();
             await fetchFiles(false);
         } catch (err: any) {
@@ -449,7 +409,7 @@ const UploadedFiles: React.FC = () => {
             setDeleteModalDatabase(null);
             showToast(`Deleting database ${targetDb}...`, 'info');
 
-            const res = await fetch(`/api/kb/database/${encodeURIComponent(targetDb)}`, {
+            const res = await apiFetch(`/api/kb/database/${encodeURIComponent(targetDb)}?domain=${encodeURIComponent(user.domain)}`, {
                 method: 'DELETE'
             });
 
@@ -473,7 +433,7 @@ const UploadedFiles: React.FC = () => {
         try {
             setSyncingDb(dbName);
             showToast(`Syncing latest changes for ${dbName} from SQL Server...`, 'info');
-            const res = await fetch(`/api/kb/sync-database/${encodeURIComponent(dbName)}`, {
+            const res = await apiFetch(`/api/kb/sync-database/${encodeURIComponent(dbName)}?domain=${encodeURIComponent(user.domain)}`, {
                 method: 'POST'
             });
             if (!res.ok) {
@@ -522,8 +482,12 @@ const UploadedFiles: React.FC = () => {
     };
 
     // Format Icon Helper
-    const renderFormatIcon = (ext: string) => {
+    const renderFormatIcon = (ext: string, filePath?: string) => {
+        if (filePath && filePath.startsWith('shopify://')) {
+            return <div className="file-format-icon json" title="Shopify Local Snapshot">SHOP</div>;
+        }
         const cleanExt = ext.replace('.', '').toLowerCase();
+        if (cleanExt === 'shopify') return <div className="file-format-icon json" title="Shopify Local Snapshot">SHOP</div>;
         if (cleanExt === 'csv') return <div className="file-format-icon csv">CSV</div>;
         if (cleanExt === 'xlsx' || cleanExt === 'xls') return <div className="file-format-icon xlsx">XLSX</div>;
         if (cleanExt === 'json') return <div className="file-format-icon json">JSON</div>;
@@ -548,7 +512,7 @@ const UploadedFiles: React.FC = () => {
             showToast(`Syncing databases for ${group.name} (${group.dbNames.join(', ')})...`, 'info');
             for (const dbName of group.dbNames) {
                 setSyncingDb(dbName);
-                const res = await fetch(`/api/kb/sync-database/${encodeURIComponent(dbName)}`, {
+                const res = await apiFetch(`/api/kb/sync-database/${encodeURIComponent(dbName)}?domain=${encodeURIComponent(user.domain)}`, {
                     method: 'POST'
                 });
                 if (!res.ok) {
@@ -636,7 +600,7 @@ const UploadedFiles: React.FC = () => {
                 {/* Name & Icon */}
                 <td>
                     <div className="file-name-cell">
-                        {renderFormatIcon(file.extension)}
+                        {renderFormatIcon(file.extension, file.file_path)}
                         <div>
                             <div className="file-primary-name">{file.table_name || file.filename}</div>
                             <div className="file-path-sub" title={file.file_path}>{file.file_path}</div>
@@ -787,7 +751,7 @@ const UploadedFiles: React.FC = () => {
                         <button
                             className="btn-file-action delete"
                             onClick={() => setDeleteModalFile(file)}
-                            disabled={isProcessing}
+                            disabled={actionLoadingFile === file.filename}
                             title="Permanently delete from disk & KB"
                         >
                             <Trash2 size={14} />
@@ -981,34 +945,6 @@ const UploadedFiles: React.FC = () => {
                         <div className="stat-value">{filesData.total_size_formatted}</div>
                         <div className="stat-label">Storage Used</div>
                     </div>
-                </div>
-            </div>
-
-            {/* Drag and Drop Upload Area */}
-            <div
-                className={`file-upload-dropzone ${isDragging ? 'drag-active' : ''}`}
-                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(e) => {
-                    e.preventDefault();
-                    setIsDragging(false);
-                    handleFileUpload(e.dataTransfer.files);
-                }}
-                onClick={() => fileInputRef.current?.click()}
-            >
-                <input
-                    type="file"
-                    ref={fileInputRef}
-                    style={{ display: 'none' }}
-                    accept=".csv,.xlsx,.xls,.json,.db,.sqlite,.stardb,.txt"
-                    onChange={(e) => handleFileUpload(e.target.files)}
-                />
-                <div className="upload-icon-circle">
-                    <UploadCloud size={24} />
-                </div>
-                <div>
-                    <div className="upload-dropzone-title">Click to upload or drag and drop files here</div>
-                    <div className="upload-dropzone-subtitle">Supported: CSV, Excel (.xlsx), JSON, SQLite (.db, .stardb)</div>
                 </div>
             </div>
 
@@ -1343,7 +1279,7 @@ const UploadedFiles: React.FC = () => {
                                                     <input
                                                         type="checkbox"
                                                         checked={isChecked}
-                                                        onChange={() => {}}
+                                                        onChange={() => { }}
                                                         className="db-custom-checkbox"
                                                     />
                                                     <div className="db-checkbox-info">
@@ -1495,6 +1431,11 @@ const UploadedFiles: React.FC = () => {
             )}
         </div>
     );
+};
+
+const UploadedFiles: React.FC = () => {
+    const { appMode } = useUser();
+    return appMode === 'lite' ? <LiteFiles /> : <ProUploadedFiles />;
 };
 
 export default UploadedFiles;

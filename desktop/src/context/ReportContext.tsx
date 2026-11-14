@@ -1,3 +1,4 @@
+import { apiFetch, API_BASE } from '../utils/api';
 import React, { createContext, useContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { useUser } from './UserContext';
 import { useFilePath } from './FileContext';
@@ -29,6 +30,13 @@ export interface GeneratedReportPayload {
     pdf_path: string | null;
     charts: Record<string, string>;
     warnings: string[];
+    anomalies?: any[];
+    anomaly_scan?: Record<string, any> | null;
+    source_path?: string | null;
+    source_revision?: string | null;
+    period?: string | null;
+    filters?: Record<string, any> | null;
+    range_preset?: string | null;
 }
 
 export interface ReportApiResponse {
@@ -38,6 +46,8 @@ export interface ReportApiResponse {
     download_url?: string;
     domain: string;
     source: string;
+    report_id?: string;
+    stem?: string;
 }
 
 interface ReportContextType {
@@ -93,10 +103,7 @@ interface ReportContextType {
 
 const ReportContext = createContext<ReportContextType | undefined>(undefined);
 
-const API_BASE = '';
-const SESSION_KEY_WEEKLY = 'llm_konnect_weekly_report_cache';
-const SESSION_KEY_EXPORT = 'llm_konnect_export_report_cache';
-const SESSION_KEY_WEEKLY_SOURCE = 'llm_konnect_weekly_report_source';
+
 
 type ProgressUpdate = { progress: number; stage: string; status: string };
 
@@ -106,13 +113,13 @@ async function postReportWithProgress(payload: Record<string, unknown>, onProgre
     const poll = async () => {
         if (polling) return;
         polling = true;
-        try { const response = await fetch(`${API_BASE}/api/report/progress/${encodeURIComponent(generationId)}`); if (response.ok) onProgress(await response.json()); }
+        try { const response = await apiFetch(`${API_BASE}/api/report/progress/${encodeURIComponent(generationId)}?domain=${encodeURIComponent(String(payload.domain))}`); if (response.ok) onProgress(await response.json()); }
         catch { /* The generation POST remains authoritative if polling is interrupted. */ }
         finally { polling = false; }
     };
     const timer = window.setInterval(() => { void poll(); }, 700);
     try {
-        const response = await fetch(`${API_BASE}/api/report/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, generation_id: generationId }) });
+        const response = await apiFetch(`${API_BASE}/api/report/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, generation_id: generationId }) });
         if (!response.ok) { const errData = await response.json().catch(() => ({})); throw new Error(errData.detail || `Server error (${response.status})`); }
         const data: ReportApiResponse = await response.json(); onProgress({ progress: 100, stage: 'Report ready', status: 'complete' }); return data;
     } finally { window.clearInterval(timer); }
@@ -120,6 +127,9 @@ async function postReportWithProgress(payload: Record<string, unknown>, onProgre
 
 export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const { user } = useUser();
+    const SESSION_KEY_WEEKLY = `llm_konnect_weekly_report_cache_${user.domain}`;
+    const SESSION_KEY_EXPORT = `llm_konnect_export_report_cache_${user.domain}`;
+    const SESSION_KEY_WEEKLY_SOURCE = `llm_konnect_weekly_report_source_${user.domain}`;
     const { activePath } = useFilePath();
 
     // ── Weekly Report States ──────────────────────────────────────────
@@ -138,7 +148,9 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     const [weeklySelectedFile, setWeeklySelectedFile] = useState<string>(() => {
         try { return sessionStorage.getItem(SESSION_KEY_WEEKLY_SOURCE) || ''; } catch { return ''; }
     });
-    const [weeklyBusinessName, setWeeklyBusinessName] = useState<string>('Fazal Din & Sons Pharmacy');
+    const [weeklyBusinessName, setWeeklyBusinessName] = useState<string>(() =>
+        user?.domain === 'ecommerce' ? 'Urban Stitch Outfitters' : 'Fazal Din & Sons Pharmacy'
+    );
     const [weeklyFormatPdf, setWeeklyFormatPdf] = useState<boolean>(true);
     const [weeklyFormatHtml, setWeeklyFormatHtml] = useState<boolean>(true);
     const [weeklyAllowRetry, setWeeklyAllowRetry] = useState<boolean>(true);
@@ -200,6 +212,15 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         }
     }, [activePath]);
 
+    // Sync default business name when switching domain
+    useEffect(() => {
+        if (user?.domain === 'ecommerce' && weeklyBusinessName === 'Fazal Din & Sons Pharmacy') {
+            setWeeklyBusinessName(user?.organization || 'Urban Stitch Outfitters');
+        } else if (user?.domain === 'pharmacy' && weeklyBusinessName === 'Urban Stitch Outfitters') {
+            setWeeklyBusinessName('Fazal Din & Sons Pharmacy');
+        }
+    }, [user?.domain]);
+
     // ── Weekly Report Generator ───────────────────────────────────────
     const generateWeeklyReport = useCallback(async (overrideFilePath?: string) => {
         const fileToUse = overrideFilePath || weeklySelectedFile || activePath;
@@ -229,7 +250,7 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 file_path: fileToUse,
                 domain: currentDomain,
                 business_name: weeklyBusinessName || defaultBiz,
-                report_type: currentDomain === 'pharmacy' ? 'weekly_pharmacy' : 'standard',
+                report_type: currentDomain === 'pharmacy' ? 'weekly_pharmacy' : 'weekly_ecommerce',
                 max_regeneration_attempts: weeklyAllowRetry ? 1 : 0,
                 formats: formats
             };

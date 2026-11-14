@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { apiFetch, API_BASE } from '../utils/api';
+import { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
     CalendarDays,
     Download,
@@ -10,6 +12,7 @@ import {
     AlertCircle,
     TrendingUp,
     AlertTriangle,
+    ArrowRight,
     CreditCard,
     PackageX,
     Percent,
@@ -24,7 +27,28 @@ import { useFilePath } from '../context/FileContext';
 import { useReport } from '../context/ReportContext';
 import { useUser } from '../context/UserContext';
 import { getCustomDbGroups } from '../utils/dbGroups';
+import LiteReport from '../components/lite/LiteReport';
+import AnomalyDetailDrawer from '../components/anomaly/AnomalyDetailDrawer';
+import {
+    type AnomalyFinding,
+    type AnomalyScanResponse,
+    formatAnomalyType,
+    formatFindingValue,
+    formatSeverityLabel,
+    formatShortProvenance,
+    sortFindingsBySeverity,
+} from '../types/anomaly';
 import './ReportExport.css';
+
+function extractReportStem(res: { report_id?: string; stem?: string; download_url_html?: string; download_url_pdf?: string; report?: { html_path?: string | null; pdf_path?: string | null } } | null): string | null {
+    if (!res) return null;
+    if (res.stem) return res.stem;
+    if (res.report_id) return res.report_id;
+    const candidate = res.download_url_html || res.download_url_pdf || res.report?.html_path || res.report?.pdf_path || '';
+    if (!candidate) return null;
+    const clean = candidate.split('?')[0].split(/[\\/]/).pop() || '';
+    return clean.replace(/\.(html|pdf)$/i, '') || null;
+}
 
 interface FileOption {
     filename: string;
@@ -54,7 +78,7 @@ interface ReportHistoryItem {
     htmlSize?: string;
 }
 
-const API_BASE = '';
+
 
 const WEEKLY_SECTIONS_PHARMACY = [
     { id: 'cash_card_mix', label: '1. Cash vs. Card Mix', icon: CreditCard, desc: 'Settlement breakdown across checkout registers' },
@@ -78,7 +102,7 @@ const WEEKLY_SECTIONS_ECOMMERCE = [
     { id: 'weekly_seasonal_trend', label: '8. Weekly Trajectory & Growth', icon: TrendingUp, desc: 'Week-over-week sales trajectory & forward forecast' },
 ];
 
-export default function WeeklyReport() {
+function ProWeeklyReport() {
     const { user, activeDomainMeta } = useUser();
     const { activePath } = useFilePath();
     const {
@@ -110,6 +134,94 @@ export default function WeeklyReport() {
     const [availableFiles, setAvailableFiles] = useState<FileOption[]>([]);
     const [availableDatabases, setAvailableDatabases] = useState<{ database_name: string; domain?: string }[]>([]);
     const [history, setHistory] = useState<ReportHistoryItem[]>([]);
+    const [reportMeta, setReportMeta] = useState<{
+        stem?: string;
+        anomalies?: AnomalyFinding[];
+        anomaly_scan?: AnomalyScanResponse | null;
+        source_path?: string | null;
+        source_revision?: string | null;
+        period?: string | null;
+        filters?: Record<string, any> | null;
+        range_preset?: string | null;
+    } | null>(null);
+    const [drawerFinding, setDrawerFinding] = useState<AnomalyFinding | null>(null);
+
+    const activeStem = useMemo(() => extractReportStem(result), [result]);
+
+    useEffect(() => {
+        if (!result) {
+            setReportMeta(null);
+            return;
+        }
+        const initialAnoms = (result.report?.anomalies || result.report?.anomaly_scan?.anomalies || []) as AnomalyFinding[];
+        setReportMeta({
+            stem: activeStem || undefined,
+            anomalies: initialAnoms,
+            anomaly_scan: (result.report?.anomaly_scan as AnomalyScanResponse | null) || null,
+            source_path: result.report?.source_path || result.source || selectedFile,
+            source_revision: result.report?.source_revision || null,
+            period: result.report?.period || null,
+            filters: result.report?.filters || null,
+            range_preset: result.report?.range_preset || null,
+        });
+        if (!activeStem) return;
+        let cancelled = false;
+        const dom = result.domain || user.domain;
+        apiFetch(`/api/report/${encodeURIComponent(activeStem)}/meta?domain=${encodeURIComponent(dom)}`)
+            .then(async (res) => (res.ok ? res.json() : null))
+            .then((meta) => {
+                if (cancelled || !meta) return;
+                setReportMeta({
+                    stem: meta.stem || activeStem,
+                    anomalies: meta.anomalies || meta.anomaly_scan?.anomalies || initialAnoms,
+                    anomaly_scan: meta.anomaly_scan || null,
+                    source_path: meta.source_path || result.source || null,
+                    source_revision: meta.source_revision || null,
+                    period: meta.period || null,
+                    filters: meta.filters || null,
+                    range_preset: meta.range_preset || null,
+                });
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [result, activeStem, user.domain, selectedFile]);
+
+    const reportAnomalies = useMemo(() => {
+        const raw = reportMeta?.anomalies || (result?.report?.anomalies as AnomalyFinding[]) || [];
+        const normalized = raw.map((item, idx) => ({
+            ...item,
+            id: item.id || `legacy-${activeStem || 'rep'}-${item.anomaly_type || 'flag'}-${item.row_index ?? idx}`,
+        }));
+        return sortFindingsBySeverity(normalized);
+    }, [reportMeta, result, activeStem]);
+
+    // Handle Inspect clicks sent from rendered HTML report iframes
+    useEffect(() => {
+        const onIframeMessage = (event: MessageEvent) => {
+            const payload = event.data;
+            if (!payload || payload.type !== 'konnect:open-finding' || !payload.findingId) return;
+            const match = reportAnomalies.find((f) => f.id === payload.findingId);
+            if (match) {
+                setDrawerFinding(match);
+                return;
+            }
+            if (activeStem) {
+                const dom = result?.domain || user.domain;
+                apiFetch(
+                    `/api/anomaly/findings/${encodeURIComponent(payload.findingId)}?domain=${encodeURIComponent(dom)}&report_id=${encodeURIComponent(activeStem)}`
+                )
+                    .then(async (r) => (r.ok ? r.json() : null))
+                    .then((d) => {
+                        if (d?.finding) setDrawerFinding(d.finding);
+                    })
+                    .catch(() => {});
+            }
+        };
+        window.addEventListener('message', onIframeMessage);
+        return () => window.removeEventListener('message', onIframeMessage);
+    }, [reportAnomalies, activeStem, result?.domain, user.domain]);
 
     useEffect(() => {
         document.title = `${activeDomainMeta.name} Weekly Report — LLM-KONNECT`;
@@ -119,7 +231,7 @@ export default function WeeklyReport() {
 
     const fetchDiskReports = async () => {
         try {
-            const res = await fetch(`${API_BASE}/api/report/list?domain=${encodeURIComponent(user.domain)}`);
+            const res = await apiFetch(`${API_BASE}/api/report/list?domain=${encodeURIComponent(user.domain)}`);
             if (res.ok) {
                 const data = await res.json();
                 const diskReports: any[] = data.reports || [];
@@ -149,7 +261,7 @@ export default function WeeklyReport() {
     const fetchAvailableFiles = async () => {
         let listedFiles: FileOption[] = [];
         try {
-            const res = await fetch(`${API_BASE}/api/files?domain=${encodeURIComponent(user.domain)}`);
+            const res = await apiFetch(`${API_BASE}/api/files?domain=${encodeURIComponent(user.domain)}`);
             if (res.ok) {
                 const data = await res.json();
                 const rawFiles: any[] = data.files || [];
@@ -158,7 +270,7 @@ export default function WeeklyReport() {
                     .filter(f => {
                         const filePath = String(f.file_path || '');
                         if (filePath.startsWith('db://')) return false;
-                        if (filePath.startsWith('sql://')) return true;
+                        if (filePath.startsWith('sql://') || filePath.startsWith('shopify://')) return true;
                         const ext = (f.extension || '').toLowerCase();
                         const fname = (f.filename || '').toLowerCase();
                         return validExts.some(ve => ext.endsWith(ve) || fname.endsWith(ve));
@@ -186,7 +298,7 @@ export default function WeeklyReport() {
             console.warn('Could not fetch file list from backend:', e);
         }
         try {
-            const res = await fetch(`${API_BASE}/api/kb/database-connections`);
+            const res = await apiFetch(`${API_BASE}/api/kb/database-connections?domain=${encodeURIComponent(user.domain)}`);
             if (res.ok) {
                 const data = await res.json();
                 const databases = (data.connections || [])
@@ -210,7 +322,7 @@ export default function WeeklyReport() {
         await fetchDiskReports();
     };
 
-    const handleSelectHistoryItem = (h: ReportHistoryItem) => {
+    const handleSelectHistoryItem = async (h: ReportHistoryItem) => {
         const htmlUrl = h.downloadHtmlUrl;
         const pdfUrl = h.downloadPdfUrl;
 
@@ -222,11 +334,19 @@ export default function WeeklyReport() {
             setPreviewMode('audit');
         }
 
+        let meta: any = null;
+        try {
+            const res = await apiFetch(
+                `/api/report/${encodeURIComponent(h.stem || h.id)}/meta?domain=${encodeURIComponent(h.domain || user.domain)}`
+            );
+            if (res.ok) meta = await res.json();
+        } catch {}
+
         setWeeklyResult({
             report: {
-                kpi_snapshot: {},
+                kpi_snapshot: meta?.kpi_snapshot || {},
                 narrative: '',
-                verification: {
+                verification: meta?.verification || {
                     all_verified: h.verificationPassed ?? true,
                     verified_count: h.verifiedCount || 9,
                     unmatched_count: 0,
@@ -238,12 +358,21 @@ export default function WeeklyReport() {
                 html_path: htmlUrl || null,
                 pdf_path: pdfUrl || null,
                 charts: {},
-                warnings: []
+                warnings: [],
+                anomalies: meta?.anomalies || [],
+                anomaly_scan: meta?.anomaly_scan || null,
+                source_path: meta?.source_path || null,
+                source_revision: meta?.source_revision || null,
+                period: meta?.period || null,
+                filters: meta?.filters || null,
+                range_preset: meta?.range_preset || null,
             },
             download_url_html: htmlUrl,
             download_url_pdf: pdfUrl,
             domain: h.domain || 'pharmacy',
-            source: h.sourceFile || 'pharmacy_dataset.csv'
+            source: meta?.source_path || h.sourceFile || 'pharmacy_dataset.csv',
+            report_id: h.stem || h.id,
+            stem: h.stem || h.id,
         });
         if (h.businessName) {
             setBusinessName(h.businessName);
@@ -253,7 +382,7 @@ export default function WeeklyReport() {
     const handleDeleteHistoryItem = async (e: React.MouseEvent, h: ReportHistoryItem) => {
         e.stopPropagation();
         try {
-            await fetch(`${API_BASE}/api/report/${h.stem || h.id}`, { method: 'DELETE' });
+            await apiFetch(`${API_BASE}/api/report/${h.stem || h.id}?domain=${encodeURIComponent(user.domain)}`, { method: 'DELETE' });
         } catch (err) {
             console.warn('Could not delete report from disk:', err);
         }
@@ -264,8 +393,8 @@ export default function WeeklyReport() {
         if (!window.confirm('Are you sure you want to delete all recent reports from disk?')) return;
         for (const h of history) {
             try {
-                await fetch(`${API_BASE}/api/report/${h.stem || h.id}`, { method: 'DELETE' });
-            } catch (_) {}
+                await apiFetch(`${API_BASE}/api/report/${h.stem || h.id}?domain=${encodeURIComponent(user.domain)}`, { method: 'DELETE' });
+            } catch (_) { }
         }
         await fetchDiskReports();
         clearWeeklyResult();
@@ -396,11 +525,11 @@ export default function WeeklyReport() {
                     </div>
 
                     <div className="re-form-group">
-                        <label className="re-label">Pharmacy Name</label>
+                        <label className="re-label">{user.domain === 'ecommerce' ? 'Store / Brand Name' : 'Pharmacy Name'}</label>
                         <input
                             type="text"
                             className="re-input"
-                            placeholder="e.g. Fazal Din & Sons Pharmacy"
+                            placeholder={user.domain === 'ecommerce' ? 'e.g. Urban Stitch Outfitters' : 'e.g. Fazal Din & Sons Pharmacy'}
                             value={businessName}
                             onChange={(e) => setBusinessName(e.target.value)}
                             disabled={isGenerating}
@@ -626,6 +755,92 @@ export default function WeeklyReport() {
                                 </div>
                             </div>
 
+                            {/* Flagged Anomalies Panel for Interactive Report Inspection */}
+                            <div
+                                style={{
+                                    background: 'var(--surface-bg)',
+                                    border: '1px solid var(--border-color)',
+                                    borderRadius: '12px',
+                                    padding: '1rem 1.25rem',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '0.75rem',
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                        <AlertTriangle size={16} color="#d97706" aria-hidden="true" />
+                                        <strong style={{ fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                                            Flagged Anomalies in This Report ({reportAnomalies.length})
+                                        </strong>
+                                        {reportMeta?.source_revision && (
+                                            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                                                Rev {String(reportMeta.source_revision).slice(0, 8)}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {activeStem && (
+                                        <Link
+                                            to={`/anomalies?domain=${encodeURIComponent(result.domain || user.domain)}&report_id=${encodeURIComponent(activeStem)}${reportMeta?.source_path ? `&source=${encodeURIComponent(reportMeta.source_path)}` : ''}`}
+                                            style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--brand-teal)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                        >
+                                            Open in Anomalies Review <ArrowRight size={13} aria-hidden="true" />
+                                        </Link>
+                                    )}
+                                </div>
+
+                                {reportAnomalies.length === 0 ? (
+                                    <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                                        No anomalies were flagged for this report snapshot.
+                                    </div>
+                                ) : (
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.6rem' }}>
+                                        {reportAnomalies.map((finding, idx) => {
+                                            const sev = (finding.severity || 'medium').toLowerCase();
+                                            const obsVal = formatFindingValue(
+                                                finding.observed_value ?? finding.metric_value,
+                                                finding.unit,
+                                                (result.domain || user.domain) === 'pharmacy' ? 'PKR' : 'USD'
+                                            );
+                                            return (
+                                                <button
+                                                    key={finding.id || idx}
+                                                    type="button"
+                                                    onClick={() => setDrawerFinding(finding)}
+                                                    style={{
+                                                        textAlign: 'left',
+                                                        padding: '0.75rem 0.9rem',
+                                                        borderRadius: '10px',
+                                                        border: '1px solid var(--border-color)',
+                                                        background: 'var(--surface-container-low)',
+                                                        color: 'var(--text-primary)',
+                                                        cursor: 'pointer',
+                                                        display: 'flex',
+                                                        flexDirection: 'column',
+                                                        gap: '0.3rem',
+                                                    }}
+                                                >
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                                                        <span className={`anomaly-sev-tag ${sev}`} style={{ fontSize: '0.7rem' }}>
+                                                            {formatSeverityLabel(finding.severity)}
+                                                        </span>
+                                                        {obsVal !== 'N/A' && (
+                                                            <strong style={{ fontSize: '0.82rem' }}>{obsVal}</strong>
+                                                        )}
+                                                    </div>
+                                                    <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                                                        {finding.title || formatAnomalyType(finding.anomaly_type)}
+                                                    </span>
+                                                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                                                        {formatShortProvenance(finding)}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+
                             {/* Document Viewer Container */}
                             <div className="re-doc-viewer-card">
                                 {/* Viewer Top Toolbar */}
@@ -770,6 +985,24 @@ export default function WeeklyReport() {
                     )}
                 </div>
             </div>
+
+            <AnomalyDetailDrawer
+                isOpen={Boolean(drawerFinding)}
+                finding={drawerFinding}
+                domain={result?.domain || user.domain}
+                sourcePath={reportMeta?.source_path || result?.source || selectedFile}
+                revision={reportMeta?.source_revision || null}
+                rangePreset={reportMeta?.range_preset || '7d'}
+                filters={reportMeta?.filters || null}
+                reportId={activeStem}
+                currency={(result?.domain || user.domain) === 'pharmacy' ? 'PKR' : 'USD'}
+                onClose={() => setDrawerFinding(null)}
+            />
         </div>
     );
+}
+
+export default function WeeklyReport() {
+    const { appMode } = useUser();
+    return appMode === 'lite' ? <LiteReport /> : <ProWeeklyReport />;
 }

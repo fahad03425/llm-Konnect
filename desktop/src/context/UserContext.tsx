@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-export type DomainType = 'pharmacy' | 'ecommerce' | 'finance' | 'home_finance';
+export type DomainType = 'pharmacy' | 'ecommerce';
 
 export interface DomainMeta {
     id: DomainType;
@@ -38,32 +38,6 @@ export const DOMAIN_METAS: Record<DomainType, DomainMeta> = {
             'What is the average order value and return rate?',
             'Show recent orders with pending fulfillment status.'
         ]
-    },
-    finance: {
-        id: 'finance',
-        name: 'Business Finance',
-        icon: '',
-        description: 'P&L ledgers, accounts, bank statements, vendors & invoices.',
-        color: '#10b981',
-        exampleFiles: ['pl_ledger_q1.csv', 'vendor_invoices.xlsx'],
-        suggestedQueries: [
-            'What is our net profit margin for the current period?',
-            'List the top 5 vendor payables currently outstanding.',
-            'Summarize total operating expenses vs gross revenue.'
-        ]
-    },
-    home_finance: {
-        id: 'home_finance',
-        name: 'Home & Personal Finance',
-        icon: '',
-        description: 'Personal budgets, income, expenses, savings & bills.',
-        color: '#10b981',
-        exampleFiles: ['personal_budget.csv', 'monthly_expenses.xlsx'],
-        suggestedQueries: [
-            'How much did we spend on utilities and groceries this month?',
-            'What is our current monthly savings rate?',
-            'Are any recurring bills due in the next 7 days?'
-        ]
     }
 };
 
@@ -77,6 +51,7 @@ export interface UserProfile {
 }
 
 export type ThemeMode = 'light' | 'dark';
+export type AppMode = 'lite' | 'pro';
 
 interface UserContextType {
     user: UserProfile;
@@ -91,10 +66,14 @@ interface UserContextType {
     theme: ThemeMode;
     toggleTheme: () => void;
     setTheme: (theme: ThemeMode) => void;
+    appMode: AppMode;
+    setAppMode: (mode: AppMode) => void;
+    toggleAppMode: () => void;
 }
 
 const STORAGE_KEY = 'llm_konnect_user_profile';
 const THEME_STORAGE_KEY = 'llm_konnect_theme';
+const APP_MODE_STORAGE_KEY = 'llm_konnect_app_mode';
 
 const DEFAULT_PROFILE: UserProfile = {
     accountName: '',
@@ -113,7 +92,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             const saved = localStorage.getItem(STORAGE_KEY);
             if (saved) {
                 const parsed = JSON.parse(saved);
-                return { ...DEFAULT_PROFILE, ...parsed };
+                const validDomain: DomainType = parsed.domain === 'ecommerce' ? 'ecommerce' : 'pharmacy';
+                return { ...DEFAULT_PROFILE, ...parsed, domain: validDomain };
             }
         } catch (e) {
             console.error('Error loading user profile from storage', e);
@@ -132,6 +112,14 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         return 'light';
     });
 
+    const [appMode, setAppModeState] = useState<AppMode>(() => {
+        try {
+            const saved = localStorage.getItem(APP_MODE_STORAGE_KEY);
+            if (saved === 'lite' || saved === 'pro') return saved;
+        } catch {}
+        return 'lite'; // Default to Lite mode
+    });
+
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
     useEffect(() => {
@@ -142,6 +130,15 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             console.error('Error persisting theme', e);
         }
     }, [theme]);
+
+    useEffect(() => {
+        try {
+            document.documentElement.setAttribute('data-app-mode', appMode);
+            localStorage.setItem(APP_MODE_STORAGE_KEY, appMode);
+        } catch (e) {
+            console.error('Error persisting app mode', e);
+        }
+    }, [appMode]);
 
     useEffect(() => {
         try {
@@ -157,6 +154,14 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
     const setTheme = (newTheme: ThemeMode) => {
         setThemeState(newTheme);
+    };
+
+    const toggleAppMode = () => {
+        setAppModeState(prev => (prev === 'lite' ? 'pro' : 'lite'));
+    };
+
+    const setAppMode = (mode: AppMode) => {
+        setAppModeState(mode);
     };
 
     const setDomain = (domain: DomainType) => {
@@ -198,7 +203,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
                 activeDomainMeta,
                 theme,
                 toggleTheme,
-                setTheme
+                setTheme,
+                appMode,
+                setAppMode,
+                toggleAppMode
             }}
         >
             {children}

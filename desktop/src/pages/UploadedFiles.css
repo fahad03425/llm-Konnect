@@ -93,58 +93,6 @@
     margin-top: 0.2rem;
 }
 
-/* Google Drive Style Dropzone */
-.file-upload-dropzone {
-    background: var(--surface-bg);
-    border: 2px dashed var(--outline-variant);
-    border-radius: 16px;
-    padding: 1.25rem 1.75rem;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1.25rem;
-}
-
-.file-upload-dropzone:hover,
-.file-upload-dropzone.drag-active {
-    border-color: var(--google-blue);
-    background: var(--surface-container);
-}
-
-.upload-icon-circle {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: var(--google-blue-container);
-    color: var(--google-blue);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: transform 0.2s ease;
-}
-
-.file-upload-dropzone:hover .upload-icon-circle {
-    transform: scale(1.05);
-}
-
-.upload-dropzone-title {
-    font-size: 0.94rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    text-align: left;
-}
-
-.upload-dropzone-subtitle {
-    font-size: 0.78rem;
-    color: var(--text-secondary);
-    text-align: left;
-    margin-top: 0.15rem;
-}
-
 /* Google M3 Toolbar & Filter Chips */
 .files-toolbar {
     display: flex;

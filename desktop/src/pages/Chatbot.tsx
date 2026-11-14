@@ -8,9 +8,10 @@ import { Composer } from '../components/chat/Composer';
 import { ChatHistorySection } from '../components/chat/ChatHistorySection';
 import { useUser } from '../context/UserContext';
 import { useChat, findMatchingFileIds } from '../context/ChatContext';
+import LiteChat from '../components/lite/LiteChat';
 import '../Chat.css';
 
-export default function Chatbot() {
+function ProChatbot() {
     const { user, activeDomainMeta, setDomain } = useUser();
     const {
         messages,
@@ -279,4 +280,9 @@ export default function Chatbot() {
             />
         </div>
     );
+}
+
+export default function Chatbot() {
+    const { appMode } = useUser();
+    return appMode === 'lite' ? <LiteChat /> : <ProChatbot />;
 }

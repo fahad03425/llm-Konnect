@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Minus, Square, Copy, X } from 'lucide-react';
+import AppLogo from './common/AppLogo';
 import './WindowTitleBar.css';
 
 const WindowTitleBar: React.FC = () => {
@@ -68,13 +69,7 @@ const WindowTitleBar: React.FC = () => {
         <div className="window-titlebar" data-tauri-drag-region onDoubleClick={handleMaximizeToggle}>
             {/* Left: App Identity Icon */}
             <div className="titlebar-left" data-tauri-drag-region>
-                <div className="titlebar-icon-wrap" data-tauri-drag-region>
-                    <svg className="titlebar-ai-icon" viewBox="0 0 64 64" width="15" height="15" fill="none">
-                        <polygon points="34,8 17,32 29,32 31,21" fill="#06b6d4" />
-                        <polygon points="29,32 23,54 47,27 34,27" fill="#10b981" />
-                        <polygon points="34,8 31,21 47,27 43,8" fill="#8b5cf6" />
-                    </svg>
-                </div>
+                <AppLogo size={15} wrapSize={22} className="titlebar-icon-wrap" />
             </div>
 
             {/* Center Drag Region */}

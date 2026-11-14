@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 // ============================================================
 //  ConnectSource.tsx — 6-step data-connection wizard
 //  Steps: Upload → Preview → Mapping → Normalize → Validate → Ingest
@@ -24,6 +25,9 @@ import { UploadZone } from '../components/connect/UploadZone';
 import { PreviewTable } from '../components/connect/PreviewTable';
 import { MappingTable } from '../components/connect/MappingTable';
 import { KBStatus } from '../components/connect/KBStatus';
+import { AnalyticsReview } from '../components/connect/AnalyticsReview';
+import { FileAnalyticsReview } from '../components/connect/FileAnalyticsReview';
+import LiteConnect from '../components/lite/LiteConnect';
 import { useConnectSession, idleStep as idle, markDataChanged } from '../context/FileContext';
 import { useUser } from '../context/UserContext';
 import '../Connect.css';
@@ -71,8 +75,8 @@ const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
 // ============================================================
 //  Error Boundary — catches any render crash and shows a card
 // ============================================================
-class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; message: string }> {
-    constructor(props: { children: ReactNode }) {
+class ErrorBoundary extends Component<{ children: ReactNode; domain: string }, { hasError: boolean; message: string }> {
+    constructor(props: { children: ReactNode; domain: string }) {
         super(props);
         this.state = { hasError: false, message: '' };
     }
@@ -99,7 +103,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
                             <button
                                 className="btn-danger-outline"
                                 onClick={() => {
-                                    try { sessionStorage.removeItem('llm_konnect_connect_session'); } catch {}
+                                    try { sessionStorage.removeItem(`llm_konnect_connect_session_${this.props.domain}`); } catch {}
                                     window.location.reload();
                                 }}
                             >
@@ -145,6 +149,17 @@ function ConnectSourceContent() {
         autoProceed, setAutoProceed,
         sheetName, setSheetName,
         sheets, setSheets,
+        tableOrQuery, setTableOrQuery,
+        sourceOptions, setSourceOptions,
+        tallyTransport, setTallyTransport,
+        tallyUrl, setTallyUrl,
+        tallyDsn, setTallyDsn,
+        tallyCollection, setTallyCollection,
+        tallyCustomQuery, setTallyCustomQuery,
+        shopifyStore, setShopifyStore,
+        shopifyResource, setShopifyResource,
+        shopifyOrderGrain, setShopifyOrderGrain,
+        shopifyMetaobjectType, setShopifyMetaobjectType,
         mapping, setMapping,
         previewData, setPreviewData,
         validateResult, setValidateResult,
@@ -164,10 +179,11 @@ function ConnectSourceContent() {
     const { user } = useUser();
     const domain = user.domain;
     const [canonicalFields, setCanonicalFields] = useState<string[]>([]);
+    const defaultSourceOptions = { date_format: 'auto', number_format: 'dot_decimal', record_kind: 'unspecified', timezone: 'Asia/Karachi' };
     useEffect(() => {
         let active = true;
         setCanonicalFields([]);
-        fetch(`/api/sources/schema?domain=${encodeURIComponent(domain)}`)
+        apiFetch(`/api/sources/schema?domain=${encodeURIComponent(domain)}`)
             .then(response => response.ok ? response.json() : null)
             .then(data => { if (active && data) setCanonicalFields(data.canonical_fields || []); })
             .catch(() => { /* Preview metadata remains available when this lookup fails. */ });
@@ -208,20 +224,68 @@ function ConnectSourceContent() {
     const [localSqlInstances, setLocalSqlInstances] = useState<LocalSqlInstance[]>([]);
     const [isScanningLocalSql, setIsScanningLocalSql] = useState(false);
 
-    // ── Tally Live State ───────────────────────────────────────────
-    const [tallyUrl, setTallyUrl] = useState('http://localhost:9000');
+    // ── Tally Live State (transport & DSN/collection draft persisted in FileContext) ──
     const [tallyTimeout, setTallyTimeout] = useState(10);
-    const [tallyTestMsg, setTallyTestMsg] = useState<{ status: string; text: string } | null>(null);
+    const [tallyTestMsg, setTallyTestMsg] = useState<{ status: string; text: string; category?: string } | null>(null);
     const [isTestingTally, setIsTestingTally] = useState(false);
+    const [odbcInfo, setOdbcInfo] = useState<{
+        pyodbc_installed: boolean;
+        drivers: string[];
+        tally_drivers: string[];
+        dsns: Array<{ dsn: string; driver: string }>;
+        tally_dsns: Array<{ dsn: string; driver: string }>;
+        collections: Array<{ key: string; label: string; query: string; description: string }>;
+        error?: string | null;
+    } | null>(null);
 
-    // ── Shopify Live State ─────────────────────────────────────────
-    const [shopifyStore, setShopifyStore] = useState('');
+    useEffect(() => {
+        if (sourceType !== 'tally') return;
+        let active = true;
+        apiFetch('/api/sources/tally/odbc-info')
+            .then(r => (r.ok ? r.json() : null))
+            .then(data => {
+                if (!active || !data) return;
+                setOdbcInfo(data);
+                if (data.tally_dsns && data.tally_dsns.length > 0 && tallyDsn === 'TallyODBC64_9000') {
+                    setTallyDsn(data.tally_dsns[0].dsn);
+                }
+            })
+            .catch(() => {});
+        return () => { active = false; };
+    }, [sourceType, tallyDsn, setTallyDsn]);
+
+    // ── Shopify Live State (resource/store draft persisted in FileContext; token stays transient) ──
     const [shopifyToken, setShopifyToken] = useState('');
-    const [shopifyResource, setShopifyResource] = useState('orders');
+    const [shopifyReviewFields, setShopifyReviewFields] = useState<Record<string, string>>({});
+    const shopifyReviewMapping = Object.fromEntries(
+        Object.entries(shopifyReviewFields)
+            .map(([role, field]) => [role, field.trim()])
+            .filter(([, field]) => field)
+    );
     const [shopifyTestMsg, setShopifyTestMsg] = useState<{ status: string; text: string } | null>(null);
     const [isTestingShopify, setIsTestingShopify] = useState(false);
+    const [isDisconnectingShopify, setIsDisconnectingShopify] = useState(false);
 
+    const fetchKBStats = async () => {
+        try {
+            const res = await apiFetch(`/api/kb/stats?domain=${encodeURIComponent(domain)}`);
+            if (res.ok) setKbStats(await res.json());
+        } catch { /* non-critical */ }
+    };
 
+    const fetchLocalSqlInstances = async () => {
+        setIsScanningLocalSql(true);
+        try {
+            const res = await apiFetch('/api/sources/sql/local-instances');
+            if (res.ok) {
+                const data = await res.json();
+                if (data.instances) setLocalSqlInstances(data.instances);
+            }
+        } catch { /* non-critical */ }
+        finally {
+            setIsScanningLocalSql(false);
+        }
+    };
 
     // ── Load KB stats and local databases on mount ────────────────
     useEffect(() => {
@@ -236,31 +300,10 @@ function ConnectSourceContent() {
             resetConnectSession('file');
         } else if (domain === 'ecommerce' && sourceType === 'tally') {
             resetConnectSession('file');
-        } else if ((domain === 'home_finance' || domain === 'finance') && sourceType === 'shopify') {
-            resetConnectSession('file');
+
+
         }
     }, [domain, sourceType]);
-
-    const fetchKBStats = async () => {
-        try {
-            const res = await fetch('/api/kb/stats');
-            if (res.ok) setKbStats(await res.json());
-        } catch { /* non-critical */ }
-    };
-
-    const fetchLocalSqlInstances = async () => {
-        setIsScanningLocalSql(true);
-        try {
-            const res = await fetch('/api/sources/sql/local-instances');
-            if (res.ok) {
-                const data = await res.json();
-                if (data.instances) setLocalSqlInstances(data.instances);
-            }
-        } catch { /* non-critical */ }
-        finally {
-            setIsScanningLocalSql(false);
-        }
-    };
 
     // ── Continuous sync with active background ingestion for this file ────────
     useEffect(() => {
@@ -272,7 +315,7 @@ function ConnectSourceContent() {
         let isMounted = true;
         const checkActiveIngest = async () => {
             try {
-                const res = await fetch(`/api/kb/ingest-progress?file_path=${encodeURIComponent(activeFp)}`);
+                const res = await apiFetch(`/api/kb/ingest-progress?file_path=${encodeURIComponent(activeFp)}&domain=${encodeURIComponent(domain)}`);
                 if (!res.ok) return;
                 const pData = await res.json();
                 if (!isMounted) return;
@@ -343,9 +386,10 @@ function ConnectSourceContent() {
 
         const form = new FormData();
         form.append('file', file);
+        form.append('domain', domain);
 
         try {
-            const res = await fetch('/api/sources/upload', { method: 'POST', body: form });
+            const res = await apiFetch('/api/sources/upload', { method: 'POST', body: form });
             if (!res.ok) {
                 const errJson = await res.json().catch(() => null);
                 const errMsg = errJson?.detail || await res.text().catch(() => 'Upload failed');
@@ -355,12 +399,14 @@ function ConnectSourceContent() {
             const data = await res.json();
             const fp: string = data.file_path;
             setFilePath(fp);
+            if (data.filename) setFileName(data.filename);
+            markDataChanged();
 
             let firstSheet: string | null = null;
             if (/\.(xlsx|xls|xlx|xlsm)$/i.test(file.name)) {
                 try {
-                    const sRes = await fetch(
-                        `/api/sources/sheets?file_path=${encodeURIComponent(fp)}`,
+                    const sRes = await apiFetch(
+                        `/api/sources/sheets?file_path=${encodeURIComponent(fp)}&domain=${encodeURIComponent(domain)}`,
                         { method: 'POST' }
                     );
                     if (sRes.ok) {
@@ -395,7 +441,7 @@ function ConnectSourceContent() {
         setIsDiscovering(true);
         setUploadSt({ loading: true, error: null });
         try {
-            const res = await fetch('/api/sources/sql/discover', {
+            const res = await apiFetch('/api/sources/sql/discover', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -434,7 +480,7 @@ function ConnectSourceContent() {
         setDbIngestProgress({ current: 0, total: selectedTables.length, currentTable: selectedTables[0] });
 
         try {
-            const res = await fetch('/api/kb/ingest-database', {
+            const res = await apiFetch('/api/kb/ingest-database', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -458,7 +504,7 @@ function ConnectSourceContent() {
             if (data.database_name) {
                 setActivePath(`db://${data.database_name}`);
                 try {
-                    sessionStorage.removeItem('llm_konnect_user_manual_dataset_choice');
+                    sessionStorage.removeItem(`llm_konnect_user_manual_dataset_${domain}`);
                 } catch {}
             }
             setStep(6);
@@ -482,7 +528,7 @@ function ConnectSourceContent() {
         setUploadSt({ loading: true, error: null });
 
         try {
-            const res = await fetch('/api/sources/sql/preview', {
+            const res = await apiFetch('/api/sources/sql/preview', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -538,7 +584,7 @@ function ConnectSourceContent() {
         setIsIngestingDb(true);
         setUploadSt({ loading: true, error: null });
         try {
-            const res = await fetch('/api/kb/ingest-database', {
+            const res = await apiFetch('/api/kb/ingest-database', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -579,7 +625,7 @@ function ConnectSourceContent() {
         }
         setUploadSt({ loading: true, error: null });
         try {
-            const res = await fetch('/api/sources/watcher/list', {
+            const res = await apiFetch('/api/sources/watcher/list', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ watch_dir: watchDir.trim(), domain: domain })
@@ -624,7 +670,7 @@ function ConnectSourceContent() {
         setIsDiscovering(true);
         setUploadSt({ loading: true, error: null });
         try {
-            const res = await fetch('/api/sources/sql/discover', {
+            const res = await apiFetch('/api/sources/sql/discover', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -656,23 +702,70 @@ function ConnectSourceContent() {
         }
     };
 
-        // ==============================================================
+    // ==============================================================
     //  TALLY & SHOPIFY CONNECT HANDLERS
     // ==============================================================
+    const parseApiError = async (res: Response, fallback: string): Promise<string> => {
+        try {
+            const raw = await res.text();
+            if (!raw) return fallback;
+            const parsed = JSON.parse(raw);
+            return parsed?.detail || parsed?.message || raw;
+        } catch {
+            return fallback;
+        }
+    };
+
+    const resolveTallyTargetAndQuery = () => {
+        if (tallyTransport === 'odbc') {
+            const dsn = tallyDsn.trim() || 'TallyODBC64_9000';
+            const query = tallyCollection === 'custom'
+                ? tallyCustomQuery.trim()
+                : tallyCollection;
+            return {
+                targetUrl: `tally+odbc://${encodeURIComponent(dsn)}`,
+                query: query || 'daybook',
+                label: `Tally_ODBC_${tallyCollection === 'custom' ? 'Custom' : tallyCollection}`,
+            };
+        }
+        return {
+            targetUrl: tallyUrl.trim() || 'http://localhost:9000',
+            query: 'DayBook',
+            label: 'TallyPrime_Live_DayBook',
+        };
+    };
+
     const doTestTally = async () => {
+        const { targetUrl, query } = resolveTallyTargetAndQuery();
         setIsTestingTally(true);
         setTallyTestMsg(null);
         try {
-            const res = await fetch('/api/sources/tally/test', {
+            const res = await apiFetch('/api/sources/tally/test', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url: tallyUrl.trim(), timeout: tallyTimeout })
+                body: JSON.stringify({
+                    url: targetUrl,
+                    table_or_query: query,
+                    timeout: tallyTimeout
+                })
             });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.detail || 'Connection failed');
-            setTallyTestMsg({ status: 'success', text: `Connected successfully! Found ${data.total_preview_rows} sample voucher records.` });
+            const category = res.headers.get('X-Tally-Error-Category') || undefined;
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const err = new Error(data.detail || 'Connection failed') as any;
+                err.category = category;
+                throw err;
+            }
+            setTallyTestMsg({
+                status: 'success',
+                text: `Connected via ${String(data.transport || tallyTransport).toUpperCase()}! Previewed ${data.total_preview_rows} records${data.columns?.length ? ` (${data.columns.slice(0, 5).join(', ')})` : ''}.`
+            });
         } catch (err: any) {
-            setTallyTestMsg({ status: 'error', text: err.message || 'Could not connect to Tally.' });
+            setTallyTestMsg({
+                status: 'error',
+                category: err.category,
+                text: err.message || 'Could not connect to Tally.'
+            });
         } finally {
             setIsTestingTally(false);
         }
@@ -680,38 +773,50 @@ function ConnectSourceContent() {
 
     const doConnectTally = async (overrideAuto?: boolean) => {
         const isAuto = overrideAuto ?? autoProceed;
-        const targetUrl = tallyUrl.trim() || 'http://localhost:9000';
+        const { targetUrl, query, label } = resolveTallyTargetAndQuery();
         setFilePath(targetUrl);
-        setFileName('TallyPrime_Live_DayBook');
+        setFileName(label);
+        setSheetName(null);
+        setSheets([]);
+        setTableOrQuery(query);
         setUploadSt({ loading: true, error: null });
         try {
-            await doPreview(targetUrl, null, isAuto);
+            setStep(1);
+            await doPreview(targetUrl, null, isAuto, query);
             setUploadSt(idle());
         } catch (err: any) {
-            setUploadSt({ loading: false, error: err.message || 'Failed to fetch DayBook from Tally.' });
+            setUploadSt({ loading: false, error: err.message || 'Failed to fetch records from Tally.' });
         }
     };
 
     const doTestShopify = async () => {
-        if (!shopifyStore.trim() || !shopifyToken.trim()) {
-            setShopifyTestMsg({ status: 'error', text: 'Please provide both Store Name and Admin API Access Token.' });
+        if (!shopifyStore.trim()) {
+            setShopifyTestMsg({ status: 'error', text: 'Please provide your Shopify Store Name.' });
             return;
         }
         setIsTestingShopify(true);
         setShopifyTestMsg(null);
         try {
-            const res = await fetch('/api/sources/shopify/test', {
+            const res = await apiFetch('/api/sources/shopify/test', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     shop_name: shopifyStore.trim(),
-                    access_token: shopifyToken.trim(),
-                    resource: shopifyResource
+                    access_token: shopifyToken.trim() || undefined,
+                    resource: shopifyResource,
+                    record_grain: shopifyResource === 'orders' ? shopifyOrderGrain : undefined,
+                    review_type: shopifyResource === 'reviews' ? (shopifyMetaobjectType.trim() || 'product_review') : undefined,
+                    review_mapping: shopifyResource === 'reviews' ? shopifyReviewMapping : undefined
                 })
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.detail || 'Connection failed');
-            setShopifyTestMsg({ status: 'success', text: `Connected to store '${shopifyStore}'! Previewed ${data.total_preview_rows} ${shopifyResource} records.` });
+            const warnings = data.connector_warnings ?? data.warnings;
+            const warnText = Array.isArray(warnings) && warnings.length > 0 ? ` (${warnings.join(' ')})` : '';
+            setShopifyTestMsg({
+                status: 'success',
+                text: `Connected to '${data.shop_domain || shopifyStore}' (API ${data.api_version || '2026-07'})! Previewed ${data.total_preview_rows} ${shopifyResource} records.${warnText}`
+            });
         } catch (err: any) {
             setShopifyTestMsg({ status: 'error', text: err.message || 'Shopify connection failed.' });
         } finally {
@@ -720,46 +825,123 @@ function ConnectSourceContent() {
     };
 
     const doConnectShopify = async (overrideAuto?: boolean) => {
-        if (!shopifyStore.trim() || !shopifyToken.trim()) {
-            setUploadSt({ loading: false, error: 'Please enter store name and access token.' });
+        if (!shopifyStore.trim()) {
+            setUploadSt({ loading: false, error: 'Please enter a Shopify store name.' });
             return;
         }
         const isAuto = overrideAuto ?? autoProceed;
         const cleanStore = shopifyStore.replace('.myshopify.com', '').trim();
         setUploadSt({ loading: true, error: null });
         try {
-            const response = await fetch('/api/sources/shopify/connect', {
+            const response = await apiFetch('/api/sources/shopify/connect', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ shop_name: cleanStore, access_token: shopifyToken.trim(), resource: shopifyResource })
+                body: JSON.stringify({
+                    shop_name: cleanStore,
+                    access_token: shopifyToken.trim() || undefined,
+                    resource: shopifyResource,
+                    record_grain: shopifyResource === 'orders' ? shopifyOrderGrain : undefined,
+                    review_type: shopifyResource === 'reviews' ? (shopifyMetaobjectType.trim() || 'product_review') : undefined,
+                    review_mapping: shopifyResource === 'reviews' ? shopifyReviewMapping : undefined
+                })
             });
-            if (!response.ok) throw new Error(await response.text());
-            const { file_path: shopifyUri } = await response.json();
+            if (!response.ok) {
+                throw new Error(await parseApiError(response, 'Shopify connection failed.'));
+            }
+            const connectData = await response.json();
+            const shopifyUri: string = connectData.file_path;
+            // Clear token input immediately after connect so credentials never linger in UI state
+            setShopifyToken('');
             setFilePath(shopifyUri);
             setFileName(`Shopify_${cleanStore}_${shopifyResource}`);
-            await doPreview(shopifyUri, null, isAuto);
+            setSheetName(null);
+            setSheets([]);
+            setTableOrQuery(null);
+            const nextOpts = {
+                ...sourceOptions,
+                record_kind: shopifyResource,
+                record_grain: shopifyResource === 'orders'
+                    ? shopifyOrderGrain
+                    : (shopifyResource === 'reviews' ? 'review' : (shopifyResource === 'products' ? 'product_variant' : 'unspecified')),
+            };
+            setSourceOptions(nextOpts);
+            if (connectData.snapshot_id) {
+                const covWarn = Array.isArray(connectData.warnings) && connectData.warnings.length > 0
+                    ? ` · ${connectData.warnings.join(' ')}`
+                    : '';
+                setShopifyTestMsg({
+                    status: 'success',
+                    text: `Staged local snapshot ${connectData.snapshot_id} (${connectData.row_count ?? 0} rows). Token cleared from form; encrypted in local vault.${covWarn}`
+                });
+            }
+            setStep(1);
+            await doPreview(shopifyUri, null, isAuto, null, nextOpts);
             setUploadSt(idle());
         } catch (err: any) {
             setUploadSt({ loading: false, error: err.message || 'Failed to fetch data from Shopify.' });
         }
     };
 
+    const doDisconnectShopify = async () => {
+        if (!shopifyStore.trim()) {
+            setShopifyTestMsg({ status: 'error', text: 'Enter the store name to disconnect its saved token.' });
+            return;
+        }
+        setIsDisconnectingShopify(true);
+        setShopifyTestMsg(null);
+        try {
+            const cleanStore = shopifyStore.replace('.myshopify.com', '').trim();
+            const res = await apiFetch('/api/sources/shopify/disconnect', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ shop_name: cleanStore })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || 'Failed to disconnect store.');
+            setShopifyToken('');
+            setShopifyTestMsg({
+                status: 'success',
+                text: data.message || `Disconnected token for '${cleanStore}'. Cached local snapshots remain available offline.`
+            });
+        } catch (err: any) {
+            setShopifyTestMsg({ status: 'error', text: err.message || 'Could not disconnect Shopify store.' });
+        } finally {
+            setIsDisconnectingShopify(false);
+        }
+    };
+
     // ==============================================================
     //  STEP 2 — PREVIEW
     // ==============================================================
-    const doPreview = async (targetFp?: string, targetSheet?: string | null, overrideAuto?: boolean) => {
+    const doPreview = async (
+        targetFp?: string,
+        targetSheet?: string | null,
+        overrideAuto?: boolean,
+        targetQuery?: string | null,
+        targetOptions?: Record<string, string>,
+    ) => {
         const isAuto = overrideAuto ?? autoProceed;
         const currentFp = targetFp || filePath;
         const currentSheet = targetSheet !== undefined ? targetSheet : sheetName;
+        const currentQuery = targetQuery !== undefined ? targetQuery : tableOrQuery;
 
         setPreviewSt({ loading: true, error: null });
         try {
-            const res = await fetch('/api/sources/preview', {
+            const payload: Record<string, any> = {
+                file_path: currentFp,
+                sheet_name: currentSheet || null,
+                table_or_query: currentQuery || null,
+                domain: domain,
+            };
+            if (targetOptions) {
+                payload.source_options = targetOptions;
+            }
+            const res = await apiFetch('/api/sources/preview', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ file_path: currentFp, sheet_name: currentSheet || null, domain: domain })
+                body: JSON.stringify(payload)
             });
-            if (!res.ok) throw new Error(await res.text());
+            if (!res.ok) throw new Error(await parseApiError(res, 'Preview failed.'));
             const data = await res.json();
 
             const sampleRows = data.data ? data.data.map((row: any) => (data.columns || []).map((col: string) => row[col])) : [];
@@ -770,8 +952,16 @@ function ConnectSourceContent() {
                 total_rows: data.total_rows || (data.data ? data.data.length : 0),
                 connector_warnings: data.connector_warnings || [],
                 canonical_fields: data.canonical_fields || [],
+                mapping_suggestions: data.mapping_proposal?.suggestions,
                 mapping_confirmed: Boolean(data.saved_profile)
             });
+
+            if (Array.isArray(data.sheets) && data.sheets.length > 0) {
+                setSheets(data.sheets);
+            }
+            if (data.selected_query !== undefined && data.selected_query !== null) {
+                setTableOrQuery(data.selected_query);
+            }
 
             const proposedMap: Record<string, string> = {};
             if (data.mapping_proposal && data.mapping_proposal.suggestions) {
@@ -781,27 +971,56 @@ function ConnectSourceContent() {
             }
             const selectedMap = data.saved_profile?.mapping || proposedMap;
             setMapping(selectedMap);
+            const reviewedOptions = { ...defaultSourceOptions, ...(targetOptions || {}), ...(data.source_options || {}) };
+            setSourceOptions(reviewedOptions);
+            if (data.selected_sheet) setSheetName(data.selected_sheet);
 
             setPreviewSt(idle());
 
             if (isAuto) {
                 await delay(400);
-                if (data.saved_profile) await doMapping(currentFp, selectedMap, currentSheet, isAuto);
-                else setStep(2);
+                if (data.saved_profile && Object.keys(data.source_options || {}).length > 0) {
+                    await doMapping(currentFp, selectedMap, data.selected_sheet || currentSheet, isAuto, reviewedOptions, data.selected_query || currentQuery);
+                } else {
+                    setStep(2);
+                }
             }
         } catch (e: unknown) {
             setPreviewSt({ loading: false, error: String((e as Error).message ?? 'Preview failed.') });
         }
     };
 
+    const handleWorksheetSwitch = async (nextSheet: string) => {
+        if (!filePath || !nextSheet) return;
+        setSheetName(nextSheet);
+        setMapping({});
+        setValidateResult(null);
+        setMappingSt(idle());
+        setNormSt(idle());
+        setValSt(idle());
+        if (step > 2) {
+            setStep(2);
+        }
+        await doPreview(filePath, nextSheet, false, tableOrQuery);
+    };
+
     // ==============================================================
     //  STEP 3 — MAPPING CONFIRM
     // ==============================================================
-    const doMapping = async (targetFp?: string, targetMap?: Record<string, string>, targetSheet?: string | null, overrideAuto?: boolean) => {
+    const doMapping = async (
+        targetFp?: string,
+        targetMap?: Record<string, string>,
+        targetSheet?: string | null,
+        overrideAuto?: boolean,
+        targetOptions?: Record<string, string>,
+        targetQuery?: string | null,
+    ) => {
         const isAuto = overrideAuto ?? autoProceed;
         const currentFp = targetFp || filePath;
         const currentMap = targetMap || mapping;
         const currentSheet = targetSheet !== undefined ? targetSheet : sheetName;
+        const currentQuery = targetQuery !== undefined ? targetQuery : tableOrQuery;
+        const currentOptions = targetOptions || sourceOptions;
 
         if (sourceType === 'sql') {
             await doIngestSingleSqlTable(currentMap);
@@ -810,7 +1029,7 @@ function ConnectSourceContent() {
         setMappingSt({ loading: true, error: null });
         setStep(2);
         try {
-            const res = await fetch('/api/sources/mapping/confirm', {
+            const res = await apiFetch('/api/sources/mapping/confirm', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -818,18 +1037,19 @@ function ConnectSourceContent() {
                     mapping: currentMap,
                     domain: domain,
                     sheet_name: currentSheet || null,
-                    table_or_query: null,
+                    table_or_query: currentQuery || null,
                     keep_extras: true,
-                    save_profile: true
+                    save_profile: true,
+                    source_options: currentOptions
                 })
             });
-            if (!res.ok) throw new Error(await res.text());
+            if (!res.ok) throw new Error(await parseApiError(res, 'Mapping confirmation failed.'));
             setMappingSt(idle());
             setStep(3);
 
             if (isAuto) {
                 await delay(400);
-                await doNormalize(currentFp, currentMap, currentSheet, isAuto);
+                await doNormalize(currentFp, currentMap, currentSheet, isAuto, currentQuery, currentOptions);
             }
         } catch (e: unknown) {
             setMappingSt({ loading: false, error: String((e as Error).message ?? 'Mapping failed.') });
@@ -839,15 +1059,24 @@ function ConnectSourceContent() {
     // ==============================================================
     //  STEP 4 — NORMALIZE
     // ==============================================================
-    const doNormalize = async (targetFp?: string, targetMap?: Record<string, string>, targetSheet?: string | null, overrideAuto?: boolean) => {
+    const doNormalize = async (
+        targetFp?: string,
+        targetMap?: Record<string, string>,
+        targetSheet?: string | null,
+        overrideAuto?: boolean,
+        targetQuery?: string | null,
+        targetOptions?: Record<string, string>,
+    ) => {
         const isAuto = overrideAuto ?? autoProceed;
         const currentFp = targetFp || filePath;
         const currentMap = targetMap || mapping;
         const currentSheet = targetSheet !== undefined ? targetSheet : sheetName;
+        const currentQuery = targetQuery !== undefined ? targetQuery : tableOrQuery;
+        const currentOptions = targetOptions || sourceOptions;
 
         setNormSt({ loading: true, error: null });
         try {
-            const res = await fetch('/api/sources/normalize', {
+            const res = await apiFetch('/api/sources/normalize', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -855,10 +1084,11 @@ function ConnectSourceContent() {
                     domain: domain,
                     mapping: currentMap,
                     sheet_name: currentSheet || null,
-                    table_or_query: null
+                    table_or_query: currentQuery || null,
+                    source_options: currentOptions
                 })
             });
-            if (!res.ok) throw new Error(await res.text());
+            if (!res.ok) throw new Error(await parseApiError(res, 'Normalize failed.'));
             const data = await res.json();
             const normFp = data.file_path || currentFp;
             setFilePath(normFp);
@@ -867,7 +1097,7 @@ function ConnectSourceContent() {
 
             if (isAuto) {
                 await delay(400);
-                await doValidate(normFp, currentMap, currentSheet, isAuto);
+                await doValidate(normFp, currentMap, currentSheet, isAuto, currentQuery, currentOptions);
             }
         } catch (e: unknown) {
             setNormSt({ loading: false, error: String((e as Error).message ?? 'Normalize failed.') });
@@ -877,15 +1107,24 @@ function ConnectSourceContent() {
     // ==============================================================
     //  STEP 5 — VALIDATE
     // ==============================================================
-    const doValidate = async (targetFp?: string, targetMap?: Record<string, string>, targetSheet?: string | null, overrideAuto?: boolean) => {
+    const doValidate = async (
+        targetFp?: string,
+        targetMap?: Record<string, string>,
+        targetSheet?: string | null,
+        overrideAuto?: boolean,
+        targetQuery?: string | null,
+        targetOptions?: Record<string, string>,
+    ) => {
         const isAuto = overrideAuto ?? autoProceed;
         const currentFp = targetFp || filePath;
         const currentMap = targetMap || mapping;
         const currentSheet = targetSheet !== undefined ? targetSheet : sheetName;
+        const currentQuery = targetQuery !== undefined ? targetQuery : tableOrQuery;
+        const currentOptions = targetOptions || sourceOptions;
 
         setValSt({ loading: true, error: null });
         try {
-            const res = await fetch('/api/sources/validate', {
+            const res = await apiFetch('/api/sources/validate', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -894,10 +1133,11 @@ function ConnectSourceContent() {
                     domain: domain,
                     table_kind: 'auto',
                     sheet_name: currentSheet || null,
-                    table_or_query: null
+                    table_or_query: currentQuery || null,
+                    source_options: currentOptions
                 })
             });
-            if (!res.ok) throw new Error(await res.text());
+            if (!res.ok) throw new Error(await parseApiError(res, 'Validation failed.'));
             const data = await res.json();
 
             const problemStrings = (data.problems || []).map((p: any) => {
@@ -917,7 +1157,7 @@ function ConnectSourceContent() {
                 setStep(5);
                 if (isAuto) {
                     await delay(400);
-                    await doIngest(currentFp, currentMap, currentSheet);
+                    await doIngest(currentFp, currentMap, currentSheet, undefined, currentQuery, currentOptions);
                 }
             }
         } catch (e: unknown) {
@@ -930,11 +1170,20 @@ function ConnectSourceContent() {
     // ==============================================================
     const [strategy, setStrategy] = useState<'merge' | 'row'>('row');
 
-    const doIngest = async (targetFp?: string, targetMap?: Record<string, string>, targetSheet?: string | null, targetStrategy?: 'merge' | 'row') => {
+    const doIngest = async (
+        targetFp?: string,
+        targetMap?: Record<string, string>,
+        targetSheet?: string | null,
+        targetStrategy?: 'merge' | 'row',
+        targetQuery?: string | null,
+        targetOptions?: Record<string, string>,
+    ) => {
         const currentFp = targetFp || filePath;
         const currentMap = targetMap || mapping;
         const currentSheet = targetSheet !== undefined ? targetSheet : sheetName;
         const currentStrategy = targetStrategy || strategy;
+        const currentQuery = targetQuery !== undefined ? targetQuery : tableOrQuery;
+        const currentOptions = targetOptions || sourceOptions;
 
         setIngestSt({ loading: true, error: null });
         setStep(5);
@@ -950,7 +1199,7 @@ function ConnectSourceContent() {
         // Live progress poller for single-file ingestion
         const pollInterval = setInterval(async () => {
             try {
-                const pRes = await fetch(`/api/kb/ingest-progress?file_path=${encodeURIComponent(currentFp)}`);
+                const pRes = await apiFetch(`/api/kb/ingest-progress?file_path=${encodeURIComponent(currentFp)}&domain=${encodeURIComponent(domain)}`);
                 if (pRes.ok) {
                     const pData = await pRes.json();
                     if (pData && pData.status === 'active') {
@@ -987,7 +1236,7 @@ function ConnectSourceContent() {
         }, 500);
 
         try {
-            const res = await fetch('/api/kb/ingest', {
+            const res = await apiFetch('/api/kb/ingest', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -996,11 +1245,12 @@ function ConnectSourceContent() {
                     strategy: currentStrategy,
                     mapping: currentMap,
                     sheet_name: currentSheet || null,
-                    table_or_query: null,
+                    table_or_query: currentQuery || null,
+                    source_options: currentOptions,
                     merge_key: null
                 })
             });
-            if (!res.ok) throw new Error(await res.text());
+            if (!res.ok) throw new Error(await parseApiError(res, 'Ingest failed.'));
             const raw = await res.text();
             let msg = raw;
             try {
@@ -1172,7 +1422,7 @@ function ConnectSourceContent() {
                         >
                             <Folder size={14} /> Folder Auto-Sync Watcher
                         </button>
-                        {(domain === 'pharmacy' || domain === 'finance') && (
+                        {domain === 'pharmacy' && (
                             <button
                                 type="button"
                                 className={`source-tab-btn ${sourceType === 'tally' ? 'active' : ''}`}
@@ -1413,6 +1663,7 @@ function ConnectSourceContent() {
                                                 </details>
                                             ))}
                                             <p>Review the selected table mappings before confirming this import.</p>
+                                            <AnalyticsReview key={`${discoveredDb.database_name}:${selectedTables.join('|')}`} database={discoveredDb.database_name} tables={selectedTables} domain={domain} />
                                             <div className="db-tables-grid">
                                                 {discoveredDb.tables.map(t => {
                                                     const isChecked = selectedTables.includes(t.table_name);
@@ -1527,19 +1778,128 @@ function ConnectSourceContent() {
                     {/* SOURCE 4: TALLY PRIME / ERP 9 */}
                     {sourceType === 'tally' && (
                         <div style={{ marginTop: '0.5rem' }}>
-                            <div className="sql-form-group">
-                                <label>Tally Server Endpoint URL:</label>
-                                <input
-                                    type="text"
-                                    className="sql-form-input"
-                                    placeholder="http://localhost:9000"
-                                    value={tallyUrl}
-                                    onChange={e => setTallyUrl(e.target.value)}
-                                />
-                                <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.25rem' }}>
-                                    Ensure TallyPrime / Tally.ERP 9 is open with ODBC/HTTP listening enabled on port 9000.
-                                </div>
+                            <div className="db-mode-selector" style={{ marginBottom: '0.85rem' }}>
+                                <button
+                                    type="button"
+                                    className={`db-mode-tab ${tallyTransport === 'http' ? 'active' : ''}`}
+                                    onClick={() => { setTallyTransport('http'); setTallyTestMsg(null); }}
+                                >
+                                    Tally HTTP / XML Server
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`db-mode-tab ${tallyTransport === 'odbc' ? 'active' : ''}`}
+                                    onClick={() => { setTallyTransport('odbc'); setTallyTestMsg(null); }}
+                                >
+                                    Tally ODBC (Read-Only Collection)
+                                </button>
                             </div>
+
+                            {tallyTransport === 'http' ? (
+                                <div className="sql-form-group">
+                                    <label>Tally HTTP / XML Endpoint URL:</label>
+                                    <input
+                                        type="text"
+                                        className="sql-form-input"
+                                        placeholder="http://localhost:9000"
+                                        value={tallyUrl}
+                                        onChange={e => setTallyUrl(e.target.value)}
+                                    />
+                                    <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.25rem' }}>
+                                        Ensure TallyPrime / Tally.ERP 9 is open with HTTP/XML listening enabled on port 9000 (exports DayBook vouchers &amp; batches).
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    <div style={{
+                                        padding: '0.65rem 0.85rem',
+                                        borderRadius: 6,
+                                        marginBottom: '0.85rem',
+                                        fontSize: '0.82rem',
+                                        backgroundColor: odbcInfo?.pyodbc_installed === false ? '#FEF2F2' : '#F8FAFC',
+                                        color: odbcInfo?.pyodbc_installed === false ? '#991B1B' : '#334155',
+                                        border: `1px solid ${odbcInfo?.pyodbc_installed === false ? '#FECACA' : '#E2E8F0'}`
+                                    }}>
+                                        {odbcInfo?.pyodbc_installed === false
+                                            ? (odbcInfo.error || 'pyodbc driver runtime is missing. Install pyodbc and the TallyPrime ODBC Driver.')
+                                            : (
+                                                <>
+                                                    <strong>ODBC Runtime Ready.</strong>{' '}
+                                                    {odbcInfo?.tally_dsns?.length
+                                                        ? `Detected Tally DSN(s): ${odbcInfo.tally_dsns.map(d => d.dsn).join(', ')}.`
+                                                        : 'Select a configured DSN below or enter your TallyPrime ODBC DSN name (e.g. TallyODBC64_9000).'}
+                                                </>
+                                            )}
+                                    </div>
+
+                                    {odbcInfo && odbcInfo.dsns.length > 0 && (
+                                        <div className="sql-form-group">
+                                            <label>Detected System / User DSNs:</label>
+                                            <select
+                                                className="sql-form-input"
+                                                value={odbcInfo.dsns.some(d => d.dsn === tallyDsn) ? tallyDsn : '__manual__'}
+                                                onChange={e => {
+                                                    if (e.target.value !== '__manual__') setTallyDsn(e.target.value);
+                                                }}
+                                            >
+                                                <option value="__manual__">-- Enter custom DSN below --</option>
+                                                {odbcInfo.dsns.map(d => (
+                                                    <option key={d.dsn} value={d.dsn}>
+                                                        {d.dsn} ({d.driver})
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
+
+                                    <div className="sql-form-group">
+                                        <label>Tally ODBC DSN Name:</label>
+                                        <input
+                                            type="text"
+                                            className="sql-form-input"
+                                            placeholder="TallyODBC64_9000"
+                                            value={tallyDsn}
+                                            onChange={e => setTallyDsn(e.target.value)}
+                                        />
+                                    </div>
+
+                                    <div className="sql-form-group">
+                                        <label>Read-Only Collection / Query:</label>
+                                        <select
+                                            className="sql-form-input"
+                                            value={tallyCollection}
+                                            onChange={e => setTallyCollection(e.target.value)}
+                                        >
+                                            {(odbcInfo?.collections || [
+                                                { key: 'daybook', label: 'DayBook Vouchers (Sales, Purchase & Receipts)' },
+                                                { key: 'sales_vouchers', label: 'Sales Vouchers' },
+                                                { key: 'purchase_vouchers', label: 'Purchase & Expense Vouchers' },
+                                                { key: 'ledger', label: 'Ledger Master & Balances' },
+                                                { key: 'stock_item', label: 'Stock Items & Valuation' },
+                                            ]).map(c => (
+                                                <option key={c.key} value={c.key}>{c.label}</option>
+                                            ))}
+                                            <option value="custom">Custom Read-Only SELECT Query</option>
+                                        </select>
+                                    </div>
+
+                                    {tallyCollection === 'custom' && (
+                                        <div className="sql-form-group">
+                                            <label>Custom Read-Only SELECT Query:</label>
+                                            <input
+                                                type="text"
+                                                className="sql-form-input"
+                                                placeholder="SELECT $Name, $ClosingBalance FROM Ledger"
+                                                value={tallyCustomQuery}
+                                                onChange={e => setTallyCustomQuery(e.target.value)}
+                                            />
+                                            <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '0.25rem' }}>
+                                                Only single read-only <code>SELECT</code> statements are permitted (no semicolons or write keywords).
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
+                            )}
 
                             <div className="sql-form-group">
                                 <label>Connection Timeout (seconds):</label>
@@ -1564,12 +1924,27 @@ function ConnectSourceContent() {
                                     color: tallyTestMsg.status === 'success' ? '#065F46' : '#991B1B',
                                     border: `1px solid ${tallyTestMsg.status === 'success' ? '#A7F3D0' : '#FECACA'}`
                                 }}>
+                                    {tallyTestMsg.category && (
+                                        <span style={{
+                                            display: 'inline-block',
+                                            padding: '1px 6px',
+                                            borderRadius: 4,
+                                            fontSize: '0.72rem',
+                                            fontWeight: 700,
+                                            textTransform: 'uppercase',
+                                            marginRight: '0.5rem',
+                                            backgroundColor: '#FEE2E2',
+                                            color: '#991B1B',
+                                        }}>
+                                            {tallyTestMsg.category.replace('_', ' ')}
+                                        </span>
+                                    )}
                                     {tallyTestMsg.text}
                                 </div>
                             )}
 
                             {step === 0 && (
-                                <div className="btn-actions" style={{ display: 'flex', gap: '0.5rem' }}>
+                                <div className="btn-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                                     <button
                                         type="button"
                                         className="btn-secondary"
@@ -1584,7 +1959,13 @@ function ConnectSourceContent() {
                                         onClick={() => doConnectTally()}
                                         disabled={uploadSt.loading || isTestingTally}
                                     >
-                                        {uploadSt.loading ? <><span className="spinner" /> Connecting…</> : autoProceed ? <><Zap size={15} /> Connect &amp; Auto Ingest</> : <><RefreshCw size={15} /> Connect &amp; Preview DayBook</>}
+                                        {uploadSt.loading
+                                            ? <><span className="spinner" /> Connecting…</>
+                                            : autoProceed
+                                                ? <><Zap size={15} /> Connect &amp; Auto Ingest</>
+                                                : tallyTransport === 'odbc'
+                                                    ? <><RefreshCw size={15} /> Preview ODBC Collection</>
+                                                    : <><RefreshCw size={15} /> Connect &amp; Preview DayBook</>}
                                     </button>
                                 </div>
                             )}
@@ -1626,18 +2007,96 @@ function ConnectSourceContent() {
                             </div>
 
                             <div className="sql-form-group">
-                                <label>Resource to Extract &amp; Analyze:</label>
+                                <label>Resource to Extract &amp; Analyze (Shopify Admin GraphQL 2026-07):</label>
                                 <select
                                     className="sql-form-input"
                                     value={shopifyResource}
                                     onChange={e => setShopifyResource(e.target.value)}
                                 >
-                                    <option value="orders">Orders &amp; Line Items (Sales, Discounts, Tax)</option>
-                                    <option value="products">Products, Variants &amp; Inventory Quantities</option>
-                                    <option value="customers">Customers &amp; Lifetime Value</option>
-                                    <option value="reviews">Product Reviews &amp; Ratings</option>
+                                    <option value="orders">Orders, Line Items &amp; Refunds (Sales, Discounts, Tax, Shipping)</option>
+                                    <option value="products">Products, Variants &amp; Unit Costs (Catalog)</option>
+                                    <option value="inventory">Inventory Levels &amp; Locations</option>
+                                    <option value="reviews">Product Reviews &amp; Ratings (Metaobjects)</option>
                                 </select>
                             </div>
+
+                            {shopifyResource === 'orders' && (
+                                <div className="sql-form-group">
+                                    <label>Order Granularity (One Row Represents):</label>
+                                    <select
+                                        className="sql-form-input"
+                                        value={shopifyOrderGrain}
+                                        onChange={e => setShopifyOrderGrain(e.target.value as 'order_line' | 'order_header')}
+                                    >
+                                        <option value="order_line">Order Line Items (per-SKU sales, discounts &amp; line refunds)</option>
+                                        <option value="order_header">Order Headers (1 summary row per order for AOV &amp; order totals)</option>
+                                    </select>
+                                </div>
+                            )}
+
+                            {shopifyResource === 'reviews' && (
+                                <div className="sql-form-group">
+                                    <div style={{
+                                        padding: '0.75rem 0.9rem',
+                                        borderRadius: 6,
+                                        marginBottom: '0.75rem',
+                                        fontSize: '0.82rem',
+                                        backgroundColor: '#EFF6FF',
+                                        color: '#1E3A8A',
+                                        border: '1px solid #BFDBFE',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        flexWrap: 'wrap',
+                                        gap: '0.5rem'
+                                    }}>
+                                        <div>
+                                            <strong>Shopify Review Metaobject Requirements:</strong> Token must include the <code>read_metaobjects</code> scope and a matching metaobject definition containing <code>rating</code>, <code>review_text</code>, <code>review_date</code>, and product/SKU reference fields. If your review app (e.g. Judge.me, Yotpo, Loox) does not sync to Shopify Metaobjects, import its CSV/XLSX export instead.
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="btn-secondary"
+                                            onClick={() => resetConnectSession('file')}
+                                        >
+                                            <Upload size={14} /> Use Review CSV/Excel Import Fallback
+                                        </button>
+                                    </div>
+                                    <label>Shopify Review Metaobject Type:</label>
+                                    <input
+                                        type="text"
+                                        className="sql-form-input"
+                                        placeholder="product_review"
+                                        value={shopifyMetaobjectType}
+                                        onChange={e => setShopifyMetaobjectType(e.target.value)}
+                                    />
+                                    <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.25rem' }}>
+                                        Metaobject definition type configured in Shopify Admin &rarr; Content &rarr; Metaobjects.
+                                    </div>
+                                    <details>
+                                        <summary>Review field mapping</summary>
+                                        {[
+                                            ['rating', 'Rating field key'],
+                                            ['review_text', 'Review text field key'],
+                                            ['review_date', 'Review date field key'],
+                                            ['product_id', 'Product reference field key'],
+                                            ['variant_id', 'Variant reference field key'],
+                                        ].map(([role, label]) => (
+                                            <label key={role} className="sql-form-group">
+                                                {label}
+                                                <input
+                                                    type="text"
+                                                    className="sql-form-input"
+                                                    placeholder="Use default field matching"
+                                                    value={shopifyReviewFields[role] ?? ''}
+                                                    onChange={e => setShopifyReviewFields(previous => ({
+                                                        ...previous, [role]: e.target.value,
+                                                    }))}
+                                                />
+                                            </label>
+                                        ))}
+                                    </details>
+                                </div>
+                            )}
 
                             {shopifyTestMsg && (
                                 <div style={{
@@ -1654,12 +2113,12 @@ function ConnectSourceContent() {
                             )}
 
                             {step === 0 && (
-                                <div className="btn-actions" style={{ display: 'flex', gap: '0.5rem' }}>
+                                <div className="btn-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                                     <button
                                         type="button"
                                         className="btn-secondary"
                                         onClick={doTestShopify}
-                                        disabled={isTestingShopify || uploadSt.loading}
+                                        disabled={isTestingShopify || uploadSt.loading || !shopifyStore.trim()}
                                     >
                                         {isTestingShopify ? <><span className="spinner" /> Testing API…</> : <><ShoppingBag size={14} /> Test Shopify API</>}
                                     </button>
@@ -1667,9 +2126,18 @@ function ConnectSourceContent() {
                                         type="button"
                                         className="btn-primary"
                                         onClick={() => doConnectShopify()}
-                                        disabled={uploadSt.loading || isTestingShopify || !shopifyStore || !shopifyToken}
+                                        disabled={uploadSt.loading || isTestingShopify || !shopifyStore.trim()}
                                     >
-                                        {uploadSt.loading ? <><span className="spinner" /> Connecting…</> : autoProceed ? <><Zap size={15} /> Connect &amp; Auto Ingest</> : <><ShoppingBag size={15} /> Connect &amp; Preview {shopifyResource.toUpperCase()}</>}
+                                        {uploadSt.loading ? <><span className="spinner" /> Pulling Snapshot…</> : autoProceed ? <><Zap size={15} /> Pull Snapshot &amp; Auto Ingest</> : <><ShoppingBag size={15} /> Pull Snapshot &amp; Preview {shopifyResource.toUpperCase()}</>}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn-danger-outline"
+                                        onClick={doDisconnectShopify}
+                                        disabled={isDisconnectingShopify || uploadSt.loading || !shopifyStore.trim()}
+                                        title="Remove saved Shopify access token from local vault (offline snapshots remain usable)"
+                                    >
+                                        {isDisconnectingShopify ? 'Disconnecting…' : 'Disconnect Saved Token'}
                                     </button>
                                 </div>
                             )}
@@ -1823,7 +2291,22 @@ function ConnectSourceContent() {
                 ════════════════════════════════════════════ */}
                 {step >= 1 && (
                     <div className="wizard-card step-1-card" id="wizard-step-1">
-                        <div className="wizard-card-title"><Eye size={16} /> Step 2 — Preview Data</div>
+                        <div className="wizard-card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <span><Eye size={16} /> Step 2 — Preview Data</span>
+                            {sourceType === 'file' && sheets.length > 1 && (
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.84rem', fontWeight: 500 }}>
+                                    Worksheet:
+                                    <select
+                                        className="sheet-select"
+                                        value={sheetName ?? ''}
+                                        onChange={e => handleWorksheetSwitch(e.target.value)}
+                                        disabled={previewSt.loading}
+                                    >
+                                        {sheets.map(s => <option key={s} value={s}>{s}</option>)}
+                                    </select>
+                                </label>
+                            )}
+                        </div>
 
                         {previewSt.error && <ErrorCard msg={previewSt.error} onRetry={() => doPreview()} />}
                         {previewData?.connector_warnings?.map((warning, index) => (
@@ -1906,7 +2389,22 @@ function ConnectSourceContent() {
                 ════════════════════════════════════════════ */}
                 {step >= 2 && (
                     <div className="wizard-card step-2-card" id="wizard-step-2">
-                        <div className="wizard-card-title"><GitMerge size={16} /> Step 3 — Column Mapping</div>
+                        <div className="wizard-card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <span><GitMerge size={16} /> Step 3 — Column Mapping</span>
+                            {sourceType === 'file' && sheets.length > 1 && (
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.84rem', fontWeight: 500 }}>
+                                    Worksheet:
+                                    <select
+                                        className="sheet-select"
+                                        value={sheetName ?? ''}
+                                        onChange={e => handleWorksheetSwitch(e.target.value)}
+                                        disabled={previewSt.loading || mappingSt.loading}
+                                    >
+                                        {sheets.map(s => <option key={s} value={s}>{s}</option>)}
+                                    </select>
+                                </label>
+                            )}
+                        </div>
 
                         {mappingSt.loading && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#6B7280' }}>
@@ -1921,11 +2419,55 @@ function ConnectSourceContent() {
                                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
                                     Review detected column mapping before proceeding.
                                 </p>
-                                <MappingTable mapping={mapping} columns={previewData?.columns} fields={canonicalFields.length ? canonicalFields : previewData?.canonical_fields || Object.values(mapping)} onChange={next => {
+                                {domain === 'ecommerce' && previewData?.mapping_suggestions?.some(suggestion =>
+                                    suggestion.canonical_field && !mapping[suggestion.source_column] &&
+                                    !Object.values(mapping).includes(suggestion.canonical_field)
+                                ) && (
+                                    <button className="btn-secondary" type="button" onClick={() => {
+                                        const next = { ...mapping };
+                                        for (const suggestion of previewData.mapping_suggestions || []) {
+                                            const target = suggestion.canonical_field;
+                                            if (target && !next[suggestion.source_column] && !Object.values(next).includes(target)) {
+                                                next[suggestion.source_column] = target;
+                                            }
+                                        }
+                                        setMapping(next);
+                                        setValidateResult(null);
+                                    }}>Fill unmapped columns from suggestions</button>
+                                )}
+                                <MappingTable mapping={mapping} columns={previewData?.columns} suggestions={domain === 'ecommerce' ? previewData?.mapping_suggestions : undefined} fields={canonicalFields.length ? canonicalFields : previewData?.canonical_fields || Object.values(mapping)} onChange={next => {
                                     setMapping(next);
                                     setValidateResult(null);
                                     setStep(2);
                                 }} />
+                                {(sourceType === 'file' || sourceType === 'shopify') && <fieldset style={{ margin: '1rem 0', padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                                    <legend>Source formats and records</legend>
+                                    <p style={{ color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>These settings are saved with this source and reused for ingestion and calculations. Choose the date format if day and month could be confused.</p>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+                                        {(domain === 'ecommerce' ? [
+                                            { key: 'date_format', label: 'Dates', options: [['auto', 'ISO or unambiguous dates'], ['day_first', 'Day / Month / Year'], ['month_first', 'Month / Day / Year'], ['iso', 'Year-Month-Day (ISO)'], ['excel_serial', 'Excel serial dates (e.g. 45000)']] },
+                                            { key: 'number_format', label: 'Numbers', options: [['dot_decimal', '1,234.56'], ['comma_decimal', '1.234,56']] },
+                                            { key: 'currency', label: 'Default currency', options: [['auto', 'Detect from source / USD'], ['USD', 'USD ($)'], ['PKR', 'PKR (Rs)'], ['EUR', 'EUR (€)'], ['GBP', 'GBP (£)'], ['AED', 'AED'], ['CAD', 'CAD']] },
+                                            { key: 'timezone', label: 'Reporting timezone', options: [['UTC', 'UTC'], ['Asia/Karachi', 'Pakistan (Asia/Karachi)'], ['America/New_York', 'US Eastern (America/New_York)'], ['Europe/London', 'UK (Europe/London)']] },
+                                            { key: 'delimiter', label: 'CSV delimiter', options: [['auto', 'Auto-detect'], [',', 'Comma (,)'], [';', 'Semicolon (;)'], ['\t', 'Tab'], ['|', 'Pipe (|)']] },
+                                            { key: 'encoding', label: 'Text encoding', options: [['auto', 'Auto-detect (UTF-8 / BOM)'], ['utf-8', 'UTF-8'], ['utf-8-sig', 'UTF-8 with BOM'], ['cp1252', 'Windows-1252'], ['latin-1', 'ISO-8859-1 (Latin-1)']] },
+                                            { key: 'record_kind', label: 'What do these records represent?', options: [['unspecified', 'Auto-detect from columns'], ['orders', 'Orders / Sales'], ['refunds', 'Refund events / Returns'], ['products', 'Product / Variant catalog'], ['inventory', 'Inventory observations'], ['reviews', 'Product reviews & ratings']] },
+                                            { key: 'record_grain', label: 'One row represents', options: [['unspecified', 'Auto-detect grain'], ['order_header', 'One order header'], ['order_line', 'One order line item'], ['refund_event', 'One refund event'], ['refund_line', 'One refunded line item'], ['product_variant', 'One product / variant'], ['inventory_observation', 'One inventory observation'], ['review', 'One customer review']] }
+                                        ] : [
+                                            { key: 'date_format', label: 'Dates', options: [['auto', 'ISO or unambiguous dates'], ['day_first', 'Day / Month / Year'], ['month_first', 'Month / Day / Year'], ['iso', 'Year-Month-Day (ISO)'], ['excel_serial', 'Excel serial dates (e.g. 45000)']] },
+                                            { key: 'number_format', label: 'Numbers', options: [['dot_decimal', '1,234.56'], ['comma_decimal', '1.234,56']] },
+                                            { key: 'timezone', label: 'Reporting timezone', options: [['Asia/Karachi', 'Pakistan (Asia/Karachi)'], ['UTC', 'UTC']] },
+                                            { key: 'record_kind', label: 'What do these records represent?', options: [['unspecified', 'Choose later when needed'], ['sales', 'Sales transactions'], ['purchases', 'Purchase transactions'], ['inventory', 'Inventory snapshot'], ['customers', 'Customer balances'], ['suppliers', 'Supplier balances']] },
+                                            { key: 'record_grain', label: 'One row represents', options: [['unspecified', 'Not yet verified'], ['sales_invoice', 'One sales invoice'], ['sales_line', 'One sales line'], ['purchase_invoice', 'One purchase invoice'], ['purchase_line', 'One purchase line'], ['product', 'One product stock snapshot'], ['inventory_batch', 'One inventory batch / location'], ['customer_balance_snapshot', 'One customer balance snapshot'], ['supplier_balance_snapshot', 'One supplier balance snapshot']] }
+                                        ]).map(field => <label key={field.key} style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                            {field.label}
+                                            <select value={sourceOptions[field.key] || field.options[0][0]} onChange={event => { setSourceOptions(previous => ({ ...previous, ...(field.key === 'record_kind' ? { record_grain: 'unspecified' } : {}), [field.key]: event.target.value })); setValidateResult(null); setStep(2); }}>
+                                                {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                                            </select>
+                                        </label>)}
+                                    </div>
+                                </fieldset>}
+                                {(sourceType === 'file' || sourceType === 'shopify') && <FileAnalyticsReview key={JSON.stringify([filePath, sheetName, domain, mapping, sourceOptions])} path={filePath} sheet={sheetName || ''} domain={domain} mapping={mapping} options={sourceOptions} />}
                                 {step === 2 && <div className="btn-actions">
                                     <button className="btn-primary" disabled={mappingSt.loading || Object.keys(mapping).length === 0} onClick={() => doMapping(filePath, mapping, sheetName, autoProceed)}>
                                         Confirm &amp; Save Mapping
@@ -2363,6 +2905,7 @@ function ConnectSourceContent() {
                                     </div>
                                 )}
 
+                                {discoveredDb && dbIngestSummary && <AnalyticsReview key={`completed:${discoveredDb.database_name}:${selectedTables.join('|')}`} database={discoveredDb.database_name} tables={selectedTables} domain={domain} />}
                                 {kbStats && (
                                     <p style={{ marginBottom: '1.25rem', fontWeight: 600 }}>
                                         Knowledge Base: {kbStats.total_chunks.toLocaleString()} chunks · {kbStats.collection_name}
@@ -2404,8 +2947,12 @@ function ConnectSourceContent() {
 }
 
 export default function ConnectSource() {
+    const { user, appMode } = useUser();
+    if (appMode === 'lite') {
+        return <LiteConnect />;
+    }
     return (
-        <ErrorBoundary>
+        <ErrorBoundary domain={user.domain}>
             <ConnectSourceContent />
         </ErrorBoundary>
     );

@@ -27,6 +27,39 @@
     box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
 }
 
+/* Mode Switcher Button */
+.mode-switch-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.35rem 0.85rem;
+    border-radius: 9999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--surface-container-high, #f1f5f9);
+    color: var(--text-primary, #0f172a);
+    border: 1px solid var(--border-color, #cbd5e1);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    white-space: nowrap;
+}
+.mode-switch-btn:hover {
+    background: var(--brand-green-container, rgba(16, 185, 129, 0.15));
+    border-color: var(--brand-green, #10b981);
+    color: var(--brand-green-text, #065f46);
+    transform: translateY(-1px);
+}
+[data-theme="dark"] .mode-switch-btn {
+    background: #1e293b;
+    color: #f8fafc;
+    border-color: #334155;
+}
+[data-theme="dark"] .mode-switch-btn:hover {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: #10b981;
+    color: #34d399;
+}
+
 /* Notification Dropdown Container */
 .notif-dropdown {
     position: absolute;

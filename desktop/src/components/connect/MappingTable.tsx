@@ -4,11 +4,12 @@ interface Props {
     mapping: Record<string, string>; // { originalCol: canonicalCol }
     columns?: string[];
     fields?: string[];
+    suggestions?: { source_column: string; reason: string }[];
     onChange?: (mapping: Record<string, string>) => void;
 }
 
 // Renders the two-column mapping review table
-export const MappingTable = ({ mapping, columns, fields, onChange }: Props) => {
+export const MappingTable = ({ mapping, columns, fields, suggestions, onChange }: Props) => {
     const entries = (columns || Object.keys(mapping)).filter(c => !['source_row', 'source_connector'].includes(c)).map(c => [c, mapping[c] || '']);
     return (
         <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflowX: 'auto' }}>
@@ -23,7 +24,7 @@ export const MappingTable = ({ mapping, columns, fields, onChange }: Props) => {
                 <tbody>
                     {entries.map(([orig, canonical], i) => (
                         <tr key={i}>
-                            <td style={{ overflowWrap: 'anywhere' }}>{orig}</td>
+                            <td title={suggestions?.find(suggestion => suggestion.source_column === orig)?.reason} style={{ overflowWrap: 'anywhere' }}>{orig}</td>
                             <td className="mapping-arrow"><ArrowRight size={14} /></td>
                             <td style={{ color: 'var(--accent-teal)', fontWeight: 600 }}>
                                 {onChange ? <select className="sheet-select" aria-label={`Map ${orig} to system field`} value={canonical}

@@ -15,31 +15,8 @@ export interface CustomDbGroup {
 
 const STORAGE_KEY_PREFIX = 'llm_konnect_custom_db_groups';
 
-export function getCustomDbGroups(domain?: string): CustomDbGroup[] {
+export function getCustomDbGroups(domain: string): CustomDbGroup[] {
     try {
-        if (!domain) {
-            // If domain not specified, collect all groups from all domain keys + global key
-            const results: CustomDbGroup[] = [];
-            const seenIds = new Set<string>();
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (k && k.startsWith(STORAGE_KEY_PREFIX)) {
-                    try {
-                        const parsed = JSON.parse(localStorage.getItem(k) || '[]');
-                        if (Array.isArray(parsed)) {
-                            parsed.forEach((g: CustomDbGroup) => {
-                                if (g && g.id && !seenIds.has(g.id)) {
-                                    seenIds.add(g.id);
-                                    results.push(g);
-                                }
-                            });
-                        }
-                    } catch {}
-                }
-            }
-            return results;
-        }
-
         const key = `${STORAGE_KEY_PREFIX}_${domain.toLowerCase().trim()}`;
         const raw = localStorage.getItem(key);
         if (!raw) {
@@ -47,12 +24,12 @@ export function getCustomDbGroups(domain?: string): CustomDbGroup[] {
             const globalRaw = localStorage.getItem(STORAGE_KEY_PREFIX);
             if (globalRaw) {
                 const parsed: CustomDbGroup[] = JSON.parse(globalRaw);
-                return parsed.filter(g => !g.domain || g.domain.toLowerCase() === domain.toLowerCase().trim());
+                return parsed.filter(g => g.domain?.toLowerCase() === domain.toLowerCase().trim());
             }
             return [];
         }
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
+        return Array.isArray(parsed) ? parsed.filter(group => group?.domain?.toLowerCase() === domain.toLowerCase().trim()) : [];
     } catch (err) {
         console.error('Failed to load custom db groups from storage:', err);
         return [];

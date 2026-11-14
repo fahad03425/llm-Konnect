@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useUser, DOMAIN_METAS } from '../../context/UserContext';
 import type { DomainType } from '../../context/UserContext';
-import { X, Check, CheckCircle2, RotateCcw, Sparkles, Sun, Moon } from 'lucide-react';
+import { X, Check, CheckCircle2, RotateCcw, Sparkles, Sun, Moon, Layers } from 'lucide-react';
 import './SettingsModal.css';
 import ModelSettings from './ModelSettings';
+import { SecuritySettingsTab } from '../auth/SecuritySettingsTab';
 
 export default function SettingsModal() {
-    const { user, setDomain, updateProfile, resetProfile, isSettingsOpen, closeSettings, theme, setTheme } = useUser();
+    const { user, setDomain, updateProfile, resetProfile, isSettingsOpen, closeSettings, theme, setTheme, appMode, setAppMode } = useUser();
 
     const [accountName, setAccountName] = useState(user.accountName);
     const [organization, setOrganization] = useState(user.organization);
@@ -69,6 +70,49 @@ export default function SettingsModal() {
 
                 {/* Body */}
                 <div className="settings-body">
+                    {/* Interface Mode / App View */}
+                    <div className="settings-section">
+                        <div className="settings-section-header">
+                            <span className="settings-section-title">App View &amp; Interface Mode</span>
+                            <span className="settings-section-badge">Seamlessly toggle anytime</span>
+                        </div>
+                        <div className="settings-domain-grid">
+                            <div
+                                className={`settings-domain-card ${appMode === 'lite' ? 'selected' : ''}`}
+                                onClick={() => setAppMode('lite')}
+                                style={{ cursor: 'pointer' }}
+                            >
+                                <div className="settings-domain-top">
+                                    <span className="settings-domain-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <Sparkles size={16} color="var(--brand-green)" />
+                                        LLM-Konnect Lite
+                                    </span>
+                                    {appMode === 'lite' && <CheckCircle2 size={16} color="var(--brand-green)" />}
+                                </div>
+                                <p className="settings-domain-desc">
+                                    Counter-focused, high-contrast interface designed for quick updates, sales reviews, and stock expiry checks.
+                                </p>
+                            </div>
+
+                            <div
+                                className={`settings-domain-card ${appMode === 'pro' ? 'selected' : ''}`}
+                                onClick={() => setAppMode('pro')}
+                                style={{ cursor: 'pointer' }}
+                            >
+                                <div className="settings-domain-top">
+                                    <span className="settings-domain-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <Layers size={16} color="var(--brand-teal)" />
+                                        LLM-Konnect Pro
+                                    </span>
+                                    {appMode === 'pro' && <CheckCircle2 size={16} color="var(--brand-teal)" />}
+                                </div>
+                                <p className="settings-domain-desc">
+                                    Full enterprise analytical view with schema mappings, vector DB metrics, anomaly detection, and deep inspection.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
                     <ModelSettings />
                     {/* Appearance / Theme Selector */}
                     <div className="settings-section">
@@ -161,6 +205,9 @@ export default function SettingsModal() {
                             })}
                         </div>
                     </div>
+
+                    {/* Offline Security & Authentication Maintenance */}
+                    <SecuritySettingsTab />
 
                     {/* Danger / Reset Zone */}
                     <div className="settings-reset-row">

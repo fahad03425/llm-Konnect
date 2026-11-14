@@ -1,9 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-    Search,
     Bell,
-    HelpCircle,
     SlidersHorizontal,
     Sun,
     Moon,
@@ -173,21 +171,6 @@ const TopBar = () => {
                 )}
             </div>
 
-            {/* Google Centered Search Pill with Shortcut Badge */}
-            <div className="topbar-center">
-                <div className="search-box">
-                    <Search className="search-icon" />
-                    <input
-                        type="text"
-                        className="search-input"
-                        placeholder="Search knowledge base, files, or ask KonnectAI..."
-                    />
-                    <div className="search-kbd-badge">
-                        <kbd>Ctrl</kbd> <kbd>K</kbd>
-                    </div>
-                </div>
-            </div>
-
             <div className="topbar-right">
                 <div className="topbar-icons">
                     {/* Theme Toggle */}
@@ -314,11 +297,6 @@ const TopBar = () => {
                             </div>
                         )}
                     </div>
-
-                    {/* Help Button */}
-                    <button className="icon-btn" title="Help & Documentation" type="button">
-                        <HelpCircle size={19} />
-                    </button>
                 </div>
 
                 <div

@@ -155,7 +155,9 @@
     background: var(--surface-container);
 }
 
-.upload-zone-icon {
+.upload-zone > .upload-zone-icon {
+    display: block;
+    margin-inline: auto;
     color: #D1D5DB;
     margin-bottom: 1rem;
     transition: color 0.2s;

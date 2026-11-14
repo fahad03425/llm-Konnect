@@ -1,3 +1,5 @@
+import { apiFetch } from '../utils/api';
+import { useUser } from './UserContext';
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 
 export type Verdict = 'usable' | 'usable_with_warnings' | 'not_usable';
@@ -6,6 +8,7 @@ export type SourceType = 'file' | 'sql' | 'watcher' | 'tally' | 'shopify';
 export interface PreviewData {
     canonical_fields?: string[];
     mapping_confirmed?: boolean;
+    mapping_suggestions?: { source_column: string; canonical_field?: string | null; reason: string }[];
     connector_warnings?: string[];
     columns: string[];
     sample_rows: (string | number | null)[][];
@@ -72,6 +75,28 @@ interface FileContextType {
     setSheetName: (name: string | null) => void;
     sheets: string[];
     setSheets: (sheets: string[]) => void;
+    tableOrQuery: string | null;
+    setTableOrQuery: (q: string | null) => void;
+    sourceOptions: Record<string, string>;
+    setSourceOptions: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+    tallyTransport: 'http' | 'odbc';
+    setTallyTransport: (t: 'http' | 'odbc') => void;
+    tallyUrl: string;
+    setTallyUrl: (url: string) => void;
+    tallyDsn: string;
+    setTallyDsn: (dsn: string) => void;
+    tallyCollection: string;
+    setTallyCollection: (col: string) => void;
+    tallyCustomQuery: string;
+    setTallyCustomQuery: (q: string) => void;
+    shopifyStore: string;
+    setShopifyStore: (s: string) => void;
+    shopifyResource: string;
+    setShopifyResource: (r: string) => void;
+    shopifyOrderGrain: 'order_line' | 'order_header';
+    setShopifyOrderGrain: (g: 'order_line' | 'order_header') => void;
+    shopifyMetaobjectType: string;
+    setShopifyMetaobjectType: (t: string) => void;
     mapping: Record<string, string>;
     setMapping: React.Dispatch<React.SetStateAction<Record<string, string>>>;
     previewData: PreviewData | null;
@@ -106,12 +131,12 @@ interface FileContextType {
     isConnecting: boolean;
 }
 
-const STORAGE_KEY = 'llm_konnect_active_file';
-const WIZARD_STORAGE_KEY = 'llm_konnect_connect_session';
-
 const FileContext = createContext<FileContextType | null>(null);
 
 export function FileProvider({ children }: { children: ReactNode }) {
+    const { user } = useUser();
+    const STORAGE_KEY = `llm_konnect_active_file_${user.domain}`;
+    const WIZARD_STORAGE_KEY = `llm_konnect_connect_session_${user.domain}`;
     // ── Active file path ─────────────────────────────────────────────
     const [activePath, setActivePathState] = useState<string>(() => {
         try {
@@ -163,6 +188,22 @@ export function FileProvider({ children }: { children: ReactNode }) {
     const [autoProceed, setAutoProceed] = useState<boolean>(saved?.autoProceed ?? false);
     const [sheetName, setSheetName] = useState<string | null>(saved?.sheetName ?? null);
     const [sheets, setSheets] = useState<string[]>(saved?.sheets ?? []);
+    const [tableOrQuery, setTableOrQuery] = useState<string | null>(saved?.tableOrQuery ?? null);
+    const [sourceOptions, setSourceOptions] = useState<Record<string, string>>(saved?.sourceOptions ?? {
+        date_format: 'auto',
+        number_format: 'dot_decimal',
+        record_kind: 'unspecified',
+        timezone: 'Asia/Karachi',
+    });
+    const [tallyTransport, setTallyTransport] = useState<'http' | 'odbc'>(saved?.tallyTransport ?? 'http');
+    const [tallyUrl, setTallyUrl] = useState<string>(saved?.tallyUrl ?? 'http://localhost:9000');
+    const [tallyDsn, setTallyDsn] = useState<string>(saved?.tallyDsn ?? 'TallyODBC64_9000');
+    const [tallyCollection, setTallyCollection] = useState<string>(saved?.tallyCollection ?? 'daybook');
+    const [tallyCustomQuery, setTallyCustomQuery] = useState<string>(saved?.tallyCustomQuery ?? '');
+    const [shopifyStore, setShopifyStore] = useState<string>(saved?.shopifyStore ?? '');
+    const [shopifyResource, setShopifyResource] = useState<string>(saved?.shopifyResource ?? 'orders');
+    const [shopifyOrderGrain, setShopifyOrderGrain] = useState<'order_line' | 'order_header'>(saved?.shopifyOrderGrain ?? 'order_line');
+    const [shopifyMetaobjectType, setShopifyMetaobjectType] = useState<string>(saved?.shopifyMetaobjectType ?? 'product_review');
     const [mapping, setMapping] = useState<Record<string, string>>(saved?.mapping ?? {});
     const [previewData, setPreviewData] = useState<PreviewData | null>(saved?.previewData ?? null);
     const [validateResult, setValidateResult] = useState<ValidateResult | null>(saved?.validateResult ?? null);
@@ -179,6 +220,7 @@ export function FileProvider({ children }: { children: ReactNode }) {
     const [ingestSt, setIngestSt] = useState<StepState>(idleStep());
 
     // ── Continuous background ingestion tracking (active across all pages) ────
+    const hasIngestProgress = Boolean(ingestProgress);
     useEffect(() => {
         const activeFp = filePath || file?.name;
         if (!activeFp) return;
@@ -190,7 +232,7 @@ export function FileProvider({ children }: { children: ReactNode }) {
             if (isChecking) return;
             isChecking = true;
             try {
-                const res = await fetch(`/api/kb/ingest-progress?file_path=${encodeURIComponent(activeFp)}`);
+                const res = await apiFetch(`/api/kb/ingest-progress?file_path=${encodeURIComponent(activeFp)}&domain=${encodeURIComponent(user.domain)}`);
                 if (!res.ok) return;
                 const pData = await res.json();
                 if (!isMounted) return;
@@ -217,7 +259,7 @@ export function FileProvider({ children }: { children: ReactNode }) {
                     setIngestMsg(pData.step_text || 'Completed');
                     markDataChanged();
                     try {
-                        const sRes = await fetch('/api/kb/stats');
+                        const sRes = await apiFetch(`/api/kb/stats?domain=${encodeURIComponent(user.domain)}`);
                         if (sRes.ok) setKbStats(await sRes.json());
                     } catch {}
                 } else if (pData && pData.status === 'failed' && ingestSt.loading) {
@@ -237,7 +279,7 @@ export function FileProvider({ children }: { children: ReactNode }) {
             isMounted = false;
             clearInterval(interval);
         };
-    }, [filePath, file, step, ingestSt.loading, Boolean(ingestProgress), previewData?.total_rows]);
+    }, [filePath, file, step, ingestSt.loading, hasIngestProgress, ingestProgress, user.domain, previewData?.total_rows]);
 
     // Sync serializable session state to sessionStorage
     useEffect(() => {
@@ -250,6 +292,17 @@ export function FileProvider({ children }: { children: ReactNode }) {
                 autoProceed,
                 sheetName,
                 sheets,
+                tableOrQuery,
+                sourceOptions,
+                tallyTransport,
+                tallyUrl,
+                tallyDsn,
+                tallyCollection,
+                tallyCustomQuery,
+                shopifyStore,
+                shopifyResource,
+                shopifyOrderGrain,
+                shopifyMetaobjectType,
                 mapping,
                 previewData,
                 validateResult,
@@ -257,7 +310,7 @@ export function FileProvider({ children }: { children: ReactNode }) {
             };
             sessionStorage.setItem(WIZARD_STORAGE_KEY, JSON.stringify(stateToSave));
         } catch {}
-    }, [step, file, fileName, filePath, sourceType, autoProceed, sheetName, sheets, mapping, previewData, validateResult, ingestMsg]);
+    }, [step, file, fileName, filePath, sourceType, autoProceed, sheetName, sheets, tableOrQuery, sourceOptions, tallyTransport, tallyUrl, tallyDsn, tallyCollection, tallyCustomQuery, shopifyStore, shopifyResource, shopifyOrderGrain, shopifyMetaobjectType, mapping, previewData, validateResult, ingestMsg]);
 
     const resetConnectSession = (targetType?: SourceType) => {
         setStep(0);
@@ -267,6 +320,13 @@ export function FileProvider({ children }: { children: ReactNode }) {
         setSourceType(targetType || 'file');
         setSheetName(null);
         setSheets([]);
+        setTableOrQuery(null);
+        setSourceOptions({
+            date_format: 'auto',
+            number_format: 'dot_decimal',
+            record_kind: 'unspecified',
+            timezone: 'Asia/Karachi',
+        });
         setMapping({});
         setPreviewData(null);
         setValidateResult(null);
@@ -306,6 +366,28 @@ export function FileProvider({ children }: { children: ReactNode }) {
                 setSheetName,
                 sheets,
                 setSheets,
+                tableOrQuery,
+                setTableOrQuery,
+                sourceOptions,
+                setSourceOptions,
+                tallyTransport,
+                setTallyTransport,
+                tallyUrl,
+                setTallyUrl,
+                tallyDsn,
+                setTallyDsn,
+                tallyCollection,
+                setTallyCollection,
+                tallyCustomQuery,
+                setTallyCustomQuery,
+                shopifyStore,
+                setShopifyStore,
+                shopifyResource,
+                setShopifyResource,
+                shopifyOrderGrain,
+                setShopifyOrderGrain,
+                shopifyMetaobjectType,
+                setShopifyMetaobjectType,
                 mapping,
                 setMapping,
                 previewData,

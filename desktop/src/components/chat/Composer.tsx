@@ -1,3 +1,4 @@
+import { useUser } from '../../context/UserContext';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
     Send,
@@ -39,35 +40,110 @@ interface ComposerProps {
     inputRef?: React.RefObject<HTMLInputElement | null> | React.Ref<HTMLInputElement>;
 }
 
-export const Composer = ({
+const ComposerInputBox = React.memo<{
+    externalInput: string;
+    setExternalInput: (val: string) => void;
+    handleSend: (text?: string) => void;
+    handleStopGeneration?: () => void;
+    isLoading: boolean;
+    placeholder: string;
+    inputRef?: React.RefObject<HTMLInputElement | null> | React.Ref<HTMLInputElement>;
+}>(({
+    externalInput,
+    setExternalInput,
+    handleSend,
+    handleStopGeneration,
+    isLoading,
+    placeholder,
+    inputRef
+}) => {
+    const [localValue, setLocalValue] = useState(externalInput);
+
+    useEffect(() => {
+        setLocalValue(externalInput);
+    }, [externalInput]);
+
+    const submit = () => {
+        const trimmed = localValue.trim();
+        if (!trimmed || isLoading) return;
+        setLocalValue('');
+        setExternalInput('');
+        handleSend(trimmed);
+    };
+
+    const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submit();
+        }
+    };
+
+    return (
+        <div className="input-box">
+            <input
+                ref={inputRef}
+                type="text"
+                className="chat-input"
+                value={localValue}
+                onChange={e => setLocalValue(e.target.value)}
+                onKeyDown={onKeyDown}
+                placeholder={placeholder}
+                disabled={isLoading}
+            />
+            {isLoading ? (
+                <button
+                    type="button"
+                    className="send-btn stop-btn"
+                    onClick={handleStopGeneration}
+                    title="Stop generation"
+                >
+                    <Square size={14} fill="currentColor" />
+                </button>
+            ) : (
+                <button
+                    type="button"
+                    className="send-btn"
+                    onClick={submit}
+                    disabled={!localValue.trim()}
+                    title="Send message"
+                >
+                    <Send size={16} />
+                </button>
+            )}
+        </div>
+    );
+});
+
+export const Composer = React.memo(({
     input,
     setInput,
     handleSend,
     handleStopGeneration,
     isLoading,
-    handleKeyDown,
     availableFiles = [],
     selectedFileIds = [],
     onSelectFiles,
     inputRef
 }: ComposerProps) => {
+    const { user: { domain } } = useUser();
     const [isOpen, setIsOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [expandedDbGroups, setExpandedDbGroups] = useState<Record<string, boolean>>({});
-    const [customDbGroups, setCustomDbGroups] = useState<CustomDbGroup[]>(() => getCustomDbGroups());
+    const [customDbGroups, setCustomDbGroups] = useState<CustomDbGroup[]>(() => getCustomDbGroups(domain));
     const popoverRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
 
     // Listen for custom database group updates
     useEffect(() => {
         const handleGroupsChanged = () => {
-            setCustomDbGroups(getCustomDbGroups());
+            setCustomDbGroups(getCustomDbGroups(domain));
         };
+        handleGroupsChanged();
         window.addEventListener('custom-db-groups-changed', handleGroupsChanged);
         return () => {
             window.removeEventListener('custom-db-groups-changed', handleGroupsChanged);
         };
-    }, []);
+    }, [domain]);
 
     // Close popover when clicking outside
     useEffect(() => {
@@ -208,23 +284,23 @@ export const Composer = ({
         );
     }, [availableFiles, searchQuery]);
 
-    // Group files by Database / Files for the popover list
-    const groupedFiles = useMemo(() => {
-        const dbGroups: Record<string, ScopeFile[]> = {};
-        const standaloneFiles: ScopeFile[] = [];
-
-        filteredFiles.forEach(f => {
-            if (f.source_type === 'database' || f.group_name) {
-                const grp = f.group_name || 'Database';
-                if (!dbGroups[grp]) dbGroups[grp] = [];
-                dbGroups[grp].push(f);
-            } else {
-                standaloneFiles.push(f);
-            }
-        });
-
-        return { dbGroups, standaloneFiles };
-    }, [filteredFiles]);
+    const matchingFileIds = useMemo(() => new Set(filteredFiles.map(f => f.file_id)), [filteredFiles]);
+    const visibleCustomGroups = customDbGroups.flatMap(group => {
+        const dbNames = group.dbNames.map(name => name.toLowerCase().trim());
+        const memberFiles = availableFiles.filter(file =>
+            file.group_name && dbNames.includes(file.group_name.toLowerCase().trim())
+        );
+        const matches = group.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
+            || memberFiles.some(file => matchingFileIds.has(file.file_id));
+        return memberFiles.length > 0 && matches ? [{ group, memberFiles }] : [];
+    });
+    const visibleDbGroups = Object.entries(allDbGroups.dbGroups).filter(([name, files]) =>
+        files.some(file => matchingFileIds.has(file.file_id))
+        && !customDbGroups.some(group =>
+            group.dbNames.some(dbName => dbName.toLowerCase().trim() === name.toLowerCase().trim())
+        )
+    );
+    const visibleStandaloneFiles = allDbGroups.standaloneFiles.filter(file => matchingFileIds.has(file.file_id));
 
     const handleToggleFile = (fileId: string) => {
         if (!onSelectFiles) return;
@@ -421,7 +497,7 @@ export const Composer = ({
                                 <div className="popover-divider" />
 
                                 {/* Custom Database Groups (Consolidated Single Option) */}
-                                {customDbGroups.length > 0 && (
+                                {visibleCustomGroups.length > 0 && (
                                     <>
                                         <div className="group-header" style={{ margin: '0.4rem 0 0.2rem' }}>
                                             <div className="group-title" style={{ color: 'var(--brand-green)', fontWeight: 600 }}>
@@ -429,11 +505,7 @@ export const Composer = ({
                                                 <span>Consolidated Database Groups</span>
                                             </div>
                                         </div>
-                                        {customDbGroups.map(grp => {
-                                            const memberFiles = availableFiles.filter(f => 
-                                                f.group_name && grp.dbNames.some(d => d.toLowerCase().trim() === f.group_name?.toLowerCase().trim())
-                                            );
-                                            if (memberFiles.length === 0) return null;
+                                        {visibleCustomGroups.map(({ group: grp, memberFiles }) => {
                                             const ids = memberFiles.map(f => f.file_id);
                                             const allSelected = ids.length > 0 && ids.every(id => selectedFileIds.includes(id));
                                             const groupChunks = memberFiles.reduce((acc, curr) => acc + (curr.chunk_count || 0), 0);
@@ -481,14 +553,7 @@ export const Composer = ({
                                 )}
 
                                 {/* Individual Database Groups (only show if not part of a custom consolidated group) */}
-                                {Object.entries(groupedFiles.dbGroups)
-                                    .filter(([groupName]) => {
-                                        const isGrouped = customDbGroups.some(grp =>
-                                            grp.dbNames.some(d => d.toLowerCase().trim() === groupName.toLowerCase().trim())
-                                        );
-                                        return !isGrouped;
-                                    })
-                                    .map(([groupName, files]) => {
+                                {visibleDbGroups.map(([groupName, files]) => {
                                     const ids = files.map(f => f.file_id);
                                     const allSelected = ids.length > 0 && ids.every(id => selectedFileIds.includes(id));
                                     const groupChunks = files.reduce((acc, curr) => acc + (curr.chunk_count || 0), 0);
@@ -532,7 +597,7 @@ export const Composer = ({
                                 })}
 
                                 {/* Standalone Uploaded Files */}
-                                {groupedFiles.standaloneFiles.length > 0 && (
+                                {visibleStandaloneFiles.length > 0 && (
                                     <div className="popover-group">
                                         <div className="group-header">
                                             <div className="group-title">
@@ -540,7 +605,7 @@ export const Composer = ({
                                                 <span>Uploaded Files</span>
                                             </div>
                                         </div>
-                                        {groupedFiles.standaloneFiles.map(f => {
+                                        {visibleStandaloneFiles.map(f => {
                                             const isChecked = selectedFileIds.includes(f.file_id);
                                             return (
                                                 <div
@@ -569,7 +634,7 @@ export const Composer = ({
                                     </div>
                                 )}
 
-                                {filteredFiles.length === 0 && (
+                                {visibleCustomGroups.length === 0 && visibleDbGroups.length === 0 && visibleStandaloneFiles.length === 0 && (
                                     <div className="popover-empty">
                                         No sources match "{searchQuery}"
                                     </div>
@@ -739,38 +804,15 @@ export const Composer = ({
                 </div>
             )}
 
-            <div className="input-box">
-                <input
-                    ref={inputRef}
-                    type="text"
-                    className="chat-input"
-                    value={input}
-                    onChange={e => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder={inputPlaceholder}
-                    disabled={isLoading}
-                />
-                {isLoading ? (
-                    <button
-                        type="button"
-                        className="send-btn stop-btn"
-                        onClick={handleStopGeneration}
-                        title="Stop generation"
-                    >
-                        <Square size={14} fill="currentColor" />
-                    </button>
-                ) : (
-                    <button
-                        type="button"
-                        className="send-btn"
-                        onClick={() => handleSend(input)}
-                        disabled={!input.trim()}
-                        title="Send message"
-                    >
-                        <Send size={16} />
-                    </button>
-                )}
-            </div>
+            <ComposerInputBox
+                externalInput={input}
+                setExternalInput={setInput}
+                handleSend={handleSend}
+                handleStopGeneration={handleStopGeneration}
+                isLoading={isLoading}
+                placeholder={inputPlaceholder}
+                inputRef={inputRef}
+            />
             <div className="chat-footer">
                 <div className="footer-item">
                     <ShieldCheck size={12} /> Local AI · 100% offline &amp; private
@@ -778,4 +820,4 @@ export const Composer = ({
             </div>
         </div>
     );
-};
+});

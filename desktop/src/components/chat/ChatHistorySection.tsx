@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
     MessageSquare, 
     Trash2, 
@@ -35,6 +35,7 @@ export const ChatHistorySection = React.memo<ChatHistorySectionProps>(({
     const [searchQuery, setSearchQuery] = useState('');
     const [domainFilter, setDomainFilter] = useState<'all' | 'current'>('all');
     const [confirmClear, setConfirmClear] = useState(false);
+    const [visibleLimit, setVisibleLimit] = useState(50);
 
     const formatTime = (isoString: string) => {
         try {
@@ -71,14 +72,25 @@ export const ChatHistorySection = React.memo<ChatHistorySectionProps>(({
         }
     };
 
-    const filteredSessions = sessions.filter(s => {
-        const matchesDomain = domainFilter === 'all' || s.domain?.toLowerCase() === currentDomain.toLowerCase();
-        const matchesSearch = !searchQuery.trim() || 
-            s.title?.toLowerCase().includes(searchQuery.toLowerCase()) || 
-            s.last_message?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            s.domain?.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesDomain && matchesSearch;
-    });
+    const filteredSessions = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        const curDom = currentDomain.toLowerCase();
+        return sessions.filter(s => {
+            const matchesDomain = domainFilter === 'all' || s.domain?.toLowerCase() === curDom;
+            if (!matchesDomain) return false;
+            if (!q) return true;
+            return (
+                s.title?.toLowerCase().includes(q) ||
+                s.last_message?.toLowerCase().includes(q) ||
+                s.domain?.toLowerCase().includes(q)
+            );
+        });
+    }, [sessions, domainFilter, currentDomain, searchQuery]);
+
+    const visibleSessions = useMemo(
+        () => filteredSessions.slice(0, visibleLimit),
+        [filteredSessions, visibleLimit]
+    );
 
     return (
         <section className="history-section" id="chat-history-section">
@@ -179,7 +191,7 @@ export const ChatHistorySection = React.memo<ChatHistorySectionProps>(({
                 </div>
             ) : (
                 <div className="history-list">
-                    {filteredSessions.map((session) => {
+                    {visibleSessions.map((session) => {
                         const isActive = session.id === activeSessionId;
                         const domainBadge = getDomainBadge(session.domain);
 
@@ -222,7 +234,7 @@ export const ChatHistorySection = React.memo<ChatHistorySectionProps>(({
                                     <span className="history-pill-msgs">
                                         {session.message_count} {session.message_count === 1 ? 'msg' : 'msgs'}
                                     </span>
-                                    <span className="history-row-time" title={new Date(session.updated_at).toLocaleString()}>
+                                    <span className="history-row-time">
                                         <Clock size={12} /> {formatTime(session.updated_at)}
                                     </span>
                                     <button 
@@ -242,6 +254,17 @@ export const ChatHistorySection = React.memo<ChatHistorySectionProps>(({
                             </div>
                         );
                     })}
+                    {filteredSessions.length > visibleLimit && (
+                        <div style={{ display: 'flex', justifyContent: 'center', padding: '0.85rem 0' }}>
+                            <button
+                                type="button"
+                                className="action-btn"
+                                onClick={() => setVisibleLimit(prev => prev + 100)}
+                            >
+                                Show More Conversations ({filteredSessions.length - visibleLimit} remaining)
+                            </button>
+                        </div>
+                    )}
                 </div>
             )}
         </section>

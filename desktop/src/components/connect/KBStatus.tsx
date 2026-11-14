@@ -1,3 +1,5 @@
+import { useUser } from '../../context/UserContext';
+import { apiFetch } from '../../utils/api';
 import { useState, useEffect } from 'react';
 import { Database, Trash2, FileText, RefreshCw, AlertCircle, CheckCircle } from 'lucide-react';
 
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh }: Props) => {
+    const { user: { domain } } = useUser();
     const [files, setFiles] = useState<IngestedFile[]>([]);
     const [loading, setLoading] = useState(false);
     const [actionMsg, setActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -29,7 +32,7 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
     const fetchSources = async () => {
         setLoading(true);
         try {
-            const res = await fetch('/api/kb/sources');
+            const res = await apiFetch(`/api/kb/sources?domain=${encodeURIComponent(domain)}`);
             if (res.ok) {
                 const data = await res.json();
                 setFiles(data.files || []);
@@ -44,7 +47,7 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
 
     useEffect(() => {
         fetchSources();
-    }, [initialChunks]);
+    }, [initialChunks, domain]);
 
     const handleUningest = async (file: IngestedFile) => {
         if (!window.confirm(`Are you sure you want to un-ingest "${file.filename}"? This will remove all its ${file.chunk_count} chunks from the local search index.`)) {
@@ -52,7 +55,7 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
         }
 
         try {
-            const res = await fetch(`/api/kb/sources/${encodeURIComponent(file.file_id)}`, {
+            const res = await apiFetch(`/api/kb/sources/${encodeURIComponent(file.file_id)}?domain=${encodeURIComponent(domain)}`, {
                 method: 'DELETE'
             });
             if (!res.ok) throw new Error('Failed to un-ingest file');
