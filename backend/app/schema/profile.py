@@ -31,6 +31,7 @@ def save_profile(signature: str, mapping: Dict[str, str], label: str = "Unknown 
     Save a user-confirmed mapping profile.
     """
     store_dir = _get_store_dir()
+    os.makedirs(store_dir, exist_ok=True)
     filepath = store_dir / f"{signature}.json"
     
     data = {
@@ -56,6 +57,7 @@ def find_profile(signature: str) -> Optional[Dict]:
     Returns the profile dict if found, else None.
     """
     store_dir = _get_store_dir()
+    os.makedirs(store_dir, exist_ok=True)
     filepath = store_dir / f"{signature}.json"
     
     if filepath.exists():
@@ -89,6 +91,7 @@ def delete_profile(signature: str) -> bool:
     Delete a mapping profile. Returns True if deleted, False if not found.
     """
     store_dir = _get_store_dir()
+    os.makedirs(store_dir, exist_ok=True)
     filepath = store_dir / f"{signature}.json"
     
     if filepath.exists():

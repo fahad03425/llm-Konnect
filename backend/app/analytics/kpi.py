@@ -180,6 +180,26 @@ def _source_labels(df: pd.DataFrame, mask: pd.Series) -> List[str]:
     return []
 
 
+def _qualified_row_refs(df: pd.DataFrame, mask: pd.Series, cap: int) -> List[tuple[str, int]]:
+    identifiers = [column for column in ("file_id", "source_file", "filename") if column in df]
+    if cap <= 0 or not identifiers or "source_row" not in df:
+        return []
+    rows = df.loc[mask, ["source_row", *identifiers]]
+    refs = {}
+    for row_number, *names in rows.itertuples(index=False, name=None):
+        source = next((str(name).strip() for name in names
+                       if pd.notna(name) and str(name).strip().casefold() not in {"", "nan", "none", "null"}), None)
+        try:
+            number = float(row_number)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if source and number > 0 and number.is_integer():
+            refs[(source, int(number))] = None
+            if len(refs) >= cap:
+                break
+    return list(refs)
+
+
 def _period(df: pd.DataFrame, mask: pd.Series) -> Optional[Period]:
     """Date span actually covered by the contributing rows."""
     if "date" not in df.columns:
@@ -205,6 +225,7 @@ def build_provenance(
         filter_description=filters.describe(),
         row_count=len(refs),
         source_rows=refs[:cap],
+        source_row_refs=_qualified_row_refs(df, mask, cap),
         source_rows_truncated=len(refs) > cap,
         sources=_source_labels(df, mask),
         columns_used=list(dict.fromkeys(columns_used)),
@@ -224,6 +245,7 @@ def _merge_provenance(
     cap = int(settings.analytics_max_provenance_rows)
     if row_source is not None:
         rows = list(row_source.provenance.source_rows)
+        qualified = row_source.provenance.source_row_refs
         row_count = row_source.provenance.row_count
         truncated = row_source.provenance.source_rows_truncated
     else:
@@ -231,6 +253,7 @@ def _merge_provenance(
         for c in components:
             merged |= set(c.provenance.source_rows)
         rows = sorted(merged)
+        qualified = list(dict.fromkeys(ref for c in components for ref in c.provenance.source_row_refs))
         row_count = len(rows)
         truncated = len(rows) > cap
 
@@ -250,6 +273,7 @@ def _merge_provenance(
         filter_description=filters.describe(),
         row_count=row_count,
         source_rows=rows[:cap],
+        source_row_refs=qualified[:cap],
         source_rows_truncated=truncated,
         sources=sorted(sources),
         columns_used=sorted(columns),

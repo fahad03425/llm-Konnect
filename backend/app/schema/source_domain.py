@@ -5,12 +5,18 @@ import pandas as pd
 
 def pharmacy_evidence(frame: pd.DataFrame) -> bool:
     headers = {re.sub(r'[^a-z0-9]', '', str(c).casefold()) for c in frame.columns}
+    if "source_connector" in frame.columns:
+        connectors = {str(v).strip().lower() for v in frame["source_connector"].dropna().unique()}
+        if connectors & {"tally", "tally_odbc"}:
+            return True
     explicit = {'genericname', 'medicinename', 'drugname', 'drapregno', 'pharmacistname',
                 'prescriptionref', 'prescriptionrequired', 'activeingredient', 'dosageform',
-                'dosage', 'formulation', 'strength', 'potency', 'shelflifefield', 'loosepurchase'}
+                'dosage', 'formulation', 'strength', 'potency', 'shelflifefield', 'loosepurchase',
+                'vouchertypename', 'vouchernumber', 'partyledgername', 'vouchertype',
+                'closingbalance', 'openingbalance', 'closingvalue', 'closingrate'}
     if headers & explicit:
         return True
-    identity = [c for c in frame.columns if re.search(r'product|medicine|drug|item|description|category|name', str(c), re.I)]
+    identity = [c for c in frame.columns if re.search(r'product|medicine|drug|item|description|category|name|narration|partyledger', str(c), re.I)]
     pattern = (
         r'\b(?:paracetamol|acetaminophen|ibuprofen|amoxicillin|amoxil|aspirin|panadol|brufen|augmentin|'
         r'metformin|insulin|cetirizine|omeprazole|cataflam|flagyl|glucophage|losar|neurobion|rigix|'

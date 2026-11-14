@@ -167,7 +167,7 @@ def test_pharmacy_mapping_preserves_rag_and_report_measures():
     text = get_domain_pack('pharmacy').row_to_text(frame.iloc[0].to_dict())
     assert 'Panadol' in text and '20' in text
     answer = answer_tabular_question('Which category generates the most revenue?', frame)
-    assert answer['values']['results'][0]['value'] == 50
+    assert answer['values']['revenue_by_category']=={'OTC':50}
     assert engine.compute('total_revenue', frame, domain='pharmacy').value == 50
 
 
@@ -250,6 +250,11 @@ def test_reporting_loader_uses_confirmed_fields_and_invalidates_old_cache(isolat
     path = tmp_path / 'report.csv'
     path.write_text('Medicine_Name,Date,Amount,Correct_Total,Transaction_Type\nPanadol,2026-10-01,100,20,Sale\n', encoding='utf-8')
     request = {'file_path': str(path), 'domain': 'pharmacy'}
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException,match='confirm'):
+        _load_canonical(KPIRequest(**request))
+    initial={'Medicine_Name':'product_id','Date':'date','Amount':'amount','Transaction_Type':'txn_type'}
+    assert client.post('/api/sources/mapping/confirm',json={**request,'mapping':initial}).status_code==200
     before, _ = _load_canonical(KPIRequest(**request))
     assert before.amount.iloc[0] == 100
     # Preserve the old amount as an extra rather than overwriting it implicitly.

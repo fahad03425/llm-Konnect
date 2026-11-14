@@ -1,13 +1,12 @@
 import pytest
 import os
 import sqlite3
-import pandas as pd
 from unittest.mock import patch, MagicMock
 
 from app.connectors.base import detect_connector
 from app.connectors.csv_excel import CSVConnector
 from app.connectors.json import JSONConnector
-from app.connectors.tally import LocalDBConnector, TallyConnector, parse_tally_xml
+from app.connectors.tally import LocalDBConnector, TallyConnector
 from app.connectors.shopify import ShopifyConnector
 
 # Helper to create a dummy sqlite DB for testing
@@ -33,21 +32,49 @@ def sqlite_sample(tmp_path):
     
     return str(db_path)
 
-def test_detect_connector():
-    sample_csv = os.path.join(os.path.dirname(__file__), "..", "..", "data", "samples", "sample_pharmacy.csv")
+def _resolve_sample_csv() -> str:
+    candidates = [
+        os.path.join(os.path.dirname(__file__), "..", "..", "data", "samples", "sample_pharmacy.csv"),
+        os.path.join(os.path.dirname(__file__), "fixtures", "source_samples", "sample_pharmacy.csv"),
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            return path
+    return candidates[0]
+
+
+def _resolve_sample_json(tmp_path) -> str:
     sample_json = os.path.join(os.path.dirname(__file__), "..", "..", "data", "samples", "sample_pharmacy.json")
+    if os.path.exists(sample_json):
+        return sample_json
+    import json
+    fallback = tmp_path / "sample_pharmacy.json"
+    fallback.write_text(json.dumps({
+        "status": "success",
+        "data": [{
+            "product": {"title": "Arinac Forte", "generic": "Ibuprofen + Pseudoephedrine"},
+            "inventory": {"batch": "B-99", "exp": "10/26", "stock": 50},
+            "pricing": {"retail price": 150, "cost price": 120},
+        }],
+    }), encoding="utf-8")
+    return str(fallback)
+
+
+def test_detect_connector(tmp_path):
+    sample_csv = _resolve_sample_csv()
+    sample_json = _resolve_sample_json(tmp_path)
     assert isinstance(detect_connector(sample_csv), CSVConnector)
     assert isinstance(detect_connector(sample_json), JSONConnector)
     
 def test_csv_connector():
-    sample_csv = os.path.join(os.path.dirname(__file__), "..", "..", "data", "samples", "sample_pharmacy.csv")
+    sample_csv = _resolve_sample_csv()
     conn = CSVConnector(sample_csv)
     df = conn.fetch()
     assert len(df) == 30
     assert any("Panadol" in str(x) for x in df["Medicine Name"].values)
     
-def test_json_connector():
-    sample_json = os.path.join(os.path.dirname(__file__), "..", "..", "data", "samples", "sample_pharmacy.json")
+def test_json_connector(tmp_path):
+    sample_json = _resolve_sample_json(tmp_path)
     conn = JSONConnector(sample_json)
     df = conn.fetch()
     assert len(df) == 1

@@ -73,14 +73,17 @@ class SessionManager:
             pass
 
     def get_session(self, session_id: str) -> Dict[str, Any]:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = self._load_session_data(session_id)
+        if session_id not in self._sessions or not self._sessions[session_id].get("messages"):
+            loaded = self._load_session_data(session_id)
+            if loaded.get("messages") or session_id not in self._sessions:
+                self._sessions[session_id] = loaded
         return self._sessions[session_id]
 
     def list_sessions(self, domain: Optional[str] = None) -> List[Dict[str, Any]]:
-        if self._meta_cache is not None:
+        now = time.time()
+        if self._meta_cache is not None and getattr(self, "_meta_cache_time", 0) > now - 5:
             if domain:
-                return [s for s in self._meta_cache if not s.get("domain") or s.get("domain") == domain]
+                return [s for s in self._meta_cache if (s.get("domain") or "pharmacy") == domain]
             return list(self._meta_cache)
 
         sessions_meta = []
@@ -113,8 +116,9 @@ class SessionManager:
         # Sort by updated_at descending
         sessions_meta.sort(key=lambda s: s.get("updated_at", ""), reverse=True)
         self._meta_cache = sessions_meta
+        self._meta_cache_time = now
         if domain:
-            return [s for s in sessions_meta if not s.get("domain") or s.get("domain") == domain]
+            return [s for s in sessions_meta if (s.get("domain") or "pharmacy") == domain]
         return sessions_meta
 
     def save_session(

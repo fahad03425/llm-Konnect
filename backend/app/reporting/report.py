@@ -61,6 +61,12 @@ class ReportResult:
     pdf_path: Optional[str] = None
     charts: Dict[str, str] = field(default_factory=dict)
     warnings: List[str] = field(default_factory=list)
+    anomalies: Optional[List[Dict[str, Any]]] = None
+    anomaly_scan: Optional[Dict[str, Any]] = None
+    source_path: Optional[str] = None
+    source_revision: Optional[str] = None
+    period: Optional[Dict[str, Any]] = None
+    filters: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -74,6 +80,12 @@ class ReportResult:
             "pdf_path": self.pdf_path,
             "charts": self.charts,
             "warnings": list(self.warnings),
+            "anomalies": self.anomalies,
+            "anomaly_scan": self.anomaly_scan,
+            "source_path": self.source_path,
+            "source_revision": self.source_revision,
+            "period": self.period,
+            "filters": self.filters,
         }
 
 
@@ -109,8 +121,8 @@ def _extract_monthly_trend(df: Optional[pd.DataFrame]) -> List[Dict[str, Any]]:
     """Compute only the full-source monthly series needed by weekly report charts."""
     if df is None or df.empty:
         return []
-    date_col = _find_col(df, ["Bill_Date", "Date", "date", "bill_date"])
-    amount_col = _find_col(df, ["Amount", "Total_Amount", "sales_amount", "amount", "total_amount"])
+    date_col = _find_col(df, ["Bill_Date", "Date", "date", "bill_date", "order_date", "created_at"])
+    amount_col = _find_col(df, ["Amount", "Total_Amount", "sales_amount", "amount", "total_amount", "sale_amount", "gross_amount"])
     if not date_col or not amount_col:
         return []
     dates = pd.to_datetime(df[date_col], errors="coerce")
@@ -152,14 +164,14 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
     em.line_items_count = len(df)
 
     # 1. Financial totals
-    amt_col = _find_col(df, ["Amount", "Total_Amount", "sales_amount", "amount", "total_amount"])
+    amt_col = _find_col(df, ["Amount", "Total_Amount", "sales_amount", "amount", "total_amount", "sale_amount", "gross_amount"])
     if amt_col:
         em.total_revenue = float(pd.to_numeric(df[amt_col], errors="coerce").fillna(0).sum())
 
     # 2. Invoices & Average Bill
-    inv_col = _find_col(df, ["Bill_No", "invoice_id", "Invoice_No", "bill_no"])
+    inv_col = _find_col(df, ["Bill_No", "invoice_id", "Invoice_No", "bill_no", "order_id", "platform_order_id", "order_number"])
     if inv_col:
-        em.total_invoices = int(df[inv_col].nunique())
+        em.total_invoices = int(df[inv_col].dropna().nunique())
     else:
         em.total_invoices = em.line_items_count
 
@@ -167,12 +179,12 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
         em.avg_bill_value = em.total_revenue / em.total_invoices
 
     # 3. Unique Customers
-    cust_col = _find_col(df, ["Customer_Name", "customer_id", "Customer_Mobile", "customer_name"])
+    cust_col = _find_col(df, ["Customer_Name", "customer_id", "Customer_Mobile", "customer_name", "customer_email"])
     if cust_col:
         em.unique_customers = int(df[cust_col].dropna().nunique())
 
     # 4. Products Sold Count
-    prod_col = _find_col(df, ["Product_Name", "product_id", "generic_name", "drug_name", "Product_Code", "product_name"])
+    prod_col = _find_col(df, ["Product_Name", "product_id", "generic_name", "drug_name", "Product_Code", "product_name", "product_sku", "variant_id"])
     if prod_col:
         em.unique_products_count = int(df[prod_col].dropna().nunique())
 
@@ -195,7 +207,7 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
             em.outstanding_balance = float(bal_series.sum())
 
     # 7. Date & Reporting Period
-    date_col = _find_col(df, ["Bill_Date", "Date", "date", "bill_date"])
+    date_col = _find_col(df, ["Bill_Date", "Date", "date", "bill_date", "order_date", "created_at"])
     if date_col:
         dt_series = pd.to_datetime(df[date_col], errors="coerce").dropna()
         if not dt_series.empty:
@@ -211,14 +223,15 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
             temp_df["period"] = temp_df["dt"].dt.strftime("%Y-%m")
 
             if amt_col:
-                monthly = temp_df.groupby(["year", "month_num", "month_name", "period"])[amt_col].sum().reset_index()
+                temp_df["_num_amt"] = pd.to_numeric(temp_df[amt_col], errors="coerce").fillna(0)
+                monthly = temp_df.groupby(["year", "month_num", "month_name", "period"])["_num_amt"].sum().reset_index()
                 dims["monthly_trend"] = [
                     {
                         "year": str(r["year"]),
                         "month_num": int(r["month_num"]),
                         "month": str(r["month_name"]),
                         "period": str(r["period"]),
-                        "revenue": float(r[amt_col]),
+                        "revenue": float(r["_num_amt"]),
                     }
                     for _, r in monthly.iterrows()
                 ]
@@ -226,8 +239,8 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
                 # Year-over-Year Growth
                 years = sorted([str(y) for y in temp_df["year"].dropna().unique() if str(y) not in ("nan", "<NA>")])
                 if len(years) >= 2:
-                    y1_rev = float(temp_df[temp_df["year"] == years[-2]][amt_col].sum())
-                    y2_rev = float(temp_df[temp_df["year"] == years[-1]][amt_col].sum())
+                    y1_rev = float(temp_df[temp_df["year"] == years[-2]]["_num_amt"].sum())
+                    y2_rev = float(temp_df[temp_df["year"] == years[-1]]["_num_amt"].sum())
                     if y1_rev > 0:
                         em.yoy_growth_pct = ((y2_rev - y1_rev) / y1_rev) * 100.0
 
@@ -235,7 +248,7 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
             temp_df["day_name"] = temp_df["dt"].dt.day_name()
             days_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
             if amt_col:
-                day_grp = temp_df.groupby("day_name")[amt_col].sum().reindex(days_order).fillna(0)
+                day_grp = temp_df.groupby("day_name")["_num_amt"].sum().reindex(days_order).fillna(0)
                 dims["daily_traffic"] = [{"day": d[:3], "revenue": float(v)} for d, v in day_grp.items()]
 
     # 8. Hourly Traffic
@@ -249,12 +262,14 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
             pass
 
     # 9. Branch Performance
-    branch_col = _find_col(df, ["Branch_Name", "Pharmacy_Name", "branch", "Branch", "branch_id", "store_id", "Store_Name", "store", "location"])
+    branch_col = _find_col(df, ["Branch_Name", "Pharmacy_Name", "branch", "Branch", "branch_id", "store_id", "Store_Name", "store", "location", "shipping_city"])
     if branch_col and amt_col:
-        b_grp = df.groupby(branch_col).agg(
-            revenue=(amt_col, "sum"),
-            invoices=(inv_col, "nunique") if inv_col else (amt_col, "count"),
-        ).reset_index()
+        work_b = df.copy()
+        work_b["_num_amt"] = pd.to_numeric(work_b[amt_col], errors="coerce").fillna(0)
+        b_grp = work_b.groupby(branch_col).agg(
+            revenue=("_num_amt", "sum"),
+            invoices=(inv_col, "nunique") if inv_col else ("_num_amt", "count"),
+        ).reset_index(drop=False)
         b_grp["avg_bill"] = b_grp["revenue"] / b_grp["invoices"].replace(0, 1)
         b_grp = b_grp.sort_values(by="revenue", ascending=False)
         em.branches_list = [str(b) for b in b_grp[branch_col].tolist()]
@@ -269,21 +284,21 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
         ]
 
     # 10. Payment Mix
-    client_col = _find_col(df, ["Client_Type", "Payment_Method", "client_type", "payment_method", "Payment", "payment"])
+    client_col = _find_col(df, ["Client_Type", "Payment_Method", "client_type", "payment_method", "Payment", "payment", "payment_gateway"])
     if client_col and amt_col:
         temp_df = df.copy()
         temp_df[client_col] = temp_df[client_col].fillna("Walk-in (Retail)")
-        c_grp = temp_df.groupby(client_col)[amt_col].sum().sort_values(ascending=False).reset_index()
-        dims["payment_mix"] = [
-            {"client_type": str(r[client_col]), "revenue": float(r[amt_col])}
-            for _, r in c_grp.iterrows()
-        ]
+        temp_df["_num_amt"] = pd.to_numeric(temp_df[amt_col], errors="coerce").fillna(0)
+        c_grp = temp_df.groupby(client_col)["_num_amt"].sum().sort_values(ascending=False).reset_index()
+        dims["payment_mix"] = [{"client_type": str(r[client_col]), "revenue": float(r["_num_amt"])} for _, r in c_grp.iterrows()]
 
     # 11. Top Products & Slow Movers
     if prod_col and amt_col:
-        p_grp = df.groupby(prod_col)[amt_col].sum().sort_values(ascending=False).reset_index()
-        dims["top_products"] = [{"name": str(r[prod_col]), "amount": float(r[amt_col])} for _, r in p_grp.head(12).iterrows()]
-        dims["slow_products"] = [{"name": str(r[prod_col]), "amount": float(r[amt_col])} for _, r in p_grp.tail(10).iterrows()]
+        work_p = df.copy()
+        work_p["_num_amt"] = pd.to_numeric(work_p[amt_col], errors="coerce").fillna(0)
+        p_grp = work_p.groupby(prod_col)["_num_amt"].sum().sort_values(ascending=False).reset_index()
+        dims["top_products"] = [{"name": str(r[prod_col]), "amount": float(r["_num_amt"])} for _, r in p_grp.head(12).iterrows()]
+        dims["slow_products"] = [{"name": str(r[prod_col]), "amount": float(r["_num_amt"])} for _, r in p_grp.tail(10).iterrows()]
 
     # 12. Cashier Performance
     cashier_col = _find_col(df, ["Cashier_Name", "cashier", "Cashier", "staff_id"])
@@ -322,6 +337,7 @@ def gather_report_data(
     effective_domain = domain or get_default_domain()
     effective_name = business_name or f"{effective_domain.title()} Business"
     is_weekly_pharmacy = (report_type == "weekly_pharmacy" and str(effective_domain).strip().lower() == "pharmacy")
+    is_ecommerce = (str(effective_domain).strip().lower() == "ecommerce")
 
     # Compute all-time results first; weekly sales KPIs are replaced below with an
     # actual latest-week slice, while stock-on-hand and expiry KPIs remain snapshots.
@@ -340,6 +356,47 @@ def gather_report_data(
     weekly_metrics_df: Optional[pd.DataFrame] = None
     weekly_audit_df: Optional[pd.DataFrame] = None
     weekly_period = None
+    if is_ecommerce and source_df is not None and not source_df.empty and kpi_results is None:
+        try:
+            from app.analytics.models import Period
+
+            date_col_ecom = _find_col(source_df, ["date", "order_date", "created_at"])
+            if date_col_ecom:
+                dates = pd.to_datetime(source_df[date_col_ecom], errors="coerce")
+                valid_dates = dates.dropna()
+                if not valid_dates.empty:
+                    end_date = valid_dates.max().normalize()
+                    min_date = valid_dates.min().normalize()
+                    span_days = (end_date - min_date).days
+                    if report_type in ("weekly_ecommerce", "weekly_pharmacy") or span_days >= 13:
+                        current_start = end_date - pd.Timedelta(days=6)
+                        prior_end = current_start - pd.Timedelta(days=1)
+                        prior_start = prior_end - pd.Timedelta(days=6)
+                        cur_mask = dates.between(current_start, end_date + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1))
+                        prv_mask = dates.between(prior_start, prior_end + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1))
+                        if cur_mask.any() and prv_mask.any():
+                            cur_df = source_df.loc[cur_mask]
+                            prv_df = source_df.loc[prv_mask]
+                            cur_f = replace(filters or KPIFilters(), date_from=current_start.strftime("%Y-%m-%d"), date_to=end_date.strftime("%Y-%m-%d"))
+                            prv_f = replace(filters or KPIFilters(), date_from=prior_start.strftime("%Y-%m-%d"), date_to=prior_end.strftime("%Y-%m-%d"))
+                            comp_keys = ("gmv", "ecommerce_net_sales", "total_orders", "average_order_value_ecom", "total_refunds_ecom", "ecom_gross_profit")
+                            comparison = {
+                                "current_start": current_start.strftime("%Y-%m-%d"),
+                                "current_end": end_date.strftime("%Y-%m-%d"),
+                                "previous_start": prior_start.strftime("%Y-%m-%d"),
+                                "previous_end": prior_end.strftime("%Y-%m-%d"),
+                            }
+                            for ck in comp_keys:
+                                if engine.has(ck, domain=effective_domain):
+                                    cv = _result_value(engine.compute(ck, cur_df, cur_f, domain=effective_domain))
+                                    pv = _result_value(engine.compute(ck, prv_df, prv_f, domain=effective_domain))
+                                    if cv is not None or pv is not None:
+                                        dp = ((cv - pv) / abs(pv) * 100.0) if cv is not None and pv not in (None, 0.0) else None
+                                        comparison[ck] = {"current": cv, "previous": pv, "change_pct": dp}
+                            if report_type in ("weekly_ecommerce", "weekly_pharmacy"):
+                                weekly_period = Period(start=current_start.strftime("%Y-%m-%d"), end=end_date.strftime("%Y-%m-%d"))
+        except Exception:
+            pass
     if is_weekly_pharmacy and source_df is not None and not source_df.empty and kpi_results is None:
         try:
             from app.analytics.kpi import classify_transactions
@@ -421,18 +478,33 @@ def gather_report_data(
                 period = p
                 break
 
-    # Automatically run statistical anomaly detection if not explicitly supplied
+    # Automatically run unified deterministic anomaly detection if not explicitly supplied
+    anomaly_scan_dict: Optional[Dict[str, Any]] = None
+    resolved_source_rev: Optional[str] = None
     if anomalies is None and source_df is not None and not source_df.empty:
         try:
-            from app.anomaly.detectors import detect_all_anomalies
-            from app.anomaly.explainer import explain_all
+            from app.anomaly.service import run_unified_anomaly_scan, truncate_finding_records_for_list
+
             anomaly_source = weekly_audit_df if is_weekly_pharmacy and weekly_audit_df is not None else source_df
-            scan_res = detect_all_anomalies(anomaly_source, domain=effective_domain)
-            if scan_res.anomalies:
-                explain_all(scan_res.anomalies, max_items=10, use_llm=False)
-                anomalies = [a.to_dict() for a in scan_res.anomalies]
+            scan_res = run_unified_anomaly_scan(
+                anomaly_source,
+                domain=effective_domain,
+                source_path=source_name,
+                filters=None if (is_weekly_pharmacy and weekly_audit_df is not None) else filters,
+                already_filtered=bool(is_weekly_pharmacy and weekly_audit_df is not None),
+                include_explanations=True,
+            )
+            anomaly_scan_dict = truncate_finding_records_for_list(scan_res.to_dict(), max_records_per_finding=15)
+            anomalies = list(anomaly_scan_dict.get("anomalies") or [])
+            resolved_source_rev = (anomaly_scan_dict.get("scope") or {}).get("revision")
         except Exception:
             anomalies = None
+    elif source_name:
+        try:
+            from app.anomaly.service import get_live_source_revision
+            resolved_source_rev = get_live_source_revision(source_name, effective_domain)
+        except Exception:
+            resolved_source_rev = None
 
     # Extended ReportData fields and sections
     supplier_payables = []
@@ -440,9 +512,83 @@ def gather_report_data(
     category_margins = []
     reorder_alerts = []
     category_trend_note = None
+    active_currency = "PKR"
+    store_tz: Optional[str] = None
+    coverage_notes: List[str] = []
+
+    if is_ecommerce:
+        for ck in ("gmv", "ecommerce_net_sales", "average_order_value_ecom", "total_refunds_ecom", "ecom_gross_profit"):
+            res = computed_kpis.get(ck)
+            if res is not None:
+                u = getattr(res, "unit", "") if not isinstance(res, dict) else res.get("unit", "")
+                st = getattr(res, "status", "ok") if not isinstance(res, dict) else res.get("status", "ok")
+                if st == "ok" and u and u not in ("percent", "count", "stars", "days"):
+                    active_currency = str(u)
+                    break
+        if source_df is not None and not source_df.empty:
+            if "store_timezone" in source_df.columns:
+                tz_vals = source_df["store_timezone"].dropna().astype(str).unique().tolist()
+                if tz_vals:
+                    store_tz = tz_vals[0]
+            if "currency" in source_df.columns and active_currency == "PKR":
+                c_vals = [str(c).strip().upper() for c in source_df["currency"].dropna().unique() if str(c).strip()]
+                if len(c_vals) == 1:
+                    active_currency = c_vals[0]
+                elif len(c_vals) > 1:
+                    coverage_notes.append(f"Multiple currencies present in source ({', '.join(c_vals)}). Monetary KPIs require a single currency filter unless converted.")
+        for res in computed_kpis.values():
+            prov = getattr(res, "provenance", None)
+            if prov and getattr(prov, "assumptions", None):
+                for a_note in prov.assumptions:
+                    if a_note and a_note not in coverage_notes:
+                        coverage_notes.append(str(a_note))
+
+        tp_res = computed_kpis.get("top_products_ecom")
+        if tp_res and getattr(tp_res, "breakdown", None) and not dims["top_products"]:
+            dims["top_products"] = [
+                {"name": str(r.get("name") or r.get("product_name") or "Product"), "amount": float(r.get("amount") or r.get("revenue") or 0.0)}
+                for r in tp_res.breakdown if isinstance(r, dict)
+            ]
+        cat_res = computed_kpis.get("category_revenue_mix_ecom")
+        if cat_res and getattr(cat_res, "breakdown", None):
+            category_margins = [
+                {
+                    "category": str(r.get("category") or r.get("name") or "Category"),
+                    "revenue": float(r.get("revenue") or r.get("amount") or 0.0),
+                    "margin_pct": float(r.get("margin_pct") or r.get("share_pct") or 0.0),
+                }
+                for r in cat_res.breakdown if isinstance(r, dict)
+            ]
+        pg_res = computed_kpis.get("payment_gateway_breakdown_ecom")
+        if pg_res and getattr(pg_res, "breakdown", None) and not dims["payment_mix"]:
+            dims["payment_mix"] = [
+                {
+                    "client_type": str(r.get("payment_gateway") or r.get("name") or "Gateway"),
+                    "payment_method": str(r.get("payment_gateway") or r.get("name") or "Gateway"),
+                    "revenue": float(r.get("revenue") or r.get("amount") or 0.0),
+                    "share_pct": float(r.get("share_pct") or 0.0),
+                    "orders": int(r.get("orders") or r.get("count") or 0),
+                }
+                for r in pg_res.breakdown if isinstance(r, dict)
+            ]
+        slow_res = computed_kpis.get("slow_moving_skus_count")
+        if slow_res and getattr(slow_res, "breakdown", None):
+            dead_stock_items = list(slow_res.breakdown)
 
     if is_weekly_pharmacy:
         sections = ["executive_summary", "weekly_report"]
+    elif is_ecommerce:
+        sections = [
+            "executive_summary",
+            "ecommerce_financials",
+            "order_velocity",
+            "product_profitability",
+            "refund_risk",
+            "customer_retention",
+            "review_sentiment",
+            "anomalies",
+            "recommendations",
+        ]
     else:
         sections = [
             "revenue_trends", "branch_performance", "payment_mix",
@@ -545,11 +691,15 @@ def gather_report_data(
             if is_non_empty and sec_key not in sections:
                 sections.append(sec_key)
 
-    source_label = source_name or em.source_filename or "POS dataset"
+    source_label = source_name or em.source_filename or ("Store dataset" if is_ecommerce else "POS dataset")
     if source_label.startswith("db://"):
         source_label = f"{source_label[5:].strip()} database"
     elif source_label.startswith("sql://"):
         source_label = source_label.split("/")[-1].replace("_", " ")
+    elif source_label.startswith("shopify://"):
+        source_label = f"Shopify ({source_label[10:].replace('/', ' - ')})"
+    elif source_label.startswith("ecom://"):
+        source_label = f"E-Commerce ({source_label[7:]})"
     else:
         source_label = Path(source_label).stem.replace("_", " ")
     em.source_filename = source_label
@@ -570,6 +720,9 @@ def gather_report_data(
         period=period,
         filters=filters.as_dict() if filters and hasattr(filters, "as_dict") else {},
         anomalies=anomalies,
+        anomaly_scan=anomaly_scan_dict,
+        source_path=source_name,
+        source_revision=resolved_source_rev,
         source_data_complete=source_data_complete,
         source_data_warning=source_data_warning,
         sections=sections,
@@ -589,6 +742,9 @@ def gather_report_data(
         category_margins=category_margins,
         reorder_alerts=reorder_alerts,
         category_trend_note=category_trend_note,
+        currency=active_currency,
+        store_timezone=store_tz,
+        coverage_notes=coverage_notes,
     )
 
 
@@ -701,6 +857,91 @@ def _image_to_base64(img_path: Path) -> str:
         return f"data:image/png;base64,{b64}"
     except Exception:
         return ""
+
+
+def _normalize_report_anomaly(item: Any) -> Optional[Dict[str, Any]]:
+    if hasattr(item, "model_dump"):
+        item = item.model_dump()
+    elif hasattr(item, "dict"):
+        item = item.dict()
+    elif hasattr(item, "to_dict"):
+        item = item.to_dict()
+    if not isinstance(item, dict):
+        return None
+    obs = item.get("observed_value")
+    if obs is None:
+        obs = item.get("metric_value")
+    unit = item.get("unit") or ""
+    obs_str = f"{obs} {unit}".strip() if obs is not None and str(obs) != "" else "N/A"
+    if isinstance(obs, (int, float)) and not isinstance(obs, bool):
+        obs_str = f"{float(obs):,.2f} {unit}".strip()
+    refs = item.get("affected_records") or []
+    src_ref = item.get("source_summary") or item.get("source_file") or ""
+    row_ref = item.get("source_row") if item.get("source_row") is not None else item.get("row_index")
+    if not src_ref and row_ref is not None:
+        src_ref = f"Row {row_ref}"
+    elif src_ref and row_ref is not None and f"Row {row_ref}" not in str(src_ref):
+        src_ref = f"{src_ref} (Row {row_ref})"
+    affected_cnt = item.get("affected_count") or (len(refs) if isinstance(refs, list) and refs else 1)
+    if affected_cnt and int(affected_cnt) > 1:
+        src_ref = f"{affected_cnt} records · {src_ref}" if src_ref else f"{affected_cnt} records"
+    return {
+        "id": str(item.get("id") or ""),
+        "title": str(item.get("title") or str(item.get("anomaly_type") or "Anomaly").replace("_", " ").title()),
+        "anomaly_type": str(item.get("anomaly_type") or "anomaly"),
+        "severity": str(item.get("severity") or "medium").upper(),
+        "method": str(item.get("detector") or item.get("method") or "rule_based"),
+        "observed": obs_str,
+        "expected": str(item.get("expected_range") or item.get("threshold") or "Normal baseline"),
+        "source_ref": src_ref or "Active source",
+        "explanation": str(item.get("rule_reason") or item.get("explanation") or item.get("description") or "Deterministic rule triggered."),
+    }
+
+
+def _render_anomalies_html_block(
+    anomalies: Optional[List[Any]],
+    *,
+    heading: str = "Flagged Anomalies &amp; Audit Evidence",
+    subheading: str = "Deterministic statistical &amp; integrity flags detected across the reporting scope",
+    weekly_style: bool = False,
+) -> str:
+    items = [n for n in (_normalize_report_anomaly(a) for a in (anomalies or [])) if n]
+    if not items:
+        return ""
+    rows_html = []
+    for n in items:
+        sev_cls = n["severity"].lower()
+        sev_bg = "#fee2e2" if sev_cls == "high" else ("#fef3c7" if sev_cls == "medium" else "#e0f2fe")
+        sev_fg = "#991b1b" if sev_cls == "high" else ("#92400e" if sev_cls == "medium" else "#075985")
+        fid_attr = escape(n["id"])
+        inspect_btn = (
+            f'<button type="button" data-finding-id="{fid_attr}" '
+            f'onclick="window.parent && window.parent.postMessage({{type:\'konnect:open-finding\', findingId:\'{fid_attr}\'}}, \'*\')" '
+            f'style="margin-top:4px;padding:3px 8px;font-size:0.78rem;border:1px solid #cbd5e1;border-radius:4px;background:#fff;cursor:pointer;">Inspect</button>'
+            if n["id"]
+            else ""
+        )
+        rows_html.append(
+            f"<tr data-finding-id=\"{fid_attr}\">"
+            f"<td><span style='display:inline-block;padding:2px 6px;border-radius:4px;font-size:0.78rem;font-weight:700;background:{sev_bg};color:{sev_fg};'>{escape(n['severity'])}</span></td>"
+            f"<td><b>{escape(n['title'])}</b><br><span style='font-size:0.8rem;color:#64748b;'>{escape(n['anomaly_type'].replace('_', ' ').title())} · {escape(n['method'])}</span></td>"
+            f"<td>{escape(n['observed'])}</td>"
+            f"<td>{escape(n['expected'])}</td>"
+            f"<td>{escape(n['source_ref'])}</td>"
+            f"<td>{escape(n['explanation'])}{('<br>' + inspect_btn) if inspect_btn else ''}</td>"
+            f"</tr>"
+        )
+    table = (
+        "<table><thead><tr><th>Severity</th><th>Finding &amp; Method</th><th>Observed</th>"
+        "<th>Expected / Reference</th><th>Source &amp; Records</th><th>Deterministic Evidence &amp; Action</th></tr></thead>"
+        f"<tbody>{''.join(rows_html)}</tbody></table>"
+    )
+    if weekly_style:
+        return (
+            f"<div class=\"page\"><div class=\"section-title\">{heading} ({len(items)})</div>"
+            f"<div class=\"section-sub\">{subheading}</div>{table}</div>"
+        )
+    return f"<h2>{heading} ({len(items)})</h2><p style=\"color:#475569;font-size:0.92rem;\">{subheading}</p>{table}"
 
 
 def _render_weekly_html_document(
@@ -906,17 +1147,20 @@ def _render_weekly_html_document(
         </div>
         """)
 
-    # 7. Shrinkage Flags
+    # 7. Shrinkage & Flagged Anomalies Evidence
     if "shrinkage_flags" in report_data.sections:
         shrinkage_anoms = [
             a for a in (report_data.anomalies or [])
             if isinstance(a, dict) and (a.get("metric_name") == "stock_movement_mismatch" or a.get("anomaly_type") == "stock_movement_mismatch")
         ]
         sh_rows = []
-        for a in shrinkage_anoms[:10]:
-            pid = a.get("metadata", {}).get("product_id") or a.get("row_ref") or "Item"
-            exp = a.get("explanation") or str(a.get("observed_value"))
-            sh_rows.append(f"<li style='margin-bottom: 0.4rem;'><b>{pid}:</b> {exp}</li>")
+        for a in shrinkage_anoms[:15]:
+            norm = _normalize_report_anomaly(a)
+            if norm:
+                sh_rows.append(
+                    f"<li style='margin-bottom: 0.4rem;'><b>[{escape(norm['severity'])}] {escape(norm['title'])}:</b> "
+                    f"{escape(norm['explanation'])} ({escape(norm['source_ref'])})</li>"
+                )
         sh_content = f"<ul style='margin: 0.5rem 0 0 1.25rem; font-size: 0.88rem; line-height: 1.5;'>{''.join(sh_rows)}</ul>" if sh_rows else "<p style='font-size: 0.88rem;'>No significant inventory movement discrepancies detected this cycle.</p>"
         sections_html.append(f"""
         <div class="page">
@@ -932,6 +1176,16 @@ def _render_weekly_html_document(
           </div>
         </div>
         """)
+
+    if report_data.anomalies:
+        all_anom_html = _render_anomalies_html_block(
+            report_data.anomalies,
+            heading="Flagged Anomalies &amp; Audit Evidence",
+            subheading="Complete deterministic findings, observed vs. expected values, source references, and rule-based explanations",
+            weekly_style=True,
+        )
+        if all_anom_html:
+            sections_html.append(all_anom_html)
 
     # 8. Seasonal Trend
     if "seasonal_trend" in report_data.sections:
@@ -1008,9 +1262,23 @@ def _render_source_driven_html_document(
     charts: Dict[str, Path],
 ) -> str:
     """Render a schema/domain-neutral report using only supplied computed data."""
+    active_curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     kpi_rows = []
     for label, value in report_data.get_all_display_kpis():
         kpi_rows.append(f"<tr><th>{escape(str(label))}</th><td>{escape(str(value))}</td></tr>")
+    display_cards = report_data.get_display_kpis(limit=8)
+    kpi_cards_html = ""
+    if display_cards:
+        kpi_cards_html = (
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.85rem;margin:1rem 0;">'
+            + "".join(
+                f'<div style="background:#f8fafc;border:1px solid #d8dee8;border-radius:8px;padding:.85rem 1rem;">'
+                f'<div style="font-size:1.25rem;font-weight:800;color:#0f172a;">{escape(str(val))}</div>'
+                f'<div style="font-size:.82rem;color:#475569;font-weight:600;text-transform:uppercase;">{escape(str(lbl))}</div></div>'
+                for lbl, val in display_cards
+            )
+            + "</div>"
+        )
     comparison_rows = []
     for key, metric in report_data.period_comparison.items():
         if not isinstance(metric, dict) or metric.get("current") is None or metric.get("previous") is None:
@@ -1021,9 +1289,37 @@ def _render_source_driven_html_document(
             f"<td>{float(metric['change_pct']):+.2f}%</td></tr>" if metric.get("change_pct") is not None else
             f"<tr><th>{escape(str(key).replace('_', ' ').title())}</th><td>{float(metric['current']):,.2f}</td><td>{float(metric['previous']):,.2f}</td><td>Unavailable</td></tr>"
         )
+    owner_insights = report_data.get_owner_insights(limit=6)
+    owner_insights_html = ""
+    if owner_insights:
+        owner_insights_html = "<h2>Key Findings &amp; Recommended Actions</h2>" + "".join(
+            f'<div style="background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #d97706;border-radius:6px;padding:.85rem 1rem;margin:.75rem 0;">'
+            f'<strong>{escape(str(item.get("title", "")))}</strong><p style="margin:.25rem 0;">{escape(str(item.get("finding", "")))}</p>'
+            f'<p style="margin:0;font-size:.92rem;color:#475569;"><b>Action:</b> {escape(str(item.get("action", "")))}</p></div>'
+            for item in owner_insights
+        )
+    top_prod_html = ""
+    if report_data.top_products:
+        tp_rows = "".join(
+            f"<tr><td>{escape(str(p.get('name', 'Product')))}</td><td>{escape(active_curr)} {float(p.get('amount', 0.0)):,.2f}</td></tr>"
+            for p in report_data.top_products[:10]
+        )
+        top_prod_html = f"<h2>Top Products by Revenue</h2><table><thead><tr><th>Product / Variant</th><th>Revenue ({escape(active_curr)})</th></tr></thead><tbody>{tp_rows}</tbody></table>"
+    payment_html = ""
+    if report_data.payment_mix:
+        pm_rows = "".join(
+            f"<tr><td>{escape(str(pm.get('payment_method') or pm.get('client_type') or 'Gateway'))}</td>"
+            f"<td>{escape(active_curr)} {float(pm.get('revenue', 0.0)):,.2f}</td></tr>"
+            for pm in report_data.payment_mix[:8]
+        )
+        payment_html = f"<h2>Payment Gateway / Channel Mix</h2><table><thead><tr><th>Channel / Gateway</th><th>Revenue ({escape(active_curr)})</th></tr></thead><tbody>{pm_rows}</tbody></table>"
+    coverage_html = ""
+    if getattr(report_data, "coverage_notes", None):
+        cov_items = "".join(f"<li>{escape(str(note))}</li>" for note in report_data.coverage_notes[:8])
+        coverage_html = f'<h2>Coverage &amp; Methodology Notes</h2><ul>{cov_items}</ul>'
     chart_blocks = []
-    chart_titles = {"monthly_trend": "Revenue Trends", "trend": "Revenue Trends", "branch_performance": "Branch Performance", "payment_mix": "Payment Mix", "top_products": "Top Products", "daily_traffic": "Daily Activity", "hourly_traffic": "Hourly Activity"}
-    chart_order = {"monthly_trend": 1, "trend": 1, "branch_performance": 2, "payment_mix": 3, "top_products": 4, "slow_products": 5, "hourly_traffic": 6, "daily_traffic": 7}
+    chart_titles = {"monthly_trend": "Revenue Trends", "trend": "Revenue Trends", "branch_performance": "Branch / Store Performance", "payment_mix": "Payment Mix", "top_products": "Top Products", "daily_traffic": "Daily Activity", "hourly_traffic": "Hourly Activity", "category_margin": "Category Mix"}
+    chart_order = {"monthly_trend": 1, "trend": 1, "branch_performance": 2, "payment_mix": 3, "top_products": 4, "slow_products": 5, "hourly_traffic": 6, "daily_traffic": 7, "category_margin": 8}
     for index, (key, path) in enumerate(charts.items(), start=1):
         image_data = _image_to_base64(path)
         if image_data:
@@ -1035,20 +1331,14 @@ def _render_source_driven_html_document(
             )
     if report_data.domain == "pharmacy" and "branch_performance" not in charts:
         chart_blocks.append("<h3>2. Branch Performance</h3><p>Not available from source data.</p>")
-    anomaly_rows = []
-    for anomaly in (report_data.anomalies or []):
-        if hasattr(anomaly, "model_dump"):
-            anomaly = anomaly.model_dump()
-        elif hasattr(anomaly, "dict"):
-            anomaly = anomaly.dict()
-        elif hasattr(anomaly, "to_dict"):
-            anomaly = anomaly.to_dict()
-        if not isinstance(anomaly, dict):
-            continue
-        anomaly_rows.append(
-            "<tr>" + "".join(f"<td>{escape(str(anomaly.get(k, '')))}</td>" for k in
-            ("anomaly_type", "severity", "metric_name", "observed_value", "source_file", "source_row")) + "</tr>"
-        )
+    anomalies_section_html = _render_anomalies_html_block(
+        report_data.anomalies,
+        heading="Flagged anomalies",
+        subheading="Deterministic findings with observed vs. expected values, source references, and rule-based evidence",
+        weekly_style=False,
+    )
+    if not anomalies_section_html:
+        anomalies_section_html = "<h2>Flagged anomalies</h2><p>No anomalies were flagged or no anomaly data was supplied.</p>"
     claims = ""
     if verification.claims:
         claims = "<details><summary>Numeric claim verification</summary><ul>" + "".join(
@@ -1060,16 +1350,20 @@ def _render_source_driven_html_document(
     if report_data.source_data_warning:
         warn_banner += f'<p class="status banner-warn"><b>Incomplete source data:</b> {escape(report_data.source_data_warning)}</p>'
     narrative_html = f"<p>{escape(narrative).replace(chr(10), '<br>')}</p>" if narrative else "<p>No verified narrative is available.</p>"
+    tz_meta = f" · Timezone: {escape(str(report_data.store_timezone))}" if getattr(report_data, "store_timezone", None) else ""
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>{escape(report_data.report_title)}</title><style>
 body{{font:16px system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#172033}}h1,h2{{color:#17365d}}table{{border-collapse:collapse;width:100%;margin:1rem 0}}td,th{{border:1px solid #d8dee8;padding:.55rem;text-align:left}}th{{background:#f1f5f9}}figure{{margin:1rem 0;page-break-inside:avoid}}img{{max-width:100%;height:auto}}figcaption{{color:#64748b}}.status{{padding:.7rem;background:#f1f5f9}}@media print{{body{{margin:0}}}}
-</style><body><h1>{escape(report_data.report_title)}</h1><p>{escape(report_data.business_name)} · {escape(report_data.domain)} · {escape(str(report_data.generated_at))}</p>
+</style><body><h1>{escape(report_data.report_title)}</h1><p>{escape(report_data.business_name)} · {escape(report_data.domain)} · Currency: {escape(active_curr)}{tz_meta} · {escape(str(report_data.generated_at))}</p>
 <p>Period: {escape(str(report_data.period) if report_data.period is not None else 'Not available from source data')}</p>
-<h2>Executive Summary</h2>{warn_banner}{narrative_html}<p class="status">Narrative verification: {status}</p><p class="status">Source data completeness: {"Complete" if report_data.source_data_complete else "Incomplete; results are partial"}</p>{claims}
+<h2>Executive Summary</h2>{warn_banner}{narrative_html}<p class="status">Narrative verification: {status}</p><p class="status">Source data completeness: {"Complete" if report_data.source_data_complete else "Incomplete; results are partial"}</p>{claims}{kpi_cards_html}
+{owner_insights_html}
 <h2>Computed KPIs</h2>{'<table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>'+''.join(kpi_rows)+'</tbody></table>' if kpi_rows else '<p>No available KPI values for this dataset.</p>'}
 {'<h2>Period comparison</h2><table><thead><tr><th>Metric</th><th>Current</th><th>Previous</th><th>Change</th></tr></thead><tbody>'+''.join(comparison_rows)+'</tbody></table>' if comparison_rows else ''}
+{top_prod_html}{payment_html}
 <h2>Business insights and charts</h2>{''.join(chart_blocks) if chart_blocks else '<p>No charts could be computed from the available fields.</p>'}
-<h2>Flagged anomalies</h2>{'<table><thead><tr><th>Type</th><th>Severity</th><th>Metric</th><th>Observed</th><th>Source</th><th>Row</th></tr></thead><tbody>'+''.join(anomaly_rows)+'</tbody></table>' if anomaly_rows else '<p>No anomalies were flagged or no anomaly data was supplied.</p>'}
+{anomalies_section_html}
+{coverage_html}
 </body></html>"""
 
 
@@ -1112,26 +1406,12 @@ def _render_legacy_standard_html_document(
             f"<td>{float(b.get('avg_bill', 0.0)):,.0f}</td></tr>"
         )
 
-    anomalies_html = ""
-    if report_data.anomalies and len(report_data.anomalies) > 0:
-        rows = []
-        for a in report_data.anomalies[:8]:
-            a_type = str(a.get("anomaly_type", "")).replace("_", " ").title()
-            sev = str(a.get("severity", "medium")).upper()
-            exp = a.get("explanation") or str(a.get("observed_value"))
-            row_ref = a.get("source_row")
-            row_str = f" [Row #{row_ref}]" if row_ref else ""
-            rows.append(f"<li style='margin-bottom: 0.35rem;'><b>[{sev}] {a_type}:</b> {exp}{row_str}</li>")
-        anomalies_html = f"""
-    <div class="section-title" style="margin-top: 2rem;">Audit &amp; Statistical Anomaly Alerts</div>
-    <div class="section-sub">Algorithmic risk scan (Module 6.7 &mdash; Z-score, IQR, duplicates, abnormal refund patterns)</div>
-    <div class="callout callout-orange" style="margin: 1rem 0;">
-      <h4>Flagged Statistical Outliers ({len(report_data.anomalies)} items detected)</h4>
-      <ul style="margin: 0.5rem 0 0 1.25rem; font-size: 0.88rem; line-height: 1.5;">
-        {''.join(rows)}
-      </ul>
-    </div>
-    """
+    anomalies_html = _render_anomalies_html_block(
+        report_data.anomalies,
+        heading="Audit &amp; Statistical Anomaly Alerts",
+        subheading="Algorithmic risk scan (Module 6.7 &mdash; Z-score, IQR, duplicates, abnormal refund patterns)",
+        weekly_style=False,
+    )
 
     warn_banner = ""
     if verification.claims and not verification.all_verified:
@@ -1338,8 +1618,11 @@ def generate_report(
     progress_callback: Optional[Callable[[int, str], None]] = None,
 ) -> ReportResult:
     """Master pipeline producing executive publication-ready reports."""
+    from app.core.llm import llm as _report_llm
+
     warnings: List[str] = []
     regenerated = False
+    request_model = getattr(_report_llm, "model", None)
 
     # 1. Gather ReportData
     if progress_callback:
@@ -1373,7 +1656,16 @@ def generate_report(
     try:
         if progress_callback:
             progress_callback(76, "Writing grounded business insights")
-        narrative_text = generate_narrative(report_data, domain=domain, business_name=business_name, report_type=report_type)
+        try:
+            narrative_text = generate_narrative(
+                report_data,
+                domain=domain,
+                business_name=business_name,
+                report_type=report_type,
+                model=request_model,
+            )
+        except TypeError:
+            narrative_text = generate_narrative(report_data, domain=domain, business_name=business_name, report_type=report_type)
         narrative_generation_succeeded = True
         if progress_callback:
             progress_callback(84, "Checking every numeric claim against calculated metrics")
@@ -1388,22 +1680,44 @@ def generate_report(
             feedback = "\n".join(mismatches)
             warnings.append("Initial narrative had mismatched claims &mdash; self-corrected on retry.")
 
-            narrative_text = generate_narrative(
-                report_data,
-                domain=domain,
-                business_name=business_name,
-                correction_feedback=feedback,
-                report_type=report_type,
-            )
+            try:
+                narrative_text = generate_narrative(
+                    report_data,
+                    domain=domain,
+                    business_name=business_name,
+                    correction_feedback=feedback,
+                    report_type=report_type,
+                    model=request_model,
+                )
+            except TypeError:
+                narrative_text = generate_narrative(
+                    report_data,
+                    domain=domain,
+                    business_name=business_name,
+                    correction_feedback=feedback,
+                    report_type=report_type,
+                )
             if progress_callback:
                 progress_callback(89, "Rechecking corrected narrative claims")
             vr = verify(narrative_text, report_data)
 
     except Exception as exc:
         warnings.append(f"AI narrative unavailable (Ollama offline/fallback): {exc}")
-        narrative_text = ""
-        narrative_generation_succeeded = False
-        vr = VerificationReport(claims=[])
+        if str(report_data.domain).strip().lower() == "ecommerce":
+            from app.reporting.narrative import build_deterministic_verified_narrative
+
+            narrative_text = build_deterministic_verified_narrative(report_data)
+            vr = verify(narrative_text, report_data)
+            narrative_generation_succeeded = bool(vr.all_verified and vr.verified_count > 0)
+        else:
+            narrative_text = ""
+            narrative_generation_succeeded = False
+            vr = VerificationReport(claims=[])
+
+    if getattr(report_data, "coverage_notes", None):
+        for c_note in report_data.coverage_notes:
+            if c_note and c_note not in warnings:
+                warnings.append(str(c_note))
 
     verification_passed = narrative_generation_succeeded and vr.all_verified and report_data.source_data_complete
     if vr.claims and not vr.all_verified:
@@ -1436,4 +1750,10 @@ def generate_report(
         pdf_path=pdf_path,
         charts=charts_dict,
         warnings=warnings,
+        anomalies=report_data.anomalies,
+        anomaly_scan=report_data.anomaly_scan,
+        source_path=report_data.source_path,
+        source_revision=report_data.source_revision,
+        period=report_data.period.to_dict() if hasattr(report_data.period, "to_dict") else (dict(report_data.period) if isinstance(report_data.period, dict) else None),
+        filters=report_data.filters,
     )

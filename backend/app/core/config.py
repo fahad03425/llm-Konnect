@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from typing import List, Optional
 
 # Ensure local HuggingFace / Transformers models never hang on internet network checks
@@ -7,6 +8,10 @@ os.environ["TRANSFORMERS_OFFLINE"] = "1"
 os.environ["HF_DATASETS_OFFLINE"] = "1"
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
     app_name: str = "LLM-Konnect"
@@ -15,6 +20,8 @@ class Settings(BaseSettings):
     
     # Ollama
     ollama_host: str = "http://127.0.0.1:11434"
+    ollama_executable_path: Optional[str] = None
+    ollama_models_dir: Optional[str] = None
     llm_model: str = "qwen2.5:1.5b"
     llm_keep_alive: str = "5m"  # automatically unloads from RAM after 5m idle
     llm_keep_alive_chat: str = "30m"  # keep the chat model warm between user questions
@@ -24,11 +31,25 @@ class Settings(BaseSettings):
     
     # Embeddings/vector store
     embedding_model: str = "intfloat/multilingual-e5-small"
-    chroma_dir: str = "chroma"
+    embedding_model_path: Optional[str] = None
+    embedding_device: str = "cpu"  # reserve limited VRAM for Ollama
+    embedding_prewarm_enabled: bool = True
+    chroma_dir: str = str(BACKEND_ROOT / 'chroma')
+    chroma_process_isolation: bool = True
+    chroma_startup_timeout: int = 180
+    chroma_operation_timeout: int = 600
+    chroma_queue_timeout: int = 30
+
+    @field_validator('chroma_dir')
+    @classmethod
+    def resolve_chroma_path(cls,value):
+        path=Path(value).expanduser()
+        return str((path if path.is_absolute() else BACKEND_ROOT/path).resolve())
     collection_name: str = "llm_konnect_kb"
     chunk_size: int = 512
     chunk_overlap: float = 0.15
     retrieval_top_k: int = 5
+    customer_purchase_rag_model: str = 'qwen2.5:3b'
     
     # Analytics / KPI engine (Module 6.6)
     analytics_currency: str = "PKR"
@@ -50,23 +71,33 @@ class Settings(BaseSettings):
     trend_movers_window: int = 1                     # periods compared for rising/declining
     trend_movers_top_n: int = 5
 
+    # Verified local Roman Urdu Asaan planner and read-only executor
+    asaan_planner_enabled: bool = False
+    asaan_semantic_pilot_enabled: bool = False
+    asaan_semantic_pilot_session_ids: List[str] = []
+
     # Pharmacy expiry analytics (domain-pack KPIs on the 6.6 engine)
     expiry_buckets_days: List[int] = [30, 60, 90]  # banded: 0-30, 31-60, 61-90 days
     expiry_value_basis: str = "cost"  # "cost" (money lost) or "mrp" (revenue foregone)
     expiry_breakdown_top_n: int = 25  # at-risk items listed per bucket breakdown
 
+    # Home / Executive Overview redesign pipeline v2
+    home_redesign_enabled: bool = True
+    home_worker_timeout_sec: float = 30.0
+    home_worker_max_queue: int = 10
+
     # Paths
-    storage_dir: str = "data/storage"
-    reports_dir: str = "reports"
+    storage_dir: str = str(BACKEND_ROOT / "data" / "storage")
+    reports_dir: str = str(BACKEND_ROOT / "reports")
     # Local Security & Encryption At Rest (Module 5.1)
     encryption_enabled: bool = True
-    vault_key_path: str = "data/.vault_key"
+    vault_key_path: str = str(PROJECT_ROOT / "data" / ".vault_key")
     # Domain configuration
     default_domain: str = "pharmacy"
     # Security & Tokens
     api_token: str = "local-dev-api-token-2026"
 
-    model_config = SettingsConfigDict(env_prefix="KONNECT_")
+    model_config = SettingsConfigDict(env_prefix="KONNECT_", env_file=Path(__file__).resolve().parents[2] / "asaan-pilot.env", extra="ignore")
 
 settings = Settings()
 

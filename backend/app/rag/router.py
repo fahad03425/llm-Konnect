@@ -220,9 +220,9 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
     # question contains record identifiers. Metric operations such as invoice
     # totals and discounts still use analytics while preserving that exact ID.
     #
-    # Accept both compact and conversational forms: INV-123 and "invoice 123".
+    # Accept both compact and conversational forms: INV-123, #1001, "order #1001", and "invoice 123".
     record_ids = re.findall(
-        r"\b(?:sale|sales|pur|purchase|inv|invoice|bill|receipt|inventory|sku|batch|lot|rx)(?:[-_/]|\s+(?:number|no\.?|#)?\s*)[a-z0-9-]*\d[a-z0-9-]*\b",
+        r"\b(?:sale|sales|pur|purchase|inv|invoice|bill|receipt|inventory|sku|batch|lot|rx|order|refund)(?:[-_/]|\s+(?:number|no\.?|id|#)?\s*#?)[a-z0-9-]*\d[a-z0-9-]*\b|#\d{3,}[a-z0-9_-]*",
         clean_q,
     )
     if len(set(record_ids)) == 1:
@@ -291,6 +291,15 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
     # selected table, not an embedding-ranked handful of product variants.
     if (re.search(r"\b(racks?|shelves|shelf|bins?|stock locations?)\b", q_lower) and re.search(r"\b(where|which|located|stored|holds?|kept)\b", q_lower)) or re.search(r"\bwhere\b.{0,80}\b(stored|located|kept|placed)\b", q_lower):
         return RouteType.ANALYTICS
+
+    # Qualitative customer review / feedback questions (what are customers saying, complaints, feedback text)
+    # should route to RAG so review text chunks can be cited alongside structured ratings.
+    if (
+        re.search(r"\b(reviews?|feedback|complaints?|comments?)\b", q_lower)
+        and re.search(r"\b(say|saying|mention|complain\w*|why|what are customers|summary|summarize|text|quote|qualitative)\b", q_lower)
+        and not re.search(r"\b(how many|count|average|avg|share|percentage|percent|distribution)\b", q_lower)
+    ):
+        return RouteType.RAG
 
     # Structured business measurements should not fall through to semantic
     # top-k retrieval just because an entity such as branch, pharmacist, batch,
@@ -458,9 +467,18 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
     # total. Route it to grounded language generation before broad POS metric
     # vocabulary such as "sales" can claim it.
     if is_advice_question(q_lower):
-        # Pharmacy owner recommendations need full-table calculations (demand,
-        # current quantity, expiry, and cost) rather than top-k text retrieval.
-        if re.search(r"\b(sales?|revenue|profit|profitabilit(?:y|ies)|margin|stock|inventory|medicine|medicines|product|products|expiry|expire|pharmacy|business|karobar|amadni|kamai|performance)\b", q_lower):
+        # Broad strategy questions need grounded language generation. Keep
+        # concrete data-driven recommendations in analytics, where the full
+        # selected dataset can be evaluated (for example, which products to
+        # promote, restock, or stop purchasing).
+        concrete_recommendation = re.search(
+            r"\b(which|what)\b.{0,70}\b(products?|medicines?|items?|stock|inventory)\b|"
+            r"\b(restock|reorder|re-stock|re-order|stop purchasing|overstocked|slow[- ]moving|"
+            r"near[- ]expiry|about to expire|high[- ]demand|sales history|inventory changes|"
+            r"which products? to focus)\b",
+            q_lower,
+        )
+        if concrete_recommendation:
             return RouteType.ANALYTICS
         return RouteType.RAG
 
@@ -688,8 +706,10 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
         r"\bexpire ho chuk", r"\bexpire ho gaya\b", r"\bexpire ho raha\b",
         r"\bexpire hone wali\b", r"\bexpire hone\b",
         r"\bbatch expire\b", r"\bmiyad\b", r"\bmeyad\b",
-        r"\banomal(y|ies)\b", r"\boutlier(s)?\b", r"\bduplicate invoice(s)?\b",
-        r"\bunusual spike(s)?\b", r"\btransaction spike(s)?\b", r"\babnormal refund\b",
+        r"\banomal(y|ies)\b", r"\boutlier(s)?\b", r"\bduplicate invoice(s)?\b", r"\bduplicate order(s)?\b",
+        r"\bunusual spike(s)?\b", r"\btransaction spike(s)?\b", r"\babnormal refund\b", r"\brefund surge(s)?\b",
+        r"\bmargin erosion\b", r"\bunusual discount(s)?\b", r"\bfulfillment bottleneck(s)?\b",
+        r"\bgmv\b", r"\baov\b", r"\bsell[- ]through\b", r"\bpositive review(s)?\b", r"\brepeat customer(s)?\b",
         r"\bfraud\b", r"\birregularit(y|ies)\b"
     ]
     for pattern in analytics_patterns:
@@ -737,12 +757,31 @@ def extract_filters(question: str, domain: Optional[str] = None) -> Dict[str, An
         "respiratory": ["respiratory", "asthma"],
         "gastro": ["gastro", "antacid", "stomach"],
     }
-    for cat_name, kw_list in cat_keywords.items():
+    for cat_name, kw_list in (cat_keywords.items() if effective_domain != "ecommerce" else ()):
         if any(re.search(rf"\b{kw}\b", q_lower) for kw in kw_list):
             filters["category"] = cat_name
             options["category"] = cat_name
             filters["options"] = options
             break
+
+    if effective_domain == "ecommerce":
+        # Extract refund basis option ('by refund date' vs 'by order cohort')
+        if re.search(r"\b(refund\s+date|when\s+refunded|effective\s+refund)\b", q_lower):
+            options["date_basis"] = "refund_date"
+        elif re.search(r"\b(order\s+cohort|cohort\s+date|order\s+date(?:\s+basis)?)\b", q_lower):
+            options["date_basis"] = "order_cohort"
+        # Extract payment gateway filter
+        for gw in ("shopify_payments", "stripe", "paypal", "cod", "cash_on_delivery", "jazzcash", "easypaisa", "bank_transfer"):
+            gw_pat = gw.replace("_", r"[\s_-]+")
+            if re.search(rf"\b{gw_pat}\b", q_lower):
+                options["payment_gateway"] = gw
+                break
+        # Extract explicit currency filter
+        m_curr = re.search(r"\b(?:in|currency)\s+(usd|pkr|eur|gbp|cad|aud|aed|sar)\b", q_lower)
+        if m_curr:
+            options["currency"] = m_curr.group(1).upper()
+        if options:
+            filters["options"] = options
 
     # 1. Date range detection e.g. "from 20 jan to 15 feb", "between 1st jan and 31st march", "from 2026-01-20 to 2026-02-15", "15 se 20 sep tak"
     date_token_pattern = r'(\d{1,2}(?:st|nd|rd|th)?(?:\s+of)?\s+[a-zA-Z]+(?:\s+\d{4})?|[a-zA-Z]+\s+\d{1,2}(?:st|nd|rd|th)?(?:\s+\d{4})?|\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}(?:[./-]\d{4})?)'
@@ -829,23 +868,21 @@ def extract_filters(question: str, domain: Optional[str] = None) -> Dict[str, An
         if 1 <= day_val <= 31:
             filters["day"] = day_val
 
-    # Quarters: Q1, Q2, Q3, Q4, First quarter, etc.
-    if re.search(r'\b(q1|1st\s+quarter|first\s+quarter)\b', q_lower):
-        filters["date_from"] = "2026-01-01"
-        filters["date_to"] = "2026-03-31"
-        return filters
-    if re.search(r'\b(q2|2nd\s+quarter|second\s+quarter)\b', q_lower):
-        filters["date_from"] = "2026-04-01"
-        filters["date_to"] = "2026-06-30"
-        return filters
-    if re.search(r'\b(q3|3rd\s+quarter|third\s+quarter)\b', q_lower):
-        filters["date_from"] = "2026-07-01"
-        filters["date_to"] = "2026-09-30"
-        return filters
-    if re.search(r'\b(q4|4th\s+quarter|fourth\s+quarter)\b', q_lower):
-        filters["date_from"] = "2026-10-01"
-        filters["date_to"] = "2026-12-31"
-        return filters
+    quarter_windows = (
+        (r"q1|1st\s+quarter|first\s+quarter", "01-01", "03-31"),
+        (r"q2|2nd\s+quarter|second\s+quarter", "04-01", "06-30"),
+        (r"q3|3rd\s+quarter|third\s+quarter", "07-01", "09-30"),
+        (r"q4|4th\s+quarter|fourth\s+quarter", "10-01", "12-31"),
+    )
+    for pattern, start, end in quarter_windows:
+        if re.search(rf"\b(?:{pattern})\b", q_lower):
+            year = 2026
+            if effective_domain == "ecommerce":
+                explicit_year = re.search(r"\b(20\d{2})\b", q_lower)
+                year = int(explicit_year[1]) if explicit_year else date.today().year
+            filters["date_from"] = f"{year}-{start}"
+            filters["date_to"] = f"{year}-{end}"
+            return filters
 
     # Arbitrary N days ago e.g. "4 days ago", "char din pehle"
     m_n_days_ago = re.search(r"\b(\d{1,3})\s+(?:days?|din)\s+ago\b", q_lower)

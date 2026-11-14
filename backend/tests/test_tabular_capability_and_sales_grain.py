@@ -35,6 +35,17 @@ def test_sales_ledger_returns_explicit_abstention_for_missing_inventory_evidence
         assert "Units Sold" not in result["answer"], question
 
 
+def test_prescription_revenue_does_not_fall_back_to_all_sales_without_rx_marker():
+    frame = sales_ledger()
+    frame["invoice_mode"] = 0
+    result = answer_tabular_question("What is our total revenue from prescriptions this month?", frame)
+    assert result is not None
+    assert result["values"]["status"] == "unsupported_field"
+    assert "prescription" in result["values"]["required_field"]
+    assert result["source_rows"] == []
+    assert "cannot separate prescription sales" in result["answer"]
+
+
 def test_invoice_grain_ledger_answers_total_units_and_top_products():
     frame = sales_ledger()
     total = answer_tabular_question("How many total units were sold across all products?", frame)

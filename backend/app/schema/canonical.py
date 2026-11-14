@@ -1,7 +1,6 @@
 import datetime
-from typing import List, Dict, Any, Optional
+from typing import List
 import pandas as pd
-import numpy as np
 
 from app.schema.domain import Problem
 
@@ -115,27 +114,54 @@ def validate_core_dataframe(df: pd.DataFrame, table_kind: str = "auto") -> List[
         inferred_kind = table_kind
 
     # 3. MISSING_REQUIRED_FIELD (error)
+    has_balance_data = any(
+        col in valid_df.columns for col in ("customer_balance", "opening_balance", "supplier_payable_amount")
+    ) and any(
+        col in valid_df.columns for col in ("customer_id", "supplier_id")
+    )
     if inferred_kind == "inventory":
-        # Inventory needs product_id, description, or any recognized item identifier
-        has_prod = pd.Series(False, index=valid_df.index)
-        for col_name in item_cols:
-            if col_name in valid_df.columns:
-                has_prod = has_prod | (valid_df[col_name].notna() & (valid_df[col_name].astype(str).str.strip() != ""))
-        req_missing = ~has_prod
-        if req_missing.any():
-            mask_full = pd.Series(False, index=df.index)
-            mask_full.loc[valid_df.index[req_missing]] = True
-            row_refs = _get_row_refs(df, mask_full)
-            problems.append(
-                Problem(
-                    severity="error",
-                    code="MISSING_REQUIRED_FIELD",
-                    message="Missing required field: inventory row must specify a product name/ID",
-                    field="product_id",
-                    row_refs=row_refs,
-                    sample=row_refs[:5]
+        if not has_prod_data and has_balance_data:
+            # Ledger / party balance snapshot requires at least customer_id or supplier_id
+            has_party = pd.Series(False, index=valid_df.index)
+            for col_name in ("customer_id", "supplier_id"):
+                if col_name in valid_df.columns:
+                    has_party = has_party | (valid_df[col_name].notna() & (valid_df[col_name].astype(str).str.strip() != ""))
+            req_missing = ~has_party
+            if req_missing.any():
+                mask_full = pd.Series(False, index=df.index)
+                mask_full.loc[valid_df.index[req_missing]] = True
+                row_refs = _get_row_refs(df, mask_full)
+                problems.append(
+                    Problem(
+                        severity="error",
+                        code="MISSING_REQUIRED_FIELD",
+                        message="Missing required field: ledger snapshot row must specify a customer or supplier ID",
+                        field="customer_id",
+                        row_refs=row_refs,
+                        sample=row_refs[:5]
+                    )
                 )
-            )
+        else:
+            # Inventory needs product_id, description, or any recognized item identifier
+            has_prod = pd.Series(False, index=valid_df.index)
+            for col_name in item_cols:
+                if col_name in valid_df.columns:
+                    has_prod = has_prod | (valid_df[col_name].notna() & (valid_df[col_name].astype(str).str.strip() != ""))
+            req_missing = ~has_prod
+            if req_missing.any():
+                mask_full = pd.Series(False, index=df.index)
+                mask_full.loc[valid_df.index[req_missing]] = True
+                row_refs = _get_row_refs(df, mask_full)
+                problems.append(
+                    Problem(
+                        severity="error",
+                        code="MISSING_REQUIRED_FIELD",
+                        message="Missing required field: inventory row must specify a product name/ID",
+                        field="product_id",
+                        row_refs=row_refs,
+                        sample=row_refs[:5]
+                    )
+                )
     else:
         # Transactions need date and amount
         missing_date = pd.Series(True, index=valid_df.index)

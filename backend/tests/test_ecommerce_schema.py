@@ -76,3 +76,50 @@ def test_ecommerce_row_to_text_generation():
     assert "Customer: Alex Smith" in text
     assert "Rating: ★5" in text
     assert "Review: Top quality leather, fast shipping!" in text
+
+
+@pytest.mark.parametrize("headers", [
+    ["product_price", "discount_percent", "discounted_price", "shipping_cost", "shipping_fee",
+     "revenue", "profit", "gross_profit", "net_profit", "customer_country", "traffic_source", "is_returned"],
+    ["Price Per Unit", "Discount (%)", "Price After Discount", "Carrier Cost", "Delivery Fee",
+     "Line Revenue", "Profit Amount", "Gross Profit Amount", "Net Profit Amount", "Buyer Country", "UTM Source", "Return Flag"],
+    ["ProductPrice", "Percent-Off", "NetUnitPrice", "Freight-Cost", "Freight-Charge",
+     "SalesRevenue", "LineProfit", "GrossEarnings", "NetEarnings", "CustomerCountryCode", "ReferralSource", "ItemReturned"],
+])
+def test_commerce_header_variants_preserve_financial_meanings(headers):
+    roles = [
+        "unit_price", "discount_pct", "discounted_unit_price", "shipping_cost", "shipping_amount",
+        "sale_amount", "reported_profit", "reported_gross_profit", "reported_net_profit",
+        "customer_country", "traffic_source", "is_returned",
+    ]
+    values = ["125.00", "20%", "100.00", "7.50", "9.00", "200.00", "-3.25",
+              "25.00", "18.00", "GB", "Organic Search", "no"]
+    rows = [dict(zip(headers, values))]
+    proposal = suggest_mapping(headers, rows, get_domain_pack("ecommerce"))
+    mapping = {s.source_column: s.canonical_field for s in proposal.suggestions if s.canonical_field}
+    assert mapping == dict(zip(headers, roles))
+
+    frame = apply_mapping(pd.DataFrame(rows), mapping, domain="ecommerce")
+    assert frame[roles[:9]].iloc[0].tolist() == [125, 20, 100, 7.5, 9, 200, -3.25, 25, 18]
+    assert frame[["customer_country", "traffic_source", "is_returned"]].iloc[0].tolist() == [
+        "GB", "Organic Search", False,
+    ]
+    assert {"discount_amount", "refund_amount", "cost_per_item", "shipping_country"}.isdisjoint(frame)
+
+
+@pytest.mark.parametrize(("values", "expected"), [
+    (["10%", "20%"], "discount_pct"),
+    (["10.00", "20.00"], "discount"),
+    (["10%", "20.00"], None),
+])
+def test_commerce_generic_discount_requires_consistent_units(values, expected):
+    proposal = suggest_mapping(
+        ["Discount"], [{"Discount": value} for value in values], get_domain_pack("ecommerce"),
+    )
+    assert proposal.suggestions[0].canonical_field == expected
+
+
+def test_commerce_ambiguous_financial_headers_remain_unmapped():
+    columns = ["Forecast Profit", "Carrier Profit", "Shipping Markup", "Unknown Margin %", "Cost Allocation"]
+    proposal = suggest_mapping(columns, [], get_domain_pack("ecommerce"))
+    assert all(s.canonical_field is None for s in proposal.suggestions)

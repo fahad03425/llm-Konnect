@@ -3,9 +3,35 @@ import chardet
 import csv
 import io
 import os
+import re
 from typing import Optional, List, Dict, Any, Tuple
 from app.connectors.base import Connector
 from app.security.crypto import decrypt_file_to_bytes, is_encrypted_file
+
+
+def _identifier_converters(columns):
+    # Preserve lexical IDs before pandas numeric inference can remove zeros.
+    # Ordinary quantities and amounts retain their existing numeric types.
+    def identifier(name):
+        token=re.sub(r'[^a-z0-9]+',' ',str(name).casefold()).strip()
+        return bool(re.search(r'(?:^| )(?:id|code|sku|barcode|gid)$',token) or
+                    re.fullmatch(r'(?:invoice|bill|order|account|customer|supplier|product|variant|line|refund|review|location|store|batch|transaction|display) (?:no|number|name|id|key)',token))
+    return {column:lambda value:value for column in columns if identifier(column)}
+
+
+def _infer_numbers_without_losing_ids(frame,number_format='dot_decimal'):
+    protected=set(_identifier_converters(frame.columns))
+    for column in frame.columns:
+        if column in protected:continue
+        values=frame[column];present=values.notna() & values.astype(str).str.strip().ne('')
+        if not present.any():continue
+        if number_format=='comma_decimal' and values[present].map(lambda value:isinstance(value,str)).any():continue
+        # Unknown column names can also contain IDs: never erase lexical zeros.
+        if values[present].astype(str).str.match(r'^0\d+').any():continue
+        if values[present].astype(str).str.match(r'^[+-]?\d{16,}$').any():continue
+        parsed=pd.to_numeric(values,errors='coerce')
+        if parsed[present].notna().all():frame[column]=parsed
+    return frame
 
 
 def _get_file_bytes(file_path: str) -> bytes:
@@ -77,23 +103,56 @@ class CSVConnector(Connector):
         self._bytes = _get_file_bytes(file_path)
         self.encoding, self.delimiter, self.header_idx, self._text = _sniff_csv_format_from_bytes(self._bytes)
 
-    def _read_csv(self, nrows: Optional[int] = None) -> pd.DataFrame:
+    def _resolve_read_params(self, **kwargs) -> Tuple[str, str, int, str]:
+        encoding = kwargs.get('encoding')
+        delimiter = kwargs.get('delimiter')
+        header_row = kwargs.get('header_row')
+
+        if encoding and encoding != 'auto':
+            text = self._bytes.decode(str(encoding), errors='replace')
+            eff_encoding = str(encoding)
+        else:
+            text = self._text
+            eff_encoding = self.encoding
+
+        if delimiter and delimiter != 'auto':
+            eff_delimiter = '\t' if delimiter in ('\\t', 'tab') else str(delimiter)[0]
+        else:
+            eff_delimiter = self.delimiter
+
+        if header_row not in (None, '', 'auto'):
+            try:
+                eff_header_idx = max(0, int(header_row) - 1)
+            except (ValueError, TypeError):
+                eff_header_idx = self.header_idx
+        else:
+            eff_header_idx = self.header_idx
+
+        return eff_encoding, eff_delimiter, eff_header_idx, text
+
+    def _read_csv(self, nrows: Optional[int] = None, number_format='dot_decimal', **kwargs) -> Tuple[pd.DataFrame, int]:
+        eff_encoding, eff_delimiter, eff_header_idx, eff_text = self._resolve_read_params(**kwargs)
         options = dict(
-            encoding=self.encoding,
-            sep=self.delimiter,
-            skiprows=self.header_idx,
+            encoding=eff_encoding,
+            sep=eff_delimiter,
+            skiprows=eff_header_idx,
             skip_blank_lines=True,
             skipinitialspace=True,
             on_bad_lines='error',
         )
+        options.update(keep_default_na=False, na_values=[''])
         try:
-            return pd.read_csv(io.StringIO(self._text), nrows=nrows, **options)
+            df = _infer_numbers_without_losing_ids(
+                pd.read_csv(io.StringIO(eff_text), nrows=nrows, dtype=object, **options),
+                number_format,
+            )
+            return df, eff_header_idx
         except pd.errors.ParserError:
             # Some exports leave commas unquoted in a trailing notes/review
             # field. Recover only when the schema explicitly identifies that
             # final column as free text; all other malformed rows remain errors.
-            lines = self._text.splitlines()
-            header = next(csv.reader(lines[self.header_idx:self.header_idx + 1], delimiter=self.delimiter), [])
+            lines = eff_text.splitlines()
+            header = next(csv.reader(lines[eff_header_idx:eff_header_idx + 1], delimiter=eff_delimiter), [])
             if not header or not any(
                 token in str(header[-1]).strip().casefold()
                 for token in ("review", "comment", "description", "notes", "remarks", "message", "memo", "feedback")
@@ -104,30 +163,38 @@ class CSVConnector(Connector):
             def repair_trailing_text(fields):
                 if len(fields) <= expected_columns:
                     return fields
-                return fields[:expected_columns - 1] + [self.delimiter.join(fields[expected_columns - 1:])]
+                return fields[:expected_columns - 1] + [eff_delimiter.join(fields[expected_columns - 1:])]
 
-            return pd.read_csv(
-                io.StringIO(self._text),
-                encoding=self.encoding,
-                sep=self.delimiter,
-                skiprows=self.header_idx,
+            df = _infer_numbers_without_losing_ids(pd.read_csv(
+                io.StringIO(eff_text),
+                encoding=eff_encoding,
+                sep=eff_delimiter,
+                skiprows=eff_header_idx,
                 skip_blank_lines=True,
                 skipinitialspace=False,
                 engine="python",
                 on_bad_lines=repair_trailing_text,
                 nrows=nrows,
-            )
+                dtype=object,
+                keep_default_na=False, na_values=[''],
+            ), number_format)
+            return df, eff_header_idx
 
     def fetch(self, **kwargs) -> pd.DataFrame:
-        df = self._read_csv()
+        kw = dict(kwargs)
+        number_format = kw.pop('number_format', 'dot_decimal')
+        df, eff_header_idx = self._read_csv(number_format=number_format, **kw)
         df['source_connector'] = "csv"
-        df['source_row'] = df.index + self.header_idx + 2
+        df['source_row'] = df.index + eff_header_idx + 2
         return df
 
     def preview(self, n: int = 5, **kwargs) -> pd.DataFrame:
-        df = self._read_csv(nrows=n)
+        kw = dict(kwargs)
+        number_format = kw.pop('number_format', 'dot_decimal')
+        kw.pop('nrows', None)
+        df, eff_header_idx = self._read_csv(nrows=n, number_format=number_format, **kw)
         df['source_connector'] = "csv"
-        df['source_row'] = df.index + self.header_idx + 2
+        df['source_row'] = df.index + eff_header_idx + 2
         return df
 
     def describe(self) -> str:
@@ -164,34 +231,65 @@ class ExcelConnector(Connector):
         """Returns a fresh BytesIO stream of the decrypted in-memory bytes."""
         return io.BytesIO(self._bytes)
 
-    def _read_sheet(self, sheet_name: Optional[str] = None, nrows: Optional[int] = None) -> pd.DataFrame:
-        target_sheet = sheet_name or 0
-        if sheet_name:
-            sheets = self.list_sheets()
-            if sheet_name not in sheets:
-                raise ValueError(f"Excel sheet '{sheet_name}' does not exist. Available sheets: {', '.join(sheets)}")
+    def _read_sheet(
+        self,
+        sheet_name: Optional[str] = None,
+        nrows: Optional[int] = None,
+        number_format: str = 'dot_decimal',
+        header_row: Optional[int] = None,
+    ) -> pd.DataFrame:
+        sheets = self.list_sheets()
+        effective_sheet = sheet_name or (sheets[0] if sheets else None)
+        if sheet_name and sheets and sheet_name not in sheets:
+            raise ValueError(f"Excel sheet '{sheet_name}' does not exist. Available sheets: {', '.join(sheets)}")
+        target_sheet: Any = effective_sheet if effective_sheet is not None else 0
 
-        # First read a chunk to find header
-        preview_df = pd.read_excel(self._get_stream(), sheet_name=target_sheet, nrows=30, header=None)
-        if preview_df.empty:
-            return pd.DataFrame()
-
-        header_idx = _find_excel_header(preview_df)
+        if header_row is not None and int(header_row) >= 1:
+            header_idx = int(header_row) - 1
+        else:
+            # First read a chunk to find header
+            preview_df = pd.read_excel(self._get_stream(), sheet_name=target_sheet, nrows=30, header=None)
+            if preview_df.empty:
+                df_empty = pd.DataFrame()
+                df_empty.attrs["selected_sheet"] = effective_sheet
+                df_empty.attrs["sheets"] = sheets
+                return df_empty
+            header_idx = _find_excel_header(preview_df)
 
         # Now read properly
-        df = pd.read_excel(self._get_stream(), sheet_name=target_sheet, skiprows=header_idx, nrows=nrows)
+        df = pd.read_excel(
+            self._get_stream(),
+            sheet_name=target_sheet,
+            skiprows=header_idx,
+            nrows=nrows,
+            dtype=object,
+            keep_default_na=False,
+            na_values=[''],
+        )
+        df = _infer_numbers_without_losing_ids(df, number_format)
         # Drop columns that are completely unnamed and empty
         df = df.dropna(axis=1, how='all')
 
         df['source_connector'] = "excel"
         df['source_row'] = df.index + header_idx + 2
+        df.attrs["selected_sheet"] = effective_sheet
+        df.attrs["sheets"] = sheets
         return df
 
     def fetch(self, sheet_name: Optional[str] = None, **kwargs) -> pd.DataFrame:
-        return self._read_sheet(sheet_name=sheet_name)
+        return self._read_sheet(
+            sheet_name=sheet_name,
+            number_format=kwargs.get('number_format', 'dot_decimal'),
+            header_row=kwargs.get('header_row'),
+        )
 
     def preview(self, n: int = 5, sheet_name: Optional[str] = None, **kwargs) -> pd.DataFrame:
-        return self._read_sheet(sheet_name=sheet_name, nrows=n)
+        return self._read_sheet(
+            sheet_name=sheet_name,
+            nrows=n,
+            number_format=kwargs.get('number_format', 'dot_decimal'),
+            header_row=kwargs.get('header_row'),
+        )
 
     def list_sheets(self) -> List[str]:
         xls = pd.ExcelFile(self._get_stream())

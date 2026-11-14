@@ -99,6 +99,9 @@ class ReportData:
     period: Optional[Any] = None
     filters: Dict[str, Any] = field(default_factory=dict)
     anomalies: Optional[List[Dict[str, Any]]] = None
+    anomaly_scan: Optional[Dict[str, Any]] = None
+    source_path: Optional[str] = None
+    source_revision: Optional[str] = None
     source_data_complete: bool = True
     source_data_warning: Optional[str] = None
     sections: List[str] = field(default_factory=list)
@@ -122,6 +125,31 @@ class ReportData:
     category_margins: List[Dict[str, Any]] = field(default_factory=list)
     reorder_alerts: List[Dict[str, Any]] = field(default_factory=list)
     category_trend_note: Optional[str] = None
+    currency: str = "PKR"
+    store_timezone: Optional[str] = None
+    coverage_notes: List[str] = field(default_factory=list)
+
+    def get_currency(self) -> str:
+        """Resolve active monetary currency code from computed KPIs or fallback."""
+        if self.currency and self.currency not in ("", "PKR"):
+            return self.currency
+        for key in (
+            "gmv",
+            "ecommerce_net_sales",
+            "average_order_value_ecom",
+            "total_refunds_ecom",
+            "ecom_gross_profit",
+            "total_revenue",
+            "gross_profit",
+        ):
+            res = self.kpis.get(key)
+            if res is None:
+                continue
+            unit = getattr(res, "unit", "") if not isinstance(res, dict) else res.get("unit", "")
+            status = getattr(res, "status", "ok") if not isinstance(res, dict) else res.get("status", "ok")
+            if status == "ok" and unit and unit not in ("percent", "count", "stars", "days"):
+                return str(unit)
+        return self.currency or "PKR"
 
     def get_kpi(self, key: str) -> Optional[Any]:
         """Fetch a KPI by key, returning None if missing."""
@@ -129,6 +157,34 @@ class ReportData:
 
     def get_headline_kpis(self) -> Dict[str, Any]:
         """Return primary financial and operational headline KPIs."""
+        if str(self.domain).strip().lower() == "ecommerce":
+            ecom_headline_keys = [
+                "gmv",
+                "ecommerce_net_sales",
+                "total_orders",
+                "average_order_value_ecom",
+                "total_discounts_applied",
+                "total_tax_ecom",
+                "total_shipping_ecom",
+                "total_collected_cash_ecom",
+                "total_refunds_ecom",
+                "merchandise_refunds_ecom",
+                "unallocated_refunds_ecom",
+                "refund_rate_pct_ecom",
+                "refunded_order_pct_ecom",
+                "ecom_cogs",
+                "ecom_gross_profit",
+                "ecom_gross_margin_pct",
+                "unique_customers_count",
+                "repeat_customer_rate_pct",
+                "avg_customer_rating",
+                "positive_review_share_pct",
+                "slow_moving_skus_count",
+                "sell_through_rate_ecom",
+            ]
+            found = {k: self.kpis[k] for k in ecom_headline_keys if k in self.kpis}
+            if found:
+                return found
         headline_keys = [
             "total_revenue",
             "net_profit",
@@ -149,15 +205,36 @@ class ReportData:
 
     def get_display_kpis(self, limit: int = 8) -> List[Tuple[str, str]]:
         """Return only computed, available KPI values for the report summary."""
-        priority = [
-            "total_revenue", "gross_profit", "gross_margin_pct",
-            "transaction_count", "average_transaction_value", "near_expiry_total",
-            "expired_stock_value", "supplier_payable_total", "dead_stock_value",
-            "refund_rate_pct", "low_stock_item_count",
-        ]
+        if str(self.domain).strip().lower() == "ecommerce":
+            priority = [
+                "gmv",
+                "ecommerce_net_sales",
+                "total_orders",
+                "average_order_value_ecom",
+                "total_refunds_ecom",
+                "refund_rate_pct_ecom",
+                "ecom_gross_profit",
+                "ecom_gross_margin_pct",
+                "repeat_customer_rate_pct",
+                "unique_customers_count",
+                "avg_customer_rating",
+                "slow_moving_skus_count",
+                "total_discounts_applied",
+                "sell_through_rate_ecom",
+            ]
+        else:
+            priority = [
+                "total_revenue", "gross_profit", "gross_margin_pct",
+                "transaction_count", "average_transaction_value", "near_expiry_total",
+                "expired_stock_value", "supplier_payable_total", "dead_stock_value",
+                "refund_rate_pct", "low_stock_item_count",
+            ]
         # Keep headline cards interpretable and owner-relevant. In particular,
         # purchases are not operating expenses and must not appear as net profit.
         ordered = [key for key in priority if key in self.kpis]
+        for key in self.kpis:
+            if key not in ordered:
+                ordered.append(key)
         cards: List[Tuple[str, str]] = []
         for key in ordered:
             if key in {"net_profit", "net_margin_pct"}:
@@ -175,8 +252,14 @@ class ReportData:
                 continue
             if unit == "PKR":
                 display = f"PKR {number:,.0f}"
+            elif unit in ("USD", "EUR", "GBP", "AED", "SAR", "CAD", "AUD"):
+                display = f"{unit} {number:,.2f}"
             elif unit == "percent":
                 display = f"{number:.1f}%"
+            elif unit == "stars":
+                display = f"{number:.2f} / 5"
+            elif unit == "count":
+                display = f"{int(round(number)):,}" if abs(number - round(number)) < 1e-6 else f"{number:,.2f}"
             else:
                 display = f"{number:,.2f}".rstrip("0").rstrip(".")
             cards.append((str(name), display))
@@ -200,8 +283,12 @@ class ReportData:
                 continue
             if unit in ("PKR", "USD", "EUR", "GBP"):
                 display = f"{unit} {number:,.2f}"
+            elif unit in ("AED", "SAR", "CAD", "AUD"):
+                display = f"{unit} {number:,.2f}"
             elif unit == "percent":
                 display = f"{number:.2f}%"
+            elif unit == "stars":
+                display = f"{number:.2f} stars"
             else:
                 display = f"{number:,.4g}" + (f" {unit}" if unit else "")
             rows.append((str(name), display))
@@ -209,6 +296,8 @@ class ReportData:
 
     def get_owner_insights(self, limit: int = 10) -> List[Dict[str, str]]:
         """Build actionable, source-grounded owner insights from computed results."""
+        active_curr = self.get_currency()
+
         def value(key: str) -> Optional[float]:
             result = self.kpis.get(key)
             if result is None:
@@ -223,9 +312,108 @@ class ReportData:
                 return None
 
         def money(number: Optional[float]) -> str:
-            return "not available" if number is None else f"PKR {number:,.0f}"
+            if number is None:
+                return "not available"
+            if active_curr == "PKR":
+                return f"PKR {number:,.0f}"
+            return f"{active_curr} {number:,.2f}"
 
         insights: List[Dict[str, str]] = []
+        if str(self.domain).strip().lower() == "ecommerce":
+            gmv_val = value("gmv")
+            net_sales_val = value("ecommerce_net_sales")
+            orders_val = value("total_orders")
+            aov_val = value("average_order_value_ecom")
+            refunds_val = value("total_refunds_ecom")
+            refund_rate = value("refund_rate_pct_ecom")
+            gp_val = value("ecom_gross_profit")
+            gm_pct = value("ecom_gross_margin_pct")
+            repeat_pct = value("repeat_customer_rate_pct")
+            avg_rating = value("avg_customer_rating")
+            slow_skus = value("slow_moving_skus_count")
+
+            gmv_comp = self.period_comparison.get("gmv") or self.period_comparison.get("ecommerce_net_sales") or {}
+            if isinstance(gmv_comp, dict) and gmv_comp.get("current") is not None and gmv_comp.get("previous") is not None:
+                cur_v = float(gmv_comp["current"])
+                prev_v = float(gmv_comp["previous"])
+                chg = gmv_comp.get("change_pct")
+                finding = f"Store GMV was {money(cur_v)} in the current window compared with {money(prev_v)} in the prior window."
+                if chg is not None:
+                    finding += f" That is a {abs(float(chg)):.1f}% {'increase' if float(chg) >= 0 else 'decrease'}."
+                insights.append({
+                    "title": "Store revenue trajectory",
+                    "finding": finding,
+                    "action": "Compare order count, AOV, and top-selling SKUs across both windows before adjusting ad spend or site-wide discounts.",
+                })
+            elif gmv_val is not None:
+                net_clause = f" and net sales reached {money(net_sales_val)}" if net_sales_val is not None else ""
+                ord_clause = f" across {int(round(orders_val)):,} eligible orders (AOV {money(aov_val)})" if orders_val is not None and aov_val is not None else ""
+                insights.append({
+                    "title": "Merchandise & net sales performance",
+                    "finding": f"Recorded Gross Merchandise Value (GMV) is {money(gmv_val)}{net_clause}{ord_clause}.",
+                    "action": "Protect inventory availability on top-converting variants and monitor discount leakage between gross merchandise value and net sales.",
+                })
+
+            if refund_rate is not None and refund_rate > 0:
+                insights.append({
+                    "title": "Refund & return exposure",
+                    "finding": f"Recorded refunds totaled {money(refunds_val)} ({refund_rate:.1f}% of GMV).",
+                    "action": "Audit high-return SKUs for sizing, description, or fulfillment quality issues and verify whether refunded items were restocked.",
+                })
+
+            if gp_val is not None or gm_pct is not None:
+                insights.append({
+                    "title": "Gross profitability",
+                    "finding": f"Gross profit is {money(gp_val)} ({f'{gm_pct:.1f}%' if gm_pct is not None else 'margin unavailable'} gross margin) on lines with verified historical cost.",
+                    "action": "Ensure historical unit cost is captured on all order lines so margin tracking reflects realized COGS rather than mutable catalog cost.",
+                })
+            else:
+                cogs_res = self.kpis.get("ecom_gross_profit") or self.kpis.get("ecom_cogs")
+                reason = getattr(cogs_res, "reason", None) if cogs_res is not None else None
+                if reason:
+                    insights.append({
+                        "title": "Historical cost coverage",
+                        "finding": f"Gross profit is withheld: {reason}",
+                        "action": "Include order-line historical unit cost in your export or Shopify sync; catalog cost is not substituted as historical COGS.",
+                    })
+
+            if self.top_products:
+                top = self.top_products[0]
+                insights.append({
+                    "title": "Top revenue driver",
+                    "finding": f"{top.get('name', 'Top product')} led store sales at {money(float(top.get('amount', 0) or 0))}.",
+                    "action": "Verify on-hand inventory across fulfillment locations for this SKU to prevent stockouts.",
+                })
+
+            if repeat_pct is not None:
+                insights.append({
+                    "title": "Customer retention",
+                    "finding": f"Repeat customers accounted for {repeat_pct:.1f}% of identified buyers.",
+                    "action": "Use post-purchase follow-ups and replenishment bundles to convert first-time buyers into repeat customers.",
+                })
+
+            if avg_rating is not None:
+                insights.append({
+                    "title": "Product review sentiment",
+                    "finding": f"Average customer rating is {avg_rating:.2f} / 5.0 stars.",
+                    "action": "Inspect 1-star and 2-star product reviews alongside refund reasons to address product quality defects early.",
+                })
+
+            if slow_skus is not None and slow_skus > 0:
+                insights.append({
+                    "title": "Slow-moving catalog items",
+                    "finding": f"{int(round(slow_skus))} SKUs recorded low sales velocity or dormant on-hand stock.",
+                    "action": "Bundle slow-moving variants with bestsellers or pause restocking until existing inventory sells through.",
+                })
+
+            if self.anomalies:
+                insights.append({
+                    "title": "Exceptions & anomalies flagged",
+                    "finding": f"The deterministic audit flagged {len(self.anomalies)} unusual order, refund, fulfillment, or inventory patterns.",
+                    "action": "Review the anomaly table below and reconcile high-severity refund spikes, reconciliation gaps, or oversold variants.",
+                })
+
+            return insights[:limit]
         sales = self.period_comparison.get("total_revenue", {})
         orders = self.period_comparison.get("transaction_count", {})
         basket = self.period_comparison.get("average_transaction_value", {})
@@ -421,13 +609,14 @@ class ReportData:
                                 ground_truth.append((f"{key}:forecast:{period_label}:{f_field}", float(f_val), unit or UNIT_CURRENCY))
 
         # 2. Executive Metrics numbers
+        active_curr = self.get_currency() if str(self.domain).strip().lower() == "ecommerce" else UNIT_CURRENCY
         em = self.executive_metrics
         if em.total_revenue > 0:
-            ground_truth.append(("executive_revenue", float(em.total_revenue), UNIT_CURRENCY))
+            ground_truth.append(("executive_revenue", float(em.total_revenue), active_curr))
         if em.total_invoices > 0:
             ground_truth.append(("executive_invoices", float(em.total_invoices), UNIT_COUNT))
         if em.avg_bill_value > 0:
-            ground_truth.append(("executive_avg_bill", float(em.avg_bill_value), UNIT_CURRENCY))
+            ground_truth.append(("executive_avg_bill", float(em.avg_bill_value), active_curr))
         if em.unique_customers > 0:
             ground_truth.append(("executive_customers", float(em.unique_customers), UNIT_COUNT))
         if em.unique_products_count > 0:
@@ -435,33 +624,33 @@ class ReportData:
         if em.yoy_growth_pct is not None:
             ground_truth.append(("executive_growth", float(em.yoy_growth_pct), UNIT_PERCENT))
         if em.discounts_total > 0:
-            ground_truth.append(("executive_discounts", float(em.discounts_total), UNIT_CURRENCY))
+            ground_truth.append(("executive_discounts", float(em.discounts_total), active_curr))
         if em.discounts_pct > 0:
             ground_truth.append(("executive_discounts_pct", float(em.discounts_pct), UNIT_PERCENT))
         if em.outstanding_balance > 0:
-            ground_truth.append(("executive_balance", float(em.outstanding_balance), UNIT_CURRENCY))
+            ground_truth.append(("executive_balance", float(em.outstanding_balance), active_curr))
 
         # 3. Branch performance numbers
         for bp in self.branch_performance:
             b_name = str(bp.get("branch", "branch"))
             if "revenue" in bp:
-                ground_truth.append((f"branch:{b_name}:revenue", float(bp["revenue"]), UNIT_CURRENCY))
+                ground_truth.append((f"branch:{b_name}:revenue", float(bp["revenue"]), active_curr))
             if "invoices" in bp:
                 ground_truth.append((f"branch:{b_name}:invoices", float(bp["invoices"]), UNIT_COUNT))
             if "avg_bill" in bp:
-                ground_truth.append((f"branch:{b_name}:avg_bill", float(bp["avg_bill"]), UNIT_CURRENCY))
+                ground_truth.append((f"branch:{b_name}:avg_bill", float(bp["avg_bill"]), active_curr))
 
         # 4. Top products numbers
         for tp in self.top_products:
             p_name = str(tp.get("name", "prod"))
             if "amount" in tp:
-                ground_truth.append((f"product:{p_name}:revenue", float(tp["amount"]), UNIT_CURRENCY))
+                ground_truth.append((f"product:{p_name}:revenue", float(tp["amount"]), active_curr))
 
         # 5. Top debtors numbers
         for td in self.top_debtors:
             c_name = str(td.get("customer", "cust"))
             if "balance" in td:
-                ground_truth.append((f"debtor:{c_name}:balance", float(td["balance"]), UNIT_CURRENCY))
+                ground_truth.append((f"debtor:{c_name}:balance", float(td["balance"]), active_curr))
 
         # 5a. Observed transaction volume by hour
         for traffic in self.hourly_traffic:
@@ -481,7 +670,7 @@ class ReportData:
             m_name = str(pm.get("payment_method") or pm.get("client_type") or pm.get("method") or pm.get("name", "payment"))
             for col, v in pm.items():
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
-                    unit = UNIT_PERCENT if any(w in col for w in ("pct", "percent", "share")) else (UNIT_COUNT if "count" in col else UNIT_CURRENCY)
+                    unit = UNIT_PERCENT if any(w in col for w in ("pct", "percent", "share")) else (UNIT_COUNT if "count" in col else active_curr)
                     ground_truth.append((f"payment_mix:{m_name}:{col}", float(v), unit))
 
         # 8. Supplier payables numbers
@@ -489,7 +678,7 @@ class ReportData:
             s_name = str(sp.get("supplier_name") or sp.get("supplier") or sp.get("supplier_id", "supplier"))
             for col, v in sp.items():
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
-                    unit = UNIT_PERCENT if ("pct" in col or "percent" in col) else (UNIT_COUNT if any(w in col for w in ("count", "days", "invoices")) else UNIT_CURRENCY)
+                    unit = UNIT_PERCENT if ("pct" in col or "percent" in col) else (UNIT_COUNT if any(w in col for w in ("count", "days", "invoices")) else active_curr)
                     ground_truth.append((f"supplier:{s_name}:{col}", float(v), unit))
 
         # 9. Dead stock items numbers
@@ -497,7 +686,7 @@ class ReportData:
             p_name = str(ds.get("product_name") or ds.get("name") or ds.get("product_id", "product"))
             for col, v in ds.items():
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
-                    unit = UNIT_COUNT if any(w in col for w in ("count", "qty", "days", "quantity")) else UNIT_CURRENCY
+                    unit = UNIT_COUNT if any(w in col for w in ("count", "qty", "days", "quantity")) else active_curr
                     ground_truth.append((f"dead_stock:{p_name}:{col}", float(v), unit))
 
         # 10. Category margins numbers
@@ -505,7 +694,7 @@ class ReportData:
             c_name = str(cm.get("category") or cm.get("name", "category"))
             for col, v in cm.items():
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
-                    unit = UNIT_PERCENT if any(w in col for w in ("pct", "percent", "margin")) else (UNIT_COUNT if "count" in col else UNIT_CURRENCY)
+                    unit = UNIT_PERCENT if any(w in col for w in ("pct", "percent", "margin")) else (UNIT_COUNT if "count" in col else active_curr)
                     ground_truth.append((f"category_margin:{c_name}:{col}", float(v), unit))
 
         # 11. Reorder alerts numbers
@@ -513,7 +702,7 @@ class ReportData:
             p_name = str(ra.get("product_name") or ra.get("name") or ra.get("product_id", "product"))
             for col, v in ra.items():
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
-                    unit = UNIT_COUNT if any(w in col for w in ("days", "count", "qty", "stock", "units")) else (UNIT_PERCENT if "pct" in col else UNIT_CURRENCY)
+                    unit = UNIT_COUNT if any(w in col for w in ("days", "count", "qty", "stock", "units")) else (UNIT_PERCENT if "pct" in col else active_curr)
                     ground_truth.append((f"reorder_alert:{p_name}:{col}", float(v), unit))
 
         return ground_truth
@@ -537,6 +726,9 @@ class ReportData:
             "period": self.period.to_dict() if hasattr(self.period, "to_dict") else self.period,
             "filters": self.filters,
             "anomalies": self.anomalies,
+            "anomaly_scan": self.anomaly_scan,
+            "source_path": self.source_path,
+            "source_revision": self.source_revision,
             "source_data_complete": self.source_data_complete,
             "source_data_warning": self.source_data_warning,
             "sections": self.sections,
@@ -553,4 +745,7 @@ class ReportData:
             "category_margins": self.category_margins,
             "reorder_alerts": self.reorder_alerts,
             "category_trend_note": self.category_trend_note,
+            "currency": self.get_currency(),
+            "store_timezone": self.store_timezone,
+            "coverage_notes": list(self.coverage_notes),
         }

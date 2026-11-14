@@ -276,7 +276,7 @@ def _answer_schema_aggregate(question: str, frame: pd.DataFrame, row_ids: pd.Ser
         ("payment_method", r"\b(payment methods?|payment types?|payment modes?)\b"),
         ("pharmacist_name", r"\b(pharmacists?|dispensing staff)\b"),
         ("doctor_name", r"\b(prescribing doctors?|doctors?|physicians?)\b"),
-        ("product_id", r"\b(products?|medicines?|drugs?|items?)\b"),
+        ("product_id", r"\b(products?|medicines?|drugs?|items?|dawai|dawain|dawaein|daroo|cheez)\b"),
         ("batch_no", r"\b(batches|batch|lots?|lot numbers?)\b"),
         ("rack_location", r"\b(racks?|shelves|locations?)\b"),
     ]
@@ -336,7 +336,7 @@ def _answer_schema_aggregate(question: str, frame: pd.DataFrame, row_ids: pd.Ser
         ("branch", r"\bwhich (?:pharmacy )?branches?\b"),
         ("manufacturer", r"\bwhich manufacturers?\b"),
         ("rack_location", r"\bwhich racks?\b"),
-        ("product_id", r"\bwhich products?\b"),
+        ("product_id", r"\b(?:which|konsi|konsa|kaunsi|kaunsa)\s+(?:products?|medicines?|dawai|dawain|dawaein)\b"),
     ) if re.search(pattern, q)), None)
     nested_requested = bool(re.search(r"\b(each|per|at each|for each)\b", q))
     if target_dimension and not nested_requested:
@@ -651,7 +651,7 @@ def _answer_schema_aggregate(question: str, frame: pd.DataFrame, row_ids: pd.Ser
     # Two-dimensional questions (e.g. best class at each branch) retain the
     # requested parent dimension and rank children within that parent.
     nested = len(entity_cols) >= 2 and re.search(r"\b(each|per|at each|for each|by each)\b", q)
-    ascending = bool(re.search(r"\b(lowest|fewest|least|smallest|bottom|slow[- ]moving|declining|low sales|not selling|not sold)\b", q))
+    ascending = bool(re.search(r"\b(lowest|fewest|least|smallest|bottom|slow[- ]moving|declining|low sales|not selling|not sold|sab se kam|sabse kam)\b", q))
     top_match = re.search(r"\btop\s+(\d+|one|two|three|four|five|ten)\b", q)
     word_numbers = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ten": 10}
     top_n = int(top_match.group(1)) if top_match and top_match.group(1).isdigit() else (word_numbers.get(top_match.group(1), 5) if top_match else 5)
@@ -677,7 +677,7 @@ def _answer_schema_aggregate(question: str, frame: pd.DataFrame, row_ids: pd.Ser
         total_group_count = len(result)
         truncated_groups = False
         result = result.sort_values("value", ascending=ascending, kind="stable")
-        rank_query = bool(top_match or re.search(r"\b(highest|lowest|most|fewest|least|smallest|largest|best|worst|top|bottom)\b", q))
+        rank_query = bool(top_match or re.search(r"\b(highest|lowest|most|fewest|least|smallest|largest|best|worst|top|bottom|sab se ziada|sabse zyada|sab se zyada|sab se kam|sabse kam)\b", q))
         if rank_query:
             plural_group = bool(re.search(r"\b(products|medicines|manufacturers|classes|branches|doctors)\b", q))
             limit = top_n if top_match else (5 if plural_group and (ascending or re.search(r"\b(top|highest|lowest|most|fewest|least|largest|smallest)\b", q)) else 1)
@@ -1148,18 +1148,49 @@ def _apply_explicit_date_filters(question: str, frame: pd.DataFrame, filters=Non
     """Apply resolved date bounds to dated transaction rows, preserving stock snapshots."""
     if not isinstance(frame, pd.DataFrame) or frame.empty or not filters:
         return frame
+    q = re.sub(r"\s+", " ", str(question or "").casefold())
+    # Do not interpret durations such as supplier delivery lead time as a
+    # calendar filter; apply bounds only when the question names a time window.
+    if re.search(r"\b(deliver(?:y)?|lead[- ]?time|turnaround|how long.*take)\b", q) and re.search(r"\b(days?|weeks?)\b", q):
+        return frame
+    asks_calendar_window = bool(
+        re.search(r"\b(today|tonight|yesterday|(?:this|current)\s+(?:week|month|quarter|year)|last\s+(?:week|month|quarter|year)|past\s+\d+\s+days?|last\s+\d+\s+days?|between\s+.{1,40}\s+and\s+.{1,40})\b", q)
+        or re.search(r"\b(?:on|from)\s+\d{4}-\d{1,2}-\d{1,2}\b", q)
+    )
+    if not asks_calendar_window:
+        return frame
     start = pd.to_datetime(filters.get("date_from"), errors="coerce") if filters.get("date_from") else pd.NaT
     end = pd.to_datetime(filters.get("date_to"), errors="coerce") if filters.get("date_to") else pd.NaT
-    if pd.isna(start) and pd.isna(end):
-        return frame
     date_col = next((name for name in ("date", "transaction_date", "sale_date", "invoice_date", "timestamp", "created_at") if name in frame), None)
     if not date_col:
         return frame
     dates = pd.to_datetime(frame[date_col], errors="coerce").dt.normalize()
+    observed = dates.dropna()
+    if observed.empty:
+        return frame
+    latest_observed = observed.max().normalize()
+    # Relative windows follow the newest transaction when a dataset is stale
+    # relative to the wall clock. This keeps "today", "this week", and "this
+    # month" useful on imported ledgers while leaving covered dates untouched.
+    if (pd.notna(end) and end.normalize() > latest_observed) or (pd.notna(start) and start.normalize() > latest_observed):
+        if re.search(r"\b(today|tonight|latest day|most recent day)\b", q):
+            start = end = latest_observed
+        elif re.search(r"\b(this|current)\s+week\b", q):
+            end = latest_observed
+            start = latest_observed - pd.Timedelta(days=6)
+        elif re.search(r"\b(this|current)\s+month\b", q):
+            end = latest_observed
+            start = latest_observed.replace(day=1)
+        else:
+            if pd.notna(start) and start.normalize() > latest_observed:
+                start = latest_observed
+            if pd.notna(end) and end.normalize() > latest_observed:
+                end = latest_observed
+    if pd.isna(start) and pd.isna(end):
+        return frame
     start = start.normalize() if pd.notna(start) else dates.min()
     end = end.normalize() if pd.notna(end) else dates.max()
     in_window = dates.between(start, end, inclusive="both")
-    q = re.sub(r"\s+", " ", str(question).casefold())
     wants_purchase = bool(re.search(r"\b(purchas(?:e|es|ed|ing)|bought|vendor payable|supplier payable|owe|owed|payable)\b", q))
     wants_sales = bool(re.search(r"\b(sales?|sold|revenue|transactions?|invoices?|bills?|receipts?|profit|margin|discount|cash|customer)\b", q))
     if wants_purchase and not wants_sales:
@@ -1185,11 +1216,911 @@ def _apply_explicit_date_filters(question: str, frame: pd.DataFrame, filters=Non
     return frame.loc[in_window].copy()
 
 
+def _answer_dynamic_inventory_aggregate_impl(question: str, frame: pd.DataFrame):
+    """Schema-gated inventory aggregates for raw and canonical tabular frames."""
+    q = re.sub(r"\s+", " ", str(question or "").casefold().replace("_", " ")).strip()
+    if not q or re.search(r"\b(sales?|sell\w*|sold|revenue|purchase orders?|purchasing|purchased|profit|margin|returned|returns?|refunded|refunds?)\b", q):
+        return None
+
+    def norm(label):
+        label = re.sub(r"^_extra\.", "", str(label), flags=re.I)
+        return re.sub(r"[^a-z0-9]", "", label.casefold())
+    aliases = {
+        "stock": {"stock", "stockqty", "stocklevel", "currentstock", "currentstockqty", "currentquantity", "onhand", "onhandqty", "quantityonhand", "stockonhand", "inventoryquantity", "availableqty", "availablequantity", "availablestock", "closingstock", "closingstockqty", "stockbalance", "quantity", "qty"},
+        "reorder": {"reorder", "reorderlevel", "reorderpoint", "minimumstock", "minimumstocklevel", "minstock", "minimumquantity", "restocklevel", "lowstockthreshold", "safetystock"},
+        "cost": {"unitcost", "cost", "costprice", "purchaseprice", "tradeprice", "unitprice", "priceperunit"},
+        "retail": {"mrp", "retailprice", "sellingprice", "saleprice", "maximumretailprice"},
+        "expiry": {"expiry", "expirydate", "expiration", "expirationdate", "expiresat"},
+        "product": {"productname", "medicinename", "itemname", "drugname", "product", "medicine", "item", "productid", "productcode", "sku", "barcode"},
+        "product_identity": {"productid", "itemid", "medicineid", "sku", "productcode", "barcode", "itemcode", "drugcode"},
+        "category": {"category", "therapeuticclass", "drugclass", "productcategory"},
+        "supplier": {"supplier", "suppliername", "vendor", "vendorname", "distributor", "manufacturer"},
+        "warehouse": {"warehouse", "branch", "branchname", "location", "storename", "site"},
+    }
+    def col(role):
+        candidates = [c for c in frame.columns if norm(c) in aliases[role] and frame[c].notna().any()]
+        generic = {"quantity", "qty", "cost", "price", "product", "item"}
+        if role == "product":
+            priority = {"productname": 0, "medicinename": 0, "itemname": 0, "drugname": 0, "productid": 1, "product": 2, "medicine": 2, "item": 2, "productcode": 5, "sku": 8, "barcode": 9}
+            return min(candidates, key=lambda c: (priority.get(norm(c), 4), len(str(c)))) if candidates else None
+        if role == "cost":
+            priority = {"unitcost": 0, "purchaseprice": 1, "costprice": 2, "tradeprice": 3, "cost": 4, "priceperunit": 5, "unitprice": 8, "price": 9}
+            return min(candidates, key=lambda c: (priority.get(norm(c), 6), len(str(c)))) if candidates else None
+        return min(candidates, key=lambda c: (norm(c) in generic, len(str(c)))) if candidates else None
+    stock_col, reorder_col, expiry_col = col("stock"), col("reorder"), col("expiry")
+    if not stock_col or not (norm(stock_col) not in {"quantity", "qty"} or reorder_col or expiry_col):
+        return None
+    explicit_inventory_language=bool(re.search(r"\b(stock|inventory|on[- ]hand|reorder\w*|restock\w*|expir\w*|warehouse|low[- ]stock|understock|(?:less than|under|below)\s+\d+(?:\.\d+)?\s+(?:units?|items?)|units? cost|unit price|expensive)\b",q))
+    inventory_relation=bool(col("product") and (col("supplier") or col("warehouse") or col("category")) and re.search(r"\b(products?|medicines?|items?|categories)\b",q))
+    if not explicit_inventory_language and not inventory_relation:
+        return None
+
+    work = frame.copy()
+    if "txn_type" in work and work.txn_type.notna().any():
+        kinds = work.txn_type.fillna("").astype(str).str.casefold()
+        inv = kinds.str.contains(r"inventory|stock|batch", regex=True)
+        if inv.any(): work = work.loc[inv].copy()
+    if "table_name" in work and work.table_name.notna().any():
+        names = work.table_name.fillna("").astype(str).str.casefold()
+        inv = names.str.contains(r"inventory|stock|batch|product.?master|tbl.?products", regex=True)
+        if inv.any(): work = work.loc[inv].copy()
+    if work.empty:
+        return {"answer":"No inventory records are present in the selected scope.","values":{"status":"no_matching_records"},"source_rows":[]}
+
+    stock = pd.to_numeric(work[stock_col], errors="coerce")
+    valid = stock.notna()
+    product_col, product_identity_col, category_col = col("product"), col("product_identity"), col("category")
+    supplier_col, warehouse_col = col("supplier"), col("warehouse")
+    cost_col, retail_col = col("cost"), col("retail")
+    expiry = pd.to_datetime(work[expiry_col], errors="coerce").dt.normalize() if expiry_col else pd.Series(pd.NaT,index=work.index)
+    today = pd.Timestamp.now().normalize()
+    row_ids = work["source_row"] if "source_row" in work else pd.Series(work.index+1,index=work.index)
+    cost_numeric = pd.to_numeric(work[cost_col], errors="coerce") if cost_col else None
+    inventory_amount = stock * cost_numeric if cost_numeric is not None else None
+    def answer_rows(selected, label):
+        records=[]
+        for idx,row in selected.iterrows():
+            rec={"product":str(row.get(product_col,idx)),"stock":float(stock.loc[idx])}
+            if product_identity_col and pd.notna(row.get(product_identity_col)): rec["product_id"]=str(row.get(product_identity_col))
+            if reorder_col and pd.notna(row.get(reorder_col)): rec["reorder_level"]=float(pd.to_numeric(pd.Series([row[reorder_col]]),errors="coerce").iloc[0])
+            if cost_col and pd.notna(row.get(cost_col)): rec["unit_cost"]=float(pd.to_numeric(pd.Series([row[cost_col]]),errors="coerce").iloc[0])
+            if expiry_col and pd.notna(expiry.loc[idx]): rec["expiry_date"]=expiry.loc[idx].date().isoformat()
+            if warehouse_col: rec["warehouse"]=str(row.get(warehouse_col))
+            if supplier_col: rec["supplier"]=str(row.get(supplier_col))
+            records.append(rec)
+        body="; ".join(f"{r['product']}"+(f" [{r['product_id']}]" if "product_id" in r else "")+f": {r['stock']:g}"+(f" (reorder {r['reorder_level']:g})" if "reorder_level" in r else "")+(f", unit cost {r['unit_cost']:g}" if "unit_cost" in r else "")+(f", expires {r['expiry_date']}" if "expiry_date" in r else "") for r in records[:50])
+        answer=f"{label}: {len(records):,} records"+(f"; {body}" if body else "")+(" (first 50 shown)." if len(records)>50 else ".")
+        return {"answer":answer,"values":{"status":"ok","matching_records":len(records),"records":records},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+
+    if product_col and re.search(r"\b(how many|count|number of)\b",q) and re.search(r"\b(products?|medicines?|items?)\b",q) and re.search(r"\b(in stock|currently in stock|positive stock)\b",q):
+        grouped=stock.groupby(work[product_col],dropna=True).sum()
+        positive=grouped.loc[grouped.gt(0)]
+        return {"answer":f"{len(positive):,} distinct products have positive stock out of {len(grouped):,} product records.","values":{"status":"ok","products_in_stock":int(len(positive)),"distinct_products":int(len(grouped)),"product_field":product_col,"aggregation":"sum stock across inventory records"},"source_rows":row_ids.loc[work.index[work[product_col].isin(positive.index)]].dropna().tolist()}
+    if product_col and re.search(r"\b(each|every|per|of each)\b",q) and re.search(r"\b(stock|inventory|on[- ]hand|quantity)\b",q) and re.search(r"\b(show|list|display|what is|how much)\b",q) and (re.search(r"\b(product|medicine|item)\b",q) or not re.search(r"\b(warehouse|branch|location|category|supplier)\b",q)):
+        grouped=stock.groupby(work[product_col],dropna=True).sum().sort_values(ascending=False)
+        details=[{"product":str(name),"stock":float(value)} for name,value in grouped.items()]
+        return {"answer":"Current stock by product (batches summed): "+"; ".join(f"{item['product']}: {item['stock']:,.0f}" for item in details[:100])+(" (first 100 shown)." if len(details)>100 else "."),"values":{"status":"ok","stock_by_product":details,"product_field":product_col,"aggregation":"sum across inventory records"},"source_rows":row_ids.loc[work.index[work[product_col].isin(grouped.index)]].dropna().tolist()}
+
+    # Composite health and risk requests must be handled before single-signal
+    # low-stock/expiry branches, which would otherwise silently omit the other
+    # requested dimensions. Every metric is derived from detected schema roles.
+    if re.search(r"\b(risk|review|attention|health report|clearance)\b",q) and (reorder_col or expiry_col):
+        low=(valid & stock.lt(pd.to_numeric(work[reorder_col],errors="coerce"))) if reorder_col else pd.Series(False,index=work.index)
+        expired=expiry.lt(today) & stock.gt(0) if expiry_col else pd.Series(False,index=work.index)
+        upcoming=expiry.between(today,today+pd.Timedelta(days=90),inclusive="both") & stock.gt(0) if expiry_col else pd.Series(False,index=work.index)
+        at_risk=expired|upcoming
+        if reorder_col and re.search(r"\b(clearance|high stock)\b",q):
+            at_risk &= stock.gt(pd.to_numeric(work[reorder_col],errors="coerce"))
+        dimensional_group=category_col if category_col and re.search(r"\bcategor",q) else supplier_col if supplier_col and re.search(r"\bsupplier",q) else warehouse_col if warehouse_col and re.search(r"\b(warehouses?|branches?|locations?|where)\b",q) else None
+        if re.search(r"\b(health report|overall|summary)\b",q) or (re.search(r"\bcombined\b",q) and not dimensional_group):
+            products=product_identity_col or product_col
+            components={"inventory_records":int(len(work)),"distinct_products":int(work[products].nunique()) if products else int(len(work)),"below_reorder_records":int(low.sum()),"expired_positive_stock_records":int(expired.sum()),"expiring_next_90_days_positive_stock_records":int(upcoming.sum()),"current_inventory_cost_value":float(inventory_amount.sum()) if inventory_amount is not None else None,"at_risk_cost_value":float(inventory_amount.loc[at_risk].sum()) if inventory_amount is not None else None,"unit_cost_field":cost_col,"default_expiry_horizon_days":90}
+            def risk_summary(group_col):
+                if not group_col: return {}
+                report=work[[group_col]].copy()
+                report["_low"]=low.astype(int); report["_expired"]=expired.astype(int); report["_soon"]=upcoming.astype(int)
+                report["_risk_value"]=inventory_amount.where(at_risk) if inventory_amount is not None else 0.0
+                grouped=report.groupby(group_col,dropna=True).agg(low_stock_records=("_low","sum"),expired_records=("_expired","sum"),expiring_90d_records=("_soon","sum"),at_risk_value=("_risk_value","sum")).sort_values("at_risk_value",ascending=False).head(5)
+                return {str(key):{metric:float(value) for metric,value in row.items()} for key,row in grouped.iterrows()}
+            supplier_risk=risk_summary(supplier_col)
+            warehouse_risk=risk_summary(warehouse_col)
+            actions=[]
+            if components["expired_positive_stock_records"]:
+                actions.append(f"isolate and review {components['expired_positive_stock_records']:,} expired positive-stock records")
+            if components["below_reorder_records"]:
+                action=f"plan replenishment for {components['below_reorder_records']:,} below-reorder records"
+                if reorder_col and cost_numeric is not None:
+                    shortage=(pd.to_numeric(work[reorder_col],errors="coerce")-stock).clip(lower=0)
+                    priced=shortage*cost_numeric
+                    if priced.loc[low].notna().all(): action+=f" (estimated recorded unit-cost spend {float(priced.loc[low].sum()):,.2f})"
+                actions.append(action)
+            if components["expiring_next_90_days_positive_stock_records"]:
+                actions.append(f"review {components['expiring_next_90_days_positive_stock_records']:,} positive-stock records expiring within 90 days")
+            supplier_top=next(iter(supplier_risk.items()),None)
+            warehouse_top=next(iter(warehouse_risk.items()),None)
+            def group_text(label, grouped):
+                return label+": "+("; ".join(f"{key} (low {int(value['low_stock_records'])}, expired {int(value['expired_records'])}, next 90 days {int(value['expiring_90d_records'])}, exposure {value['at_risk_value']:,.2f})" for key,value in grouped.items()) if grouped else "no populated group field")+"."
+            detail=(f" Highest supplier expiry exposure: {supplier_top[0]} ({supplier_top[1]['at_risk_value']:,.2f})." if supplier_top else "")+(f" Highest warehouse expiry exposure: {warehouse_top[0]} ({warehouse_top[1]['at_risk_value']:,.2f})." if warehouse_top else "")+" "+group_text("Supplier risks",supplier_risk)+" "+group_text("Warehouse risks",warehouse_risk)
+            answer=f"Inventory health (90-day expiry window): {components['distinct_products']:,} distinct products; {components['below_reorder_records']:,} records below reorder; {components['expired_positive_stock_records']:,} expired records with stock; {components['expiring_next_90_days_positive_stock_records']:,} records expiring in 90 days; current recorded cost value {components['current_inventory_cost_value']:,.2f} and expired/90-day risk value {components['at_risk_cost_value']:,.2f}.{detail} Priority actions: "+("; ".join(actions) if actions else "no threshold breaches found")+". No combined risk score is defined; the group rankings use recorded expiry exposure value."
+            return {"answer":answer,"values":{"status":"ok","inventory_health":components,"supplier_risk":supplier_risk,"warehouse_risk":warehouse_risk,"priority_actions":actions,"ranking_basis":"recorded expiry exposure value; no weighted total score"},"source_rows":row_ids.loc[work.index].dropna().tolist()}
+        if not dimensional_group and not re.search(r"\bproducts?|medicines?|items?\b",q) and re.search(r"\bfinancial|greatest|where\b",q):
+            dimensional_group=warehouse_col
+        if dimensional_group:
+            base=work[[dimensional_group]].copy()
+            base["_low_stock"]=low.astype(int); base["_expired"]=expired.astype(int); base["_upcoming_90d"]=upcoming.astype(int)
+            base["_at_risk_value"]=inventory_amount.where(at_risk) if inventory_amount is not None else 0.0
+            grouped=base.groupby(dimensional_group,dropna=True).agg(low_stock_records=("_low_stock","sum"),expired_records=("_expired","sum"),expiring_90d_records=("_upcoming_90d","sum"),at_risk_value=("_at_risk_value","sum"))
+            if re.search(r"\bfinancial|greatest|highest|largest|most\b",q):
+                grouped=grouped.sort_values("at_risk_value",ascending=False)
+                if re.search(r"\b(where|greatest|highest|largest)\b",q): grouped=grouped.head(1)
+            details={str(k):{key:float(v) for key,v in row.items()} for k,row in grouped.iterrows()}
+            return {"answer":"Inventory risk components by "+dimensional_group.replace("_"," ")+" (soon = next 90 days): "+"; ".join(f"{k}: low-stock {int(v['low_stock_records'])}, expired {int(v['expired_records'])}, expiring-soon {int(v['expiring_90d_records'])}, expiry-risk cost value {v['at_risk_value']:,.2f}" for k,v in details.items())+". No single risk score is defined.","values":{"status":"ok","risk_components_by_group":details,"group_field":dimensional_group,"expiry_horizon_days":90},"source_rows":row_ids.loc[work.index].dropna().tolist()}
+        if product_col and inventory_amount is not None and re.search(r"\b(loss|financial|greatest|priorit|clearance)\b",q):
+            ranked=work.assign(_risk_value=inventory_amount.where(at_risk),_expired=expired,_soon=upcoming)
+            grouped=ranked.loc[at_risk].groupby(product_col).agg(risk_value=("_risk_value","sum"),records=(product_col,"size"),expired_records=("_expired","sum"),expiring_90d_records=("_soon","sum")).sort_values("risk_value",ascending=False).head(10)
+            details={str(k):{key:float(v) for key,v in row.items()} for k,row in grouped.iterrows()}
+            return {"answer":"Highest expiry-loss exposure by product (stock × recorded unit cost, expired plus next 90 days): "+("; ".join(f"{k}: {v['risk_value']:,.2f}" for k,v in details.items()) if details else "no positive-stock expiry risk found")+".","values":{"status":"ok","expiry_loss_risk_by_product":details,"expiry_horizon_days":90,"basis_field":cost_col},"source_rows":row_ids.loc[work.index[at_risk]].dropna().tolist()}
+
+    if reorder_col and re.search(r"\b(significantly|very high|excessive|much higher)\b",q) and not re.search(r"\b(twice|double|\d+(?:\.\d+)?\s*(?:times|x)\s+(?:the\s+)?reorder)\b",q):
+        return {"answer":"What threshold should define high stock? I can also compare stock against each product’s reorder level.","values":{"status":"clarification","required_parameter":"stock_threshold"},"source_rows":[]}
+    if reorder_col and re.search(r"\b(exactly at|equal to)\b.{0,30}\b(reorder|restock|minimum)\b",q):
+        threshold=pd.to_numeric(work[reorder_col],errors="coerce")
+        return answer_rows(work.loc[valid & threshold.notna() & stock.eq(threshold)].sort_values(stock_col,kind="stable"),"Exactly at reorder level")
+    if reorder_col and re.search(r"\b(more than twice|twice|double)\b",q) and re.search(r"\b(reorder|restock|minimum)\b",q):
+        threshold=pd.to_numeric(work[reorder_col],errors="coerce")
+        return answer_rows(work.loc[valid & threshold.notna() & stock.gt(2*threshold)].sort_values(stock_col,ascending=False,kind="stable"),"Stock exceeds twice the reorder level")
+    threshold_match=re.search(r"\b(less than|under|below)\s+(\d+(?:\.\d+)?)\s+(?:units?|items?)\b",q)
+    if threshold_match:
+        n=float(threshold_match.group(2))
+        selected=work.loc[valid & stock.lt(n)].sort_values(stock_col,kind="stable")
+        if re.search(r"\b(how many|count|number of)\b",q):
+            identity=product_identity_col or product_col
+            count=int(selected[identity].nunique()) if identity else len(selected)
+            return {"answer":f"{count:,} distinct products ({len(selected):,} inventory records) have fewer than {n:g} units.","values":{"status":"ok","distinct_products":count,"matching_records":len(selected),"threshold_units":n},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+        return answer_rows(selected,f"Stock below {n:g} units")
+
+    if reorder_col:
+        threshold=pd.to_numeric(work[reorder_col],errors="coerce")
+        below=None
+        if re.search(r"\b(below|under|less than|understock\w*|low[- ]stock)\b.{0,40}\b(reorder|restock|minimum|threshold|stock|units?|products?)\b",q) or re.search(r"\b(low[- ]stock|understock\w*)\b",q): below=valid & threshold.notna() & stock.lt(threshold)
+        elif re.search(r"\b(need to be reordered|needs? reordering|reorder\w*\s+immediately|restock\w*\s+immediately|require\w*\s+restocking|requiring restocking|require\w*\s+reorder\w*|need\w*\s+reorder\w*|reach(?:ing)?\s+(?:their\s+)?reorder)\b",q): below=valid & threshold.notna() & stock.lt(threshold)
+        if below is not None:
+            if re.search(r"\b(priority|prioriti[sz]e|largest quantities?|shortage|bring .*back|restock budget)\b",q):
+                shortage=(threshold-stock).clip(lower=0)
+                if re.search(r"\b(cost|budget|how much would it cost)\b",q) and cost_col:
+                    impact=shortage*pd.to_numeric(work[cost_col],errors="coerce")
+                    if impact.loc[below].isna().any():
+                        missing=int(impact.loc[below].isna().sum())
+                        return {"answer":f"A complete restock-cost estimate is unavailable: {missing} below-reorder records lack a usable {cost_col}.","values":{"status":"partial_data","cost_field":cost_col,"unpriced_matching_records":missing,"matching_records":int(below.sum())},"source_rows":row_ids.loc[work.index[below]].dropna().tolist()}
+                    ranking=work.assign(_shortage_cost=impact).loc[below].sort_values("_shortage_cost",ascending=False)
+                    top=ranking.head(25)
+                    details=[{"product":str(row.get(product_col,idx)),"units_to_reorder":float(shortage.loc[idx]),"restock_cost":float(impact.loc[idx])} for idx,row in top.iterrows()]
+                    total=float(impact.loc[below].sum())
+                    note=" A budget amount is needed to choose a feasible set." if re.search(r"\bbudget\b",q) else ""
+                    return {"answer":f"Estimated cost to restore all below-reorder records: {total:,.2f}. Highest shortage-cost items: "+"; ".join(f"{x['product']} ({x['units_to_reorder']:g} units, {x['restock_cost']:,.2f})" for x in details)+note,"values":{"status":"ok","restock_cost":total,"priority_items":details,"cost_field":cost_col},"source_rows":row_ids.loc[ranking.index].dropna().tolist()}
+                ranking=work.assign(_shortage=(threshold-stock).clip(lower=0)).loc[below].sort_values("_shortage",ascending=False).head(30)
+                return answer_rows(ranking,"Largest reorder shortages")
+            if re.search(r"\b(value|worth|money|cost|amount)\b",q):
+                value_col=retail_col if re.search(r"\b(retail|mrp|selling price)\b",q) else cost_col or retail_col
+                if value_col:
+                    values=stock*pd.to_numeric(work[value_col],errors="coerce")
+                    subset=values.loc[below]
+                    if subset.isna().any():
+                        return {"answer":f"A complete below-reorder valuation is unavailable: {int(subset.isna().sum())} matching records lack a usable {value_col}.","values":{"status":"partial_data","price_field":value_col,"unpriced_matching_records":int(subset.isna().sum()),"matching_records":int(below.sum())},"source_rows":row_ids.loc[work.index[below]].dropna().tolist()}
+                    total=float(subset.sum())
+                    return {"answer":f"Inventory value below reorder level at {value_col}: {total:,.2f}.","values":{"status":"ok","value_below_reorder":total,"price_field":value_col,"matching_records":int(below.sum())},"source_rows":row_ids.loc[work.index[below]].dropna().tolist()}
+            group=category_col if category_col and re.search(r"\bcategor(?:y|ies)\b",q) else supplier_col if supplier_col and re.search(r"\bsuppliers?\b",q) else warehouse_col if warehouse_col and re.search(r"\b(warehouses?|branches?|locations?)\b",q) else None
+            if group and not re.search(r"\b(percent(?:age)?|proportion|what share)\b",q) and re.search(r"\b(most|highest|largest|fewest|lowest|smallest|each|per|by)\b",q):
+                eligible=work.loc[below]
+                key=product_identity_col or product_col or stock_col
+                counts=eligible.groupby(group,dropna=True)[key].nunique().sort_values(ascending=bool(re.search(r"\b(fewest|lowest|smallest)\b",q))) if product_col else eligible.groupby(group,dropna=True).size()
+                if re.search(r"\b(most|highest|largest|fewest|lowest|smallest)\b",q) and len(counts): counts=counts.loc[counts.eq(counts.iloc[0])]
+                vals={str(k):int(v) for k,v in counts.items()}
+                return {"answer":"Below-reorder products by "+group.replace("_"," ")+": "+"; ".join(f"{k}: {v}" for k,v in vals.items())+".","values":{"status":"ok","below_reorder_by":vals,"group_field":group},"source_rows":row_ids.loc[eligible.index].dropna().tolist()}
+            if re.search(r"\b(percent(?:age)?|proportion|what share)\b",q):
+                if group:
+                    eligible=work.loc[valid & threshold.notna()]
+                    numer=eligible.loc[below].groupby(group,dropna=True)[product_identity_col or product_col].nunique() if (product_identity_col or product_col) else eligible.loc[below].groupby(group,dropna=True).size()
+                    denom=eligible.groupby(group,dropna=True)[product_identity_col or product_col].nunique() if (product_identity_col or product_col) else eligible.groupby(group,dropna=True).size()
+                    rates=(numer.reindex(denom.index,fill_value=0)/denom.replace(0,pd.NA)*100).fillna(0).sort_values(ascending=bool(re.search(r"\b(lowest|fewest)\b",q)))
+                    vals={str(k):float(v) for k,v in rates.items()}
+                    return {"answer":"Below-reorder percentage by "+group.replace("_"," ")+": "+"; ".join(f"{k}: {v:.2f}%" for k,v in vals.items())+".","values":{"status":"ok","below_reorder_percentage_by":vals,"group_field":group},"source_rows":row_ids.loc[work.index[below]].dropna().tolist()}
+                identity=product_identity_col or product_col
+                eligible=valid & threshold.notna()
+                count=int(work.loc[below,identity].nunique()) if identity else int(below.sum())
+                denom=int(work.loc[eligible,identity].nunique()) if identity else int(eligible.sum())
+                pct=100*count/denom if denom else 0.0
+                unknown=int((valid & threshold.isna()).sum())
+                sentence=f"{count:,} of {denom:,} distinct products with numeric stock and a reorder level ({pct:.2f}%) have stock below reorder level; {int(below.sum()):,} inventory records are affected"
+                if unknown: sentence+=f"; {unknown:,} records lack a usable reorder level."
+                else: sentence+="."
+                return {"answer":sentence,"values":{"status":"ok" if not unknown else "partial_data","below_reorder_products":count,"distinct_products":count,"below_reorder_records":int(below.sum()),"evaluable_products":denom,"evaluable_records":int(eligible.sum()),"missing_reorder_records":unknown,"percentage":pct},"source_rows":row_ids.loc[work.index[below]].dropna().tolist()}
+            if re.search(r"\b(how many|count|number of)\b",q):
+                distinct=int(work.loc[below,product_identity_col].nunique()) if product_identity_col else int(work.loc[below,product_col].nunique()) if product_col else int(below.sum())
+                unknown=int((valid & threshold.isna()).sum())
+                sentence=f"{distinct:,} distinct products across {int(below.sum()):,} inventory records are below reorder level"
+                if unknown: sentence+=f"; {unknown:,} records have no usable reorder level and could not be evaluated."
+                else: sentence+="."
+                return {"answer":sentence,"values":{"status":"ok" if not unknown else "partial_data","below_reorder_records":int(below.sum()),"distinct_products":distinct,"missing_reorder_records":unknown},"source_rows":row_ids.loc[work.index[below]].dropna().tolist()}
+            return answer_rows(work.loc[below].sort_values(stock_col,kind="stable"),"Below reorder level")
+        if re.search(r"\b(above|over|exceeding|more than)\b.{0,35}\b(reorder|restock|minimum)\b",q) or re.search(r"\b(products? above|products? over)\b.{0,25}\b(reorder|restock|minimum)\b",q):
+            above=valid & threshold.notna() & stock.gt(threshold)
+            if re.search(r"\b(value|worth|money|cost|amount)\b",q):
+                value_col=retail_col if re.search(r"\b(retail|mrp|selling price)\b",q) else cost_col or retail_col
+                if value_col:
+                    total=float((stock*pd.to_numeric(work[value_col],errors="coerce")).loc[above].sum())
+                    return {"answer":f"Inventory value above reorder level at {value_col}: {total:,.2f}.","values":{"status":"ok","value_above_reorder":total,"price_field":value_col,"matching_records":int(above.sum())},"source_rows":row_ids.loc[work.index[above]].dropna().tolist()}
+            return answer_rows(work.loc[above].sort_values(stock_col,ascending=False,kind="stable"),"Above reorder level")
+        if re.search(r"\bexcess(?:ive)? stock\b",q):
+            excess=(stock-threshold).clip(lower=0)
+            if cost_col:
+                amount=excess*pd.to_numeric(work[cost_col],errors="coerce")
+                group=warehouse_col if warehouse_col and re.search(r"\bwarehouse\b",q) else supplier_col if supplier_col and re.search(r"\bsupplier\b",q) else None
+                if group:
+                    grouped=amount.loc[valid].groupby(work.loc[valid,group]).sum().sort_values(ascending=False)
+                    vals={str(k):float(v) for k,v in grouped.items()}
+                    return {"answer":"Value of excess units above reorder level by "+group.replace("_"," ")+": "+"; ".join(f"{k}: {v:,.2f}" for k,v in vals.items())+".","values":{"status":"ok","excess_value_by_group":vals,"cost_field":cost_col},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+                return {"answer":f"Recorded cost value of units above reorder levels: {float(amount.loc[valid].sum()):,.2f}.","values":{"status":"ok","excess_inventory_value":float(amount.loc[valid].sum()),"cost_field":cost_col},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+
+    if expiry_col and re.search(r"\b(expir\w*|expired|near[- ]?expiry)\b",q):
+        horizon=re.search(r"\b(?:next|within|coming|in)\s+(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(days?|weeks?|months?|years?)\b",q)
+        if horizon and not horizon.group(1).isdigit():
+            horizon_amount={"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,"eight":8,"nine":9,"ten":10,"eleven":11,"twelve":12}[horizon.group(1)]
+        elif horizon:
+            horizon_amount=int(horizon.group(1))
+        if re.search(r"\b(expired|past expiry)\b",q) and re.search(r"\b(soon|next|expiring|approaching)",q):
+            end=today+pd.Timedelta(days=90)
+            mask=expiry.lt(today) | expiry.between(today,end,inclusive="both") & stock.gt(0)
+        elif re.search(r"\b(already expired|expired|past expiry)\b",q):
+            mask=expiry.lt(today)
+        elif horizon:
+            amount,unit=horizon_amount,horizon.group(2)
+            end=today+(pd.DateOffset(months=amount) if unit.startswith("month") else pd.DateOffset(years=amount) if unit.startswith("year") else pd.Timedelta(days=amount*(7 if unit.startswith("week") else 1)))
+            mask=valid & expiry.between(today,end,inclusive="both") & stock.gt(0)
+        elif re.search(r"\bthis year\b",q): mask=valid & expiry.dt.year.eq(today.year) & expiry.ge(today) & stock.gt(0)
+        elif re.search(r"\b(closest|nearest|closest expiry)\b",q) or (re.search(r"\b(first|earliest)\b",q) and re.search(r"\b(expir\w*|batch|lot)\b",q)):
+            mask=valid & expiry.ge(today) & stock.gt(0)
+        elif re.search(r"\b(soon|close to expiry|approaching expiry|near[- ]?expiry)\b",q):
+            end=today+pd.Timedelta(days=90)
+            mask=valid & expiry.between(today,end,inclusive="both") & stock.gt(0)
+        elif re.search(r"\b(near[- ]?expiry|expiring soon|approaching expiry)\b",q):
+            return {"answer":"What expiry horizon should I use (for example, the next 30, 60, or 90 days)?","values":{"status":"clarification","required_parameter":"expiry_horizon"},"source_rows":[]}
+        else: mask=None
+        if mask is not None:
+            selected=work.loc[mask].copy(); selected["_expiry_order"]=expiry.loc[selected.index]
+            ranked_by_stock=False
+            if re.search(r"\bin inventory\b",q): selected=selected.loc[stock.loc[selected.index].gt(0)]
+            if re.search(r"\b(closest|nearest|first)\b",q): selected=selected.sort_values("_expiry_order")
+            if re.search(r"\b(highest|largest|most)\b",q) and re.search(r"\b(stock|quantit(?:y|ies)|units?)\b",q):
+                selected=selected.assign(_rank_stock=stock.loc[selected.index]).sort_values("_rank_stock",ascending=False,kind="stable")
+                ranked_by_stock=True
+                rank_limit=re.search(r"\b(?:top|first)\s+(\d+)\b|\bshow(?:\s+me)?(?:\s+the)?\s+(\d+)\b",q)
+                selected=selected.head(int(rank_limit.group(1) or rank_limit.group(2)) if rank_limit else 10)
+            if re.search(r"\b(high|large)\s+stock\b",q) and reorder_col:
+                selected=selected.loc[stock.loc[selected.index].gt(pd.to_numeric(work.loc[selected.index,reorder_col],errors="coerce"))]
+            if re.search(r"\b(value|worth|money|cost|amount|financial|risk)\b",q):
+                value_col=retail_col if re.search(r"\b(retail|mrp|selling price)\b",q) else cost_col or retail_col
+                if value_col:
+                    record_value=stock.loc[selected.index]*pd.to_numeric(work.loc[selected.index,value_col],errors="coerce")
+                    group=warehouse_col if warehouse_col and re.search(r"\b(warehouse|branch|location)s?\b",q) else supplier_col if supplier_col and re.search(r"\bsuppliers?\b",q) else category_col if category_col and re.search(r"\bcategor",q) else None
+                    if group:
+                        grouped=record_value.groupby(work.loc[selected.index,group]).sum().sort_values(ascending=False)
+                        values={str(k):float(v) for k,v in grouped.items()}
+                        if re.search(r"\b(highest|most|largest|greatest)\b",q) and values:
+                            winner=next(iter(values.items()))
+                            return {"answer":f"Highest expiry-risk inventory value at {group.replace('_',' ')}: {winner[0]} ({winner[1]:,.2f}) at {value_col}.","values":{"status":"ok","value_by_group":values,"basis_field":value_col},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+                        return {"answer":f"Expiry-risk inventory value by {group.replace('_',' ')}: "+"; ".join(f"{k}: {v:,.2f}" for k,v in values.items())+".","values":{"status":"ok","value_by_group":values,"basis_field":value_col},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+                    total=float(record_value.sum())
+                    return {"answer":f"Inventory value at expiry risk using {value_col}: {total:,.2f}.","values":{"status":"ok","expiry_risk_value":total,"basis_field":value_col,"matching_records":len(selected)},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+            group=category_col if category_col and re.search(r"\bcategor",q) else supplier_col if supplier_col and re.search(r"\bsuppliers?",q) else warehouse_col if warehouse_col and re.search(r"\b(warehouse|branch|location)s?\b",q) else None
+            if group and re.search(r"\b(most|highest|largest|fewest|lowest|smallest|each|per|by)\b",q):
+                key=product_identity_col or product_col or stock_col
+                counts=selected.groupby(group,dropna=True)[key].nunique().sort_values(ascending=bool(re.search(r"\b(fewest|lowest|smallest)\b",q))) if product_col else selected.groupby(group,dropna=True).size()
+                if re.search(r"\b(most|highest|largest|fewest|lowest|smallest)\b",q) and len(counts): counts=counts.loc[counts.eq(counts.iloc[0])]
+                vals={str(k):int(v) for k,v in counts.items()}
+                horizon_label=horizon.group(0) if horizon else ("90 days (assumed for ‘soon’/‘close to expiry’)" if re.search(r"\b(soon|close to expiry|approaching expiry|near[- ]?expiry)\b",q) else None)
+                return {"answer":"Expiring products by "+group.replace("_"," ")+f" ({horizon_label}): "+"; ".join(f"{k}: {v}" for k,v in vals.items())+".","values":{"status":"ok","expiring_by_group":vals,"horizon":horizon_label},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+            if re.search(r"\b(how many|count|number of)\b",q):
+                identity_col=col("product_identity") or product_col
+                count=int(selected[identity_col].nunique()) if identity_col else int(len(selected))
+                return {"answer":f"{count:,} distinct products have matching expiry records across {len(selected):,} inventory records.","values":{"status":"ok","distinct_products":count,"matching_records":len(selected),"expiry_field":expiry_col},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+            if not ranked_by_stock: selected=selected.sort_values("_expiry_order",kind="stable")
+            requested_limit=re.search(r"\b(?:top|first)\s+(\d+)\b|\bshow(?:\s+me)?(?:\s+the)?\s+(\d+)\b",q)
+            if requested_limit and re.search(r"\b(closest|nearest|first|soonest)\b",q):
+                selected=selected.head(int(requested_limit.group(1) or requested_limit.group(2)))
+            elif re.search(r"\b(closest|nearest|soonest)\b",q):
+                selected=selected.head(10)
+            return answer_rows(selected,"Expired products" if expiry.loc[mask].lt(today).all() else "Expiring inventory")
+
+    # Resolve ordinary group-by questions from discovered fields and measures.
+    group=category_col if category_col and re.search(r"\bcategor(?:y|ies)\b",q) else supplier_col if supplier_col and re.search(r"\bsuppliers?\b",q) else warehouse_col if warehouse_col and re.search(r"\b(warehouses?|branches?|locations?)\b",q) else product_col if product_col and re.search(r"\bproducts?\b",q) and re.search(r"\b(each|per|by|top|highest|lowest|most|least|largest|smallest)\b",q) else None
+    identity_col=product_identity_col or product_col
+    if re.search(r"\b(expensive|most expensive)\b",q) and category_col and re.search(r"\bcategor",q) and not re.search(r"\b(average|mean|highest unit cost|maximum unit cost|total inventory value)\b",q):
+        return {"answer":"Do you mean the category with the highest average unit cost, highest individual unit cost, or greatest total inventory value?","values":{"status":"clarification","required_parameter":"cost_comparison_measure"},"source_rows":[]}
+    # Relationship questions count distinct identities and expose the actual
+    # related values, instead of treating a dimension name as a filter value.
+    if supplier_col and warehouse_col and re.search(r"\b(products? stored across|multiple warehouses?)\b",q):
+        rel=work.dropna(subset=[supplier_col,warehouse_col]).groupby(supplier_col)[warehouse_col].agg(lambda x:sorted(set(map(str,x))))
+        rel={str(k):v for k,v in rel.items() if len(v)>1}
+        return {"answer":"Suppliers with products represented in multiple warehouses: "+("; ".join(f"{k}: {', '.join(v)}" for k,v in rel.items()) if rel else "none found")+".","values":{"status":"ok","supplier_warehouses":rel},"source_rows":row_ids.loc[work.index[work[supplier_col].notna() & work[warehouse_col].notna()]].dropna().tolist()}
+    relation_group=supplier_col if supplier_col and re.search(r"\bsupplier",q) else warehouse_col if warehouse_col and re.search(r"\b(warehouse|branch|location)",q) else None
+    if relation_group and category_col and re.search(r"\bcategories\b",q) and re.search(r"\b(supplied by|stored in|each|per)\b",q):
+        related=work.dropna(subset=[relation_group,category_col]).groupby(relation_group)[category_col].agg(lambda x:sorted(set(map(str,x))))
+        vals={str(k):v for k,v in related.items()}
+        return {"answer":"Categories by "+relation_group.replace("_"," ")+": "+"; ".join(f"{k}: {', '.join(v)}" for k,v in vals.items())+".","values":{"status":"ok","categories_by_group":vals,"group_field":relation_group},"source_rows":row_ids.loc[work.index[work[relation_group].notna() & work[category_col].notna()]].dropna().tolist()}
+    asks_unit_cost=bool(re.search(r"\b(units? cost|unit price|purchase price|cost per unit|product cost)\b",q))
+    asks_inventory_value=bool(re.search(r"\b(inventory value|value of (?:the )?inventory|money tied up|tying up (?:the )?most money|capital tied up|inventory worth|value of stock|expensive inventory|highest value.*inventory|value.*inventory|inventory.*value|money.*inventory|inventory.*money)\b",q))
+    if asks_inventory_value and re.search(r"\b(retail|mrp|selling price)\b", q) and retail_col:
+        cost_col = retail_col
+        inventory_amount = stock * pd.to_numeric(work[retail_col], errors="coerce")
+    wants_share=bool(re.search(r"\b(percent(?:age)?|share|proportion)\b",q))
+    cost_numeric=pd.to_numeric(work[cost_col],errors="coerce") if cost_col else None
+    if asks_unit_cost and cost_numeric is not None:
+        requested_group=(category_col if category_col and re.search(r"\b(categor(?:y|ies))\b",q) else
+                         supplier_col if supplier_col and re.search(r"\bsuppliers?\b",q) else
+                         warehouse_col if warehouse_col and re.search(r"\b(warehouses?|branches?|locations?)\b",q) else None)
+        if not requested_group and re.search(r"\b(average|mean)\b",q):
+            average=float(cost_numeric.mean())
+            return {"answer":f"Average unit cost: {average:,.2f}.","values":{"status":"ok","average_unit_cost":average,"cost_field":cost_col},"source_rows":row_ids.loc[work.index[cost_numeric.notna()]].dropna().tolist()}
+        if not requested_group and product_col and re.search(r"\b(highest|most|largest|lowest|least|smallest)\b",q):
+            ascending=bool(re.search(r"\b(lowest|least|smallest)\b",q))
+            limit_match=re.search(r"\b(?:top|first|show)\s+(\d+)\b",q)
+            limit=int(limit_match.group(1)) if limit_match else 10
+            per_product=cost_numeric.groupby(work[product_col],dropna=True).agg("min" if ascending else "max").sort_values(ascending=ascending,kind="stable").head(limit)
+            direction="Lowest" if ascending else "Highest"
+            details=[{"product":str(product),"unit_cost":float(value)} for product,value in per_product.items()]
+            selected=work.loc[work[product_col].isin(per_product.index)]
+            return {"answer":f"{direction} unit cost (first {len(details)} distinct products): "+"; ".join(f"{item['product']}: {item['unit_cost']:,.2f}" for item in details)+".","values":{"status":"ok","unit_cost_ranking":details,"cost_field":cost_col,"direction":"ascending" if ascending else "descending","product_cost_aggregation":"maximum record cost per product" if not ascending else "minimum record cost per product"},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+        if requested_group:
+            grouped=cost_numeric.groupby(work[requested_group],dropna=True).mean()
+            grouped=grouped.sort_values(ascending=bool(re.search(r"\b(lowest|least|smallest)\b",q)))
+            top_only=bool(re.search(r"\b(highest|most|largest|lowest|least|smallest)\b",q) and re.search(r"\b(which|what)\b",q))
+            if top_only: grouped=grouped.head(1)
+            values={str(key):float(value) for key,value in grouped.items()}
+            label="Highest average unit cost by " if top_only and not re.search(r"\b(lowest|least|smallest)\b",q) else "Average unit cost by "
+            return {"answer":label+requested_group.replace("_"," ")+": "+"; ".join(f"{key}: {value:,.2f}" for key,value in values.items())+".","values":{"status":"ok","average_unit_cost_by_group":values,"group_field":requested_group,"cost_field":cost_col,"aggregation":"mean"},"source_rows":row_ids.loc[work.index[cost_numeric.notna()]].dropna().tolist()}
+    if re.search(r"\b(risk|review|attention|health report|clearance)\b",q) and (reorder_col or expiry_col):
+        low=(valid & stock.lt(pd.to_numeric(work[reorder_col],errors="coerce"))) if reorder_col else pd.Series(False,index=work.index)
+        expired=expiry.lt(today) & stock.gt(0) if expiry_col else pd.Series(False,index=work.index)
+        upcoming=expiry.between(today,today+pd.Timedelta(days=90),inclusive="both") & stock.gt(0) if expiry_col else pd.Series(False,index=work.index)
+        at_risk=expired|upcoming
+        if reorder_col and re.search(r"\b(clearance|high stock)\b",q):
+            at_risk &= stock.gt(pd.to_numeric(work[reorder_col],errors="coerce"))
+        dimensional_group=category_col if category_col and re.search(r"\bcategor",q) else supplier_col if supplier_col and re.search(r"\bsupplier",q) else warehouse_col if warehouse_col and re.search(r"\b(warehouse|branch|location|where)\b",q) else None
+        if re.search(r"\b(health report|overall|summary|combined)\b",q):
+            components={"inventory_records":int(len(work)),"distinct_products":int(work[product_identity_col].nunique()) if product_identity_col else int(work[product_col].nunique()) if product_col else int(len(work)),"below_reorder_records":int(low.sum()),"expired_positive_stock_records":int(expired.sum()),"expiring_next_90_days_positive_stock_records":int(upcoming.sum()),"current_inventory_cost_value":float(inventory_amount.sum()) if inventory_amount is not None else None,"at_risk_cost_value":float(inventory_amount.loc[at_risk].sum()) if inventory_amount is not None else None,"unit_cost_field":cost_col,"default_expiry_horizon_days":90}
+            return {"answer":f"Inventory health (90-day expiry window): {components['distinct_products']:,} distinct products; {components['below_reorder_records']:,} records below reorder; {components['expired_positive_stock_records']:,} expired records with stock; {components['expiring_next_90_days_positive_stock_records']:,} records expiring in 90 days; current recorded cost value {components['current_inventory_cost_value']:,.2f} and expired/90-day risk value {components['at_risk_cost_value']:,.2f}. No combined risk score is defined, so use these components to prioritize.","values":{"status":"ok","inventory_health":components},"source_rows":row_ids.loc[work.index].dropna().tolist()}
+        if not dimensional_group and not re.search(r"\bproducts?|medicines?|items?\b",q) and re.search(r"\bfinancial|greatest|where\b",q):
+            dimensional_group=warehouse_col
+        if dimensional_group:
+            base=work[[dimensional_group]].copy()
+            base["_low_stock"]=low.astype(int); base["_expired"]=expired.astype(int); base["_upcoming_90d"]=upcoming.astype(int)
+            base["_at_risk_value"]=inventory_amount.where(at_risk) if inventory_amount is not None else 0.0
+            grouped=base.groupby(dimensional_group,dropna=True).agg(low_stock_records=("_low_stock","sum"),expired_records=("_expired","sum"),expiring_90d_records=("_upcoming_90d","sum"),at_risk_value=("_at_risk_value","sum"))
+            if re.search(r"\bfinancial|greatest|highest|largest|most\b",q):
+                grouped=grouped.sort_values("at_risk_value",ascending=False)
+                if re.search(r"\b(where|greatest|highest|largest)\b",q): grouped=grouped.head(1)
+            details={str(k):{key:float(v) for key,v in row.items()} for k,row in grouped.iterrows()}
+            return {"answer":"Inventory risk components by "+dimensional_group.replace("_"," ")+" (soon = next 90 days): "+"; ".join(f"{k}: low-stock {int(v['low_stock_records'])}, expired {int(v['expired_records'])}, expiring-soon {int(v['expiring_90d_records'])}, expiry-risk cost value {v['at_risk_value']:,.2f}" for k,v in details.items())+". No single risk score is defined.","values":{"status":"ok","risk_components_by_group":details,"group_field":dimensional_group,"expiry_horizon_days":90},"source_rows":row_ids.loc[work.index].dropna().tolist()}
+        if product_col and inventory_amount is not None and re.search(r"\b(loss|financial|greatest|priorit|clearance)\b",q):
+            ranked=work.assign(_risk_value=inventory_amount.where(at_risk),_expired=expired,_soon=upcoming)
+            grouped=ranked.loc[at_risk].groupby(product_col).agg(risk_value=("_risk_value","sum"),records=(product_col,"size"),expired_records=("_expired","sum"),expiring_90d_records=("_soon","sum")).sort_values("risk_value",ascending=False).head(10)
+            details={str(k):{key:float(v) for key,v in row.items()} for k,row in grouped.iterrows()}
+            return {"answer":"Highest expiry-loss exposure by product (stock × recorded unit cost, expired plus next 90 days): "+("; ".join(f"{k}: {v['risk_value']:,.2f}" for k,v in details.items()) if details else "no positive-stock expiry risk found")+".","values":{"status":"ok","expiry_loss_risk_by_product":details,"expiry_horizon_days":90,"basis_field":cost_col},"source_rows":row_ids.loc[work.index[at_risk]].dropna().tolist()}
+    if group and not re.search(r"\b(expir\w*|expired|near[- ]?expiry|soon[- ]to[- ]expire)\b",q) and re.search(r"\b(each|per|by|across|compare|highest|most|lowest|least|largest|smallest|top|average|mean|total|sum|count|number|how many)\b",q):
+        if asks_inventory_value and inventory_amount is not None:
+            grouped=inventory_amount.groupby(work[group],dropna=True).sum(min_count=1)
+            if wants_share and group == product_col and re.search(r"\btop\s+\d+\b",q):
+                n=int(re.search(r"\btop\s+(\d+)\b",q).group(1)); top=grouped.sort_values(ascending=False).head(n)
+                total=float(inventory_amount.sum(min_count=1)); share=float(top.sum()/total*100) if total else 0.0
+                return {"answer":f"The top {n} products account for {share:.2f}% of recorded inventory value ({float(top.sum()):,.2f} of {total:,.2f}).","values":{"status":"ok","top_n":n,"top_n_value_share_pct":share,"top_n_value":float(top.sum()),"total_inventory_value":total},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+            if wants_share:
+                total=float(inventory_amount.sum(min_count=1)); grouped=grouped/total*100 if total else grouped*0
+            elif re.search(r"\b(highest|most|largest|lowest|least|smallest)\b",q):
+                grouped=grouped.sort_values(ascending=bool(re.search(r"\b(lowest|least|smallest)\b",q)))
+                if group == product_col and re.search(r"\b(products?|items?|medicines?)\b",q) and (not re.search(r"\bwhich product\b",q) or re.search(r"\baccount for\b",q)):
+                    n_match=re.search(r"\btop\s+(\d+)\b",q); grouped=grouped.head(int(n_match.group(1)) if n_match else 10)
+                elif not (re.search(r"\b(categories|suppliers|vendors|warehouses|branches|locations)\b", q)
+                          and not re.search(r"\bwhich (?:category|supplier|vendor|warehouse|branch|location)\b", q)):
+                    grouped=grouped.head(1)
+            else: grouped=grouped.sort_values(ascending=False)
+            label="inventory value share" if wants_share else "inventory value"
+            vals={str(k):float(v) for k,v in grouped.items()}
+            return {"answer":label.title()+" by "+str(group).replace("_"," ")+": "+"; ".join(f"{k}: {v:,.2f}{'%' if wants_share else ''}" for k,v in vals.items())+".","values":{"status":"ok","inventory_value_by_group":vals,"group_field":group,"basis_field":cost_col,"percentage":wants_share},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+        if asks_unit_cost and cost_numeric is not None:
+            grouped=cost_numeric.groupby(work[group],dropna=True).mean() if re.search(r"\b(average|mean)\b",q) or group!=product_col else cost_numeric.groupby(work[group],dropna=True).agg("min" if re.search(r"\b(lowest|least|smallest)\b",q) else "max")
+            asc=bool(re.search(r"\b(lowest|least|smallest)\b",q))
+            grouped=grouped.sort_values(ascending=asc)
+            if re.search(r"\b(highest|most|largest|lowest|least|smallest)\b",q):
+                if group == product_col and re.search(r"\bproducts?\b",q) and not re.search(r"\bwhich product\b",q):
+                    n_match=re.search(r"\btop\s+(\d+)\b",q); grouped=grouped.head(int(n_match.group(1)) if n_match else 10)
+                else: grouped=grouped.head(1)
+            vals={str(k):float(v) for k,v in grouped.items()}
+            metric_label="Average unit cost by " if re.search(r"\b(average|mean)\b",q) or group!=product_col else ("Lowest recorded unit cost by " if re.search(r"\b(lowest|least|smallest)\b",q) else "Highest recorded unit cost by ")
+            return {"answer":metric_label+str(group).replace("_"," ")+": "+"; ".join(f"{k}: {v:,.2f}" for k,v in vals.items())+".","values":{"status":"ok","unit_cost_by_group":vals,"group_field":group,"cost_field":cost_col,"aggregation":"mean" if re.search(r"\b(average|mean)\b",q) or group!=product_col else "min" if re.search(r"\b(lowest|least|smallest)\b",q) else "max"},"source_rows":row_ids.loc[work.index[cost_numeric.notna()]].dropna().tolist()}
+        if product_col and re.search(r"\b(products?|medicines?|items?)\b",q) and re.search(r"\b(count|number|how many|provide|stored|contain|products?)\b",q) and not re.search(r"\b(stock|quantity|unit cost|inventory value|expired|expir|reorder|restock)\b",q):
+            grouped=work.dropna(subset=[group]).groupby(group)[identity_col].nunique() if identity_col else work.dropna(subset=[group]).groupby(group).size()
+            grouped=grouped.sort_values(ascending=bool(re.search(r"\b(fewest|lowest|least|smallest)\b",q)))
+            if re.search(r"\b(most|highest|largest|fewest|lowest|least|smallest)\b",q) and len(grouped):
+                best=grouped.iloc[0]
+                grouped=grouped.loc[grouped.eq(best)]
+            vals={str(k):int(v) for k,v in grouped.items()}
+            return {"answer":"Distinct products by "+str(group).replace("_"," ")+": "+"; ".join(f"{k}: {v}" for k,v in vals.items())+".","values":{"status":"ok","product_count_by_group":vals,"group_field":group,"identity_field":identity_col},"source_rows":row_ids.loc[work.index[work[group].notna()]].dropna().tolist()}
+        if group != product_col and re.search(r"\b(stock|inventory|quantity|units?)\b",q):
+            grouped=stock.loc[valid].groupby(work.loc[valid,group],dropna=True)
+            if re.search(r"\b(average|mean)\b",q): metric=grouped.mean()
+            else: metric=grouped.sum()
+            metric=metric.sort_values(ascending=bool(re.search(r"\b(lowest|least|smallest)\b",q)))
+            if re.search(r"\b(highest|most|largest|lowest|least|smallest)\b",q): metric=metric.head(1)
+            vals={str(k):float(v) for k,v in metric.items()}
+            label="Average stock" if re.search(r"\b(average|mean)\b",q) else "Total stock"
+            return {"answer":label+" by "+str(group).replace("_"," ")+": "+"; ".join(f"{k}: {v:,.2f}" for k,v in vals.items())+" units.","values":{"status":"ok","stock_by_group":vals,"group_field":group},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+    if asks_unit_cost and cost_numeric is not None and not group:
+        if re.search(r"\b(average|mean)\b",q):
+            result=float(cost_numeric.mean())
+            return {"answer":f"Average unit cost: {result:,.2f}.","values":{"status":"ok","average_unit_cost":result,"cost_field":cost_col},"source_rows":row_ids.loc[work.index[cost_numeric.notna()]].dropna().tolist()}
+        if re.search(r"\b(highest|most|largest|lowest|least|smallest)\b",q):
+            n_match=re.search(r"\b(?:top\s+)?(\d+)\s+(?:products?|items?|medicines?)\b",q); n=int(n_match.group(1)) if n_match else 10
+            chosen=work.loc[cost_numeric.notna()].assign(_rank_cost=cost_numeric).sort_values("_rank_cost",ascending=bool(re.search(r"\b(lowest|least|smallest)\b",q)),kind="stable").head(n)
+            details=[{"product":str(row.get(product_col,idx)),"unit_cost":float(cost_numeric.loc[idx])} for idx,row in chosen.iterrows()]
+            return {"answer":("Lowest" if re.search(r"\b(lowest|least|smallest)\b",q) else "Highest")+f" unit cost (first {n}): "+"; ".join(f"{x['product']}: {x['unit_cost']:,.2f}" for x in details)+".","values":{"status":"ok","unit_cost_ranking":details,"cost_field":cost_col},"source_rows":row_ids.loc[chosen.index].dropna().tolist()}
+    if asks_inventory_value and inventory_amount is not None and not group:
+        if wants_share:
+            grouped=inventory_amount.groupby(product_col,dropna=True).sum().sort_values(ascending=False).head(10)
+            total=float(inventory_amount.sum()); share=float(grouped.sum()/total*100) if total else 0.0
+            return {"answer":f"The top 10 products account for {share:.2f}% of recorded inventory value ({float(grouped.sum()):,.2f} of {total:,.2f}).","values":{"status":"ok","top_10_value_share_pct":share,"top_10_value":float(grouped.sum()),"total_inventory_value":total},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+        if re.search(r"\b(products?|items?|medicines?)\b",q) and re.search(r"\b(highest|most|largest|top|money tied up)\b",q):
+            grouped=inventory_amount.groupby(product_col,dropna=True).sum().sort_values(ascending=False)
+            n_match=re.search(r"\btop\s+(\d+)\b",q); n=int(n_match.group(1)) if n_match else 10
+            vals=grouped.head(n); details={str(k):float(v) for k,v in vals.items()}
+            return {"answer":f"Top {len(details)} products by recorded inventory value (stock × {cost_col}): "+"; ".join(f"{k}: {v:,.2f}" for k,v in details.items())+".","values":{"status":"ok","inventory_value_by_product":details,"basis_field":cost_col},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+        total=float(inventory_amount.loc[valid].sum())
+        basis = "retail" if retail_col and cost_col == retail_col and re.search(r"\b(retail|mrp|selling price)\b", q) else "cost"
+        return {"answer":f"Total current inventory {basis} value (on-hand stock × recorded {cost_col}): {total:,.2f}.","values":{"status":"ok","inventory_value":total,"basis":basis,"stock_field":stock_col,"price_field":cost_col},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+
+    if reorder_col and cost_col and re.search(r"\b(cost|how much|amount)\b",q) and re.search(r"\b(bring|restore|reach|replenish|reordering|reorder(?:ing)? back)\b",q) and re.search(r"\b(understock\w*|below|low[- ]stock|reorder level)\b",q):
+        reorder=pd.to_numeric(work[reorder_col],errors="coerce")
+        needs=valid & reorder.notna() & stock.lt(reorder)
+        shortage=(reorder-stock).clip(lower=0)
+        restock_cost=shortage*cost_numeric
+        if restock_cost.loc[needs].isna().any():
+            missing=int(restock_cost.loc[needs].isna().sum())
+            return {"answer":f"A complete replenishment estimate is unavailable: {missing} below-reorder records lack a usable {cost_col}.","values":{"status":"partial_data","unpriced_records":missing,"restock_records":int(needs.sum()),"cost_field":cost_col},"source_rows":row_ids.loc[work.index[needs]].dropna().tolist()}
+        total=float(restock_cost.loc[needs].sum())
+        return {"answer":f"Estimated cost to restore every below-reorder record to its reorder level: {total:,.2f} ({int(needs.sum()):,} records; shortage units × {cost_col}).","values":{"status":"ok","restock_cost":total,"matching_records":int(needs.sum()),"cost_field":cost_col,"shortage_units":float(shortage.loc[needs].sum())},"source_rows":row_ids.loc[work.index[needs]].dropna().tolist()}
+
+    threshold_match=re.search(r"\b(less than|under|below)\s+(\d+(?:\.\d+)?)\s+(?:units?|items?)\b",q)
+    if threshold_match:
+        n=float(threshold_match.group(2))
+        selected=work.loc[valid & stock.lt(n)]; selected=selected.sort_values(stock_col,kind="stable")
+        if re.search(r"\b(how many|count|number of)\b",q):
+            identity_col=col("product_identity") or product_col
+            count=int(selected[identity_col].nunique()) if identity_col else len(selected)
+            return {"answer":f"{count:,} distinct products ({len(selected):,} inventory records) have fewer than {n:g} units.","values":{"status":"ok","distinct_products":count,"matching_records":len(selected),"threshold_units":n},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+        return answer_rows(selected,f"Stock below {n:g} units")
+    if re.search(r"\b(lowest|least|smallest)\b",q) and re.search(r"\b(stock|inventory|quantity|units?)\b",q):
+        n_match=re.search(r"\b(\d+)\s+(?:products?|items?|medicines?)\b",q); n=int(n_match.group(1)) if n_match else 10
+        return answer_rows(work.loc[valid].sort_values(stock_col,kind="stable").head(n),f"Lowest stock (first {n})")
+    if re.search(r"\b(highest|most|largest|max(?:imum)?)\b",q) and re.search(r"\b(stock|inventory|quantity|units?)\b",q):
+        n_match=re.search(r"\b(\d+)\s+(?:products?|items?|medicines?)\b",q); n=int(n_match.group(1)) if n_match else 10
+        if product_col:
+            grouped_stock=work.loc[valid].assign(_stock_value=stock.loc[valid]).groupby(product_col,dropna=True)["_stock_value"].sum().sort_values(ascending=False,kind="stable").head(n)
+            details=[{"product":str(name),"stock":float(value)} for name,value in grouped_stock.items()]
+            selected=work.loc[work[product_col].isin(grouped_stock.index)]
+            answer="Highest stock by product (batches summed): "+"; ".join(f"{item['product']}: {item['stock']:,.0f}" for item in details)+"."
+            return {"answer":answer,"values":{"status":"ok","stock_by_product":details,"product_field":product_col,"aggregation":"sum across inventory records"},"source_rows":row_ids.loc[selected.index].dropna().tolist()}
+        return answer_rows(work.loc[valid].sort_values(stock_col,ascending=False,kind="stable").head(n),f"Highest stock (first {n})")
+    if reorder_col and re.search(r"\b(stock|inventory)\b",q) and re.search(r"\b(value|worth|money|cost)\b",q):
+        explicit_retail=bool(re.search(r"\b(retail|mrp|selling price)\b",q))
+        price_col=retail_col if explicit_retail else cost_col or retail_col
+        if price_col:
+            values=stock*pd.to_numeric(work[price_col],errors="coerce")
+            if values[valid].isna().any():
+                return {"answer":f"A complete inventory value is unavailable because {int(values[valid].isna().sum())} stock records lack a unit price.","values":{"status":"partial_data","price_field":price_col},"source_rows":[]}
+            group=category_col if category_col and "categor" in q else supplier_col if supplier_col and "supplier" in q else warehouse_col if warehouse_col and "warehouse" in q else None
+            basis="retail" if price_col==retail_col else "cost"
+            if group:
+                grouped=values.groupby(work[group]).sum().sort_values(ascending=False)
+                vals={str(k):float(v) for k,v in grouped.items()}
+                return {"answer":f"Inventory value by {group.replace('_',' ')} at {basis}: "+"; ".join(f"{k}: {v:,.2f}" for k,v in vals.items())+".","values":{"status":"ok","basis":basis,"price_field":price_col,"value_by_group":vals},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+            total=float(values[valid].sum())
+            return {"answer":f"Total current inventory {basis} value (on-hand quantity × {price_col}): {total:,.2f}.","values":{"status":"ok","inventory_value":total,"basis":basis,"stock_field":stock_col,"price_field":price_col},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+    group=category_col if category_col and re.search(r"\b(categories|category)\b",q) else supplier_col if supplier_col and re.search(r"\bsuppliers?\b",q) else warehouse_col if warehouse_col and re.search(r"\b(warehouses?|branches?|locations?)\b",q) else None
+    if group and re.search(r"\b(stock|inventory|quantity|units?)\b",q) and re.search(r"\b(each|per|by|highest|most|lowest|least|average|mean)\b",q):
+        grouped=stock.loc[valid].groupby(work.loc[valid,group],dropna=True)
+        metric=grouped.mean() if re.search(r"\b(average|mean)\b",q) else grouped.sum()
+        ascending=bool(re.search(r"\b(lowest|least)\b",q))
+        metric=metric.sort_values(ascending=ascending)
+        if re.search(r"\b(highest|most|lowest|least)\b",q): metric=metric.head(1)
+        vals={str(k):float(v) for k,v in metric.items()}
+        return {"answer":"Stock by "+group.replace("_"," ")+": "+"; ".join(f"{k}: {v:,.2f}" for k,v in vals.items())+" units.","values":{"status":"ok","stock_by_group":vals,"group_field":group},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+    if re.search(r"\b(total|combined|sum|average|mean)\b",q) and re.search(r"\b(stock|inventory|quantity|units?)\b",q):
+        series=stock.loc[valid]
+        if stock.isna().any():
+            subtotal=float(series.mean() if re.search(r"\b(average|mean)\b",q) else series.sum())
+            return {"answer":f"Partial stock {'average' if re.search(r'\b(average|mean)\b',q) else 'total'}: {subtotal:,.2f} units across {len(series):,} records with numeric stock; {int(stock.isna().sum()):,} records have missing or nonnumeric stock.","values":{"status":"partial_data","stock_subtotal":subtotal,"valid_records":int(valid.sum()),"invalid_stock_records":int(stock.isna().sum()),"stock_field":stock_col},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+        value=float(series.mean() if re.search(r"\b(average|mean)\b",q) else series.sum())
+        metric="average_stock" if re.search(r"\b(average|mean)\b",q) else "total_stock"
+        return {"answer":f"{'Average' if metric=='average_stock' else 'Total'} stock: {value:,.2f} units across {len(series):,} inventory records.","values":{"status":"ok",metric:value,"stock_field":stock_col,"records":len(series)},"source_rows":row_ids.loc[work.index[valid]].dropna().tolist()}
+    return None
+
+
+def _answer_dynamic_inventory_aggregate(question: str, frame: pd.DataFrame):
+    """Attach a compact, inspectable plan to schema-driven inventory answers."""
+    result=_answer_dynamic_inventory_aggregate_impl(question,frame)
+    if result is None:
+        return None
+    values=result.setdefault("values",{})
+    q=re.sub(r"\s+"," ",str(question or "").casefold()).strip()
+    measure=next((key for key in ("restock_cost","inventory_value","inventory_value_by_group","top_n_value_share_pct","average_unit_cost","average_unit_cost_by_group","total_stock","average_stock","stock_by_group","below_reorder_records","below_reorder_percentage_by","distinct_products","matching_records","expiring_by_group","expiry_risk_value","risk_components_by_group","inventory_health") if key in values),None)
+    group=values.get("group_field")
+    if not group:
+        group=next((field for field in ("category","supplier","warehouse","branch","product_name") if f"{field}" in q),None)
+    filters=[]
+    if re.search(r"\b(below|under|low[- ]stock|understock|reorder|restock)\b",q): filters.append("stock_below_reorder")
+    if re.search(r"\b(expir|expired|near[- ]?expiry|soon[- ]to[- ]expire)\b",q): filters.append("expiry_date_window")
+    if "threshold_units" in values: filters.append({"stock_less_than_units":values["threshold_units"]})
+    if "horizon" in values or "horizon_days" in values: filters.append({"expiry_horizon":values.get("horizon",values.get("horizon_days"))})
+    if re.search(r"\b(average|mean)\b",q): operation="average"
+    elif re.search(r"\b(how many|count|number of|percentage|percent|share)\b",q): operation="count_or_share"
+    elif re.search(r"\b(highest|lowest|most|least|largest|smallest|top|nearest|closest)\b",q): operation="rank_or_top_n"
+    elif re.search(r"\b(list|show|which|where)\b",q): operation="filtered_rows_or_relationship"
+    elif re.search(r"\b(total|sum|value|cost|money)\b",q): operation="sum_or_value"
+    else: operation="structured_analysis"
+    values["intent_plan"]={"planner":"dynamic_schema_analytics_v1","operation":operation,"measure":measure,"group_by":group,"filters":filters,"result_status":values.get("status","ok"),"source_fields":{key:values[key] for key in ("stock_field","price_field","basis_field","cost_field","group_field","expiry_field","threshold_units","horizon_days") if key in values}}
+    return result
+
+
 def answer_tabular_question(question: str, frame, filters=None):
     if frame is None or not isinstance(frame, pd.DataFrame) or frame.empty:
         return None
     if frame.attrs.get("incomplete_source"):
         return {"answer": "This selected source was indexed before complete structured rows were stored, so I can't safely calculate or verify this from the retrieved sample. Re-ingest the source to enable full-data answers.", "values": {"status": "incomplete_source", "requires_reingestion": True}, "source_rows": []}
+    # A request for prescription-only sales must not fall through to the generic
+    # revenue aggregate. POS schemas commonly store all invoices together, and
+    # an invoice mode, customer name, or medicine category does not establish
+    # that a sale was issued against a prescription.
+    q_raw = re.sub(r"\s+", " ", str(question or "").casefold()).strip()
+    if re.search(r"\bprescriptions?\b", q_raw) and re.search(
+        r"\b(revenue|sales?|amount|total|how much|value|transactions?|count|number of)\b", q_raw
+    ):
+        prescription_markers = {
+            "prescription_ref", "prescription_id", "prescription_no", "prescription_number",
+            "prescription_flag", "is_prescription", "rx_ref", "rx_id", "rx_number",
+            "schedule_flag", "prescriber_id", "doctor_id",
+        }
+        normalized_columns = {
+            re.sub(r"[^a-z0-9]", "", str(column).casefold().removeprefix("_extra.")):
+            column for column in frame.columns
+        }
+        has_marker = any(
+            re.sub(r"[^a-z0-9]", "", marker) in normalized_columns
+            and frame[normalized_columns[re.sub(r"[^a-z0-9]", "", marker)]].notna().any()
+            for marker in prescription_markers
+        )
+        if not has_marker:
+            return {
+                "answer": "The selected POS data has no prescription reference or prescription flag, so it cannot separate prescription sales from other sales. I can't calculate prescription revenue from this database.",
+                "values": {"status": "unsupported_field", "required_field": "prescription reference or flag"},
+                "source_rows": [],
+            }
+    # Apply caller-resolved date bounds before any early schema planner returns;
+    # otherwise the offline planner can silently compute a lifetime aggregate.
+    frame = _apply_explicit_date_filters(question, frame, filters)
+    q_early = re.sub(r"\s+", " ", str(question or "").casefold()).strip()
+    # Run explicitly recognized cross-table requests before the flat-ledger
+    # shortcuts. A combined POS frame may expose header, detail, inventory,
+    # purchase, and supplier rows with overlapping names; a generic "amount"
+    # or "quantity" rule must not consume a sales/inventory relationship ask.
+    try:
+        from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question, detect_pharmacy_business_intent
+        early_cross_table_intents = {
+            "revenue_profit_contributors", "sales_stock_efficiency", "products_below_cost", "lowest_profit_margins",
+            "high_inventory_low_sales", "quick_selling_below_reorder", "do_not_reorder_now", "top_profit_products_total",
+            "top_revenue_products", "top_units_products", "top_gross_profit_products", "supplier_best_sellers", "runout_risk",
+            "reorder_priority", "daily_sales_extreme", "daily_sales_trend", "highest_unit_price", "lowest_unit_price",
+            "inventory_stock_summary", "in_stock_product_count", "expired_stock_summary", "near_expiry_highest_financial_risk",
+            "expiry_slow_30", "near_expiry_prioritize_first", "fast_selling_low_margin", "high_margin_low_sales",
+            "immediate_management_attention", "inventory_capital_allocation", "no_recent_sales", "champion_products",
+            "bottom_units_products", "category_sales_volume", "expiry_product_count_90", "out_of_stock_products",
+            "highest_stock_product", "low_stock_inventory", "returns_summary", "product_units_breakdown",
+            "category_revenue", "total_gross_profit", "multiple_batches_summary", "expiry_inventory_value",
+            "near_expiry_most_units", "all_product_margins", "category_gross_profit", "average_profit_per_transaction",
+            "product_discount_rank", "payment_method_breakdown", "customer_collected_total", "supplier_product_count", "supplier_purchase_totals", "supplier_payables",
+        }
+        detected_intent = detect_pharmacy_business_intent(question)
+        if detected_intent in early_cross_table_intents or (detected_intent or "").startswith("expiry_product_count_"):
+            result = answer_pharmacy_business_question(question, frame, filters=filters)
+            if result is not None:
+                return result
+    except Exception:
+        logger.exception("Early cross-table pharmacy planner failed; continuing with other schema planners")
+    # Flat pharmacy exports repeat stock/expiry snapshots across sales lines.
+    # Use the schema-aware flat-ledger planner first so transaction facts and
+    # inventory facts are aggregated at their respective natural grains.
+    try:
+        from app.analytics.pharmacy_flat_ledger import answer_flat_pharmacy_ledger
+        flat_ledger_result = answer_flat_pharmacy_ledger(question, frame)
+        if flat_ledger_result is not None:
+            return flat_ledger_result
+    except Exception:
+        logger.exception("Flat pharmacy ledger planner failed; continuing with existing handlers")
+    # Resolve recognized cross-table business questions before one-table
+    # aggregates can consume them (for example, "high stock, low sales" being
+    # answered with every product's revenue). The planner is schema driven and
+    # returns None when the selected data lacks the required relationships.
+    try:
+        from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question, detect_pharmacy_business_intent
+        early_cross_table_intents = {
+            "sales_stock_efficiency", "products_below_cost", "lowest_profit_margins",
+            "high_inventory_low_sales", "quick_selling_below_reorder", "do_not_reorder_now",
+            "top_profit_products_total", "top_revenue_products", "supplier_best_sellers",
+            "runout_risk", "reorder_priority", "top_units_products", "top_gross_profit_products",
+            "daily_sales_extreme", "daily_sales_trend", "highest_unit_price", "lowest_unit_price",
+            "inventory_stock_summary", "in_stock_product_count", "expired_stock_summary",
+            "fast_selling_low_margin", "high_margin_low_sales", "revenue_profit_contributors",
+            "immediate_management_attention", "inventory_capital_allocation", "no_recent_sales",
+            "bottom_units_products", "category_sales_volume", "expiry_product_count_90", "out_of_stock_products",
+            "highest_stock_product", "low_stock_inventory", "returns_summary", "product_units_breakdown",
+            "category_revenue", "total_gross_profit", "multiple_batches_summary", "expiry_inventory_value",
+            "near_expiry_most_units", "all_product_margins", "category_gross_profit", "average_profit_per_transaction",
+            "product_discount_rank", "payment_method_breakdown", "customer_collected_total", "supplier_product_count", "supplier_purchase_totals", "supplier_payables",
+        }
+        detected_intent = detect_pharmacy_business_intent(question)
+        if detected_intent in early_cross_table_intents or (detected_intent or "").startswith("expiry_product_count_"):
+            cross_domain_result = answer_pharmacy_business_question(question, frame, filters=filters)
+            if cross_domain_result is not None:
+                return cross_domain_result
+    except Exception:
+        pass
+    # Run recognized cross-table pharmacy intents before generic single-table
+    # aggregates. Otherwise a valid inventory+sales request can be consumed as
+    # only a revenue total or an inventory-row report. The intelligence layer
+    # uses schema roles and exact product relationships, and declines cleanly
+    # when the selected data cannot support the requested comparison.
+    try:
+        from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question, detect_pharmacy_business_intent
+        if detect_pharmacy_business_intent(question):
+            pharmacy_result = answer_pharmacy_business_question(question, frame, filters=filters)
+            if pharmacy_result is not None:
+                return pharmacy_result
+    except Exception:
+        pass
+    # FEFO is a general, schema-independent batch rule. When a product is
+    # named, the selected inventory planner below resolves the earliest
+    # non-expired batch; a template with no medicine name can still be answered
+    # accurately as a policy.
+    if re.search(r"\b(date[- ]?range|tareekh|dates? range|period covered|data range|date span|earliest and latest|starting and ending|kab se kab tak|kis tareekh|kis date|konsi date|konsi tareekh|range ka data)\b", q_early) or (re.search(r"\b(date|dates|tareekh)\b", q_early) and re.search(r"\b(range|span|cover|covered|covers|between|from|available|dataset|data mein|data me)\b", q_early)):
+        date_col = next((c for c in ("date", "Bill_Date", "bill_date", "Date", "sale_date", "invoice_date", "created_at", "timestamp") if c in frame and frame[c].notna().any()), None)
+        if not date_col:
+            date_col = next((c for c in frame.columns if "date" in str(c).lower() and "expiry" not in str(c).lower() and "due" not in str(c).lower() and frame[c].notna().any()), None)
+        if date_col:
+            parsed = pd.to_datetime(frame[date_col], errors="coerce").dropna()
+            if not parsed.empty:
+                min_date = parsed.min().strftime("%Y-%m-%d")
+                max_date = parsed.max().strftime("%Y-%m-%d")
+                unique_days = parsed.dt.date.nunique()
+                total_rows = len(parsed)
+                ans = f"The selected data covers the date range from **{min_date}** to **{max_date}** ({unique_days} active dates, {total_rows:,} recorded rows)."
+                return {"answer": ans, "values": {"start_date": min_date, "end_date": max_date, "unique_dates": unique_days, "total_records": total_rows}, "source_rows": []}
+
+    if re.search(r"\b(fefo|first expired|sold first|sell first)\b", q_early) and re.search(r"\b(batch|batches|lot|lots)\b", q_early):
+        return {"answer": "Use FEFO (First Expired, First Out): sell the non-expired batch with the earliest expiry date first. Select a medicine name to identify its specific batch.", "values": {"status": "ok", "policy": "FEFO", "requires_product_for_batch_lookup": True}, "source_rows": []}
+    if re.search(r"\b(near[- ]?expiry|expir\w*)\b", q_early) and re.search(r"\b(slow(?:ly)?|poor sales|low sales|prioriti[sz]e|sell first)\b", q_early):
+        try:
+            from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question
+            expiry_sales_result = answer_pharmacy_business_question(question, frame, filters=filters)
+            if expiry_sales_result is not None:
+                return expiry_sales_result
+        except Exception:
+            pass
+    if re.search(r"\b(reorder|restock|order)\b", q_early) and re.search(r"\b(high[- ]demand|fast[- ]selling|best[- ]selling|recent sales|sales velocity|demand)\b", q_early):
+        try:
+            from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question
+            reorder_intel_result = answer_pharmacy_business_question(question, frame, filters=filters)
+            if reorder_intel_result is not None:
+                return reorder_intel_result
+        except Exception:
+            pass
+    if re.search(r"\bhow much should (?:i|we) (?:reorder|order|restock)\b", q_early) and re.search(r"\b(low[- ]stock|product|medicine)\b", q_early):
+        norm_early = lambda c: re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra."))
+        order_col = next((c for c in frame.columns if norm_early(c) in {"reorderquantity", "reorderqty", "orderquantity"} and frame[c].notna().any()), None)
+        item_col = next((c for c in ("product_name", "medicine_name", "item_name", "product_id", "product_code", "barcode") if c in frame and frame[c].notna().any()), None)
+        stock_field = next((c for c in ("stock_qty", "current_stock", "stock", "quantity") if c in frame and frame[c].notna().any()), None)
+        if order_col and item_col:
+            inv = frame.copy()
+            if "txn_type" in inv and inv.txn_type.notna().any():
+                inv = inv.loc[inv.txn_type.fillna("").astype(str).str.casefold().str.contains(r"inventory|stock|batch", regex=True)]
+            order = pd.to_numeric(inv[order_col], errors="coerce")
+            stock = pd.to_numeric(inv[stock_field], errors="coerce") if stock_field else pd.Series(float("nan"), index=inv.index)
+            level_col = next((c for c in inv.columns if norm_early(c) in {"reorderlevel", "reorderpoint", "minimumstock", "minimumstocklevel"} and pd.to_numeric(inv[c], errors="coerce").notna().any()), None)
+            if level_col and stock_field:
+                level = pd.to_numeric(inv[level_col], errors="coerce")
+                mask = order.notna() & stock.notna() & level.notna() & stock.lt(level)
+            else:
+                mask = order.notna()
+            low = inv.loc[mask].copy(); low["_order_units"] = order.loc[mask]
+            grouped = low.groupby(item_col, dropna=True) ["_order_units"].max().sort_values(ascending=False)
+            body = "; ".join(f"{name}: {amount:g}" for name, amount in grouped.items())
+            answer = ("Stored reorder quantities by low-stock product: " if level_col else "Stored reorder quantities recorded for products with a reorder quantity (no separate reorder threshold is available): ") + (body or "none recorded") + "."
+            return {"answer": answer, "values": {"status": "ok" if level_col else "partial_data", "reorder_quantities": {str(k): float(v) for k, v in grouped.items()}, "reorder_quantity_field": order_col, "reorder_level_field": level_col, "stock_field": stock_field}, "source_rows": low["source_row"].dropna().tolist() if "source_row" in low else []}
+    if re.search(r"\b(multiple|more than one|different)\b", q_early) and re.search(r"\b(batch|batches|lot|lots)\b", q_early):
+        product_col_early = next((c for c in ("product_name", "medicine_name", "item_name", "product_id", "product_code", "barcode") if c in frame and frame[c].notna().any()), None)
+        batch_col_early = next((c for c in frame.columns if re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra.")) in {"batchno", "batchnumber", "lotno", "lotnumber"} and frame[c].notna().any()), None)
+        expiry_col_multi = next((c for c in frame.columns if re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra.")) in {"expirydate", "expirationdate", "expiry", "expiration"} and frame[c].notna().any()), None)
+        if product_col_early and (batch_col_early or expiry_col_multi):
+            inv = frame.loc[frame[expiry_col_multi].notna()].copy() if expiry_col_multi else frame.loc[frame[batch_col_early].notna()].copy()
+            if "txn_type" in inv and inv.txn_type.notna().any():
+                inv = inv.loc[inv.txn_type.fillna("").astype(str).str.casefold().str.contains(r"inventory|stock|batch", regex=True)]
+            batch_identity = batch_col_early or expiry_col_multi
+            grouped = inv.groupby(product_col_early, dropna=True)[batch_identity].nunique()
+            multi = grouped.loc[grouped.gt(1)]
+            names = [str(value) for value in multi.index[:12]]
+            return {"answer": f"Yes. {len(multi):,} medicines have multiple recorded batches" + (f", including {', '.join(names)}." if names else "."), "values": {"status": "ok", "products_with_multiple_batches": int(len(multi)), "batch_field": batch_identity, "product_field": product_col_early}, "source_rows": inv.loc[inv[product_col_early].isin(multi.index), "source_row"].dropna().tolist() if "source_row" in inv else []}
+    expiry_horizon = re.search(r"\b(?:next|within|coming)\s+(\d{1,3})\s*days?\b", q_early)
+    if expiry_horizon and re.search(r"\b(medicines?|products?|items?)\b", q_early) and re.search(r"\b(expir\w*|batches?)\b", q_early):
+        expiry_col_list = next((c for c in frame.columns if re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra.")) in {"expirydate", "expirationdate", "expiry", "expiration"} and frame[c].notna().any()), None)
+        stock_col_list = next((c for c in ("stock_qty", "current_stock", "stock", "quantity") if c in frame and frame[c].notna().any()), None)
+        product_col_list = next((c for c in ("product_name", "medicine_name", "item_name", "product_id", "product_code", "barcode") if c in frame and frame[c].notna().any()), None)
+        if expiry_col_list and stock_col_list and product_col_list:
+            exp = pd.to_datetime(frame[expiry_col_list], errors="coerce").dt.normalize()
+            stock = pd.to_numeric(frame[stock_col_list], errors="coerce").fillna(0)
+            today = pd.Timestamp.now().normalize(); horizon_days = int(expiry_horizon.group(1))
+            selected = frame.loc[exp.between(today, today + pd.Timedelta(days=horizon_days), inclusive="both") & stock.gt(0)]
+            products = selected[product_col_list].dropna().astype(str).drop_duplicates().tolist()
+            return {"answer": f"{len(products):,} distinct products have positive stock in batches expiring within {horizon_days} days" + (f": {', '.join(products[:30])}." if products else "."), "values": {"status": "ok", "distinct_products": len(products), "matching_batches": len(selected), "horizon_days": horizon_days}, "source_rows": selected["source_row"].dropna().tolist() if "source_row" in selected else []}
+    # Multi-horizon expiry exposure is a set of stock sums, not a row count.
+    if (re.search(r"\b(units?|quantity)\b", q_early)
+            and re.search(r"\b(at risk|risk|expir\w*)\b", q_early)
+            and re.search(r"\b(how many|total|within|over the next|across)\b", q_early)
+            and not re.search(r"\b(which|what|highest|largest|most|top)\b", q_early)):
+        expiry_col_early = next((c for c in frame.columns if re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra.")) in {"expirydate", "expirationdate", "expiry", "expiration"} and frame[c].notna().any()), None)
+        stock_col_early = next((c for c in ("stock_qty", "current_stock", "stock", "quantity") if c in frame and frame[c].notna().any()), None)
+        if expiry_col_early and stock_col_early:
+            expiry_values = pd.to_datetime(frame[expiry_col_early], errors="coerce").dt.normalize()
+            stock_values = pd.to_numeric(frame[stock_col_early], errors="coerce").fillna(0)
+            today = pd.Timestamp.now().normalize()
+            totals = {days: float(stock_values.loc[expiry_values.between(today, today + pd.Timedelta(days=days), inclusive="both")].sum()) for days in (30, 60, 90)}
+            answer = "; ".join(f"within {days} days: {value:,.0f} units" for days, value in totals.items()) + "."
+            return {"answer": answer, "values": {"status": "ok", "expiry_units_by_horizon": totals, "expiry_field": expiry_col_early, "stock_field": stock_col_early}, "source_rows": frame.loc[expiry_values.between(today, today + pd.Timedelta(days=90), inclusive="both"), "source_row"].dropna().tolist() if "source_row" in frame else []}
+    # Resolve return quantities ahead of dynamic inventory ranking. A phrase
+    # like "which products are being returned most often" contains both a
+    # product ranking and inventory-like entity terms, but the recorded return
+    # quantity is the relevant metric.
+    if re.search(r"\b(returned|returns?|refunded|refunds?)\b", q_early):
+        return_col = next((column for column in frame.columns
+                           if re.sub(r"[^a-z0-9]", "", str(column).casefold().removeprefix("_extra.")) in {"returned", "returnedquantity", "returnquantity", "qtyreturned", "returnedqty", "refundquantity"}
+                           and frame[column].notna().any()), None)
+        if return_col:
+            returned = pd.to_numeric(frame[return_col], errors="coerce").fillna(0)
+            total_returned = float(returned.sum())
+            answer = ("No product returns are recorded; the selected sales rows have zero returned quantity."
+                      if total_returned == 0 else f"Recorded returned items: {total_returned:,.0f}.")
+            return {"answer": answer, "values": {"status": "ok", "returned_items": total_returned, "field": return_col},
+                    "source_rows": frame.loc[returned.index, "source_row"].dropna().tolist() if "source_row" in frame else []}
+    # Route explicit profitability questions to the sales cost/revenue planner
+    # before broad sales intent parsing can mistake "profit" for "sales value".
+    compound_business_question = bool(re.search(r"\b(high[- ]revenue|low[- ]volume|fast[- ]selling|slow[- ]selling|poor sales|high demand|sales relative|both|stock|inventory|expiry|near[- ]expiry|reorder|attention|contribute most|sales and profit|supplier|vendor|distributor)\b", q_early))
+    exact_sale_record = bool(re.search(r"\b(invoice|receipt|bill|transaction|sale)\b.{0,18}\b[a-z0-9/-]*\d[a-z0-9/-]*\b", q_early) or re.search(r"\b(?:inv|invoice|receipt|rec|sale|sales|txn|trans|bill)[-_/][a-z0-9/-]*\d[a-z0-9/-]*\b", q_early))
+    product_margin_segment = bool(re.search(r"\b(high[- ]revenue|low[- ]volume|poor sales|low sales|high margin|low[- ]margin)\b", q_early) and re.search(r"\b(profit|margin)\b", q_early))
+    if (re.search(r"\b(profit|profitable|profitability|margin|loss|sold at a loss|selling below)\b", q_early)
+            and not re.search(r"\b(discount|promotion|markdown)\b", q_early)
+            and (not compound_business_question or product_margin_segment) and not exact_sale_record):
+        profit_result = _answer_sales_question(question, frame, filters=filters)
+        if profit_result is not None:
+            return profit_result
+    # The phrase "best-selling" / "top-selling" is a quantity ranking by
+    # default. Run the grouped sales planner before the scalar total-sales
+    # parser so a top-N request cannot collapse into one grand total.
+    product_sales_ranking = bool(
+        re.search(r"\b(products?|medicines?|items?)\b", q_early)
+        and re.search(r"\b(top\s+\d+|best[- ]selling|worst[- ]selling|highest[- ]selling|lowest[- ]selling|most units|sell(?:s|ing)? (?:the )?most|sell frequently|sales relative to)\b", q_early)
+        and not compound_business_question
+    )
+    if product_sales_ranking:
+        sales_rank_result = _answer_sales_question(question, frame, filters=filters)
+        if sales_rank_result is not None:
+            return sales_rank_result
+    product_price_ranking = bool(
+        re.search(r"\b(product|medicine|item)\b", q_early)
+        and re.search(r"\b(highest|lowest|most|least)\b.{0,35}\b(selling )?price\b|\b(selling price)\b.{0,30}\b(highest|lowest|most|least)\b", q_early)
+    )
+    if product_price_ranking:
+        price_result = _answer_sales_question(question, frame, filters=filters)
+        if price_result is not None:
+            return price_result
+    product_discount_ranking = bool(
+        re.search(r"\b(product|products|medicine|medicines|item|items)\b", q_early)
+        and re.search(r"\b(discount|discounts|savings?)\b", q_early)
+        and re.search(r"\b(highest|largest|greatest|most|top|maximum)\b", q_early)
+    )
+    if product_discount_ranking:
+        discount_result = _answer_sales_question(question, frame, filters=filters)
+        if discount_result is not None:
+            return discount_result
+    norm_supplier = lambda c: re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra."))
+    supplier_name_lookup = _dynamic_supplier_name_map(frame)
+    supplier_col_early = next((c for c in frame.columns if norm_supplier(c) in {"suppliername", "vendorname", "supplierid", "vendorid", "vendor", "supplier"} and frame[c].notna().any()), None)
+    product_col_early = next((c for c in ("product_name", "medicine_name", "item_name", "product_id", "product_code", "barcode") if c in frame and frame[c].notna().any()), None)
+    # Never answer a supplier-payable question by summing invoice sales or
+    # purchase totals. Use only a populated balance-like field, at supplier
+    # ledger grain, and decline if the selected schema has no such evidence.
+    if re.search(r"\b(owe|owed|payable|outstanding to (?:my )?(?:vendors?|suppliers?))\b", q_early) and re.search(r"\b(suppliers?|vendors?|distributors?)\b", q_early):
+        payable_aliases = {"balance", "supplierbalance", "vendorbalance", "payable", "payablebalance", "supplierpayable", "supplierpayableamount", "vendorpayable", "outstandingbalance", "outstandingamount", "amountdue", "balancedue"}
+        payable_col = next((c for c in frame.columns if norm_supplier(c) in payable_aliases and pd.to_numeric(frame[c], errors="coerce").notna().any()), None)
+        if payable_col:
+            ledger = frame.loc[frame[supplier_col_early].notna() & pd.to_numeric(frame[payable_col], errors="coerce").notna()].copy() if supplier_col_early else frame.iloc[0:0].copy()
+            table_col = next((c for c in frame.columns if norm_supplier(c) in {"tablename", "sourcetable", "sheetname"}), None)
+            if table_col and not ledger.empty:
+                role_rows = ledger[table_col].fillna("").astype(str).str.casefold().str.contains(r"supplier|vendor|payable|ledger", regex=True)
+                if role_rows.any():
+                    ledger = ledger.loc[role_rows]
+            if not ledger.empty:
+                amount = float(pd.to_numeric(ledger[payable_col], errors="coerce").sum())
+                return {"answer": f"Recorded supplier payable balances total {amount:,.2f} across {len(ledger):,} supplier ledger records.", "values": {"status": "ok", "vendor_payables": amount, "balance_field": payable_col, "records": len(ledger)}, "source_rows": ledger["source_row"].dropna().tolist() if "source_row" in ledger else []}
+        return {"answer": "The selected records do not expose a populated supplier payable or balance field, so purchase totals cannot verify how much is still owed.", "values": {"status": "missing_payable_balance", "required_field_aliases": sorted(payable_aliases)}, "source_rows": []}
+    if supplier_col_early and re.search(r"\b(suppliers?|vendors?|distributors?)\b", q_early):
+        if re.search(r"\b(owe|owed|payable)\b", q_early):
+            balance_col_all = next((c for c in frame.columns if norm_supplier(c) in {"balance", "supplierbalance", "vendorbalance", "payable", "payablebalance", "supplierpayableamount", "outstandingbalance", "outstandingamount", "amountdue", "balancedue"} and pd.to_numeric(frame[c], errors="coerce").notna().any()), None)
+            if balance_col_all:
+                ledger = frame.loc[frame[supplier_col_early].notna() & pd.to_numeric(frame[balance_col_all], errors="coerce").notna()].copy()
+                ledger_table = ledger.get("table_name", pd.Series("", index=ledger.index)).fillna("").astype(str).str.casefold()
+                vendor_ledger = ledger_table.str.contains(r"supplier|vendor|payable|ledger", regex=True)
+                if vendor_ledger.any(): ledger = ledger.loc[vendor_ledger]
+                total = float(pd.to_numeric(ledger[balance_col_all], errors="coerce").sum())
+                return {"answer": f"Recorded supplier payable balances total {total:,.2f} across {len(ledger):,} ledger records.", "values": {"status": "ok", "vendor_payables": total, "balance_field": balance_col_all, "records": len(ledger)}, "source_rows": ledger["source_row"].dropna().tolist() if "source_row" in ledger else []}
+        supplier_rows = frame.copy()
+        table_text = supplier_rows.get("table_name", pd.Series("", index=supplier_rows.index)).fillna("").astype(str).str.casefold()
+        txn_text = supplier_rows.get("txn_type", pd.Series("", index=supplier_rows.index)).fillna("").astype(str).str.casefold()
+        if re.search(r"\b(purchase|purchased|purchases|purchasing|owe|owed|payable)\b", q_early):
+            mask = table_text.str.contains(r"purchase|supplier|vendor|payable", regex=True) | txn_text.str.contains(r"purchase|expense|supplier|vendor", regex=True)
+            if mask.any(): supplier_rows = supplier_rows.loc[mask].copy()
+        if re.search(r"\b(most|highest|top)\b", q_early) and re.search(r"\b(products?|medicines?|items?)\b", q_early) and product_col_early and re.search(r"\b(vendor|supplier|distributor)\b", q_early):
+            if not re.search(r"\b(purchase|purchas\w*|bought|buy|spend|amount|value|total)\b", q_early) and "txn_type" in supplier_rows:
+                inventory_role = supplier_rows["txn_type"].fillna("").astype(str).str.casefold().str.contains(r"inventory|stock|product", regex=True)
+                if inventory_role.any():
+                    supplier_rows = supplier_rows.loc[inventory_role].copy()
+            batch_key = next((c for c in supplier_rows.columns if norm_supplier(c) in {"batchno", "batchnumber", "lotno", "lotnumber"} and supplier_rows[c].notna().any()), None)
+            expiry_key = next((c for c in supplier_rows.columns if norm_supplier(c) in {"expirydate", "expirationdate", "expiry", "expiration"} and supplier_rows[c].notna().any()), None)
+            if expiry_key:
+                supplier_rows = supplier_rows.loc[supplier_rows[expiry_key].notna()].copy()
+            elif batch_key:
+                supplier_rows = supplier_rows.loc[supplier_rows[batch_key].notna()].copy()
+            grouped = supplier_rows.dropna(subset=[supplier_col_early, product_col_early]).groupby(supplier_col_early)[product_col_early].nunique().sort_values(ascending=False)
+            if not grouped.empty:
+                display = lambda value: supplier_name_lookup.get(str(value).casefold(), str(value))
+                named = {display(k): int(v) for k, v in grouped.items()}
+                return {"answer": "Products supplied by vendor (distinct products): " + "; ".join(f"{vendor}: {int(count)}" for vendor, count in list(named.items())[:10]) + ".", "values": {"status": "ok", "distinct_products_by_supplier": named, "supplier_field": supplier_col_early, "product_field": product_col_early}, "source_rows": supplier_rows.loc[supplier_rows[supplier_col_early].isin(grouped.head(10).index), "source_row"].dropna().tolist() if "source_row" in supplier_rows else []}
+        if re.search(r"\b(owe|owed|payable)\b", q_early):
+            balance_col = next((c for c in supplier_rows.columns if norm_supplier(c) in {"balance", "supplierbalance", "vendorbalance", "payable", "payablebalance", "supplierpayableamount", "outstandingbalance", "outstandingamount", "amountdue", "balancedue"} and pd.to_numeric(supplier_rows[c], errors="coerce").notna().any()), None)
+            if balance_col:
+                ledger = supplier_rows.loc[supplier_rows[supplier_col_early].notna()]
+                total = float(pd.to_numeric(ledger[balance_col], errors="coerce").fillna(0).sum())
+                return {"answer": f"Recorded vendor payable balances total {total:,.2f} across {len(ledger):,} supplier records.", "values": {"status": "ok", "vendor_payables": total, "balance_field": balance_col, "records": len(ledger)}, "source_rows": ledger["source_row"].dropna().tolist() if "source_row" in ledger else []}
+        if re.search(r"\b(purchase|purchased|purchases|purchasing)\b", q_early) and re.search(r"\b(each|by|per|from each|for each)\b", q_early):
+            amount_col_early = next((c for c in ("invoice_total", "net_payable", "amount", "total_amount", "purchase_value") if c in supplier_rows and pd.to_numeric(supplier_rows[c], errors="coerce").notna().any()), None)
+            if amount_col_early:
+                headers = supplier_rows.copy()
+                id_cols = [c for c in ("_header_source_file", "_header_source_row") if c in headers and headers[c].notna().any()]
+                if len(id_cols) == 2: headers = headers.drop_duplicates(id_cols)
+                else: headers = headers.drop_duplicates([supplier_col_early, amount_col_early, "source_row"] if "source_row" in headers else [supplier_col_early, amount_col_early])
+                grouped = headers.groupby(supplier_col_early)[amount_col_early].sum().sort_values(ascending=False)
+                if not grouped.empty:
+                    display = lambda value: supplier_name_lookup.get(str(value).casefold(), str(value))
+                    named = {display(k): float(v) for k, v in grouped.items()}
+                    return {"answer": "Purchase totals by vendor: " + "; ".join(f"{vendor}: {float(value):,.2f}" for vendor, value in named.items()) + ".", "values": {"status": "ok", "purchase_value_by_vendor": named, "supplier_field": supplier_col_early, "amount_field": amount_col_early}, "source_rows": headers["source_row"].dropna().tolist() if "source_row" in headers else []}
+    if re.search(r"\b(supplier|suppliers|vendor|vendors|owe|owed|payable)\b", q_early):
+        purchase_result = _answer_purchase_question(question, frame)
+        if purchase_result is not None:
+            return purchase_result
+    if re.search(r"\bhow much should i (?:reorder|order|restock)\b", q_early):
+        # Route quantity-of-replenishment requests to the low-stock table logic
+        # instead of a general current-stock ranking.
+        dynamic_inventory_result = None
+    else:
+        dynamic_inventory_result = _answer_dynamic_inventory_aggregate(question, frame)
+    if dynamic_inventory_result is not None:
+        return dynamic_inventory_result
     # Use an offline schema-grounded plan before the legacy heuristic cascade.
     # A confident plan executes against the complete frame; a recognized but
     # under-specified request returns a clarification instead of falling into
@@ -2257,11 +3188,15 @@ def _pharmacy_inventory_demand_intent(question: str):
         return None
     reorder_words = r"\b(reorder|re-order|restock|order(?:ing)? more|buy more)\b"
     demand_words = r"\b(demand|fast|quick|selling|sell(?:ing)?|velocity|popular|high[- ]?demand|frequent)\b"
+    if re.search(r"\bhow much should (?:i|we) (?:reorder|order|restock)\b", q) and re.search(r"\b(low[- ]stock|reorder|restock)\b", q):
+        return "reorder_quantity"
+    if re.search(r"\b(high[- ]demand|fast[- ]selling|best[- ]selling|top[- ]selling)\b", q) and re.search(r"\bshould (?:i|we) (?:reorder|order|restock)\b", q):
+        return "reorder_priority"
     if re.search(r"\b(repeatedly|repeated|keep|keeps|kept|constantly|frequently|often)\b.{0,50}\b(low|running low|out of stock|stockout|reorder)\b|\b(repeatedly|constantly|frequently)\b.{0,40}\b(reorder|stockout|low stock)\b", q):
         return "recurring_low_stock"
     if re.search(r"\b(increase|raise|adjust|set|improve|larger|higher)\b.{0,35}\b(reorder|re-order|restock|order)\b.{0,25}\b(quantity|level|point|amount|size)\b|\b(reorder|re-order|restock|order)\b.{0,30}\b(quantity|level|point|amount|size)\b.{0,30}\b(increase|raise|adjust|historical demand|sales|larger|higher)\b", q):
         return "reorder_quantity"
-    if re.search(r"\b(not sold|never sold|no sales|zero sales|no recorded sales)\b", q) and re.search(r"\b(recent|lately|inventory|stock|occupying|sitting|unsold|period|days?|weeks?|months?)\b", q):
+    if re.search(r"\b(not sold|never (?:been )?sold|not selling|no sales|zero sales|no recorded sales)\b", q) and (re.search(r"\b(recent|lately|inventory|stock|occupying|sitting|unsold|period|days?|weeks?|months?)\b", q) or re.search(r"\bnever (?:been )?sold|not selling\b", q)):
         return "no_recent_sales"
     future_stockout = bool(re.search(
         r"\b(may|might|could|will|likely to|about to|expected to|projected to)\b.{0,35}\b(go(?:ing)? out of stock|run(?:ning)? out of stock|stockout soon)\b",
@@ -2322,6 +3257,70 @@ def _semantic_columns(frame: pd.DataFrame, names):
         if normalized in wanted:
             found.append(column)
     return found
+
+
+def _dynamic_supplier_name_map(frame: pd.DataFrame):
+    """Build supplier-ID labels only from a selected, exact ID/name relationship."""
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        return {}
+    norm = lambda value: re.sub(r"[^a-z0-9]+", "", str(value).casefold().removeprefix("_extra."))
+    id_col = next((c for c in frame.columns if norm(c) in {"supplierid", "vendorid", "distributorid"} and frame[c].notna().any()), None)
+    name_col = next((c for c in frame.columns if norm(c) in {"suppliername", "vendorname", "distributorname", "companyname"} and frame[c].notna().any()), None)
+    result = {}
+    if id_col and name_col:
+        table_col = next((c for c in frame.columns if norm(c) in {"tablename", "sourcetable", "sheetname"}), None)
+        file_col = next((c for c in frame.columns if norm(c) in {"sourcefile", "filename", "filepath"}), None)
+        if table_col:
+            table = frame[table_col].fillna("").astype(str).str.casefold()
+            master = table.str.contains(r"supplier|vendor|distributor", regex=True)
+            if file_col:
+                master |= frame[file_col].fillna("").astype(str).str.casefold().str.contains(r"supplier|vendor|distributor", regex=True)
+            rows = frame.loc[master] if master.any() else frame
+        else:
+            rows = frame
+        for _, row in rows[[id_col, name_col]].dropna().drop_duplicates().iterrows():
+            key, label = str(row[id_col]).strip(), str(row[name_col]).strip()
+            if key and label and not label.isdigit():
+                result[key.casefold()] = label
+    # Some schemas keep a supplier master as generic id/name columns.
+    if not result:
+        table_col = next((c for c in frame.columns if norm(c) in {"tablename", "sourcetable", "sheetname"}), None)
+        id_generic = next((c for c in frame.columns if norm(c) in {"id", "recordid"} and frame[c].notna().any()), None)
+        name_generic = next((c for c in frame.columns if norm(c) in {"name", "company", "businessname"} and frame[c].notna().any()), None)
+        if id_generic and name_generic:
+            if table_col:
+                table = frame[table_col].fillna("").astype(str).str.casefold()
+                master = table.str.contains(r"supplier|vendor|distributor", regex=True)
+                if file_col:
+                    master |= frame[file_col].fillna("").astype(str).str.casefold().str.contains(r"supplier|vendor|distributor", regex=True)
+            else:
+                master = pd.Series(False, index=frame.index)
+            # Opaque table names are common in exports. Accept a generic
+            # ID/name master only when its IDs are referenced by an explicit
+            # supplier foreign-key column elsewhere in the selected records.
+            supplier_fk = next((c for c in frame.columns if norm(c) in {"supplierid", "vendorid", "distributorid"}), None)
+            if supplier_fk:
+                referenced = set(frame[supplier_fk].dropna().astype(str).str.casefold())
+                master |= frame[id_generic].astype(str).str.casefold().isin(referenced)
+            rows = frame.loc[master]
+            for _, row in rows[[id_generic, name_generic]].dropna().drop_duplicates().iterrows():
+                key, label = str(row[id_generic]).strip(), str(row[name_generic]).strip()
+                if key and label and not label.isdigit():
+                    result[key.casefold()] = label
+    # Some operational schemas store supplier ledgers as (supplier_id,
+    # supplier display name in product_id, balance), without a named supplier
+    # field. Treat that as a label relation only when a balance-like field is
+    # populated on the same rows; never infer labels from unrelated IDs.
+    supplier_fk = next((c for c in frame.columns if norm(c) in {"supplierid", "vendorid", "distributorid"} and frame[c].notna().any()), None)
+    product_label = next((c for c in frame.columns if norm(c) in {"productid", "productname", "medicine", "name", "suppliername", "vendorname"} and frame[c].notna().any()), None)
+    balance_col = next((c for c in frame.columns if norm(c) in {"balance", "supplierbalance", "vendorbalance", "payablebalance", "outstandingbalance", "amountdue"} and pd.to_numeric(frame[c], errors="coerce").notna().any()), None)
+    if supplier_fk and product_label and balance_col:
+        ledger = frame.loc[frame[supplier_fk].notna() & frame[product_label].notna() & pd.to_numeric(frame[balance_col], errors="coerce").notna()]
+        for _, row in ledger[[supplier_fk, product_label]].drop_duplicates().iterrows():
+            key, label = str(row[supplier_fk]).strip(), str(row[product_label]).strip()
+            if key and label and not label.isdigit() and label.casefold() not in {"nan", "none", "null"}:
+                result[key.casefold().removesuffix(".0")] = label
+    return result
 
 
 
@@ -2602,18 +3601,25 @@ def _answer_schema_composition(question: str, frame: pd.DataFrame, row_ids: pd.S
         zero_keys = stock_by_product.index[stock_by_product["_dynamic_stock"].le(0)]
         zero_names = [str(names.get(key, key)) for key in zero_keys]
         return {"answer": f"{len(zero_names)} products have no current stock: " + (", ".join(zero_names) if zero_names else "none") + ".", "values": {"status": "ok", "product_count": len(zero_names), "products": zero_names, "grain": "product"}, "source_rows": cites(inventory.loc[inventory[product_key].isin(zero_keys)])}
-    if reorder_col and re.search(r"\b(low stock|understock|below (?:the )?reorder|reorder|restock)\b", q):
+    if reorder_col and re.search(r"\b(low[- ]stock|understock|below (?:the )?reorder|reorder|restock)\b", q):
         stock = stock_by_product["_dynamic_stock"]
         threshold = stock_by_product.get("_dynamic_reorder", pd.Series(float("nan"), index=stock_by_product.index))
         strict_below = bool(re.search(r"\b(below|under)\b.{0,20}\b(?:the )?reorder\b", q))
         low = (stock.lt(threshold) if strict_below else stock.le(threshold)) & threshold.notna()
         selected_products = stock_by_product.loc[low].copy()
         if re.search(r"\b(how much|quantity|units|suggest|should i|should we)\b", q):
-            selected_products["suggested_order"] = (selected_products["_dynamic_reorder"] - selected_products["_dynamic_stock"]).clip(lower=0)
+            stored_qty_col = next((c for c in inventory.columns if norm(c) in {"reorderquantity", "reorderqty", "orderquantity"} and pd.to_numeric(inventory[c], errors="coerce").notna().any()), None)
+            if stored_qty_col:
+                stored = pd.to_numeric(inventory[stored_qty_col], errors="coerce")
+                by_product = stored.groupby(inventory[product_key]).max()
+                selected_products["suggested_order"] = by_product.reindex(selected_products.index)
+                selected_products["suggested_order_basis"] = f"recorded {stored_qty_col}"
+            else:
+                selected_products["suggested_order"] = (selected_products["_dynamic_reorder"] - selected_products["_dynamic_stock"]).clip(lower=0)
         rows = []
         for key, row in selected_products.iterrows():
             entry = {"product": str(names.get(key, key)), "stock": float(row["_dynamic_stock"]), "reorder_level": float(row["_dynamic_reorder"])}
-            if "suggested_order" in row:
+            if "suggested_order" in row and pd.notna(row["suggested_order"]):
                 entry["suggested_order"] = float(row["suggested_order"])
             rows.append(entry)
         body = "; ".join(f"{r['product']}: {r['stock']:g}/{r['reorder_level']:g}" + (f", order {r['suggested_order']:g}" if 'suggested_order' in r else "") for r in rows[:50])
@@ -3392,14 +4398,23 @@ def _answer_sales_question(question: str, frame: pd.DataFrame, filters=None):
     top_match = re.search(r"\btop\s+(?P<top>\d+)\b|\b(?:list|show|give|name)\s+(?:me\s+)?(?:the\s+)?(?P<listed>\d+)\b", q)
     requested_top_n = int(top_match.group("top") or top_match.group("listed")) if top_match else None
     limit = min(requested_top_n, 100) if requested_top_n else 10
-    metric_col = qty_col if (re.search(r"\b(units?|quantity|volume|most units|best[- ]selling|worst[- ]selling|fast[- ]selling|slow[- ]selling|sell(?:s|ing)? the most)\b", q) and not re.search(r"\b(revenue|sales value|amount)\b", q)) else value_col
+    metric_col = qty_col if (re.search(r"\b(units?|quantity|volume|most units|best[- ]selling|worst[- ]selling|fast[- ]selling|slow[- ]selling|sell(?:s|ing)? the most|sell frequently|sell often)\b", q) and not re.search(r"\b(revenue|sales value|amount)\b", q)) else value_col
     descending = not bool(re.search(r"\b(worst|lowest|least|smallest|lowest[- ]selling)\b", q))
 
     asks_profit = bool(re.search(r"\b(profit|profitable|profitability|margin|loss|sold at a loss|selling below|below (?:the )?purchase price)\b", q))
     if asks_profit and value_col:
+        # For profit and margin calculations, prefer the original sales-line
+        # subtotal when the connector also provides a net invoice allocation.
+        # Invoice-level discounts/rounding belong in sales totals, but should
+        # not replace the recorded line revenue used with line purchase cost.
+        profit_revenue_col = next((c for c in _semantic_columns(df, ("sales_subtotal", "sub_total", "subtotal", "line_total", "line_amount")) if df[c].notna().any()), None)
+        if profit_revenue_col:
+            value_col = profit_revenue_col
+            amounts = pd.to_numeric(df[value_col], errors="coerce")
         if re.search(r"\b(discount|promotion|markdown)\b", q) and not re.search(r"\bmargin\b", q):
             return {"answer": "Profit lost specifically to discounts cannot be isolated from the available fields without a recorded pre-discount selling price and a cost basis.", "values": {"status": "unsupported_field", "required_field": "pre-discount price and cost"}, "source_rows": []}
-        line_cost_col = next((c for c in ("line_cost", "cost_of_goods_sold", "cogs", "gross_profit", "line_profit") if c in df), None)
+        line_cost_aliases = ("line_cost", "purchase_sub_total", "purchase_subtotal", "purchase_sub_total_amount", "cost_of_goods_sold", "cogs", "gross_profit", "line_profit")
+        line_cost_col = next((c for c in _semantic_columns(df, line_cost_aliases) if df[c].notna().any()), None)
         if line_cost_col and df[line_cost_col].notna().all():
             line_cost = pd.to_numeric(df[line_cost_col], errors="coerce")
             gross_profit = amounts - line_cost if line_cost_col not in ("gross_profit", "line_profit") else line_cost
@@ -3412,6 +4427,28 @@ def _answer_sales_question(question: str, frame: pd.DataFrame, filters=None):
                 gross_profit = None
         if gross_profit is None or gross_profit.isna().any():
             return {"answer": "Gross profit is unavailable because the selected sales rows do not have complete recorded cost data.", "values": {"status": "unsupported_field", "required_field": "complete line cost or unit cost"}, "source_rows": []}
+        if asks_product and re.search(r"\b(each|per)\s+(?:product|medicine|item)s?\b", q) and re.search(r"\bmargin\b", q) and product_col:
+            margin_rows = df.assign(_gross_profit=gross_profit, _sales_amount=amounts).dropna(subset=[product_col])
+            margin_group = margin_rows.groupby(product_col).agg(gross_profit=("_gross_profit", "sum"), revenue=("_sales_amount", "sum"))
+            margin_group["margin_pct"] = margin_group.gross_profit.div(margin_group.revenue.where(margin_group.revenue.ne(0))).mul(100)
+            margin_group = margin_group.dropna(subset=["margin_pct"]).sort_values("margin_pct", ascending=False)
+            records = [{"product": str(k), "revenue": float(r.revenue), "gross_profit": float(r.gross_profit), "margin_pct": float(r.margin_pct)} for k, r in margin_group.iterrows()]
+            body = "; ".join(f"{r['product']}: {r['margin_pct']:.2f}% (sales {r['revenue']:,.2f}, gross profit {r['gross_profit']:,.2f})" for r in records)
+            return {"answer": "Product gross profit margins (gross profit ÷ recorded sales): " + body + ".", "values": {"status": "ok", "metric": "gross_margin_pct", "results": records}, "source_rows": row_ids.loc[margin_rows.index].tolist()}
+        if asks_product and product_col and re.search(r"\b(high[- ]revenue|low[- ]volume|fast[- ]selling|poor sales|slow[- ]selling|low sales|high margin|high profit margin)\b", q):
+            grouped_mix = df.assign(_gross_profit=gross_profit, _sales_amount=amounts, _units=quantities).dropna(subset=[product_col]).groupby(product_col).agg(gross_profit=("_gross_profit", "sum"), revenue=("_sales_amount", "sum"), units=("_units", "sum"))
+            grouped_mix["margin_pct"] = grouped_mix.gross_profit.div(grouped_mix.revenue.where(grouped_mix.revenue.ne(0))).mul(100)
+            if re.search(r"\b(high[- ]revenue|low[- ]margin|low profit margin|poor margin)\b", q):
+                subset = grouped_mix.loc[grouped_mix.revenue.ge(grouped_mix.revenue.quantile(.75))].sort_values("margin_pct", ascending=True).head(10)
+                rule = "top revenue quartile, ranked by lowest gross margin"
+            elif re.search(r"\b(low[- ]volume|poor sales|slow[- ]selling|low sales)\b", q):
+                subset = grouped_mix.loc[grouped_mix.units.le(grouped_mix.units.quantile(.25))].sort_values("margin_pct", ascending=False).head(10)
+                rule = "bottom unit-sales quartile, ranked by highest gross margin"
+            else:
+                subset = grouped_mix.sort_values("margin_pct", ascending=False).head(10); rule = "highest gross margin"
+            details = [{"product": str(k), "units": float(r.units), "revenue": float(r.revenue), "gross_profit": float(r.gross_profit), "margin_pct": float(r.margin_pct)} for k, r in subset.iterrows()]
+            body = "; ".join(f"{r['product']}: {r['units']:g} units, sales {r['revenue']:,.2f}, margin {r['margin_pct']:.2f}%" for r in details)
+            return {"answer": f"Products matching the sales/profit comparison ({rule}): " + (body or "none found") + ".", "values": {"status": "ok", "ranking_rule": rule, "results": details}, "source_rows": row_ids.loc[df.index].tolist()}
         if re.search(r"\b(highest|most profitable|top|lowest|loss|below (?:the )?purchase price|selling below)\b", q) and (asks_product or asks_category):
             group_col = category_col if re.search(r"\b(category|categories|class|classes)\b", q) else product_col
             if group_col:
@@ -3565,7 +4602,7 @@ def _answer_sales_question(question: str, frame: pd.DataFrame, filters=None):
         result = grouped_result(category_col, "Category", metric_col, "units_sold" if metric_col == qty_col else "sales")
         if result: return result
     if asks_product and sales_group_metric and not re.search(r"\b(profit|margin|price|discount|return|refund)\b", q):
-        if re.search(r"\bfrequently|most often|most frequently\b", q):
+        if re.search(r"\bfrequently|most often|most frequently\b", q) and not re.search(r"\b(sell|selling|sales)\s+(?:the\s+)?(?:most|frequently|often)\b", q):
             frequencies = df.groupby(product_col, dropna=True)[id_col].nunique().sort_values(ascending=False) if product_col else None
             if frequencies is not None and len(frequencies):
                 chosen = frequencies.head(limit)
@@ -4234,7 +5271,7 @@ def _answer_inventory_question(question: str, frame: pd.DataFrame):
     q = re.sub(r"\s+", " ", str(question).casefold().replace("_", " ")).strip()
     purchase_supplier_grouping = (
         re.search(r"\b(purchase|purchasing|purchased|buy|bought)\b", q)
-        and re.search(r"\bsuppliers?\b", q)
+        and re.search(r"\b(suppliers?|vendors?|distributors?)\b", q)
         and re.search(r"\b(by|per|each|from each|for each)\b", q)
     )
     # A purchase summary mentioning suppliers is a purchase-ledger request,
@@ -5039,9 +6076,11 @@ def _answer_inventory_question(question: str, frame: pd.DataFrame):
         return {"answer": f"{len(df):,} matching inventory records.", "values": {"status": "ok", "matching_records": len(df)}, "source_rows": source_keys(df.index)}
 
     if requested_rows:
-        if reorder is not None and re.search(r"\b(how much|quantity|units?|amount)\b.{0,35}\b(reorder|restock|buy|order)\b|\b(reorder|restock)\b.{0,35}\b(quantity|units?|amount)\b", q):
+        if reorder is not None and (re.search(r"\b(how much|quantity|units?|amount)\b.{0,35}\b(reorder|restock|buy|order)\b|\b(reorder|restock)\b.{0,35}\b(quantity|units?|amount)\b", q) or re.search(r"\bhow much should i (?:reorder|order|restock)\b", q)):
+            stored_order_col = next((col for col in ("reorder_quantity", "reorder_qty", "order_quantity") if col in df and pd.to_numeric(df[col], errors="coerce").notna().any()), None)
             deficit = (pd.to_numeric(df["reorder_level"], errors="coerce") - stock).clip(lower=0)
-            items = [{"product": str(df.loc[idx, item_col]) if item_col else str(row_ids.loc[idx]), "stock": float(stock.loc[idx]), "reorder_level": float(df.loc[idx, "reorder_level"]), "suggested_order_qty": float(deficit.loc[idx])} for idx in df.index if pd.notna(deficit.loc[idx]) and deficit.loc[idx] > 0]
+            suggested = pd.to_numeric(df[stored_order_col], errors="coerce") if stored_order_col else deficit
+            items = [{"product": str(df.loc[idx, item_col]) if item_col else str(row_ids.loc[idx]), "stock": float(stock.loc[idx]), "reorder_level": float(df.loc[idx, "reorder_level"]), "suggested_order_qty": float(suggested.loc[idx])} for idx in df.index if pd.notna(suggested.loc[idx]) and suggested.loc[idx] > 0]
             if items:
                 table_lines = [
                     "| # | Medicine / Product | Current Stock | Reorder Level | Suggested Order Qty |",
@@ -5170,10 +6209,10 @@ def _answer_purchase_question(question: str, frame: pd.DataFrame):
     # invoice_total can repeat once per purchase line, so collapse duplicate
     # header provenance before summing it. Raw purchase headers may not carry
     # line quantities; that does not prevent an invoice-value breakdown.
-    if (re.search(r"\bsuppliers?\b", q)
+    if (re.search(r"\b(suppliers?|vendors?|distributors?)\b", q)
             and re.search(r"\b(by|per|each|from each|for each)\b", q)
             and re.search(r"\b(total|value|amount|spend|purchase)\b", q)):
-        supplier_col = next((c for c in ("supplier_name", "supplier_id") if c in df and df[c].notna().any()), None)
+        supplier_col = next((c for c in ("supplier_name", "vendor_name", "supplier_id", "vendor_id") if c in df and df[c].notna().any()), None)
         if supplier_col:
             grouped_rows = df.loc[df[supplier_col].notna() & pd.to_numeric(df[amount_col], errors="coerce").notna()].copy()
             header_file = "_header_source_file" if "_header_source_file" in grouped_rows else None
@@ -5205,9 +6244,9 @@ def _answer_purchase_question(question: str, frame: pd.DataFrame):
     # Select a single named entity, leaving two explicit comparison entities
     # intact for the comparison branch below.
     compare = bool(re.search(r"\b(compare|versus|\bvs\b|between)\b", q))
-    comparison_label = "supplier" if re.search(r"\bsuppliers?\b", q) else "branch" if re.search(r"\bbranches\b", q) else None
+    comparison_label = "supplier" if re.search(r"\b(suppliers?|vendors?|distributors?)\b", q) else "branch" if re.search(r"\bbranches\b", q) else None
     entity_specs = (
-        ("supplier", ("supplier_name", "supplier_id")),
+        ("supplier", ("supplier_name", "vendor_name", "supplier_id", "vendor_id")),
         ("product", ("product_id", "product_name", "medicine_name")),
         ("branch", ("branch", "warehouse")),
         ("category", ("category", "therapeutic_class")),
@@ -5225,7 +6264,7 @@ def _answer_purchase_question(question: str, frame: pd.DataFrame):
                 df = df[df[col].astype(str).str.casefold().eq(hits[0].casefold())]
 
     known_suppliers = [str(v).casefold() for v in frame.supplier_name.dropna().unique()] if "supplier_name" in frame else []
-    supplier_lookup = re.search(r"\bfrom\s+([a-z][a-z0-9&' -]+?)(?:[?.]|$)", q)
+    supplier_lookup = re.search(r"\bfrom\s+(?!each\b)([a-z][a-z0-9&' -]+?)(?:[?.]|$)", q)
     if supplier_lookup:
         requested_supplier = supplier_lookup.group(1).strip()
         if requested_supplier not in known_suppliers and not any(value == requested_supplier for value in known_suppliers):

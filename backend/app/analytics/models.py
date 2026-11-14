@@ -67,6 +67,7 @@ class Provenance:
     sources: List[str] = field(default_factory=list)
     columns_used: List[str] = field(default_factory=list)
     assumptions: List[str] = field(default_factory=list)
+    source_row_refs: List[tuple[str, int]] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -74,6 +75,7 @@ class Provenance:
             "filter_description": self.filter_description,
             "row_count": int(self.row_count),
             "source_rows": [int(r) for r in self.source_rows],
+            "source_row_refs": [[source, row] for source, row in self.source_row_refs],
             "source_rows_truncated": bool(self.source_rows_truncated),
             "sources": list(self.sources),
             "columns_used": list(self.columns_used),

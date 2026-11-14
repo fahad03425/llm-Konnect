@@ -4,6 +4,7 @@ from typing import List, Dict, Any, Optional, Tuple
 from app.schema.domain import Problem, ValidationReport, CleaningSummary, get_domain_pack
 from app.schema.canonical import validate_core_dataframe
 
+
 def validate(
     canonical_df: pd.DataFrame, 
     domain: Optional[str] = None, 
@@ -12,7 +13,7 @@ def validate(
     """
     Module 6.3 (Part B) - Data Validation.
     Executes core domain-agnostic rules and active domain pack rules over a canonical DataFrame.
-    
+
     Returns a structured, serializable ValidationReport containing problems, table stats, and a verdict.
     Does NOT call any LLM or external networks. Deterministic and vectorized.
     """
@@ -21,12 +22,17 @@ def validate(
 
     problems: List[Problem] = []
     for failure in canonical_df.attrs.get('conversion_failures', []):
-        problems.append(Problem(severity='error' if failure['code'] == 'UNPARSEABLE_DATE' else 'warning',
-                                code=failure['code'], field=failure['field'],
-                                message=f"Original value could not be converted: {failure['value']}",
-                                row_refs=[failure['source_row']], sample=[failure['value']]))
+        problems.append(
+            Problem(
+                severity='error' if failure['code'] == 'UNPARSEABLE_DATE' else 'warning',
+                code=failure['code'],
+                field=failure['field'],
+                message=f"Original value could not be converted: {failure['value']}",
+                row_refs=[failure['source_row']],
+                sample=[failure['value']],
+            )
+        )
 
-    # Get active domain pack
     try:
         domain_pack = get_domain_pack(domain)
     except ValueError:
@@ -36,11 +42,36 @@ def validate(
     core_frame = canonical_df
     if domain == 'ecommerce':
         core_frame = canonical_df.copy()
-        for alias, core in [('order_date', 'date'), ('sale_amount', 'amount'), ('product_sku', 'product_id'), ('product_name', 'description')]:
-            if core not in core_frame and alias in core_frame:
-                core_frame[core] = core_frame[alias]
-        if table_kind == 'auto' and any(c in canonical_df for c in ('order_date', 'order_id', 'sale_amount', 'amount')):
-            table_kind = 'transactions'
+        has_review_cols = any(c in canonical_df.columns for c in ('rating', 'review_text', 'review_id'))
+        has_order_cols = any(c in canonical_df.columns for c in ('order_id', 'platform_order_id', 'sale_amount', 'order_total_price'))
+        has_refund_cols = any(c in canonical_df.columns for c in ('refund_id', 'refund_amount', 'merchandise_refund_amount'))
+        has_catalog_cols = any(c in canonical_df.columns for c in ('product_sku', 'product_name', 'variant_id', 'stock_qty'))
+
+        for date_alias in ('order_date', 'refund_date', 'review_date', 'observed_at'):
+            if 'date' not in core_frame and date_alias in core_frame:
+                core_frame['date'] = core_frame[date_alias]
+                break
+        for amt_alias in ('sale_amount', 'order_total_price', 'gross_amount', 'net_amount', 'refund_amount', 'merchandise_refund_amount'):
+            if 'amount' not in core_frame and amt_alias in core_frame:
+                core_frame['amount'] = core_frame[amt_alias]
+                break
+        for prod_alias in ('product_sku', 'product_name', 'variant_id', 'review_id'):
+            if 'product_id' not in core_frame and prod_alias in core_frame:
+                core_frame['product_id'] = core_frame[prod_alias]
+                break
+        if 'description' not in core_frame and 'product_name' in core_frame:
+            core_frame['description'] = core_frame['product_name']
+
+        if table_kind == 'auto':
+            if has_review_cols and not has_order_cols:
+                table_kind = 'inventory'
+                if 'product_id' not in core_frame:
+                    core_frame['product_id'] = core_frame.get('review_text')
+            elif has_catalog_cols and not has_order_cols and not has_refund_cols:
+                table_kind = 'inventory'
+            elif any(c in core_frame for c in ('date', 'order_date', 'order_id', 'sale_amount', 'amount')):
+                table_kind = 'transactions'
+
     core_problems = validate_core_dataframe(core_frame, table_kind=table_kind)
     problems.extend(core_problems)
 
@@ -51,7 +82,7 @@ def validate(
 
     # 3. Calculate summary statistics
     total_rows = len(canonical_df)
-    
+
     error_row_set = set()
     warning_row_set = set()
 
@@ -72,10 +103,6 @@ def validate(
             null_c = int((s.isna() | (s.astype(str).str.strip() == "") | (s.astype(str) == "nan")).sum())
             null_counts[str(col)] = null_c
 
-    # Determine overall verdict
-    # not_usable: empty dataset OR more than 20% of rows have errors
-    # usable_with_warnings: any warnings (or up to 20% error rows)
-    # usable: no problems at all
     if total_rows == 0 or any(p.severity == 'error' and not p.row_refs for p in problems):
         verdict = "not_usable"
     elif error_rows > 0 and (error_rows / total_rows) > 0.20:
@@ -101,10 +128,6 @@ def clean(
 ) -> Tuple[pd.DataFrame, CleaningSummary]:
     """
     Module 6.3 (Part B) - Optional Opt-In Data Cleaning.
-    
-    Performs non-destructive normalization (whitespace trimming, dropping fully-empty rows,
-    optional deduplication). Never alters numeric money/quantity values or deletes usable rows.
-    Returns (cleaned_df, CleaningSummary).
     """
     if not isinstance(canonical_df, pd.DataFrame):
         raise ValueError("canonical_df must be a pandas DataFrame")
@@ -124,14 +147,11 @@ def clean(
     empty_rows_dropped = 0
     duplicate_rows_dropped = 0
 
-    # 1. Trim whitespace in string columns
     if opts.get("trim_whitespace"):
         for col in df.columns:
             if col in ("source_connector", "source_row"):
                 continue
             if df[col].dtype == object or isinstance(df[col].dtype, pd.StringDtype):
-                # Only touch cells that are genuinely non-null strings so we do
-                # not convert NaN to the literal string "nan" before comparing.
                 is_str_mask = df[col].notna()
                 if not is_str_mask.any():
                     continue
@@ -146,7 +166,6 @@ def clean(
         if whitespace_trimmed_cells > 0:
             details.append(f"Trimmed leading/trailing whitespace in {whitespace_trimmed_cells} cell(s)")
 
-    # 2. Drop fully-empty rows
     if opts.get("drop_empty"):
         data_cols = [
             c for c in df.columns 
@@ -158,13 +177,12 @@ def clean(
             empty_mask = df[data_cols].apply(
                 lambda col: col.isna() | (col.astype(str).str.strip() == "") | (col.astype(str) == "nan")
             ).all(axis=1)
-            
+
             empty_rows_dropped = int(empty_mask.sum())
             if empty_rows_dropped > 0:
                 df = df[~empty_mask].copy()
                 details.append(f"Dropped {empty_rows_dropped} completely empty row(s)")
 
-    # 3. Drop exact duplicate rows (if requested)
     if opts.get("drop_duplicates"):
         data_cols = [
             c for c in df.columns 
@@ -193,4 +211,3 @@ def clean(
     )
 
     return df, summary
-

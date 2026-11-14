@@ -34,6 +34,7 @@ def save_shopify_token(shop: str, token: str) -> str:
 
 
 def read_shopify_token(identity: str, shop: str) -> str:
+    identity = str(identity or "")
     if not re.fullmatch(r"[0-9a-f]{32}", identity):
         raise ValueError("Invalid Shopify connection identifier")
     try:
@@ -44,3 +45,86 @@ def read_shopify_token(identity: str, shop: str) -> str:
         return AESGCM(get_vault_key()).decrypt(encrypted[:12], encrypted[12:], shop.encode()).decode()
     except OSError as exc:
         raise ValueError("Shopify connection is unavailable. Reconnect the store.") from exc
+
+
+def delete_shopify_token(identity: str | None = None, shop: str | None = None) -> int:
+    """Remove stored Shopify credentials for a connection ID or shop while preserving local snapshots."""
+    directory = _directory()
+    if not directory.is_dir():
+        return 0
+    removed = 0
+    norm_shop = (shop or "").replace(".myshopify.com", "").strip().lower()
+    if identity:
+        if not re.fullmatch(r"[0-9a-f]{32}", str(identity)):
+            raise ValueError("Invalid Shopify connection identifier")
+        target = directory / f"{identity}.json"
+        if target.is_file():
+            try:
+                if norm_shop:
+                    payload = json.loads(target.read_text(encoding="utf-8"))
+                    if payload.get("shop") != norm_shop:
+                        raise ValueError("Shopify connection does not match this store")
+                target.unlink()
+                removed += 1
+            except OSError:
+                pass
+        return removed
+
+    if norm_shop:
+        for entry in directory.glob("*.json"):
+            try:
+                payload = json.loads(entry.read_text(encoding="utf-8"))
+                if payload.get("shop") == norm_shop:
+                    entry.unlink()
+                    removed += 1
+            except Exception:
+                continue
+    return removed
+
+
+def has_shopify_token(identity: str | None = None, shop: str | None = None) -> bool:
+    """Check whether a valid encrypted token is available for a connection ID or shop."""
+    directory = _directory()
+    if not directory.is_dir():
+        return False
+    norm_shop = (shop or "").replace(".myshopify.com", "").strip().lower()
+    if identity and re.fullmatch(r"[0-9a-f]{32}", str(identity)):
+        target = directory / f"{identity}.json"
+        if not target.is_file():
+            return False
+        if not norm_shop:
+            return True
+        try:
+            payload = json.loads(target.read_text(encoding="utf-8"))
+            return payload.get("shop") == norm_shop
+        except Exception:
+            return False
+    if norm_shop:
+        for entry in directory.glob("*.json"):
+            try:
+                payload = json.loads(entry.read_text(encoding="utf-8"))
+                if payload.get("shop") == norm_shop:
+                    return True
+            except Exception:
+                continue
+    return False
+
+
+def read_shopify_token_for_shop(shop: str) -> str | None:
+    """Return the latest stored access token for a Shopify shop, if present."""
+    directory = _directory()
+    if not directory.is_dir():
+        return None
+    norm_shop = (shop or "").replace(".myshopify.com", "").strip().lower()
+    if not norm_shop:
+        return None
+    candidates = sorted(directory.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for entry in candidates:
+        try:
+            payload = json.loads(entry.read_text(encoding="utf-8"))
+            if payload.get("shop") == norm_shop:
+                return read_shopify_token(entry.stem, norm_shop)
+        except Exception:
+            continue
+    return None
+

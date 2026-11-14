@@ -16,7 +16,8 @@ from datetime import datetime
 from typing import List, Dict, Any, Optional, Callable
 import pandas as pd
 
-from app.core.config import settings, get_default_domain
+from pathlib import Path
+from app.core.config import settings, get_default_domain, PROJECT_ROOT, BACKEND_ROOT
 from app.schema.domain import get_domain_pack
 from app.ingestion.models import IngestSummary, RetrievedChunk
 from app.security.crypto import encrypt_string, decrypt_string
@@ -30,14 +31,141 @@ def _get_persistent_chroma_client(chroma_path: str):
     if abs_path not in _global_chroma_clients:
         with _chroma_init_lock:
             if abs_path not in _global_chroma_clients:
-                import chromadb
                 os.makedirs(abs_path, exist_ok=True)
-                _global_chroma_clients[abs_path] = chromadb.PersistentClient(path=abs_path)
+                if settings.chroma_process_isolation:
+                    from app.ingestion.chroma_process import IsolatedChromaClient
+                    _global_chroma_clients[abs_path] = IsolatedChromaClient(
+                        abs_path,
+                        startup_timeout=settings.chroma_startup_timeout,
+                        operation_timeout=settings.chroma_operation_timeout,
+                        queue_timeout=settings.chroma_queue_timeout,
+                    )
+                else:
+                    import chromadb
+                    _global_chroma_clients[abs_path] = chromadb.PersistentClient(path=abs_path)
     return _global_chroma_clients[abs_path]
 
 
 _global_embedders: Dict[str, Any] = {}
 _embedder_lock = threading.Lock()
+
+
+def _is_valid_embedding_dir(path: Path) -> bool:
+    try:
+        return path.is_dir() and (
+            (path / "config.json").is_file()
+            or (path / "modules.json").is_file()
+            or (path / "sentence_bert_config.json").is_file()
+        )
+    except OSError:
+        return False
+
+
+def resolve_embedding_model_source(model_name: Optional[str] = None) -> str:
+    """Resolve a local provisioned directory for the embedding model if present, else return model_name."""
+    target = (model_name or settings.embedding_model or "").strip()
+    explicit_path = getattr(settings, "embedding_model_path", None) or os.environ.get("KONNECT_EMBEDDING_MODEL_PATH")
+    if explicit_path:
+        candidate = Path(explicit_path).expanduser()
+        if not candidate.is_absolute():
+            candidate = (PROJECT_ROOT / candidate).resolve()
+        if _is_valid_embedding_dir(candidate):
+            return str(candidate)
+
+    if target:
+        direct = Path(target).expanduser()
+        if _is_valid_embedding_dir(direct):
+            return str(direct.resolve())
+
+        slug = target.split("/")[-1]
+        safe_full = target.replace("/", "--")
+        roots = [
+            PROJECT_ROOT / "data" / "models" / "embeddings",
+            PROJECT_ROOT / "vendor" / "models" / "embeddings",
+            BACKEND_ROOT / "models" / "embeddings",
+            BACKEND_ROOT / "models",
+        ]
+        for root in roots:
+            for sub in (target, slug, safe_full):
+                cand = root / sub
+                if _is_valid_embedding_dir(cand):
+                    return str(cand.resolve())
+                snapshots = cand / "snapshots"
+                if snapshots.is_dir():
+                    for snap in sorted(snapshots.iterdir(), reverse=True):
+                        if _is_valid_embedding_dir(snap):
+                            return str(snap.resolve())
+
+    return target
+
+
+def inspect_local_embedding_cache(model_name: Optional[str] = None) -> Dict[str, Any]:
+    """Check whether the local embedding model is loaded in memory, provisioned, or present in local HF cache."""
+    target = (model_name or settings.embedding_model or "").strip()
+    resolved = resolve_embedding_model_source(target)
+    if target in _global_embedders or resolved in _global_embedders:
+        return {
+            "available": True,
+            "loaded_in_memory": True,
+            "provisioned": resolved != target,
+            "resolved_source": resolved,
+        }
+
+    resolved_path = Path(resolved)
+    if _is_valid_embedding_dir(resolved_path):
+        return {
+            "available": True,
+            "loaded_in_memory": False,
+            "provisioned": True,
+            "resolved_source": str(resolved_path),
+        }
+
+    # Check standard HuggingFace / SentenceTransformers local caches
+    cache_roots: List[Path] = []
+    for env_key in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "SENTENCE_TRANSFORMERS_HOME"):
+        val = os.environ.get(env_key)
+        if val:
+            cache_roots.append(Path(val).expanduser())
+    hf_home = os.environ.get("HF_HOME")
+    if hf_home:
+        cache_roots.append(Path(hf_home).expanduser() / "hub")
+    cache_roots.extend([
+        Path.home() / ".cache" / "huggingface" / "hub",
+        Path.home() / ".cache" / "torch" / "sentence_transformers",
+    ])
+
+    repo_folder = f"models--{target.replace('/', '--')}"
+    st_folder = target.replace("/", "_")
+    for root in cache_roots:
+        try:
+            snapshots_dir = root / repo_folder / "snapshots"
+            if snapshots_dir.is_dir():
+                for snap in snapshots_dir.iterdir():
+                    if _is_valid_embedding_dir(snap):
+                        return {
+                            "available": True,
+                            "loaded_in_memory": False,
+                            "provisioned": False,
+                            "resolved_source": str(snap.resolve()),
+                        }
+            direct_st = root / st_folder
+            if _is_valid_embedding_dir(direct_st):
+                return {
+                    "available": True,
+                    "loaded_in_memory": False,
+                    "provisioned": False,
+                    "resolved_source": str(direct_st.resolve()),
+                }
+        except OSError:
+            continue
+
+    return {
+        "available": False,
+        "loaded_in_memory": False,
+        "provisioned": False,
+        "resolved_source": resolved,
+    }
+
 
 def _is_cuda_available() -> bool:
     try:
@@ -46,7 +174,7 @@ def _is_cuda_available() -> bool:
     except Exception:
         return False
 
-def _get_global_embedder(model_name: str, progress_callback: Optional[Callable[[float, str], None]] = None):
+def _get_global_embedder(model_name: str, progress_callback: Optional[Callable[[float, str], None]] = None, *, local_only: bool = False):
     if model_name not in _global_embedders:
         with _embedder_lock:
             if model_name not in _global_embedders:
@@ -54,16 +182,19 @@ def _get_global_embedder(model_name: str, progress_callback: Optional[Callable[[
                     progress_callback(32.0, "Loading local neural embedding model...")
                 import os
                 from sentence_transformers import SentenceTransformer
-                device = "cuda" if _is_cuda_available() else "cpu"
+                device = settings.embedding_device
+                resolved_source = resolve_embedding_model_source(model_name)
                 try:
-                    # Try instant offline loading from local cache first
-                    _global_embedders[model_name] = SentenceTransformer(model_name, device=device, local_files_only=True)
+                    # Try instant offline loading from provisioned path or local cache first
+                    _global_embedders[model_name] = SentenceTransformer(resolved_source, device=device, local_files_only=True)
                 except Exception:
+                    if local_only:
+                        raise
                     # Fall back to online download if not cached yet
                     try:
                         os.environ.pop("HF_HUB_OFFLINE", None)
                         os.environ.pop("TRANSFORMERS_OFFLINE", None)
-                        _global_embedders[model_name] = SentenceTransformer(model_name, device=device)
+                        _global_embedders[model_name] = SentenceTransformer(resolved_source, device=device)
                     finally:
                         os.environ["HF_HUB_OFFLINE"] = "1"
                         os.environ["TRANSFORMERS_OFFLINE"] = "1"
@@ -95,7 +226,8 @@ class KnowledgeBase:
         return self._collection
 
     @locked
-    def get_dataframe(self, file_ids: Optional[List[str]] = None, source_files: Optional[List[str]] = None) -> pd.DataFrame:
+    def get_dataframe(self, file_ids: Optional[List[str]] = None, source_files: Optional[List[str]] = None,
+                      domain: Optional[str] = None) -> pd.DataFrame:
         """Load complete selected structured records from Chroma metadata.
 
         Semantic search returns only a ranked sample and must never be used as
@@ -135,20 +267,23 @@ class KnowledgeBase:
             if registered_name and registered_name in matched_names:
                 continue
             for scope in chain:
+                where = {"$and": [scope, {"domain": domain}]} if domain else scope
                 offset = 0
                 found_scope = False
                 while True:
                     paged = True
                     try:
-                        result = collection.get(where=scope, include=["metadatas"], limit=page_size, offset=offset)
+                        result = collection.get(where=where, include=["metadatas"], limit=page_size, offset=offset)
                     except TypeError:  # lightweight test/mocked collections may not expose pagination
                         paged = False
-                        result = collection.get(where=scope, include=["metadatas"])
+                        result = collection.get(where=where, include=["metadatas"])
                     metadatas = result.get("metadatas") or []
                     if not metadatas:
                         break
-                    found_scope = True
                     for metadata in metadatas:
+                        if domain and metadata.get("domain") != domain:
+                            continue
+                        found_scope = True
                         encoded = metadata.get("record_json")
                         try:
                             row = json.loads(decrypt_string(encoded)) if encoded else dict(metadata)
@@ -418,6 +553,8 @@ class KnowledgeBase:
                 batch_texts = texts[batch_start:batch_end]
                 embeddings = embedder.encode(batch_texts, batch_size=encode_batch_size,
                                              show_progress_bar=False, normalize_embeddings=True).tolist()
+                if cancel_check and cancel_check():
+                    raise InterruptedError("Ingestion cancelled by user")
                 docs_to_store = [encrypt_string(t) for t in batch_texts] if getattr(settings, "encryption_enabled", True) else batch_texts
                 collection.upsert(ids=ids[batch_start:batch_end], embeddings=embeddings,
                                   documents=docs_to_store, metadatas=metadatas[batch_start:batch_end])
@@ -948,7 +1085,7 @@ class KnowledgeBase:
             matched_groups = set()
             try:
                 from app.ingestion.registry import file_registry
-                all_registered = file_registry.list_files()
+                all_registered = file_registry.list_files(domain=domain)
                 for fid in file_ids:
                     fid_clean = str(fid).strip()
                     fid_lower = fid_clean.lower()
@@ -1041,7 +1178,7 @@ class KnowledgeBase:
         has_date_range = bool(filters and ("date_from" in filters or "date_to" in filters))
         import re
         identifier_tokens = re.findall(
-            r"(?<!\w)([A-Z]{1,8}[-/]?[A-Z0-9-]*\d[A-Z0-9-]*|\d{4,})(?!\w)",
+            r"(?<!\w)(#[A-Z0-9_-]*\d[A-Z0-9_-]*|[A-Z]{1,8}[-/]?[A-Z0-9-]*\d[A-Z0-9-]*|\d{3,})(?!\w)",
             query,
             flags=re.IGNORECASE,
         )
@@ -1162,10 +1299,20 @@ class KnowledgeBase:
         # this is generic across invoice, sale, purchase, product, SKU, and
         # batch identifiers, and retains the selected-source scope.
         if identifier_tokens:
+            expanded_tokens = []
+            for _t in identifier_tokens:
+                expanded_tokens.append(_t)
+                if _t.startswith("#") and _t.lstrip("#") not in expanded_tokens:
+                    expanded_tokens.append(_t.lstrip("#"))
+                elif _t.isdigit() and f"#{_t}" not in expanded_tokens:
+                    expanded_tokens.append(f"#{_t}")
+            identifier_tokens = expanded_tokens
             exact_where_clauses = [c for c in clauses if isinstance(c, dict)]
             seen_exact = {chunk_identity(c.metadata) for c in retrieved}
             for token in identifier_tokens:
                 for field in ("invoice_id", "transaction_id", "product_code", "sku", "product_id", "batch_no"):
+                    pass
+                for field in ("invoice_id", "transaction_id", "product_code", "sku", "product_id", "batch_no", "order_id", "product_sku", "variant_id", "review_id", "refund_id"):
                     condition = {field: token}
                     direct_clauses = exact_where_clauses + [condition]
                     direct_where = direct_clauses[0] if len(direct_clauses) == 1 else {"$and": direct_clauses}
@@ -1188,7 +1335,7 @@ class KnowledgeBase:
                                                         source_row=int(source_row) if source_row is not None else None))
 
         if identifier_tokens and retrieved:
-            id_fields = ("batch_no", "invoice_id", "transaction_id", "product_code", "sku", "product_id")
+            id_fields = ("batch_no", "invoice_id", "transaction_id", "product_code", "sku", "product_id", "order_id", "product_sku", "variant_id", "review_id", "refund_id")
             wanted = {re.sub(r"[^a-z0-9]", "", token.casefold()) for token in identifier_tokens}
 
             def _identifier_match(chunk: RetrievedChunk) -> bool:
@@ -1208,18 +1355,17 @@ class KnowledgeBase:
         return retrieved[:top_k]
 
     @locked
-    def delete_source(self, source: Optional[str]):
-        """Remove all chunks from a specific source file (by file_id, source_file path, or filename)."""
+    def delete_source(self, source: Optional[str], *, source_path: Optional[str] = None, domain: Optional[str] = None):
+        """Delete chunks by exact identity, with a path for older chunks lacking a file ID."""
         if not source:
             return
-        collection = self._get_chroma()
-        if collection.count() == 0:
-            return
-            
-        # Resolve exact identifiers first. Never broaden a path to its basename.
-        for key, value in (("file_id", source), ("source_file", source),
-                           ("source_file", source.replace("\\", "/"))):
-            collection.delete(where={key: value})
+        paths = {source_path or source}
+        paths.add((source_path or source).replace("\\", "/"))
+        conditions = [{"file_id": source}, *[{"source_file": path} for path in sorted(paths)]]
+        where = {"$or": conditions}
+        if domain:
+            where = {"$and": [where, {"domain": domain}]}
+        self._get_chroma().delete(where=where)
 
     def reset(self):
         """Delete and recreate the collection."""
@@ -1227,14 +1373,7 @@ class KnowledgeBase:
             self._chroma_client.delete_collection(self.collection_name)
             self._collection = None
 
-    @locked
     def stats(self) -> Dict[str, Any]:
-        """Return KB statistics."""
-        try:
-            count = int(self._get_chroma().count())
-        except Exception:
-            count = 0
-        return {
-            "total_chunks": count,
-            "collection_name": self.collection_name
-        }
+        """Status polling never initializes Chroma or waits on ingestion locks."""
+        from app.ingestion.chroma_metadata import collection_stats
+        return collection_stats(self.chroma_dir,self.collection_name)

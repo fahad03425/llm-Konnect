@@ -536,7 +536,7 @@ def _build_weekly_pharmacy_pdf_story(
         for a in shrinkage_anoms[:8]:
             pid = a.get("metadata", {}).get("product_id") or a.get("row_ref") or "Item"
             exp = a.get("explanation") or str(a.get("observed_value"))
-            sh_items.append(f"&bull; <b>{pid}:</b> {exp}")
+            sh_items.append(f"&bull; <b>{escape(str(pid))}:</b> {escape(str(exp))}")
 
         if sh_items:
             for item in sh_items:
@@ -549,6 +549,18 @@ def _build_weekly_pharmacy_pdf_story(
             "Cross-examine physical counts with dispensing logs and return records to eliminate unauthorized leakage.",
             bg="#fff7ed", border="#fdba74", accent=colors.HexColor("#ea580c"),
         ))
+
+    if report_data.anomalies:
+        _append_anomalies_pdf_section(
+            story,
+            report_data.anomalies,
+            heading_style=section_title_style,
+            sub_style=section_sub_style,
+            body_style=body_style,
+            doc_width=doc.width,
+            heading_text="Flagged Anomalies & Audit Evidence",
+            sub_text="Complete deterministic statistical & integrity flags across the reporting scope",
+        )
 
     # ══════════════════════════════════════════════════════════════════════════
     # 8. SEASONAL TREND
@@ -568,6 +580,85 @@ def _build_weekly_pharmacy_pdf_story(
         story.append(make_callout("Planning note", note))
 
     return story
+
+
+def _append_anomalies_pdf_section(
+    story: List[Any],
+    anomalies: Optional[List[Any]],
+    *,
+    heading_style: Any,
+    sub_style: Optional[Any] = None,
+    body_style: Any,
+    doc_width: float,
+    heading_text: str = "Flagged Anomalies & Audit Evidence",
+    sub_text: Optional[str] = "Deterministic findings with observed vs. expected values, source references, and rule-based evidence",
+) -> None:
+    """Append a wrapped, publication-clean anomaly evidence table to any ReportLab story."""
+    from app.reporting.report import _normalize_report_anomaly
+
+    items = [n for n in (_normalize_report_anomaly(a) for a in (anomalies or [])) if n]
+    if not items:
+        return
+
+    styles = getSampleStyleSheet()
+    cell_style = ParagraphStyle(
+        "AnomalyCell",
+        parent=styles["Normal"],
+        fontSize=7.2,
+        leading=9.2,
+        textColor=colors.HexColor("#0f172a"),
+    )
+    hdr_style = ParagraphStyle(
+        "AnomalyHdr",
+        parent=styles["Normal"],
+        fontSize=7.5,
+        leading=9.5,
+        fontName="Helvetica-Bold",
+        textColor=colors.white,
+    )
+
+    story.append(Paragraph(f"{escape(heading_text)} ({len(items)})", heading_style))
+    story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#d97706"), spaceAfter=3))
+    if sub_text and sub_style is not None:
+        story.append(Paragraph(escape(sub_text), sub_style))
+    elif sub_text:
+        story.append(Paragraph(escape(sub_text), body_style))
+
+    rows: List[List[Any]] = [[
+        Paragraph("Severity", hdr_style),
+        Paragraph("Finding / Method", hdr_style),
+        Paragraph("Observed", hdr_style),
+        Paragraph("Expected", hdr_style),
+        Paragraph("Source / Records", hdr_style),
+        Paragraph("Evidence & Action", hdr_style),
+    ]]
+    for n in items:
+        rows.append([
+            Paragraph(f"<b>{escape(n['severity'])}</b>", cell_style),
+            Paragraph(
+                f"<b>{escape(n['title'])}</b><br/><font size='6.5' color='#475569'>{escape(n['anomaly_type'].replace('_', ' ').title())} · {escape(n['method'])}</font>",
+                cell_style,
+            ),
+            Paragraph(escape(n["observed"]), cell_style),
+            Paragraph(escape(n["expected"]), cell_style),
+            Paragraph(escape(n["source_ref"]), cell_style),
+            Paragraph(escape(n["explanation"]), cell_style),
+        ])
+
+    tbl = Table(
+        rows,
+        colWidths=[doc_width * x for x in (0.09, 0.21, 0.12, 0.16, 0.16, 0.26)],
+        repeatRows=1,
+    )
+    tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#17365d")),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("PADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(tbl)
+    story.append(Spacer(1, 8))
 
 
 def build_pdf_report(
@@ -599,9 +690,11 @@ def _build_source_driven_pdf(
     title = ParagraphStyle("ReportTitle", parent=styles["Title"], textColor=colors.HexColor("#17365d"), spaceAfter=8)
     heading = ParagraphStyle("ReportHeading", parent=styles["Heading2"], textColor=colors.HexColor("#17365d"), spaceBefore=14, spaceAfter=6)
     body = styles["BodyText"]
+    active_curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
+    tz_label = f" | Timezone: {escape(str(report_data.store_timezone))}" if getattr(report_data, "store_timezone", None) else ""
     story = [
         Paragraph(escape(report_data.report_title or "Business Performance Report"), title),
-        Paragraph(f"{escape(report_data.business_name)} | {escape(report_data.domain)}", body),
+        Paragraph(f"{escape(report_data.business_name)} | {escape(report_data.domain)} | Currency: {escape(active_curr)}{tz_label}", body),
         Paragraph(f"Generated {escape(report_data.generated_at.strftime('%Y-%m-%d %H:%M'))} | Period: {escape(str(report_data.period) if report_data.period is not None else 'Not available from source data')}", body),
         Paragraph("Computed KPIs", heading),
     ]
@@ -618,6 +711,12 @@ def _build_source_driven_pdf(
         story.append(table)
     else:
         story.append(Paragraph("No available KPI values for this dataset.", body))
+    insights = report_data.get_owner_insights(limit=6)
+    if insights:
+        story.append(Paragraph("Key Findings & Recommended Actions", heading))
+        for item in insights:
+            story.append(Paragraph(f"<b>{escape(str(item.get('title', '')))}:</b> {escape(str(item.get('finding', '')))} <i>Action: {escape(str(item.get('action', '')))}</i>", body))
+            story.append(Spacer(1, 4))
     comparisons = [["Metric", "Current", "Previous", "Change"]]
     for key, metric in report_data.period_comparison.items():
         if isinstance(metric, dict) and metric.get("current") is not None and metric.get("previous") is not None:
@@ -628,6 +727,15 @@ def _build_source_driven_pdf(
         comparison_table = Table(comparisons, colWidths=[doc.width * .34, doc.width * .22, doc.width * .22, doc.width * .22], repeatRows=1)
         comparison_table.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#17365d")), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("GRID", (0, 0), (-1, -1), .4, colors.HexColor("#cbd5e1")), ("PADDING", (0, 0), (-1, -1), 5)]))
         story.append(comparison_table)
+    if report_data.top_products:
+        story.append(Paragraph("Top Products by Revenue", heading))
+        tp_rows = [["Product / Variant", f"Revenue ({active_curr})"]] + [
+            [str(p.get("name", "Product")), f"{active_curr} {float(p.get('amount', 0.0)):,.2f}"]
+            for p in report_data.top_products[:10]
+        ]
+        tp_table = Table(tp_rows, colWidths=[doc.width * .62, doc.width * .38], repeatRows=1)
+        tp_table.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#17365d")), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("GRID", (0, 0), (-1, -1), .4, colors.HexColor("#cbd5e1")), ("PADDING", (0, 0), (-1, -1), 5)]))
+        story.append(tp_table)
     verification_status = "Passed" if narrative and verification.all_verified else ("Failed; narrative withheld" if narrative else "Not run")
     story.extend([Paragraph("Business insights", heading), Paragraph(escape(narrative or "No verified narrative is available."), body),
                   Paragraph(f"Narrative verification: {verification_status}", body)])
@@ -649,23 +757,19 @@ def _build_source_driven_pdf(
                 story.extend([img, Spacer(1, 8)])
             except Exception:
                 continue
-    anomalies = report_data.anomalies or []
-    if anomalies:
-        story.append(Paragraph("Flagged anomalies", heading))
-        rows = [["Type", "Severity", "Metric", "Observed", "Source", "Row"]]
-        for item in anomalies:
-            if hasattr(item, "model_dump"):
-                item = item.model_dump()
-            elif hasattr(item, "dict"):
-                item = item.dict()
-            elif hasattr(item, "to_dict"):
-                item = item.to_dict()
-            if isinstance(item, dict):
-                rows.append([str(item.get(k, "")) for k in ("anomaly_type", "severity", "metric_name", "observed_value", "source_file", "source_row")])
-        if len(rows) > 1:
-            anomaly_table = Table(rows, colWidths=[doc.width * x for x in (.20, .12, .19, .15, .22, .12)], repeatRows=1)
-            anomaly_table.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#17365d")), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("GRID", (0, 0), (-1, -1), .4, colors.HexColor("#cbd5e1")), ("FONTSIZE", (0, 0), (-1, -1), 7), ("PADDING", (0, 0), (-1, -1), 4)]))
-            story.append(anomaly_table)
+    if report_data.anomalies:
+        _append_anomalies_pdf_section(
+            story,
+            report_data.anomalies,
+            heading_style=heading,
+            body_style=body,
+            doc_width=doc.width,
+            heading_text="Flagged anomalies",
+        )
+    if getattr(report_data, "coverage_notes", None):
+        story.append(Paragraph("Coverage & Methodology Notes", heading))
+        for c_note in report_data.coverage_notes[:8]:
+            story.append(Paragraph(f"&bull; {escape(str(c_note))}", body))
     doc.build(story)
     return output_path
 
@@ -1196,6 +1300,18 @@ def _legacy_build_pdf_report(
         )
     )
     story.append(Spacer(1, 8))
+
+    if report_data.anomalies:
+        _append_anomalies_pdf_section(
+            story,
+            report_data.anomalies,
+            heading_style=section_title_style,
+            sub_style=section_sub_style,
+            body_style=body_style,
+            doc_width=doc.width,
+            heading_text="Audit & Statistical Anomaly Alerts",
+            sub_text="Algorithmic risk scan (Module 6.7 — Z-score, IQR, duplicates, abnormal refund patterns)",
+        )
 
     story.append(Paragraph("9. Recommendations Summary", section_title_style))
     story.append(HRFlowable(width="100%", thickness=1, color=GOLD_ACCENT, spaceAfter=4))

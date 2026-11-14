@@ -52,7 +52,7 @@ def _clean_money(val: any) -> Optional[float]:
         val_str = val_str[1:-1]
 
     # Strip currency symbols
-    val_str = re.sub(r'(?i)(rs\.?|pkr|₨)', '', val_str)
+    val_str = re.sub(r'(?i)(rs\.?|pkr|₨|usd|eur|gbp|[$€£])', '', val_str)
     # Strip commas, spaces, trailing /-
     val_str = val_str.replace(',', '').replace(' ', '').replace('/-', '').replace('/=', '')
 
@@ -132,6 +132,62 @@ def _clean_date(val: any) -> pd.Timestamp:
         return pd.NaT
 
 
+def parse_source_number(value,options=None):
+    options=options or {}
+    if not options or 'number_format' not in options:return _clean_money(value)
+    if pd.isna(value) or str(value).strip()=='':return None
+    if isinstance(value,(int,float,np.number)):
+        result=float(value)
+        if not np.isfinite(result):raise ValueError('Non-finite source number')
+        return result
+    text=_convert_urdu_digits(str(value).strip())
+    text=re.sub(r'(?i)(rs\.?|pkr|₨|usd|eur|gbp|[$€£])','',text).strip().replace(' ','').replace('/-','').replace('/=','')
+    negative=text.startswith('(') and text.endswith(')')
+    if negative:text=text[1:-1]
+    decimal=options.get('number_format','dot_decimal')
+    pattern=r'[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?' if decimal=='dot_decimal' else r'[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?'
+    if not re.fullmatch(pattern,text):raise ValueError('Number '+repr(str(value))+' does not match the selected number format. Review source formats.')
+    text=text.replace(',','') if decimal=='dot_decimal' else text.replace('.','').replace(',','.')
+    result=float(text)
+    if not np.isfinite(result):raise ValueError('Non-finite source number')
+    return -result if negative else result
+
+
+def parse_source_date(value,options=None,field='date'):
+    options=options or {}
+    if not options or not any(k in options for k in ('date_format','timezone')):return _clean_date(value)
+    if pd.isna(value) or str(value).strip()=='':return pd.NaT
+    from datetime import date,datetime
+    def local_stamp(value):
+        stamp=pd.Timestamp(value)
+        return stamp.tz_convert(options.get('timezone','Asia/Karachi')) if stamp.tzinfo is not None else stamp
+    if isinstance(value,(pd.Timestamp,date,datetime)):return local_stamp(value)
+    text=_convert_urdu_digits(str(value).strip())
+    # Month-only expiry is an existing, explicit pharmacy convention.
+    if field=='expiry_date' and re.fullmatch(r'\d{1,2}[/-]\d{2,4}',text):
+        parsed=_clean_date(text)
+        if pd.isna(parsed):raise ValueError('Invalid month/year expiry '+repr(text))
+        return parsed
+    if re.match(r'^\d{4}-\d{2}-\d{2}(?:$|[ T])',text):return local_stamp(text)
+    fmt=options.get('date_format','auto')
+    if fmt=='excel_serial':
+        try:
+            serial=float(text)
+            if not 20000<=serial<=100000:raise ValueError('Excel date serial outside supported range')
+            return pd.Timestamp('1899-12-30')+pd.Timedelta(days=serial)
+        except (ValueError,OverflowError):raise ValueError('Invalid Excel date serial '+repr(text))
+    match=re.fullmatch(r'(\d{1,2})([/-])(\d{1,2})\2(\d{4})',text)
+    if match:
+        first,second=int(match[1]),int(match[3])
+        if fmt=='auto':
+            if first<=12 and second<=12:raise ValueError('Ambiguous date '+repr(text)+'. Select day/month or month/day in source formats.')
+            fmt='day_first' if first>12 else 'month_first'
+        if fmt in {'day_first','month_first'}:
+            pattern=('%d'+match[2]+'%m'+match[2]+'%Y') if fmt=='day_first' else ('%m'+match[2]+'%d'+match[2]+'%Y')
+            return pd.Timestamp(datetime.strptime(text,pattern))
+    raise ValueError('Date '+repr(text)+' does not match the selected date format. Use ISO dates or review source formats.')
+
+
 def _clean_text(val: any) -> Optional[str]:
     """Normalize a text value: collapse whitespace, strip, return None if empty."""
     if pd.isna(val):
@@ -149,6 +205,13 @@ def _clean_percent(val: any) -> Optional[float]:
     text = _convert_urdu_digits(str(val)).strip()
     text = re.sub(r"(?i)\boff\b", "", text).replace("%", "").strip()
     return _clean_money(text)
+
+
+def parse_source_percent(value,options=None):
+    if not options:return _clean_percent(value)
+    if pd.isna(value):return None
+    text=re.sub(r'(?i)\boff\b','',str(value)).replace('%','').strip()
+    return parse_source_number(text,options)
 
 
 # ---------------------------------------------------------------------------
@@ -174,11 +237,13 @@ _DOMAIN_MONEY_FIELDS: Dict[str, frozenset] = {
         "line_tax_amount", "invoice_discount", "invoice_tax", "carriage_charges",
         "other_charges", "invoice_total", "paid_amount", "customer_balance",
         "previous_balance", "invoice_tax_pct", "invoice_discount_pct", "sales_subtotal",
+        "stock_qty", "closing_stock_qty", "supplier_payable_amount",
     }),
     "ecommerce": frozenset({
         "sale_amount", "gross_amount", "net_amount", "discount_amount",
         "refund_amount", "shipping_amount", "tax_amount", "cost_per_item",
-        "rating"
+        "discounted_unit_price", "shipping_cost", "reported_profit", "reported_gross_profit",
+        "reported_net_profit", "rating"
     }),
 }
 
@@ -303,6 +368,7 @@ def normalize(
 
     # 5. Coerce dtypes
     money_fields = _get_money_fields(domain)
+    source_options=raw.attrs.get('source_options',{})
     failures = []
     for col in df.columns:
         if col in _SKIP_COERCE or col.startswith("_extra."):
@@ -310,12 +376,16 @@ def normalize(
         original = df[col].copy()
         is_date = col in _DATE_FIELDS or (domain == 'ecommerce' and col == 'order_date')
         if is_date:
-            parser = _clean_ecommerce_date if domain == 'ecommerce' else _clean_date
+            parser = (lambda value:parse_source_date(value,source_options,col)) if source_options else (_clean_ecommerce_date if domain == 'ecommerce' else _clean_date)
             df[col] = df[col].apply(parser)
         elif col in _PERCENT_FIELDS:
-            df[col] = df[col].apply(_clean_percent)
+            df[col] = df[col].apply(lambda value:parse_source_percent(value,source_options))
+        elif domain == "ecommerce" and col == "is_returned":
+            flags = {"true": True, "yes": True, "y": True, "1": True, "1.0": True,
+                     "false": False, "no": False, "n": False, "0": False, "0.0": False}
+            df[col] = df[col].astype("string").str.strip().str.casefold().map(flags).astype("boolean")
         elif col in money_fields:
-            df[col] = df[col].apply(_clean_money)
+            df[col] = df[col].apply(lambda value:parse_source_number(value,source_options))
         else:
             df[col] = df[col].apply(_clean_text)
         if is_date or col in money_fields or col in _PERCENT_FIELDS:
@@ -330,10 +400,38 @@ def normalize(
                                  'code': 'UNPARSEABLE_DATE' if is_date else 'UNPARSEABLE_NUMBER'})
     df.attrs['conversion_failures'] = failures
     if domain == 'ecommerce':
+        if source_options.get('currency') and 'currency' not in df.columns and 'order_currency' not in df.columns:
+            df['currency'] = str(source_options['currency']).upper().strip()
+            df.attrs['source_currency'] = df['currency'].iloc[0] if not df.empty else str(source_options['currency']).upper().strip()
+        if source_options.get('store_id') and 'store_id' not in df.columns:
+            df['store_id'] = str(source_options['store_id']).strip()
+        if source_options.get('record_grain') and source_options.get('record_grain') != 'unspecified' and 'record_grain' not in df.columns:
+            df['record_grain'] = str(source_options['record_grain']).strip()
+        if source_options.get('timezone'):
+            df.attrs['store_timezone'] = str(source_options['timezone']).strip()
+
         # Keep domain names and add core aliases for shared RAG date filters/KPIs.
-        for alias, core in [('order_date', 'date'), ('sale_amount', 'amount')]:
-            if alias in df and core not in df:
-                df[core] = df[alias]
+        for date_alias in ('order_date', 'refund_date', 'review_date', 'observed_at'):
+            if date_alias in df and 'date' not in df:
+                df['date'] = df[date_alias]
+                break
+        if 'order_date' not in df and 'date' in df:
+            df['order_date'] = df['date']
+        for amt_alias in ('sale_amount', 'order_total_price', 'gross_amount', 'net_amount'):
+            if amt_alias in df and 'amount' not in df:
+                df['amount'] = df[amt_alias]
+                break
+        if 'sale_amount' not in df and 'amount' in df:
+            df['sale_amount'] = df['amount']
+        if 'product_id' not in df:
+            if 'product_name' in df:
+                df['product_id'] = df['product_name']
+            elif 'product_sku' in df:
+                df['product_id'] = df['product_sku']
+        if 'payment_status' not in df and '_extra.financial_status' in df:
+            df['payment_status'] = df['_extra.financial_status']
+        if 'financial_status' not in df and 'payment_status' in df:
+            df['financial_status'] = df['payment_status']
 
     # Some pharmaceutical price-list exports contain row-level column shifts:
     # the Availability status is stored in Pack_Size and the pack description

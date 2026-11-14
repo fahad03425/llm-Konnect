@@ -202,6 +202,13 @@ def compute_for_question(
     except ImportError:
         pass
 
+    if domain == "ecommerce":
+        from app.analytics.commerce_queries import parse_commerce_intent, execute_commerce_intent
+        intent = parse_commerce_intent(question)
+        if intent is not None:
+            result = execute_commerce_intent(intent, df, kpi_filters)
+            return {result.key: result}, result.provenance.source_rows
+
     # A per-product forecast needs to know WHICH product. Resolve it from the
     # question against the ids present in the data, rather than guessing.
     if "product_demand_forecast" in keys and not kpi_filters.product_id:
@@ -276,6 +283,8 @@ def results_to_payload(results: Dict[str, KPIResult]) -> Dict[str, Any]:
             "source_rows": result.provenance.source_rows,
             "sources": result.provenance.sources,
         }
+        if result.provenance.source_row_refs:
+            entry["provenance"]["source_row_refs"] = [list(ref) for ref in result.provenance.source_row_refs]
         if result.provenance.assumptions:
             entry["provenance"]["assumptions"] = result.provenance.assumptions
         payload[key] = entry

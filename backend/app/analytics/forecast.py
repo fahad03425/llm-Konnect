@@ -467,13 +467,54 @@ def _exclude_open_month(df: pd.DataFrame, series: TimeSeries, filters: KPIFilter
 # ---------------------------------------------------------------------------
 
 
+def _commerce_trend(df: pd.DataFrame, filters: KPIFilters, *, units: bool) -> KPIResult:
+    from app.analytics.domains.ecommerce import ecommerce_net_sales, units_sold_by_sku
+
+    metric = units_sold_by_sku if units else ecommerce_net_sales
+    key = "units_trend" if units else "revenue_trend"
+    name = "Units Sold Trend" if units else "Net Sales Trend"
+    total = metric(df, filters)
+    result = replace(total, key=key, name=name, series=[])
+    if not total.is_available:
+        return result
+    if "date" not in df:
+        return unavailable(key, name, total.unit, total.formula, "Missing transaction dates", total.provenance)
+
+    granularity = filters.option("granularity") or settings.forecast_granularity
+    frequency = {"daily": "D", "weekly": "W-SUN", "monthly": "M"}.get(granularity, "M")
+    dates = pd.to_datetime(df["date"], errors="coerce", utc=True)
+    timezone = df.attrs.get("store_timezone") or "UTC"
+    if not units and df.attrs.get("source_currency") == "MIXED":
+        return unavailable(key, name, total.unit, total.formula, "Select a single currency", total.provenance)
+    dates = dates.dt.tz_convert(timezone).dt.tz_localize(None)
+    periods = dates.dt.to_period(frequency)
+    series = []
+    for period, rows in df.groupby(periods, sort=True):
+        point = metric(rows, filters)
+        series.append({
+            "period": str(period),
+            "value": point.value if point.is_available else None,
+            "observed": True,
+            "row_count": point.provenance.row_count,
+            "status": point.status,
+            "reason": point.reason,
+        })
+    if not any(point["status"] == "ok" for point in series):
+        return unavailable(key, name, total.unit, total.formula, "No periods with usable data", total.provenance)
+    return replace(result, series=series)
+
+
 def revenue_trend(df: pd.DataFrame, filters: KPIFilters, domain: str = "") -> KPIResult:
     """Observed revenue per period, smoothed, with period-over-period growth."""
+    if domain == "ecommerce":
+        return _commerce_trend(df, filters, units=False)
     return _trend_kpi(df, filters, "revenue_trend", "Revenue Trend", METRIC_REVENUE, UNIT_CURRENCY)
 
 
 def units_trend(df: pd.DataFrame, filters: KPIFilters, domain: str = "") -> KPIResult:
     """Observed units sold per period, smoothed, with period-over-period growth."""
+    if domain == "ecommerce":
+        return _commerce_trend(df, filters, units=True)
     return _trend_kpi(df, filters, "units_trend", "Units Sold Trend", METRIC_UNITS, UNIT_COUNT)
 
 

@@ -62,6 +62,7 @@ def _format_rupee_axis(x, pos=None):
 
 def render_monthly_revenue_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 1: Monthly Revenue (2024 vs 2025 or timeline)."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     trend_data = report_data.monthly_trend
     if not trend_data:
         rev_trend = report_data.get_kpi("revenue_trend")
@@ -104,7 +105,7 @@ def render_monthly_revenue_chart(report_data: ReportData, out_path: Path) -> Opt
         ax.set_xticklabels(labels, rotation=30, ha="right", fontsize=8.0, color="#334155")
 
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_ylabel("Revenue (PKR)", fontsize=8.2, color="#475569")
+    ax.set_ylabel(f"Revenue ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -125,6 +126,7 @@ def render_monthly_revenue_chart(report_data: ReportData, out_path: Path) -> Opt
 
 def render_branch_performance_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 2: Total Revenue by Branch (Horizontal Bar Chart)."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     branches = report_data.branch_performance
     if not branches:
         return None
@@ -146,18 +148,19 @@ def render_branch_performance_chart(report_data: ReportData, out_path: Path) -> 
 
     bars = ax.barh(names, values, color=bar_colors, height=0.52, edgecolor="none")
     ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_xlabel("Revenue (PKR)", fontsize=8.2, color="#475569")
+    ax.set_xlabel(f"Revenue ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, axis="x", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.set_title("Revenue by branch", fontsize=13.0, fontweight="bold", color="#0f172a", pad=12)
+    ax.set_title("Revenue by branch / store", fontsize=13.0, fontweight="bold", color="#0f172a", pad=12)
     ax.tick_params(axis="both", labelsize=8.0, colors="#334155")
 
     for bar, val, bill in zip(bars, values, avg_bills):
         w = bar.get_width()
-        bill_str = f" (Avg bill: {bill:,.0f})" if bill > 0 else ""
-        ax.text(w * 1.01, bar.get_y() + bar.get_height()/2, f" PKR {val*1e-6:.2f}M{bill_str}",
-                va="center", ha="left", fontsize=7.6, color="#1e293b", fontweight="600")
+        bill_str = f" (Avg: {bill:,.0f})" if bill > 0 else ""
+        val_lbl = f"{curr} {val*1e-6:.2f}M" if val >= 1e6 else f"{curr} {val:,.0f}"
+        ax.text(w * 1.01, bar.get_y() + bar.get_height()/2, f" {val_lbl}{bill_str}",
+                va="center", ha="left", fontsize=7.6, fontweight="600", color="#1e293b")
 
     if values:
         ax.set_xlim(0, max(values) * 1.35)
@@ -171,12 +174,13 @@ def render_branch_performance_chart(report_data: ReportData, out_path: Path) -> 
 
 def render_payment_mix_donut(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 3: Revenue Share by Client Type (Strictly Circular Donut Chart)."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     mix = report_data.payment_mix
     if not mix:
         return None
 
-    labels = [str(m.get("client_type", "Other")) for m in mix]
-    values = [float(m.get("revenue", 0.0)) for m in mix]
+    labels = [str(m.get("client_type") or m.get("payment_method") or m.get("name") or "Other") for m in mix]
+    values = [float(m.get("revenue") or m.get("amount") or 0.0) for m in mix]
     total_val = sum(values) if sum(values) > 0 else 1.0
     colors = ["#1e3a5f", "#0d7377", "#d97706", "#f97316", "#64748b"]
 
@@ -200,17 +204,17 @@ def render_payment_mix_donut(report_data: ReportData, out_path: Path) -> Optiona
         at.set_fontsize(8.0)
         at.set_fontweight("bold")
 
-    tot_str = f"PKR {total_val*1e-6:.1f}M" if total_val >= 1e6 else f"PKR {total_val:,.0f}"
+    tot_str = f"{curr} {total_val*1e-6:.1f}M" if total_val >= 1e6 else f"{curr} {total_val:,.0f}"
     ax.text(0, 0, f"Total Sales\n{tot_str}", ha="center", va="center", fontsize=8.8, fontweight="bold", color="#0f172a")
 
     legend_labels = []
     for l, v in zip(labels, values):
         pct = (v / total_val) * 100.0
-        v_str = f"PKR {v*1e-6:.1f}M" if v >= 1e6 else f"PKR {v*1e-3:.0f}k"
+        v_str = f"{curr} {v*1e-6:.1f}M" if v >= 1e6 else (f"{curr} {v*1e-3:.0f}k" if v >= 1000 else f"{curr} {v:,.0f}")
         legend_labels.append(f"{l}: {pct:.1f}% ({v_str})")
 
     ax.legend(wedges, legend_labels, loc="center left", bbox_to_anchor=(0.95, 0.5), frameon=True, facecolor="#f8fafc", edgecolor="#e2e8f0", fontsize=8.0)
-    ax.set_title("Revenue Share by Client Type", fontsize=11.0, fontweight="bold", color="#0f172a", pad=12)
+    ax.set_title("Revenue Share by Payment Channel", fontsize=11.0, fontweight="bold", color="#0f172a", pad=12)
 
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -221,11 +225,12 @@ def render_payment_mix_donut(report_data: ReportData, out_path: Path) -> Optiona
 
 def render_top_products_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 4: Top 12 Products by Revenue (Horizontal Teal Bar)."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     products = report_data.top_products[:12]
     if not products:
-        cat_kpi = report_data.get_kpi("revenue_breakdown_by_category")
+        cat_kpi = report_data.get_kpi("revenue_breakdown_by_category") or report_data.get_kpi("top_products_ecom")
         if cat_kpi and getattr(cat_kpi, "breakdown", None):
-            products = [{"name": b.get("category", "Category"), "amount": b.get("amount", 0.0)} for b in cat_kpi.breakdown]
+            products = [{"name": b.get("name") or b.get("category") or "Product", "amount": b.get("amount") or b.get("revenue") or 0.0} for b in cat_kpi.breakdown]
     if not products:
         return None
 
@@ -241,7 +246,7 @@ def render_top_products_chart(report_data: ReportData, out_path: Path) -> Option
 
     bars = ax.barh(names, values, color="#0d7377", height=0.58, edgecolor="none")
     ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_xlabel("Revenue (PKR)", fontsize=8.2, color="#475569")
+    ax.set_xlabel(f"Revenue ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, axis="x", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -265,6 +270,7 @@ def render_top_products_chart(report_data: ReportData, out_path: Path) -> Option
 
 def render_slow_products_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 5: 10 Slowest-Moving Products by Revenue (Horizontal Coral Bar)."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     products = report_data.slow_products[:10]
     if not products:
         return None
@@ -281,7 +287,7 @@ def render_slow_products_chart(report_data: ReportData, out_path: Path) -> Optio
 
     bars = ax.barh(names, values, color="#ea580c", height=0.58, edgecolor="none")
     ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_xlabel("Revenue (PKR)", fontsize=8.2, color="#475569")
+    ax.set_xlabel(f"Revenue ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, axis="x", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -323,7 +329,7 @@ def render_hourly_traffic_chart(report_data: ReportData, out_path: Path) -> Opti
     ax.bar(range(len(labels)), counts, color=colors, width=0.68, edgecolor="none")
     ax.set_xticks(range(len(labels)))
     ax.set_xticklabels(labels, rotation=35, ha="right", fontsize=7.8, color="#334155")
-    ax.set_ylabel("Number of Bills", fontsize=8.2, color="#475569")
+    ax.set_ylabel("Number of Orders / Bills", fontsize=8.2, color="#475569")
     ax.grid(True, axis="y", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -338,6 +344,7 @@ def render_hourly_traffic_chart(report_data: ReportData, out_path: Path) -> Opti
 
 def render_daily_traffic_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 7: Revenue by Day of Week."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     traffic = report_data.daily_traffic
     if not traffic:
         return None
@@ -351,7 +358,7 @@ def render_daily_traffic_chart(report_data: ReportData, out_path: Path) -> Optio
 
     ax.bar(days, revenues, color="#0d7377", width=0.55, edgecolor="none")
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_ylabel("Revenue (PKR)", fontsize=8.2, color="#475569")
+    ax.set_ylabel(f"Revenue ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, axis="y", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -667,11 +674,17 @@ def render_category_margin_chart(report_data: ReportData, out_path: Path) -> Opt
 
 def render_period_comparison_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Compare only measured current/prior period KPIs, with a separate scale per metric."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     labels = {
-        "total_revenue": ("Sales revenue", "PKR"),
+        "total_revenue": ("Sales revenue", curr),
+        "gmv": ("Gross Merchandise Value", curr),
+        "ecommerce_net_sales": ("Net Sales", curr),
         "transaction_count": ("Transactions", "count"),
-        "average_transaction_value": ("Average bill", "PKR"),
-        "gross_profit": ("Gross profit", "PKR"),
+        "total_orders": ("Orders", "count"),
+        "average_transaction_value": ("Average bill", curr),
+        "average_order_value_ecom": ("Average Order Value", curr),
+        "gross_profit": ("Gross profit", curr),
+        "ecom_gross_profit": ("Gross Profit", curr),
     }
     available = []
     for key, (label, unit) in labels.items():
@@ -697,7 +710,7 @@ def render_period_comparison_chart(report_data: ReportData, out_path: Path) -> O
         max_abs = max(abs(previous), abs(current), 1.0)
         ax.set_ylim(min(0, min(previous, current) * 1.25), max(0, max(previous, current) * 1.3))
         for bar, value in zip(bars, (previous, current)):
-            text = f"PKR {value:,.0f}" if unit == "PKR" else f"{value:,.0f}"
+            text = f"{unit} {value:,.0f}" if unit != "count" else f"{value:,.0f}"
             offset = max_abs * 0.04
             ax.text(bar.get_x() + bar.get_width() / 2, value + (offset if value >= 0 else -offset), text,
                     ha="center", va="bottom" if value >= 0 else "top", fontsize=8, color="#334155", weight="bold")

@@ -21,7 +21,7 @@ from app.api.analytics import (
     _load_canonical,
     _sanitize_json,
 )
-from app.core.config import settings
+from app.core.config import settings, get_default_domain
 from app.reporting.report import generate_report
 
 router = APIRouter(prefix="/api/report", tags=["report"])
@@ -30,17 +30,18 @@ _progress_lock = Lock()
 _generation_progress = {}
 
 
-def _set_progress(generation_id: Optional[str], progress: int, stage: str, status: str = "running") -> None:
+def _set_progress(generation_id: Optional[str], progress: int, stage: str, status: str = "running", *, domain: str) -> None:
     if not generation_id:
         return
+    key = (domain, generation_id)
     with _progress_lock:
         cutoff = time.time() - 3600
-        for key in [key for key, value in _generation_progress.items() if value["updated_at"] < cutoff]:
-            _generation_progress.pop(key, None)
-        previous = _generation_progress.get(generation_id)
+        for expired in [key for key, value in _generation_progress.items() if value["updated_at"] < cutoff]:
+            _generation_progress.pop(expired, None)
+        previous = _generation_progress.get(key)
         if previous and previous["status"] == "running":
             progress = max(progress, previous["progress"])
-        _generation_progress[generation_id] = {
+        _generation_progress[key] = {
             "generation_id": generation_id,
             "progress": min(100, max(0, int(progress))),
             "stage": stage,
@@ -72,27 +73,30 @@ def generate(req: ReportRequest, report_type: Optional[str] = None):
     Returns the KPI snapshot, verification status, and download URLs.
     """
     try:
-        _set_progress(req.generation_id, 2, "Starting report generation")
+        _set_progress(req.generation_id, 2, "Starting report generation", domain=req.domain)
         effective_report_type = report_type if report_type is not None else (req.report_type or "standard")
 
         # 1. Load canonical data using existing analytics pipeline
-        _set_progress(req.generation_id, 5, "Reading selected data source and mapping columns")
+        _set_progress(req.generation_id, 5, "Reading selected data source and mapping columns", domain=req.domain)
         canonical, mapping, raw = _load_canonical(req, include_raw=True)
-        _set_progress(req.generation_id, 18, "Source loaded; starting calculations")
+        _set_progress(req.generation_id, 18, "Source loaded; starting calculations", domain=req.domain)
 
         # 2. Run full report generation pipeline
-        report_result = generate_report(
-            source_df=canonical,
-            raw_df=raw,
-            domain=req.domain,
-            filters=_filters(req),
-            business_name=req.business_name,
-            max_regeneration_attempts=req.max_regeneration_attempts,
-            formats=tuple(req.formats),
-            report_type=effective_report_type,
-            source_name=req.file_path,
-            progress_callback=lambda pct, stage: _set_progress(req.generation_id, pct, stage),
-        )
+        from app.home.contention import foreground_tracker
+        with foreground_tracker.track_report():
+            resolved_filters = _filters(req, canonical)
+            report_result = generate_report(
+                source_df=canonical,
+                raw_df=raw,
+                domain=req.domain,
+                filters=resolved_filters,
+                business_name=req.business_name,
+                max_regeneration_attempts=req.max_regeneration_attempts,
+                formats=tuple(req.formats),
+                report_type=effective_report_type,
+                source_name=req.file_path,
+                progress_callback=lambda pct, stage: _set_progress(req.generation_id, pct, stage, domain=req.domain),
+            )
 
         # 3. Wrap with metadata envelope
         # This response only needs report metadata. Running a second validation
@@ -123,36 +127,59 @@ def generate(req: ReportRequest, report_type: Optional[str] = None):
                 meta_path = Path(report_result.pdf_path).with_suffix(".meta.json")
 
             if meta_path:
-                source_name = Path(req.file_path).name if req.file_path else "dataset"
+                raw_fp = str(req.file_path or "")
+                if raw_fp.startswith("shopify://"):
+                    source_name = f"Shopify ({raw_fp[10:].replace('/', ' - ')})"
+                elif raw_fp.startswith("db://"):
+                    source_name = f"{raw_fp[5:]} (Database)"
+                elif raw_fp.startswith("ecom://"):
+                    source_name = f"E-Commerce ({raw_fp[7:]})"
+                elif raw_fp:
+                    source_name = Path(raw_fp).name
+                else:
+                    source_name = "dataset"
                 meta_payload = {
                     "source_file": source_name,
+                    "source_path": raw_fp or report_result.source_path,
+                    "source_revision": report_result.source_revision,
                     "business_name": req.business_name or "Analytics Report",
                     "domain": req.domain or "pharmacy",
                     "report_type": effective_report_type,
+                    "period": report_result.period,
+                    "filters": report_result.filters or {},
+                    "range_preset": req.range_preset or "all",
+                    "anomalies": report_result.anomalies or [],
+                    "anomaly_scan": report_result.anomaly_scan,
                     "verification_passed": report_result.verification_passed,
                     "verified_count": getattr(report_result.verification, "verified_count", 0),
+                    "source_data_complete": getattr(report_result, "source_data_complete", True),
+                    "warnings": list(getattr(report_result, "warnings", []) or []),
                 }
-                meta_path.write_text(json.dumps(meta_payload, indent=2), encoding="utf-8")
+                meta_path.write_text(json.dumps(_sanitize_json(meta_payload), indent=2), encoding="utf-8")
         except Exception:
             pass
 
+        for key in ("download_url", "download_url_html", "download_url_pdf"):
+            if body.get(key):
+                separator = "&" if "?" in body[key] else "?"
+                body[key] = f"{body[key]}{separator}domain={req.domain}"
         result = _sanitize_json(body)
-        _set_progress(req.generation_id, 100, "Report ready", "complete")
+        _set_progress(req.generation_id, 100, "Report ready", "complete", domain=req.domain)
         return result
 
     except HTTPException as exc:
-        _set_progress(req.generation_id, 100, f"Report failed: {exc.detail}", "error")
+        _set_progress(req.generation_id, 100, f"Report failed: {exc.detail}", "error", domain=req.domain)
         raise
     except Exception as exc:
-        _set_progress(req.generation_id, 100, f"Report failed: {exc}", "error")
+        _set_progress(req.generation_id, 100, f"Report failed: {exc}", "error", domain=req.domain)
         raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/progress/{generation_id}")
-def report_progress(generation_id: str):
+def report_progress(generation_id: str, domain: Optional[str] = None):
     """Return the latest server-reported stage for an active report request."""
     with _progress_lock:
-        state = _generation_progress.get(generation_id)
+        state = _generation_progress.get((domain or get_default_domain(), generation_id))
     if state is None:
         raise HTTPException(status_code=404, detail="Report generation progress not found.")
     return state
@@ -169,6 +196,7 @@ def list_reports(domain: Optional[str] = None):
     from datetime import datetime
     from typing import Dict, Any
 
+    domain = domain or get_default_domain()
     grouped: Dict[str, Dict[str, Any]] = {}
     for f in sorted(reports_dir.glob("report_*"), key=lambda p: p.stat().st_mtime, reverse=True):
         if not f.is_file():
@@ -193,8 +221,10 @@ def list_reports(domain: Optional[str] = None):
                 except Exception:
                     meta_data = {}
 
-            report_domain = meta_data.get("domain") or "pharmacy"
-            if domain and report_domain.lower() != domain.strip().lower():
+            report_domain = meta_data.get("domain") or (
+                report_domain_from_name(stem) if not meta_file.is_file() else None
+            )
+            if not isinstance(report_domain, str) or report_domain.lower() != domain.strip().lower():
                 continue
 
             grouped[stem] = {
@@ -205,8 +235,13 @@ def list_reports(domain: Optional[str] = None):
                 "filename_base": stem,
                 "business_name": meta_data.get("business_name") or "Analytics Report",
                 "source_file": meta_data.get("source_file") or "Uploaded Dataset",
+                "source_path": meta_data.get("source_path"),
+                "source_revision": meta_data.get("source_revision"),
                 "domain": report_domain,
                 "report_type": meta_data.get("report_type") or "standard",
+                "period": meta_data.get("period"),
+                "filters": meta_data.get("filters") or {},
+                "anomaly_count": len(meta_data.get("anomalies") or []) if isinstance(meta_data.get("anomalies"), list) else None,
                 "verification_passed": meta_data.get("verification_passed", True),
                 "verified_count": meta_data.get("verified_count", 5),
                 "download_url_html": None,
@@ -217,12 +252,12 @@ def list_reports(domain: Optional[str] = None):
             }
 
         if ext == ".html":
-            grouped[stem]["download_url_html"] = f"/api/report/download/{f.name}"
+            grouped[stem]["download_url_html"] = f"/api/report/download/{f.name}?domain={domain}"
             grouped[stem]["has_html"] = True
             grouped[stem]["html_size"] = f"{f.stat().st_size / 1024:.1f} KB"
             grouped[stem]["formats"].append("HTML")
         elif ext == ".pdf":
-            grouped[stem]["download_url_pdf"] = f"/api/report/download/{f.name}"
+            grouped[stem]["download_url_pdf"] = f"/api/report/download/{f.name}?domain={domain}"
             grouped[stem]["has_pdf"] = True
             grouped[stem]["pdf_size"] = f"{f.stat().st_size / 1024:.1f} KB"
             grouped[stem]["formats"].append("PDF")
@@ -231,14 +266,106 @@ def list_reports(domain: Optional[str] = None):
     return {"reports": reports_list}
 
 
+@router.get("/{report_id}/meta")
+def get_report_meta(report_id: str, domain: Optional[str] = None):
+    """
+    Return saved report metadata (domain, source, revision, filters, period, and anomalies),
+    gracefully degrading for older reports whose metadata lacks anomaly scan fields.
+    """
+    if "/" in report_id or "\\" in report_id or ".." in report_id:
+        raise HTTPException(status_code=400, detail="Invalid report identifier.")
+
+    import json
+    from app.anomaly.service import get_live_source_revision
+
+    reports_dir = Path(settings.reports_dir).resolve()
+    stem = Path(report_id).stem
+    require_report_domain(reports_dir, stem, domain)
+
+    html_exists = (reports_dir / f"{stem}.html").is_file()
+    pdf_exists = (reports_dir / f"{stem}.pdf").is_file()
+    meta_file = reports_dir / f"{stem}.meta.json"
+    if not meta_file.is_file() and not html_exists and not pdf_exists:
+        raise HTTPException(status_code=404, detail="Report not found.")
+
+    meta_data = {}
+    legacy_metadata = not meta_file.is_file()
+    if meta_file.is_file():
+        try:
+            meta_data = json.loads(meta_file.read_text(encoding="utf-8"))
+        except Exception:
+            legacy_metadata = True
+            meta_data = {}
+
+    eff_domain = (meta_data.get("domain") or domain or get_default_domain()).strip().lower()
+    src_path = meta_data.get("source_path") or meta_data.get("source_file")
+    src_rev = meta_data.get("source_revision")
+    current_rev = ""
+    source_stale = False
+    if src_path and isinstance(src_path, str):
+        try:
+            current_rev = get_live_source_revision(src_path, eff_domain)
+        except Exception:
+            current_rev = ""
+        if src_rev and current_rev and src_rev != current_rev:
+            source_stale = True
+
+    anomalies = meta_data.get("anomalies") if isinstance(meta_data.get("anomalies"), list) else []
+    if "anomalies" not in meta_data and "anomaly_scan" not in meta_data:
+        legacy_metadata = True
+
+    return _sanitize_json({
+        "id": stem,
+        "stem": stem,
+        "domain": eff_domain,
+        "business_name": meta_data.get("business_name") or "Analytics Report",
+        "report_type": meta_data.get("report_type") or "standard",
+        "source_file": meta_data.get("source_file") or "Uploaded Dataset",
+        "source_path": meta_data.get("source_path"),
+        "source_revision": src_rev,
+        "current_source_revision": current_rev or None,
+        "source_stale": source_stale,
+        "period": meta_data.get("period"),
+        "filters": meta_data.get("filters") or {},
+        "range_preset": meta_data.get("range_preset") or "all",
+        "anomalies": anomalies,
+        "anomaly_scan": meta_data.get("anomaly_scan"),
+        "warnings": meta_data.get("warnings") or [],
+        "legacy_metadata": legacy_metadata,
+        "download_url_html": f"/api/report/download/{stem}.html?domain={eff_domain}" if html_exists else None,
+        "download_url_pdf": f"/api/report/download/{stem}.pdf?domain={eff_domain}" if pdf_exists else None,
+    })
+
+
+def report_domain_from_name(stem: str) -> Optional[str]:
+    return next((domain for domain in ("pharmacy", "ecommerce", "home_finance", "finance")
+                 if stem.startswith(f"report_{domain}_")), None)
+
+
+def require_report_domain(directory: Path, stem: str, domain: Optional[str]):
+    import json
+
+    metadata = directory / f"{stem}.meta.json"
+    try:
+        owner = (json.loads(metadata.read_text(encoding="utf-8")).get("domain")
+                 if metadata.is_file() else report_domain_from_name(stem))
+    except (OSError, ValueError, AttributeError):
+        raise HTTPException(404, "Report not found in the selected domain.")
+    if owner != (domain or get_default_domain()):
+        raise HTTPException(404, "Report not found in the selected domain.")
+
+
 @router.delete("/{filename}")
-def delete_report(filename: str):
+def delete_report(filename: str, domain: Optional[str] = None):
     """Delete a report file (and its companion format sibling) safely."""
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Invalid filename format.")
 
     reports_dir = Path(settings.reports_dir).resolve()
+    if Path(filename).suffix.lower() not in ("", ".html", ".pdf"):
+        raise HTTPException(404, "Report not found in the selected domain.")
     stem = Path(filename).stem
+    require_report_domain(reports_dir, stem, domain)
     deleted = []
 
     # Delete both siblings if present
@@ -261,13 +388,16 @@ def delete_report(filename: str):
 
 
 @router.get("/download/{filename}")
-def download_report(filename: str, download: bool = False):
+def download_report(filename: str, download: bool = False, domain: Optional[str] = None):
     """Serve a previously generated HTML or PDF report safely."""
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Invalid filename format.")
 
     reports_dir = Path(settings.reports_dir).resolve()
+    if Path(filename).suffix.lower() not in (".html", ".pdf"):
+        raise HTTPException(404, "Report not found in the selected domain.")
     file_path = (reports_dir / filename).resolve()
+    require_report_domain(reports_dir, file_path.stem, domain)
 
     if file_path.parent != reports_dir:
         raise HTTPException(status_code=400, detail="Path traversal attempt blocked.")

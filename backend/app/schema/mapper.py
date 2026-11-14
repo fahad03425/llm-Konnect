@@ -170,6 +170,7 @@ def suggest_mapping(
 
     canonical_fields = get_canonical_fields(domain_pack)
     synonyms = _build_synonym_lookup(domain_pack)
+    is_commerce = domain_pack is not None and domain_pack.name == "ecommerce"
 
     # Pre-build normalized canonical targets once (avoid repeated work in loops)
     norm_canonical = [(cf, _normalize_header_string(cf)) for cf in canonical_fields]
@@ -189,7 +190,11 @@ def suggest_mapping(
             )
             continue
 
-        norm_raw = _normalize_header_string(col_str)
+        header = col_str
+        if is_commerce:
+            # Keep explicit unit markers and support hyphenated export labels.
+            header = re.sub(r"[‐‑–—-]+", " ", header).replace("%", " pct")
+        norm_raw = _normalize_header_string(header)
         best_field: Optional[str] = None
         best_conf: float = 0.0
         reason: str = ""
@@ -209,9 +214,27 @@ def suggest_mapping(
                 best_conf = 1.0
                 reason = "Exact match with known synonym"
 
+        if is_commerce and norm_raw == "discount":
+            populated = [
+                str(value).strip()
+                for row in sample_rows
+                if (value := row.get(col_str)) is not None and str(value).strip()
+            ]
+            if populated and any("%" in value for value in populated):
+                if all("%" in value for value in populated):
+                    best_field, best_conf = "discount_pct", 1.0
+                    reason = "Discount values explicitly contain percent signs"
+                else:
+                    best_field, best_conf = None, 0.0
+                    reason = "Discount values mix percentage and unmarked units; review required"
+
         # Reference identifiers, status flags and totals with explicit units
         # must not acquire unrelated semantics through spelling similarity.
         protected = bool(re.search(r"\b(?:id|code|flag|active|enabled|disable|disabled|returned|mode|index)\b", norm_raw))
+        if is_commerce:
+            protected |= norm_raw == "discount" or bool(
+                re.search(r"\b(?:percent|percentage|pct|profit|margin|shipping|freight)\b", norm_raw)
+            )
         # --- Stage 3: Fuzzy match ---
         if not best_field and not protected:
             best_fuzzy_field: Optional[str] = None
@@ -257,7 +280,7 @@ def suggest_mapping(
         if best_conf < 0.5:
             best_field = None
             best_conf = 0.0
-            reason = "No confident match found (confidence below threshold)"
+            reason = reason or "No confident match found (confidence below threshold)"
 
         suggestions_map[col_str] = MappingSuggestion(
             source_column=col_str,
@@ -375,14 +398,35 @@ def suggest_mapping(
     unmapped_fields = [f for f in canonical_fields if f not in mapped_canonical]
 
     # Required-fields logic:
-    # A transaction needs (date + amount). An inventory record needs product_id.
-    # If product_id is mapped we treat as inventory → no txn fields required.
-    txn_required = ["date", "amount"]
-    transaction_fields = {"invoice_id", "transaction_id", "txn_type", "purchase_order_no"}
-    if "product_id" in mapped_canonical and not (transaction_fields & mapped_canonical):
-        required_missing = []   # Catalog/inventory mode, no transaction identity present.
+    if domain_pack and getattr(domain_pack, "name", "") == "ecommerce":
+        has_date = bool({"date", "order_date", "refund_date", "review_date", "observed_at"} & mapped_canonical)
+        has_amount = bool({"amount", "sale_amount", "gross_amount", "net_amount", "order_total_price"} & mapped_canonical)
+        has_refund = bool({"refund_amount", "merchandise_refund_amount", "order_refund_amount"} & mapped_canonical)
+        has_review = bool({"rating", "review_text", "review_id"} & mapped_canonical)
+        has_catalog_or_inv = bool({"product_id", "product_name", "product_sku", "variant_id"} & mapped_canonical)
+        has_order_key = bool({"order_id", "invoice_id", "platform_order_id", "display_number"} & mapped_canonical)
+
+        if has_review and not has_order_key:
+            required_missing = []
+        elif has_refund and (has_order_key or has_date):
+            required_missing = [] if has_date else ["refund_date"]
+        elif has_catalog_or_inv and not has_order_key and not has_amount:
+            required_missing = []
+        else:
+            required_missing = []
+            if not has_date:
+                required_missing.append("order_date")
+            if not has_amount:
+                required_missing.append("sale_amount")
     else:
-        required_missing = [f for f in txn_required if f not in mapped_canonical]
+        # A transaction needs (date + amount). An inventory record needs product_id.
+        # If product_id is mapped we treat as inventory → no txn fields required.
+        txn_required = ["date", "amount"]
+        transaction_fields = {"invoice_id", "transaction_id", "txn_type", "purchase_order_no"}
+        if "product_id" in mapped_canonical and not (transaction_fields & mapped_canonical):
+            required_missing = []   # Catalog/inventory mode, no transaction identity present.
+        else:
+            required_missing = [f for f in txn_required if f not in mapped_canonical]
 
     return MappingProposal(
         columns=[str(c) if c is not None else "" for c in columns],
@@ -409,4 +453,3 @@ def map_headers(
         for s in proposal.suggestions
         if s.canonical_field is not None
     }
-

@@ -282,23 +282,19 @@ class FileRegistry:
 
         return None
 
-    def get_file_by_hash(self, file_hash: str, active_only: bool = False) -> Optional[FileRecord]:
+    def get_file_by_hash(self, file_hash: str, active_only: bool = False, domain: Optional[str] = None) -> Optional[FileRecord]:
         if not file_hash:
             return None
+        statuses = "status = 'active'" if active_only else "status IN ('active', 'processing')"
+        domain_clause = " AND domain = ?" if domain else ""
+        params = (file_hash, domain) if domain else (file_hash,)
         with self._get_connection() as conn:
-            if active_only:
-                cursor = conn.execute("SELECT * FROM file_registry WHERE file_hash = ? AND status = 'active'", (file_hash,))
-            else:
-                cursor = conn.execute(
-                    """SELECT * FROM file_registry 
-                       WHERE file_hash = ? AND status IN ('active', 'processing') 
-                       ORDER BY CASE WHEN status = 'active' THEN 1 ELSE 2 END, ingested_at DESC""", 
-                    (file_hash,)
-                )
-            row = cursor.fetchone()
-            if row:
-                return FileRecord(**dict(row))
-        return None
+            row = conn.execute(
+                f"SELECT * FROM file_registry WHERE file_hash = ? AND {statuses}{domain_clause} "
+                "ORDER BY CASE WHEN status = 'active' THEN 1 ELSE 2 END, ingested_at DESC",
+                params,
+            ).fetchone()
+            return FileRecord(**dict(row)) if row else None
 
     def get_file_by_id(self, file_id: str) -> Optional[FileRecord]:
         with self._get_connection() as conn:
@@ -377,8 +373,10 @@ class FileRegistry:
         if file_id:
             existing = self.get_file_by_id(file_id)
         if not existing:
-            existing = self.get_file_by_path(canonical_path) or (self.get_file_by_hash(file_hash) if source_type == "file" else None)
+            existing = self.get_file_by_path(canonical_path) or (self.get_file_by_hash(file_hash, domain=eff_domain) if source_type == "file" else None)
 
+        if existing and existing.domain != eff_domain:
+            raise ValueError("Source belongs to a different domain.")
         with self._get_connection() as conn:
             if existing:
                 fid = existing.file_id
@@ -415,7 +413,6 @@ class FileRegistry:
         table_name: Optional[str] = None,
         filename_override: Optional[str] = None
     ) -> FileRecord:
-        eff_domain = domain or get_default_domain()
         canonical_path = self.normalize_path(file_path) if source_type == "file" else file_path.replace("\\", "/")
         filename = filename_override or os.path.basename(file_path) or table_name or "data_source"
         file_size = os.path.getsize(file_path) if (source_type == "file" and os.path.exists(file_path)) else 0
@@ -429,6 +426,10 @@ class FileRegistry:
         if not existing:
             existing = self.get_file_by_path(canonical_path)
 
+        eff_domain = domain or (existing.domain if existing else None) or get_default_domain()
+
+        if existing and existing.domain != eff_domain:
+            raise ValueError("Source belongs to a different domain.")
         with self._get_connection() as conn:
             if existing:
                 fid = existing.file_id
@@ -494,6 +495,16 @@ class FileRegistry:
                     conn.execute("UPDATE file_registry SET status = 'active', progress = 100.0, step_text = 'Completed' WHERE file_id = ?", (r["file_id"],))
                 else:
                     conn.execute("DELETE FROM file_registry WHERE file_id = ?", (r["file_id"],))
+            conn.commit()
+
+    def mark_uningested(self, file_id: str) -> None:
+        """Keep the upload's identity and ownership after removing its index."""
+        with self._get_connection() as conn:
+            conn.execute(
+                """UPDATE file_registry SET status = 'pending', chunk_count = 0, progress = 0,
+                   step_text = 'Uploaded (Pending Ingestion)', error_message = '' WHERE file_id = ?""",
+                (file_id,),
+            )
             conn.commit()
 
     def delete_file(self, file_id: str) -> bool:

@@ -36,15 +36,15 @@ def test_upload_and_delete_file():
         uploaded_path = data["file_path"]
         assert os.path.exists(uploaded_path)
 
-        # 2. Attempt duplicate upload with same filename -> should return 409 Conflict
+        # 2. An identical pending upload reuses the same file.
         dup_res = client.post("/api/files/upload", files={"file": ("test_upload_lifecycle.csv", test_content, "text/csv")})
-        assert dup_res.status_code == 409
-        assert "Duplicate file" in dup_res.json()["detail"]
+        assert dup_res.status_code == 200
+        assert dup_res.json()["file_id"] == data["file_id"]
 
-        # 3. Attempt duplicate upload with different filename but identical content -> should return 409 Conflict
+        # 3. Reuse identical pending contents even when uploaded under a new name.
         dup_content_res = client.post("/api/files/upload", files={"file": ("renamed_duplicate.csv", test_content, "text/csv")})
-        assert dup_content_res.status_code == 409
-        assert "Duplicate file" in dup_content_res.json()["detail"]
+        assert dup_content_res.status_code == 200
+        assert dup_content_res.json()["file_path"] == uploaded_path
 
         # 4. Verify file appears in /api/files
         list_res = client.get("/api/files")
@@ -53,7 +53,6 @@ def test_upload_and_delete_file():
     finally:
         # 5. Clean up files cleanly
         client.delete("/api/files?filename=test_upload_lifecycle.csv")
-        client.delete("/api/files?filename=renamed_duplicate.csv")
         if uploaded_path and os.path.exists(uploaded_path):
             try:
                 os.remove(uploaded_path)
@@ -119,3 +118,99 @@ def test_failed_status_with_error_message():
         # Clean up cleanly
         file_registry.delete_file(rec.file_id)
         file_registry.delete_file(mock_file)
+
+
+def test_pending_source_upload_resumes_only_within_its_domain(tmp_path, monkeypatch):
+    import asyncio
+    import io
+    from pathlib import Path
+
+    from fastapi import HTTPException, UploadFile
+
+    from app.api import files, routes
+
+    uploads = tmp_path / "data" / "uploads"
+    uploads.mkdir(parents=True)
+    registry = FileRegistry(str(tmp_path / "registry.sqlite3"))
+    monkeypatch.setattr("app.ingestion.registry.PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setattr(files, "get_base_dirs", lambda: (
+        str(tmp_path), str(uploads), str(tmp_path / "samples"), str(tmp_path / "storage"),
+    ))
+    monkeypatch.setattr(files, "file_registry", registry)
+    data = b"Order ID,Sale Amount\n0001,40.00\n"
+
+    def upload(domain, content=data, filename="orders.csv", endpoint=routes.upload_file):
+        return asyncio.run(endpoint(UploadFile(io.BytesIO(content), filename=filename), domain))
+
+    original = upload("pharmacy")
+    original_bytes = Path(original["file_path"]).read_bytes()
+    resumed = upload("ecommerce")
+    registry.set_file_status(resumed["file_path"], status="pending", step_text="Previewed")
+
+    assert resumed["file_id"] != original["file_id"]
+    assert resumed["file_path"] != original["file_path"]
+    assert Path(original["file_path"]).read_bytes() == original_bytes
+    assert [item["filename"] for item in files.list_all_files("ecommerce")["files"]] == ["orders.csv"]
+    assert [item["file_id"] for item in files.list_all_files("pharmacy")["files"]] == [original["file_id"]]
+
+    alias = upload("ecommerce", filename="renamed.csv", endpoint=files.upload_file)
+    assert alias["file_id"] == resumed["file_id"]
+    assert not (uploads / "ecommerce" / "renamed.csv").exists()
+
+    with pytest.raises(HTTPException) as error:
+        files.quick_ingest_file(files.QuickIngestRequest(file_path=resumed["file_path"], domain="pharmacy"))
+    assert error.value.status_code == 404
+    with pytest.raises(HTTPException) as error:
+        files.delete_file_and_source(resumed["file_path"], resumed["file_id"], domain="pharmacy")
+    assert error.value.status_code == 404
+    assert Path(resumed["file_path"]).exists()
+
+    registry.register_or_update(resumed["file_path"], chunk_count=2, domain="ecommerce")
+    with pytest.raises(HTTPException) as error:
+        upload("ecommerce")
+    assert error.value.status_code == 409
+    assert "already ingested" in error.value.detail
+
+    with pytest.raises(HTTPException) as error:
+        upload("ecommerce", b"different data")
+    assert error.value.status_code == 409
+
+
+
+@pytest.mark.parametrize("processing", [False, True])
+def test_unindexed_delete_skips_chroma_and_preserves_other_paths(tmp_path, monkeypatch, processing):
+    from unittest.mock import Mock
+
+    from app.api import files
+
+    upload = tmp_path / "upload" / "orders.csv"
+    sample = tmp_path / "sample" / "orders.csv"
+    for path in (upload, sample):
+        path.parent.mkdir()
+        path.write_text("Order ID,Amount\n001,40\n", encoding="utf-8")
+
+    registry = FileRegistry(str(tmp_path / "registry.sqlite3"))
+    kb = Mock()
+    monkeypatch.setattr(files, "file_registry", registry)
+    monkeypatch.setattr(files, "_kb", kb)
+    record = registry.set_file_status(str(upload), "processing" if processing else "pending", domain="ecommerce")
+    registry.set_file_status(str(sample), "pending", domain="ecommerce")
+
+    if processing:
+        files._begin_ingestion(str(upload))
+    try:
+        deleted = files.delete_file_and_source(str(upload), record.file_id, upload.name, domain="ecommerce")
+        assert deleted["deleted_from_disk"] is True
+        assert not upload.exists()
+        assert sample.exists()
+        assert registry.get_file_by_id(record.file_id) is None
+        kb.delete_source.assert_not_called()
+        if processing:
+            assert files._is_task_cancelled(str(upload))
+            files._update_task(str(upload), record.file_id, 50, "Late worker progress")
+            assert registry.get_file_by_id(record.file_id) is None
+    finally:
+        if processing:
+            files._finish_ingestion(str(upload), record.file_id, published=True)
+    if processing:
+        kb.delete_source.assert_called_once_with(record.file_id, source_path=str(upload))

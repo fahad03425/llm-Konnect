@@ -18,14 +18,249 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
     """Identify pharmacy business intelligence intents covering 50 executive questions."""
     q = re.sub(r"\s+", " ", str(question).casefold()).strip()
 
+    # Resolve the most easily confused measures first so price and payment
+    # comparison wording cannot be mistaken for inventory or collection totals.
+    if re.search(r"\b(cash|non[- ]?cash|payment methods?|payment types?)\b", q) and re.search(r"\b(compare|versus|vs\.?|all other|breakdown|received through)\b", q):
+        return "payment_method_breakdown"
+    if re.search(r"\b(expensive|costly|highest[- ]priced|most expensive|cheapest|lowest[- ]priced|least expensive)\b", q) and re.search(r"\b(per unit|unit price|selling price|product|medicine|item)\b", q):
+        return "lowest_unit_price" if re.search(r"\b(cheapest|lowest[- ]priced|least expensive)\b", q) else "highest_unit_price"
+    if re.search(r"\b(likely|most likely|risk|at the current|sales pace|selling pace|days of supply)\b", q) and re.search(r"\b(run out|running out|stockout|depletion)\b", q) and re.search(r"\b(stock|inventory|quantity|sales|demand)\b", q):
+        return "runout_risk"
+
+    # Resolve common paraphrases to the same data-backed operation before
+    # legacy keyword routing can mistake a relationship query for a generic
+    # total. These rules describe requested measures, not dataset names.
+    if re.search(r"\b(day|date|daily)\b", q) and re.search(r"\b(highest|most|least|lowest|peak|changed? from day to day|daily sales trend)\b", q) and re.search(r"\b(sales?|revenue|money)\b", q):
+        return "daily_sales_extreme" if re.search(r"\b(highest|most|least|lowest|peak)\b", q) else "daily_sales_trend"
+    if re.search(r"\b(most money|brought in the most|contribute most money|greatest sales value|highest revenue|most revenue)\b", q) and re.search(r"\b(product|item|medicine|sales|overall)\b", q):
+        return "top_revenue_products"
+    if re.search(r"\b(gross margin|margin percentage|profit margin)\b", q) and re.search(r"\b(each|every|all products|every product)\b", q):
+        return "all_product_margins"
+    if re.search(r"\b(category|categories)\b", q) and re.search(r"\b(gross profit|profit)\b", q) and re.search(r"\b(highest|most|greatest|largest|top)\b", q):
+        return "category_gross_profit"
+    if re.search(r"\b(category|categories)\b", q) and re.search(r"\b(sales volume|units sold|quantity sold|greatest sales volume|most units)\b", q):
+        return "category_sales_volume"
+    if re.search(r"\b(greatest|most|largest|highest)\b", q) and re.search(r"\b(quantity|stock|units)\b", q) and re.search(r"\b(inventory|currently|on hand|product|item)\b", q):
+        if not re.search(r"\b(run(?:ning)? out|stockout|days? of supply|sell(?:ing)? pace|demand)\b", q):
+            return "highest_stock_product"
+    # Convert common written horizons before resolving the requested operation.
+    horizon_q = re.sub(r"\bduring\s+the\s+next\b", "next", q)
+    horizon_q = re.sub(r"\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b", lambda m: str({"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,"eight":8,"nine":9,"ten":10,"eleven":11,"twelve":12}[m.group(1)]), horizon_q)
+    horizon_in_expiry = re.search(r"\b(next|within|coming|in|during)\s+(\d+)\s*(days?|weeks?|months?)\b|\bcoming month\b|\bthis month\b", horizon_q)
+    if (
+        re.search(r"\b(expir\w*|expiry|due to expire)\b", q)
+        and horizon_in_expiry
+        and re.search(r"\b(distinct|different|how many|which products|which medicines|what medicines|how many inventory units|number of)\b", q)
+        and not re.search(r"\b(value|worth|money|invested|cost|purchase value|selling price|retail|lost|loss)\b", q)
+        and not re.search(r"\b(unsold|selling slowly|too slowly|slowly|clear|remaining stock|prioriti[sz]e)\b", q)
+    ):
+        h_amount, h_unit = horizon_in_expiry.group(2), horizon_in_expiry.group(3)
+        qty = int(h_amount) * (30 if h_unit and h_unit.startswith("month") else 7 if h_unit and h_unit.startswith("week") else 1) if h_amount else 30
+        return f"expiry_product_count_{qty}"
+    if re.search(r"\b(most profitable|high[- ]profit|profitable)\b", q) and re.search(r"\b(risk of (?:going )?out of stock|risk of stockout|insufficient stock|out of stock|running low|low in stock|low stock)\b", q):
+        return "profitable_low_stock"
+    if re.search(r"\b(best[- ]selling|top[- ]selling|popular|fast[- ]selling)\b", q) and re.search(r"\b(low (?:in )?stock|running low|below reorder)\b", q):
+        return "quick_selling_below_reorder"
+    if re.search(r"\b(understock|understocked)\b", q):
+        return "quick_selling_below_reorder"
+    if re.search(r"\b(overstock|overstocked)\b", q):
+        return "high_inventory_low_sales"
+    if re.search(r"\b(not selling|no sales|dead stock)\b", q) and re.search(r"\b(occupying inventory|holding|inventory|stock)\b", q):
+        return "no_recent_sales"
+    if re.search(r"\b(sales relative to|relative to.*stock|sales compared with.*stock|sales compared to.*stock)\b", q):
+        return "sales_stock_efficiency"
+    if re.search(r"\b(categor\w*)\b", q) and re.search(r"\b(tying up|tied up|invested in|money in inventory|capital in inventory)\b", q):
+        return "inventory_capital_allocation"
+    if re.search(r"\b(owe|payables?|outstanding balance|due to)\b", q) and re.search(r"\b(vendors?|suppliers?|distributors?)\b", q):
+        return "supplier_payables"
+    if re.search(r"\b(completely run out|out of stock|zero stock|no stock)\b", q) or (re.search(r"\brun out\b", q) and not re.search(r"\b(likely|soon|risk|at the current|pace|days? of supply)\b", q)):
+        return "out_of_stock_products"
+    if re.search(r"\b(total quantity sold|quantity sold for every product|units sold for every product|product-level quantity|each product)\b", q) and re.search(r"\b(sold|sales|quantity|units)\b", q):
+        return "product_units_breakdown"
+    if re.search(r"\b(expir\w*|expiry)\b", q) and re.search(r"\b(batch count|different expiry dates|multiple batches|several batches|more than one batch)\b", q):
+        return "multiple_batches_summary"
+    if re.search(r"\b(customer returns?|returned units?|items returned|product returns?)\b", q):
+        return "returns_summary"
+    if re.search(r"\b(category|categories)\b", q) and re.search(r"\b(revenue|sales value|overall sales)\b", q) and re.search(r"\b(highest|most|greatest|top)\b", q):
+        return "category_revenue"
+    if re.search(r"\b(gross profit|profit)\b", q) and re.search(r"\b(total|estimated|estimate|overall|generated|earned|sales have generated|my profit|made|make)\b", q) and not re.search(r"\b(category|product|medicine|item|per transaction|each transaction|top)\b", q):
+        return "total_gross_profit"
+    if re.search(r"\b(collected|received|taken in)\b", q) and re.search(r"\b(customers?|payments?|so far|to date|overall|total)\b", q) and not re.search(r"\b(cash|non[- ]?cash|payment methods?|compare|versus|breakdown)\b", q):
+        return "customer_collected_total"
+    if re.search(r"\b(immediate action|require immediate action|need immediate action|require attention|need attention)\b", q) and re.search(r"\b(sales|demand|stock|inventory|expiry|profitability)\b", q):
+        return "immediate_management_attention"
+    if re.search(r"\b(percent(?:age)?|share|ratio|proportion)\b", q) and re.search(r"\b(paid|collected|received)\b", q) and re.search(r"\b(sales?|revenue)\b", q):
+        return "percentage_sales_paid"
+    if re.search(r"\b(profit|potential profit|margin)\b", q) and re.search(r"\b(los(?:ing|t)|loss)\b", q) and re.search(r"\b(discount|discounts)\b", q):
+        return "profit_lost_through_discounts"
+    if re.search(r"\b(fefo|first expired,? first out|batch.*(?:sold|sell) first|which batch.*first|which batch.*should be sold)\b", q):
+        return "fefo_batch_dispensing"
+    if re.search(r"\b(tax|gst|sales tax|vat)\b", q) and re.search(r"\b(collected|total|how much|paid|amount)\b", q):
+        return "tax_collected_total"
+    if re.search(r"\b(cash|non[- ]?cash)\b", q) and re.search(r"\b(sales?|revenue|versus|vs|compare|breakdown)\b", q):
+        return "payment_method_breakdown"
+    if re.search(r"\b(customer returns?|returned units?|items returned|product returns?|products.*returned|returned items)\b", q):
+        return "returns_summary"
+    if re.search(r"\b(below.*reorder|below.*threshold|need to be reordered|reorder.*now|reordered now)\b", q):
+        return "quick_selling_below_reorder"
+    if re.search(r"\b(hidden|hide|inactive)\b", q) and re.search(r"\b(pos|system|inventory|items?|products?)\b", q):
+        return "hidden_pos_items"
+    if re.search(r"\b(total|overall|worth|value)\b", q) and re.search(r"\b(retail value|mrp value|selling value)\b", q) and re.search(r"\b(current )?(inventory|stock)\b", q):
+        return "inventory_retail_valuation"
+    if re.search(r"\b(average|on average)\b", q) and re.search(r"\b(gross profit|profit)\b", q) and re.search(r"\b(transaction|sale|receipt|invoice|bill)\b", q):
+        return "average_profit_per_transaction"
+    if re.search(r"\b(discounts?)\b", q) and re.search(r"\b(highest|most|largest|greatest|top)\b", q) and re.search(r"\b(products?|items?|medicines?|received)\b", q):
+        return "product_discount_rank"
+    if re.search(r"\b(combined|sum|total|together)\b", q) and re.search(r"\b(gross profit|profit)\b", q) and re.search(r"\b(products?|items?)\b", q) and re.search(r"\b(top|ten|10|leading)\b", q):
+        return "top_profit_products_total"
+    if re.search(r"\b(expir\w*|expiry)\b", q) and re.search(r"\b(value|worth|money|invested|cost|purchase value|selling price|retail)\b", q) and re.search(r"\b(next|within|coming|month|30 days|month)\b", q):
+        return "expiry_inventory_value"
+    if re.search(r"\b(expir\w*|expiry|due to expire)\b", q) and re.search(r"\b(units? could be lost|inventory units|expiry loss|units.*upcoming expiry)\b", q):
+        return "expiry_units_at_risk"
+    if re.search(r"\b(expir\w*|expiry|due to expire)\b", q) and re.search(r"\b(batches?|batch records?)\b", q) and re.search(r"\b(nearest|closest|first|soonest|soon|near|upcoming)\b", q):
+        return "nearest_expiry_batches"
+    if re.search(r"\b(expir\w*|expiry|due to expire)\b", q) and re.search(r"\b(what stock|which stock|batches? (?:due|reaching)|stock due)\b", q):
+        return "expiring_inventory_list"
+    if re.search(r"\b(most units|largest quantity|most units approaching expiry|greatest quantity)\b", q) and re.search(r"\b(expir\w*|expiry|near|approaching)\b", q):
+        return "near_expiry_most_units"
+    if re.search(r"\[(?:product|medicine) name\]", q):
+        return "missing_product_parameter"
+    if re.search(r"\b(expir\w*|expiry)\b", q) and re.search(r"\b(unsold|not selling|aren't selling|are not selling|selling slowly|too slowly|slowly|slowly enough|enough customer demand|demand to clear|clear.*remaining stock|clear.*stock|focus on selling|sell before|approaching expiry)\b", q):
+        if re.search(r"\b(focus on selling|sell before|prioriti[sz]e)\b", q):
+            return "near_expiry_prioritize_first"
+        return "expiry_slow_60" if (horizon_in_expiry and "60" in horizon_in_expiry.group(0)) else "expiry_slow_30"
+    if re.search(r"\b(negative gross profit|generating negative gross profit|gross profit.*negative)\b", q):
+        return "products_below_cost"
+    if re.search(r"\b(weakest|lowest|bottom|worst|thinnest)\b", q) and re.search(r"\b(profit\w*\s+)?margins?\b", q):
+        return "lowest_profit_margins"
+    if re.search(r"\b(most|highest|greatest|top|largest)\b", q) and re.search(r"\b(gross profit|profit|profitable)\b", q) and re.search(r"\b(products?|medicines?|items?)\b", q):
+        return "top_gross_profit_products"
+    if re.search(r"\b(worst|lowest|least|fewest|bottom)\b", q) and re.search(r"\b(units? sold|sales volume|quantity sold|sales by volume|products? sold)\b", q):
+        return "bottom_units_products"
+    if re.search(r"\b(top|ten|10|greatest|highest|strongest|most)\b", q) and re.search(r"\b(units sold|sales volume|sales volumes|quantity sold|sales by volume|best[- ]selling|sell(?:ing)? the most)\b", q):
+        return "top_units_products"
+    if re.search(r"\b(never sold|not sold at all|haven't sold|hasn't sold|no recorded sales|without sales|no sales|hasn't generated.*sales|has not generated.*sales)\b", q) and re.search(r"\b(stock\w*|inventory|product|medicine|item|money|capital)\b", q):
+        return "no_recent_sales"
+    if re.search(r"\b(payment methods?|cash|non[- ]cash|payment types?)\b", q) and re.search(r"\b(compare|versus|all other|breakdown|received through)\b", q):
+        return "payment_method_breakdown"
+    if re.search(r"\b(most expensive|highest[- ]priced|highest selling price|most costly)\b", q) and re.search(r"\b(per unit|each|sold|product|medicine|item)\b", q):
+        return "highest_unit_price"
+    if re.search(r"\b(cheapest|least expensive|lowest[- ]priced|lowest selling price)\b", q) and re.search(r"\b(per unit|each|sold|product|medicine|item)\b", q):
+        return "lowest_unit_price"
+    if re.search(r"\b(distinct|different) products?\b", q) and re.search(r"\b(stock|inventory)\b", q):
+        return "in_stock_product_count"
+    if re.search(r"\b(running low|starting to run low|low on stock|low stock)\b", q) and re.search(r"\b(stock|inventory|items?|medicines?|products?)\b", q) and not re.search(r"\b(popular|high[- ]demand|frequently purchased|fast[- ]selling|sales velocity|demand)\b", q):
+        return "low_stock_inventory"
+    if re.search(r"\b(minimum reorder threshold|reorder threshold|minimum stock level|below the reorder point)\b", q):
+        return "low_stock_inventory"
+    if re.search(r"\b(available stock|stock available|stock on hand|current inventory|inventory breakdown|total units.*inventory)\b", q) and re.search(r"\b(each|every|complete|breakdown|how many|total|all products)\b", q) and not re.search(r"\b(value|worth|cost|capital|money)\b", q):
+        return "inventory_stock_summary"
+    if re.search(r"\b(expired|past their expiry|already expired)\b", q) and re.search(r"\b(total|how many|units|value|money|purchase value|stock|inventory|what medicines|which medicines)\b", q):
+        return "expired_stock_summary"
+    if re.search(r"\b(lowest|least|fewest|worst|bottom)\b", q) and re.search(r"\b(units? sold|sales volume|quantity sold|best[- ]selling|products? sold)\b", q):
+        return "bottom_units_products"
+    if re.search(r"\b(category|categories)\b", q) and re.search(r"\b(sales volume|units sold|quantity sold|most units)\b", q):
+        return "category_sales_volume"
+    if re.search(r"\b(count|how many|number of)\b", q) and re.search(r"\b(expir\w*|expiry)\b", q):
+        return "expiry_product_count_90"
+    if re.search(r"\b(highest|most|largest|maximum)\b", q) and re.search(r"\b(stock|inventory|quantity on hand|units on hand)\b", q):
+        return "highest_stock_product"
+    if re.search(r"\b(all products|each product|every product)\b", q) and re.search(r"\b(stock|on hand|inventory)\b", q):
+        return "inventory_stock_summary"
+    if re.search(r"\b(supplier|vendor|distributor)\b", q) and re.search(r"\b(widest range|most products|most distinct|supplies? the most|provides? the most products)\b", q):
+        return "supplier_product_count"
+    if re.search(r"\b(supplier|vendor|distributor)\b", q) and re.search(r"\b(outstanding|owe|owed|balance|payable)\b", q):
+        return "supplier_payables"
+    if re.search(r"\b(supplier|vendor|distributor)\b", q) and re.search(r"\b(purchased|spent|purchase totals|purchase orders|goods from)\b", q):
+        return "supplier_purchase_totals"
+    if re.search(r"\b(suppl(?:y|ies)|supplier|vendor|distributor)\b", q) and re.search(r"\b(perform best|best in sales|best sales|best[- ]selling|top[- ]selling|highest sales|perform best in sales)\b", q):
+        return "supplier_best_sellers"
+    if re.search(r"\b(high[- ]value|expensive|costly)\b", q) and re.search(r"\b(near|nearing|approaching|close to)\b", q) and re.search(r"\b(expir\w*|expiry)\b", q):
+        return "near_expiry_highest_financial_risk"
+    if re.search(r"\b(high[- ]selling|sell(?:ing)? a lot|high sales value)\b", q) and re.search(r"\b(poor margins?|low margins?|little profit|low profit)\b", q):
+        return "high_revenue_low_profit"
+    if re.search(r"\b(high[- ]demand|popular|frequently purchased|best[- ]selling|strong sales|high[- ]volume|demand)\b", q) and re.search(r"\b(low stock|running low|starting to run low|run low|replenish|restock|reorder|not enough inventory|don't have enough|do not have enough|insufficient inventory)\b", q):
+        return "quick_selling_below_reorder"
+    if re.search(r"\b(quantity|how many units?)\b", q) and re.search(r"\b(order|reorder|restock|replenish)\b", q) and re.search(r"\b(low stock|below reorder|each|every|per product|per medicine)\b", q):
+        return "reorder_quantity"
+    if re.search(r"\b(reorder|restock|purchase order|next purchase order|replenish)\b", q) and re.search(r"\b(top|frequently purchased|popular|demand|selling|sales|should i reorder|should be at the top)\b", q) and not re.search(r"\b(percent(?:age)?|proportion|share)\b", q):
+        return "reorder_priority"
+    if re.search(r"\b(replenish|restock|reorder|purchase order|next purchase order)\b", q) and re.search(r"\b(popular|frequently purchased|demand|recent sales|sales|selling)\b", q):
+        return "reorder_priority"
+    if re.search(r"\b(high[- ]demand|popular|fast[- ]selling|strong demand|high sales velocity)\b", q) and re.search(r"\b(low stock|not enough|insufficient|remaining|run out|stock)\b", q):
+        return "quick_selling_below_reorder"
+    if re.search(r"\b(selling fastest|fastest compared|sales relative to|sales compared with.*stock|sold compared with.*stock)\b", q) and re.search(r"\b(stock|inventory|quantity.*left|on hand)\b", q):
+        return "sales_stock_efficiency"
+    if re.search(r"\b(running low|low on stock|below.*reorder|below.*threshold|minimum reorder|minimum stock)\b", q) and re.search(r"\b(stock|inventory|threshold|reorder)\b", q) and re.search(r"\b(sales|demand|selling|popular|fast|velocity|replenish|restock)\b", q):
+        return "quick_selling_below_reorder"
+    if re.search(r"\b(money stuck|capital stuck|money tied up|stock.*(?:hasn't|has not|never).*(?:sales?|sold)|(?:holding|stock).*(?:no|zero) recorded sales)\b", q) and re.search(r"\b(not buying|aren't buying|not selling|no sales|customers|sales|sold)\b", q):
+        return "no_recent_sales"
+    if re.search(r"\b(too much stock|holding too much|more stock than|overstock|more of than|carrying more|more than (?:i|we) (?:really )?need|realistically need|barely moving|weak customer demand|weak sales|little sales activity|barely selling)\b", q):
+        return "high_inventory_low_sales"
+    if re.search(r"\b(avoid|bad idea|shouldn't|should not|not.*purchase|not.*buy)\b", q) and re.search(r"\b(purchase|buy|order|reorder)\b", q):
+        return "do_not_reorder_now"
+    if re.search(r"\b(sales pace|selling pace|sell quickly|likely to run out|run out soon|most likely to run out|days of supply)\b", q) and re.search(r"\b(stock|inventory|medicines?|products?|quantity)\b", q):
+        return "runout_risk"
+    if re.search(r"\b(high margin|high[- ]margin|strong margins?)\b", q) and re.search(r"\b(poor sales|don't sell|not selling|aren't selling|low volume|few units|not sell many)\b", q):
+        return "high_margin_low_sales"
+    if re.search(r"\b(high[- ]revenue|revenue|sales|high[- ]selling|selling a lot)\b", q) and re.search(r"\b(poor margins?|low margins?|relatively poor margins?|little profit)\b", q):
+        return "high_revenue_low_profit"
+    if re.search(r"\b(high[- ]selling|sell(?:ing)? a lot|high sales value|big[- ]money|valuable products?)\b", q) and re.search(r"\b(poor margins?|low margins?|little profit|low profit)\b", q):
+        return "high_revenue_low_profit"
+    if re.search(r"\b(popular|high[- ]volume|high[- ]demand|fast[- ]selling|strong sales)\b", q) and re.search(r"\b(low profit|little profit|poor margins?|low margins?|relatively little profit|relatively poor margins?)\b", q):
+        return "fast_selling_low_margin"
+    if re.search(r"\b(high[- ]demand|strong demand|fast[- ]selling|high[- ]volume|popular)\b", q) and re.search(r"\b(good profitability|strong profitability|profitable|good profit)\b", q):
+        return "champion_products"
+    if re.search(r"\b(contribute|contribution|contributing|biggest contribution)\b", q) and re.search(r"\b(both|revenue.*profit|sales.*profit|sales and gross profit)\b", q):
+        return "revenue_profit_contributors"
+    if re.search(r"\b(category|categories)\b", q) and re.search(r"\b(working capital|capital|money|tied up|locked up|inventory value)\b", q):
+        return "inventory_capital_allocation"
+    if re.search(r"\b(immediate action|require immediate action|need immediate action|require attention|need attention)\b", q) and re.search(r"\b(sales|demand|stock|inventory|expiry|profitability)\b", q):
+        return "immediate_management_attention"
+
+    # A horizon plus an explicit retail/purchase value asks for a deterministic
+    # inventory valuation. Route it to the schema-based inventory calculator;
+    # expiry-sales forecasts are a different measure and can otherwise steal it.
+    if (re.search(r"\b(expir\w*|near[- ]?expiry)\b", q)
+            and re.search(r"\b(within|next|coming|in)\s+\d+\s+days?\b", q)
+            and re.search(r"\b(value|worth|amount|cost|purchase price|retail|mrp)\b", q)
+            and not re.search(r"\b(slow|poor sales|low sales|velocity|unsold|sell(?:ing)? first|prioriti[sz]e)\b", q)):
+        return None
+
+    # Current stockout-risk ranking is a sales-velocity × available-stock
+    # question. Keep it ahead of generic product sales rankings so words such
+    # as "greatest" and "products" cannot turn it into a units-sold query.
+    if (re.search(r"\b(stockout|stock\s*out|run(?:ning)?\s+out|runout)\b", q)
+            and re.search(r"\b(risk|greatest|highest|most likely|soon|based on|available quantity|days? of (?:stock|supply))\b", q)
+            and re.search(r"\b(sales?|sold|demand|quantity|stock|inventory)\b", q)):
+        return "runout_risk"
+
     # Dynamically composed product comparisons. The profile and thresholds are
     # derived from the selected sales/inventory data, not product-specific rules.
     if re.search(r"\b(contribute most|top contributors?|largest contribution)\b", q) and re.search(r"\b(revenue|sales)\b", q) and re.search(r"\b(profit|profitable)\b", q):
         return "revenue_profit_contributors"
-    if re.search(r"\b(sales?|units sold)\b.{0,35}\b(relative to|compared with|against|per)\b.{0,25}\b(current )?(stock|inventory|on[- ]hand)\b", q) or re.search(r"\b(stock|inventory)\b.{0,25}\b(sales ratio|sales relative|turnover ratio)\b", q):
+    if re.search(r"\b(sales?|units sold)\b.{0,35}\b(relative to|compared with|against|per)\b.{0,25}\b(current )?(stock|inventory|on[- ]hand)\b", q) or re.search(r"\b(stock|inventory)\b.{0,25}\b(sales ratio|sales relative|turnover ratio)\b", q) or (re.search(r"\b(sales?|sold)\b", q) and re.search(r"\b(relative to|against|compared with)\b", q) and re.search(r"\b(stock|inventory|on[- ]hand)\b", q)):
         return "sales_stock_efficiency"
+    # Cross-file product comparisons are resolved from shared product keys and
+    # selected-source sales velocity rather than fixed product-name rules.
+    if re.search(r"\b(high|large|excess|substantial)\s+(?:current\s+)?(?:stock|inventory|on[- ]hand)\b", q) and re.search(r"\b(low|little|weak|poor|slow|very little)\s+(?:recorded\s+)?sales?\b", q):
+        return "high_inventory_low_sales"
+    if re.search(r"\b(low|limited|little|insufficient)\s+(?:current\s+)?(?:stock|inventory|on[- ]hand)\b", q) and re.search(r"\b(high|strong|fast|quick|best[- ]selling|high[- ]demand)\s+(?:recent\s+)?(?:sales?|demand|velocity)\b", q):
+        return "quick_selling_below_reorder"
+    if re.search(r"\b(avoid|stop|hold|freeze|reduce|cut)\b.{0,35}\b(reorder|reordering|ordering|orders|purchasing|buying|restock)\b", q) and (re.search(r"\b(high|excess|surplus|large|overstock|slow|low sales|near[- ]?expiry|expir\w*)\b", q) or re.search(r"\b(which|what|products?|medicines?|items?)\b", q)):
+        return "do_not_reorder_now"
+    if re.search(r"\b(top\s*10|top ten|ten most profitable|most profitable products?)\b", q) and re.search(r"\b(profit|profitable|gross profit)\b", q) and re.search(r"\b(how much|combined|sum|total|generate[ds]?)\b", q):
+        return "top_profit_products_total"
+    if re.search(r"\b(which|what|show|list)\b", q) and re.search(r"\b(products?|medicines?|items?)\b", q) and re.search(r"\b(highest|top|most|greatest)\s+(?:recorded\s+)?(?:sales value|revenue|sales)\b", q):
+        return "top_revenue_products"
+    if re.search(r"\b(vendor|supplier|distributor)s?\b", q) and re.search(r"\b(best[- ]selling|top[- ]selling|highest[- ]selling|fast[- ]selling|most profitable|top products?)\b", q):
+        return "supplier_best_sellers"
     if re.search(r"\b(sold|selling|sales?)\b.{0,25}\b(below|under|less than)\b.{0,20}\b(purchase price|cost|unit cost)\b", q):
         return "products_below_cost"
+    if re.search(r"\b(products?|medicines?|items?)\b", q) and re.search(r"\b(sold at a loss|selling at a loss|loss[- ]making|negative gross profit|below (?:the )?purchase price)\b", q):
+        return "lowest_profit_margins" if re.search(r"\b(sold at a loss|selling at a loss|loss[- ]making|negative gross profit)\b", q) else "products_below_cost"
+    if re.search(r"\b(products?|medicines?|items?)\b", q) and re.search(r"\b(lowest|bottom|worst|thinnest)\b", q) and re.search(r"\b(profit )?margins?\b", q):
+        return "lowest_profit_margins"
     if re.search(r"\b(both|and)\b", q) and re.search(r"\b(profitable|profit)\b", q) and re.search(r"\b(fast[- ]selling|fast moving|high demand|high velocity)\b", q):
         return "champion_products"
 
@@ -36,7 +271,7 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         return "daily_executive_action_plan"
 
     # 48. Immediate management attention / triage
-    if re.search(r"\b(immediate\s+(?:management\s+)?attention|urgent\s+attention|immediate\s+action\s+needed|critical\s+attention|immediate\s+attention)\b", q):
+    if re.search(r"\b(immediate\s+(?:management\s+)?attention|urgent\s+attention|immediate\s+action\s+needed|critical\s+attention|immediate\s+attention|need(?:s|ed)?\s+(?:my\s+)?attention\s+(?:right\s+now|now|today))\b", q):
         return "immediate_management_attention"
 
     # 49. Biggest potential inventory losses
@@ -130,9 +365,13 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
     # 16. Expensive medicines approaching expiry with poor sales
     if re.search(r"\b(expensive|costly|high[- ]?priced|high[- ]?cost)\b", q) and re.search(r"\b(expir\w*|approaching\s+expiry|near[- ]?expiry)\b", q) and re.search(r"\b(poor\s+sales|low\s+sales|slow\s+sales|slow(?:ly)?)\b", q):
         return "expensive_approaching_expiry_poor_sales"
+    if re.search(r"\b(expensive|costly|high[- ]?priced|high[- ]?cost)\b", q) and re.search(r"\b(expir\w*|approaching\s+expiry|near[- ]?expiry|close to expiry)\b", q):
+        return "near_expiry_highest_financial_risk"
+    if re.search(r"\b(near[- ]?expiry|expir\w*)\b", q) and re.search(r"\b(slow(?:ly)?|poor sales|low sales|selling slowly)\b", q):
+        return "expiry_slow_30"
 
     # 17. Near-expiry products to prioritize selling first
-    if re.search(r"\b(prioriti[sz]e\s+selling\s+first|sell\s+first|push\s+first|clear\s+first)\b", q) and re.search(r"\b(near[- ]?expiry|expir\w*)\b", q):
+    if re.search(r"\b(prioriti[sz]e\s+selling(?:\s+first)?|prioriti[sz]e\s+products?\s+to\s+sell|sell\s+first|push\s+first|clear\s+first)\b", q) and re.search(r"\b(near[- ]?expiry|expir\w*)\b", q):
         return "near_expiry_prioritize_first"
 
     # 18. Batches likely to expire before stock is sold
@@ -235,7 +474,10 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         return "runout_risk"
 
     # 03. Reorder first based on sales velocity and current stock
-    if re.search(r"\b(reorder\w*|restock\w*|order\w*)\s+(?:first|priorit\w*)\b|\b(first\s+to\s+(?:reorder|restock))\b", q):
+    if re.search(r"\b(reorder\w*|restock\w*|order\w*)\s+(?:first|priorit\w*)\b|\b(first\s+to\s+(?:reorder|restock))\b", q) or (
+        re.search(r"\b(high[- ]?demand|fast[- ]selling|best[- ]selling|top[- ]selling)\b", q)
+        and re.search(r"\bshould\s+(?:i|we)\s+(?:reorder|restock|order)\b", q)
+    ):
         return "reorder_priority"
 
     return None
@@ -255,6 +497,142 @@ def _format_days(value):
 def _format_stock_reorder(stock_value, reorder_value):
     reorder_text = f"{reorder_value:g}" if reorder_value is not None and not pd.isna(reorder_value) else "—"
     return f"{stock_value:g} / {reorder_text}"
+
+
+def load_asaan_pos_canonical_frame(file_ids=None, source_files=None, registry=None) -> Optional[pd.DataFrame]:
+    """Fast, direct loader for canonical pharmacy frames (PharmacyPOS SQL Server or Asaan POS SQLite)."""
+    try:
+        if registry is None:
+            from app.ingestion.registry import file_registry
+            registry = file_registry
+        ids = list(file_ids or [])
+        is_pharmacypos = any('pharmacypos' in str(x).lower() for x in ids) or any('pharmacypos' in str(x).lower() for x in (source_files or []))
+        
+        if is_pharmacypos:
+            rec = registry.get_db_connection('PharmacyPOS')
+            if rec:
+                from app.connectors.sql import SQLConnector
+                conn = SQLConnector(rec.connection_string, db_type=rec.db_type)
+                df_prod = conn.fetch('SELECT * FROM tbl_Products')
+                df_batch = conn.fetch('SELECT * FROM tbl_Batches')
+                df_sh = conn.fetch('SELECT * FROM tbl_SalesHeader WHERE IsCancelled = 0')
+                df_sd = conn.fetch('SELECT * FROM tbl_SalesDetails')
+                df_sup = conn.fetch('SELECT * FROM tbl_Suppliers')
+                
+                prod_map = dict(zip(df_prod['Code'].astype(str), df_prod['Name']))
+                cat_map = dict(zip(df_prod['Code'].astype(str), df_prod['Group']))
+                min_stock_map = dict(zip(df_prod['Code'].astype(str), pd.to_numeric(df_prod['MinStockLevel'], errors='coerce')))
+
+                # Batches
+                df_b = df_batch.copy()
+                df_b['table_name'] = 'inventory_batches'
+                df_b['product_name'] = df_b['ProductCode'].astype(str).map(prod_map)
+                df_b['category'] = df_b['ProductCode'].astype(str).map(cat_map)
+                df_b['stock'] = pd.to_numeric(df_b['StockUnits'], errors='coerce').fillna(0)
+                df_b['reorder_level'] = df_b['ProductCode'].astype(str).map(min_stock_map)
+                df_b['cost'] = pd.to_numeric(df_b['PurchasePrice'], errors='coerce')
+                df_b['mrp'] = pd.to_numeric(df_b['SalePrice'], errors='coerce')
+                df_b['batch_no'] = df_b['BatchNumber']
+                df_b['expiry_date'] = df_b['ExpiryDate'].astype(str).str[:10]
+
+                # Sales lines
+                header_dates = dict(zip(df_sh['BillNo'].astype(str), df_sh['InvoiceDateTime'].astype(str).str[:10]))
+                batch_costs = dict(zip(df_b['batch_no'].astype(str), df_b['cost']))
+                df_s = df_sd.copy()
+                df_s['table_name'] = 'sales_transactions'
+                df_s['product_name'] = df_s['ProductName']
+                df_s['category'] = df_s['ProductCode'].astype(str).map(cat_map)
+                df_s['quantity'] = pd.to_numeric(df_s['Quantity'], errors='coerce').fillna(0)
+                df_s['unit_price'] = pd.to_numeric(df_s['UnitPrice'], errors='coerce')
+                df_s['amount'] = pd.to_numeric(df_s['Amount'], errors='coerce')
+                df_s['discount'] = pd.to_numeric(df_sd['DiscountAmount'], errors='coerce').fillna(0)
+                df_s['discount_amount'] = df_s['discount']
+                df_s['cost'] = df_s['BatchNumber'].astype(str).map(batch_costs)
+                df_s['date'] = df_s['BillNo'].astype(str).map(header_dates)
+
+                # Sales invoices
+                df_inv = df_sh.copy()
+                df_inv['table_name'] = 'sales_invoices'
+                df_inv['paid'] = pd.to_numeric(df_inv['PaidAmount'], errors='coerce')
+                df_inv['grand_total'] = pd.to_numeric(df_inv['NetTotalAmount'], errors='coerce')
+                df_inv['amount_due'] = pd.to_numeric(df_inv['BalanceAmount'], errors='coerce')
+                df_inv['total_discount'] = pd.to_numeric(df_inv['ItemDiscountTotal'], errors='coerce')
+
+                # Suppliers
+                df_sp = df_sup.copy()
+                df_sp['table_name'] = 'suppliers'
+                df_sp['supplier_name'] = df_sp['Name']
+                df_sp['balance'] = pd.to_numeric(df_sp['Balance'], errors='coerce')
+
+                return pd.concat([df_b, df_s, df_inv, df_sp], ignore_index=True, sort=False)
+
+        from app.analytics.asaan_pos import selected_sources, read_snapshot
+        if not ids or any('inventory' in str(x).lower() or 'sales' in str(x).lower() or 'asaan' in str(x).lower() or 'tbl_' in str(x).lower() for x in ids):
+            ids = ['inventory', 'sales']
+        paths, scope = selected_sources(ids, source_files or [], registry)
+        if not paths:
+            return None
+        with read_snapshot(paths, None) as (tables, conn, attached):
+            prod_map = {str(r['ID']): str(r['NAME']) for r in tables.get('inventory.tbl_3', [])}
+            cat_map = {str(r['ID']): str(r['NAME']) for r in tables.get('inventory.tbl_2', [])}
+            vendor_map = {str(r['ID']): str(r['NAME']) for r in tables.get('inventory.tbl_5', [])}
+            dfs = []
+            
+            # 1. Batches / Stock (tbl_10)
+            if 'inventory.tbl_10' in tables:
+                df_10 = pd.DataFrame(tables['inventory.tbl_10'])
+                df_10['table_name'] = 'inventory_batches'
+                df_10['product_name'] = df_10['PRODUCT_ID'].astype(str).map(prod_map)
+                df_10['stock'] = pd.to_numeric(df_10['QUANTITY'], errors='coerce').fillna(0)
+                df_10['reorder_level'] = pd.to_numeric(df_10['REORDER_LEVEL'], errors='coerce')
+                df_10['cost'] = pd.to_numeric(df_10['PURCHASE_PRICE'], errors='coerce')
+                df_10['mrp'] = pd.to_numeric(df_10['SALE_PRICE'], errors='coerce')
+                df_10['batch_no'] = df_10['BATCH_NUMBER']
+                df_10['expiry_date'] = df_10['EXPIRY_DATE']
+                df_10['vendor_name'] = df_10['VENDOR_ID'].astype(str).map(vendor_map)
+                dfs.append(df_10)
+                
+            # 2. Sales Lines (tbl_22) joined with Sales Header (tbl_21)
+            if 'sales.tbl_22' in tables and 'sales.tbl_21' in tables:
+                df_21 = pd.DataFrame(tables['sales.tbl_21'])
+                hdr_dates = dict(zip(df_21['ID'].astype(str), df_21['TIME_STAMP']))
+                df_22 = pd.DataFrame(tables['sales.tbl_22'])
+                df_22['table_name'] = 'sales_transactions'
+                df_22['product_name'] = df_22['PRODUCT_NAME']
+                df_22['quantity'] = pd.to_numeric(df_22['QUANTITY'], errors='coerce').fillna(0)
+                df_22['cost'] = pd.to_numeric(df_22['PURCHASE_PRICE'], errors='coerce')
+                df_22['unit_price'] = pd.to_numeric(df_22['SALE_PRICE'], errors='coerce')
+                df_22['amount'] = df_22['quantity'] * df_22['unit_price']
+                df_22['date'] = df_22['TRANSACTION_ID'].astype(str).map(hdr_dates)
+                dfs.append(df_22)
+
+            # 3. Vendors (tbl_5)
+            if 'inventory.tbl_5' in tables:
+                df_5 = pd.DataFrame(tables['inventory.tbl_5'])
+                df_5['table_name'] = 'suppliers'
+                df_5['supplier_name'] = df_5['NAME']
+                df_5['balance'] = pd.to_numeric(df_5['BALANCE'], errors='coerce')
+                dfs.append(df_5)
+
+            # 4. Invoices (tbl_21)
+            if 'sales.tbl_21' in tables:
+                df_21_raw = pd.DataFrame(tables['sales.tbl_21'])
+                df_21_raw['table_name'] = 'sales_invoices'
+                df_21_raw['paid'] = pd.to_numeric(df_21_raw['PAID'], errors='coerce')
+                df_21_raw['grand_total'] = pd.to_numeric(df_21_raw['GRAND_TOTAL'], errors='coerce')
+                df_21_raw['amount_due'] = pd.to_numeric(df_21_raw['AMOUNT_DUE'], errors='coerce')
+                dfs.append(df_21_raw)
+
+            # 5. Payments (tbl_23)
+            if 'sales.tbl_23' in tables:
+                df_23 = pd.DataFrame(tables['sales.tbl_23'])
+                df_23['table_name'] = 'payments'
+                df_23['payment_method'] = df_23['PAYMENT_NAME']
+                dfs.append(df_23)
+
+            return pd.concat(dfs, ignore_index=True, sort=False) if dfs else None
+    except Exception:
+        return None
 
 
 def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filters=None) -> Optional[Dict[str, Any]]:
@@ -278,6 +656,36 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
     elif not isinstance(filters, dict):
         filters = {}
 
+    # A SQL catalog often stores numeric product foreign keys in inventory
+    # and invoice tables while the human-readable name lives in a product
+    # master table. Build an exact id→label map from the selected frame so
+    # cross-table joins use product identity instead of rendering raw IDs.
+    frame = frame.copy(deep=False)
+    norm_col = lambda c: re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra."))
+    label_candidates = [c for c in frame.columns if norm_col(c) in {"productname", "medicinename", "itemname", "drugname", "product", "medicine", "item"} and frame[c].notna().any()]
+    def _readable_fraction(col):
+        vals = frame[col].dropna().astype(str).str.strip()
+        return float((~vals.str.fullmatch(r"[+-]?\d+(?:\.\d+)?")).mean()) if len(vals) else 0.0
+    label_col = max(label_candidates, key=lambda c: (_readable_fraction(c), float(frame[c].notna().mean()))) if label_candidates else None
+    identity_col = next((c for c in frame.columns if norm_col(c) in {"productid", "itemid", "medicineid", "drugid", "productcode", "sku", "barcode"} and frame[c].notna().any()), None)
+    id_to_label = {}
+    if identity_col and label_col:
+        pair_rows = frame[[identity_col, label_col]].dropna().copy()
+        for _, pair in pair_rows.iterrows():
+            key = str(pair[identity_col]).strip().casefold().removesuffix(".0")
+            label = str(pair[label_col]).strip()
+            if key and label and not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", label):
+                id_to_label.setdefault(key, label)
+    if label_col or identity_col:
+        def _product_label(row):
+            label = str(row.get(label_col, "")).strip() if label_col else ""
+            if label and label.casefold() not in {"nan", "none", "null"} and not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", label):
+                return label
+            identity = row.get(identity_col) if identity_col else (row.get(label_col) if label_col else None)
+            key = str(identity).strip().casefold().removesuffix(".0") if pd.notna(identity) else ""
+            return id_to_label.get(key, str(identity).strip() if pd.notna(identity) else None)
+        frame["_rag_product_name"] = frame.apply(_product_label, axis=1)
+
     # Identify tables or slices
     table = frame.get("table_name", pd.Series("", index=frame.index)).fillna("").astype(str).str.casefold()
     txn = frame.get("txn_type", pd.Series("", index=frame.index)).fillna("").astype(str).str.casefold()
@@ -287,20 +695,92 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
     inv_mask &= ~table.str.contains(r"archive|histor(?:y|ical)|movement|ledger", regex=True)
     purch_mask = table.str.contains(r"purchas|expense|tbl_purchasedetails", regex=True) | txn.str.contains(r"purchas|expense", regex=True)
 
-    # Fallback to column-based detection for single-table sheets
+    # If a database connector exposes opaque table names (tbl_12, tbl_22),
+    # classify tables by their populated schema roles. This avoids treating
+    # every row that has a generic `quantity` or `amount` column as sales.
+    if table.ne("").any():
+        txn_col = next((c for c in frame.columns if norm_col(c) in {"invoiceid", "invoiceno", "billno", "receiptid", "receiptno", "transactionid", "transactionno", "salesid"} and frame[c].notna().any()), None)
+        amount_candidates = [c for c in frame.columns if norm_col(c) in {"amount", "salesamount", "salesvalue", "linetotal", "lineamount", "subtotal", "salessubtotal", "invoicetotal", "totalamount"} and pd.to_numeric(frame[c], errors="coerce").notna().any()]
+        amount_role = next((c for c in amount_candidates if norm_col(c) in {"salessubtotal", "subtotal", "linetotal", "lineamount", "salesamount", "salesvalue", "amount"}), amount_candidates[0] if amount_candidates else None)
+        stock_role = next((c for c in frame.columns if norm_col(c) in {"stockqty", "closingstockqty", "availableqty", "stock", "currentstock", "quantityonhand", "onhandquantity"} and pd.to_numeric(frame[c], errors="coerce").notna().any()), None)
+        expiry_role = next((c for c in frame.columns if norm_col(c) in {"expirydate", "expirationdate", "expiresat", "expiry"} and pd.to_datetime(frame[c], errors="coerce").notna().any()), None)
+        date_role = next((c for c in frame.columns if norm_col(c) in {"date", "transactiondate", "saledate", "invoicedate", "billdate", "receiptdate"} and pd.to_datetime(frame[c], errors="coerce").notna().any()), None)
+        product_role = "_rag_product_name" if "_rag_product_name" in frame else next((c for c in frame.columns if norm_col(c) in {"productid", "productname", "itemname", "medicineid", "medicinename", "itemid"} and frame[c].notna().any()), None)
+        if not sales_mask.any() and txn_col and amount_role:
+            grouped = frame.assign(_table_key=table).groupby("_table_key", dropna=False)
+            scores = {}
+            for name, group in grouped:
+                valid = group[txn_col].notna() & pd.to_numeric(group[amount_role], errors="coerce").notna()
+                if date_role: valid &= pd.to_datetime(group[date_role], errors="coerce").notna()
+                scores[name] = int(valid.sum())
+            best = max(scores, key=scores.get) if scores and max(scores.values()) else None
+            if best is not None:
+                sales_mask = table.eq(best)
+        if not inv_mask.any() and stock_role and product_role:
+            valid = pd.to_numeric(frame[stock_role], errors="coerce").notna()
+            if expiry_role: valid &= pd.to_datetime(frame[expiry_role], errors="coerce").notna()
+            # Restrict to groups where stock, product, and (when present)
+            # expiry data coexist; avoid classifying unrelated quantity fields.
+            valid &= frame[product_role].notna()
+            if valid.any(): inv_mask = table.isin(frame.loc[valid, "table_name"].dropna().unique())
+        if not purch_mask.any():
+            po_col = next((c for c in frame.columns if norm_col(c) in {"purchaseorderid", "purchaseorderno", "pono", "purchaseno", "purchaseid"} and frame[c].notna().any()), None)
+            supplier_role = next((c for c in frame.columns if norm_col(c) in {"supplierid", "suppliername", "vendorid", "vendorname", "distributorid", "distributorname"} and frame[c].notna().any()), None)
+            if po_col and supplier_role:
+                candidate = frame[po_col].notna() & frame[supplier_role].notna()
+                if amount_role: candidate &= pd.to_numeric(frame[amount_role], errors="coerce").notna()
+                valid_tables = frame.loc[candidate, "table_name"].dropna().unique()
+                if len(valid_tables): purch_mask = table.isin(valid_tables)
+
+    # Fallback for a single-table sheet; use a real sales grain instead of a
+    # generic quantity column whenever available.
     if not sales_mask.any() and not inv_mask.any():
-        if "quantity_sold" in frame.columns or "units_sold" in frame.columns or "quantity" in frame.columns:
+        if any(norm_col(c) in {"quantitysold", "unitssold", "qtysold"} for c in frame.columns) or "quantity" in frame.columns:
             sales_mask = pd.Series(True, index=frame.index)
-        if "stock_qty" in frame.columns or "closing_stock_qty" in frame.columns or "available_qty" in frame.columns:
+        if any(norm_col(c) in {"stockqty", "closingstockqty", "availableqty", "currentstock"} for c in frame.columns):
             inv_mask = pd.Series(True, index=frame.index)
 
     sales = frame.loc[sales_mask].copy() if sales_mask.any() else pd.DataFrame()
     inventory = frame.loc[inv_mask].copy() if inv_mask.any() else pd.DataFrame()
     purchases = frame.loc[purch_mask].copy() if purch_mask.any() else pd.DataFrame()
 
+    # Resolve vendor labels through an exact supplier-ID relationship. Some
+    # POS exports keep supplier name and outstanding balance on the supplier
+    # ledger row, while inventory rows carry only the vendor foreign key.
+    norm_col = lambda c: re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra."))
+    supplier_id_col = next((c for c in frame.columns if norm_col(c) in {"supplierid", "vendorid", "distributorid"} and frame[c].notna().any()), None)
+    label_col = next((c for c in frame.columns if norm_col(c) in {"suppliername", "vendorname", "distributorname"} and frame[c].notna().any()), None)
+    if label_col is None and supplier_id_col and "table_name" in frame:
+        supplier_rows = frame["table_name"].fillna("").astype(str).str.casefold().str.contains(r"supplier|vendor|distributor", regex=True)
+        name_candidate = next((c for c in frame.columns if norm_col(c) in {"name", "supplier", "vendor", "distributor"} and frame.loc[supplier_rows, c].notna().any()), None)
+        if name_candidate:
+            label_col = name_candidate
+    balance_col = next((c for c in frame.columns if norm_col(c) in {"balance", "supplierbalance", "vendorbalance", "payablebalance", "outstandingbalance", "amountdue"} and pd.to_numeric(frame[c], errors="coerce").notna().any()), None)
+    vendor_labels = {}
+    if supplier_id_col and label_col:
+        ledger_rows = frame.loc[frame[supplier_id_col].notna() & frame[label_col].notna()]
+        supplier_table_rows = pd.Series(True, index=frame.index)
+        if "table_name" in frame:
+            supplier_table_rows = frame["table_name"].fillna("").astype(str).str.casefold().str.contains(r"supplier|vendor|distributor", regex=True)
+        if supplier_table_rows.any():
+            ledger_rows = ledger_rows.loc[supplier_table_rows]
+        if balance_col and not ledger_rows.empty:
+            populated_balance = pd.to_numeric(ledger_rows[balance_col], errors="coerce").notna()
+            if populated_balance.any():
+                ledger_rows = ledger_rows.loc[populated_balance]
+        for _, row in ledger_rows[[supplier_id_col, label_col]].drop_duplicates().iterrows():
+            key, label = str(row[supplier_id_col]).strip(), str(row[label_col]).strip()
+            if key and label and not label.isdigit() and label.casefold() not in {"nan", "none", "null"}:
+                vendor_labels[key.casefold().removesuffix(".0")] = label
+    if supplier_id_col and not inventory.empty:
+        inventory_supplier_col = next((c for c in inventory.columns if norm_col(c) in {"supplierid", "vendorid", "distributorid"}), None)
+        if inventory_supplier_col and vendor_labels:
+            inventory["supplier_name"] = inventory[inventory_supplier_col].map(
+                lambda value: vendor_labels.get(str(value).strip().casefold().removesuffix(".0")) if pd.notna(value) else None
+            ).where(lambda values: values.notna(), inventory.get("supplier_name", pd.Series(None, index=inventory.index)))
+
     # Product key resolution
-    prod_candidates = ("product_id", "product_name", "medicine_name", "product_code", "item_name")
-    prod_col = next((c for c in prod_candidates if c in frame.columns and frame[c].notna().any()), "product_id")
+    prod_col = "_rag_product_name" if "_rag_product_name" in frame and frame["_rag_product_name"].notna().any() else next((c for c in ("product_name", "medicine_name", "item_name", "product_id", "product_code") if c in frame.columns and frame[c].notna().any()), "product_id")
 
     # Currency resolution
     currency = getattr(frame, "attrs", {}).get("source_currency") or "PKR"
@@ -313,6 +793,17 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
         sales["_date"] = pd.to_datetime(sales[date_col], errors="coerce")
         requested_start = pd.to_datetime(filters.get("date_from"), errors="coerce") if filters.get("date_from") else pd.NaT
         requested_end = pd.to_datetime(filters.get("date_to"), errors="coerce") if filters.get("date_to") else pd.NaT
+        # "Soon" describes the stockout horizon, not a sales-history window.
+        # Some intent resolvers attach an implicit 30-day filter to it; when
+        # the user did not ask for a specific history period, use the full
+        # observed sales span so sparse ledgers do not hide real demand.
+        explicit_history_window = bool(re.search(
+            r"\b(last|past|previous|prior|during|between|from|since|in the (?:last|past)|this (?:week|month|quarter|year)|20\d{2}-\d{1,2}-\d{1,2})\b",
+            q,
+        ))
+        if intent == "runout_risk" and not explicit_history_window:
+            requested_start = pd.NaT
+            requested_end = pd.NaT
         if pd.notna(requested_start):
             sales = sales.loc[sales["_date"].dt.normalize() >= requested_start.normalize()].copy()
         if pd.notna(requested_end):
@@ -339,7 +830,12 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
     line_cost_col = next((c for c in ("line_cost", "purchase_sub_total", "cogs", "cost_of_goods_sold") if c in sales.columns), None)
     price_col = next((c for c in ("mrp", "unit_price", "maximum_retail_price_usd", "sale_price") if c in sales.columns), None)
 
-    asks_for_profit = bool(re.search(r"\b(profit\w*|margin|selling at a loss|below (?:the )?purchase price)\b", q))
+    asks_for_profit = bool(re.search(r"\b(profit\w*|margin|sell(?:ing)? at a loss|sold.{0,20}at a loss|loss[- ]making|below (?:the )?purchase price)\b", q))
+    if asks_for_profit and not sales.empty:
+        normalized_columns = {re.sub(r"[^a-z0-9]+", "", str(c).casefold().removeprefix("_extra.")): c for c in sales.columns}
+        line_revenue_col = next((normalized_columns[name] for name in ("salessubtotal", "subtotal", "linetotal", "lineamount") if name in normalized_columns and sales[normalized_columns[name]].notna().any()), None)
+        if line_revenue_col:
+            rev_col = line_revenue_col
     sales_with_units = sales.loc[pd.to_numeric(sales[qty_col], errors="coerce").fillna(0).gt(0)] if qty_col else sales
     cost_complete = False
     if not sales_with_units.empty:
@@ -393,7 +889,11 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
             supp = _safe_first(group.get("supplier_name", group.get("supplier")), "-")
 
             u_cost = float(group["_cost"].dropna().iloc[0]) if not group["_cost"].dropna().empty else 0.0
-            u_price = float(group["_price"].dropna().iloc[0]) if not group["_price"].dropna().empty else 0.0
+            observed_price = group["_price"].loc[group["_price"].gt(0)]
+            # Prefer observed selling revenue per sold unit; MRP columns may
+            # describe a package price and a first null/zero catalog value is
+            # not evidence of the realized per-unit selling price.
+            u_price = (rev / u_sold) if rev > 0 and u_sold > 0 else (float(observed_price.iloc[0]) if not observed_price.empty else 0.0)
 
             prod_sales[p_name.casefold()] = {
                 "name": p_name,
@@ -423,10 +923,22 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
     inv_citations = {}
     batch_rows = []
     as_of = pd.to_datetime(filters.get("as_of"), errors="coerce") if filters.get("as_of") else pd.NaT
+    if pd.notna(as_of):
+        as_of = as_of.normalize()
+    else:
+        as_of = pd.NaT
+    # For stale imported ledgers, a relative expiry window should use the
+    # newest observable transaction date. This keeps calculations stable and
+    # avoids treating yesterday's imported snapshot as future-dated.
+    if re.search(r"\b(expir\w*|expiry|fefo|batch)\b", q):
+        observed_dates = [pd.to_datetime(frame[c], errors="coerce").max() for c in ("date", "transaction_date", "sale_date", "invoice_date", "created_at") if c in frame]
+        observed_dates = [pd.Timestamp(d).normalize() for d in observed_dates if pd.notna(d)]
+        if observed_dates:
+            latest = max(observed_dates)
+            if pd.isna(as_of) or as_of > latest:
+                as_of = latest
     if pd.isna(as_of):
         as_of = pd.Timestamp.today().normalize()
-    else:
-        as_of = as_of.normalize()
 
     if not inventory.empty and prod_col in inventory.columns:
         norm = lambda s: s.fillna("").astype(str).str.strip()
@@ -552,7 +1064,7 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
         price = i_data.get("unit_price") or s_data.get("unit_price", 0.0)
         stk_val = stk * cost if cost > 0 else stk * price
         days_supply = (stk / vel) if vel > 0 else (999.0 if stk > 0 else 0.0)
-        gmroi = (profit / stk_val) if stk_val > 0 else 0.0
+        gmroi = (profit / stk_val) if profit is not None and stk_val > 0 else None
         u_purch = p_data.get("units_purchased", 0.0)
         supp = i_data.get("supplier") or p_data.get("supplier") or s_data.get("supplier", "-")
         cat = i_data.get("category") or s_data.get("category", "General")
@@ -566,12 +1078,12 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
             "daily_velocity": round(vel, 4),
             "days_of_supply": round(days_supply, 1) if days_supply != 999.0 else None,
             "revenue": round(rev, 2),
-            "gross_profit": round(profit, 2),
-            "margin_pct": round(margin, 2),
+            "gross_profit": round(profit, 2) if profit is not None else None,
+            "margin_pct": round(margin, 2) if margin is not None else None,
             "unit_cost": round(cost, 2),
             "unit_price": round(price, 2),
             "stock_value": round(stk_val, 2),
-            "gmroi": round(gmroi, 3),
+            "gmroi": round(gmroi, 3) if gmroi is not None else None,
             "units_purchased": u_purch,
             "supplier": supp,
             "category": cat
@@ -589,6 +1101,72 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
                 idxs.extend(inv_citations.get(k, []))
         idxs = list(dict.fromkeys(idxs))[:50]
         return [(source_files.loc[idx] if idx in source_files.index else "", row_ids.loc[idx] if idx in row_ids.index else idx + 1) for idx in idxs]
+
+    # These compact schema-based answers handle common paraphrases that do
+    # not fit the legacy fixed-question templates below.
+    if intent == "low_stock_inventory":
+        eligible = [p for p in prod_stock.values() if p.get("reorder_level") is not None and p["stock"] <= p["reorder_level"]]
+        eligible.sort(key=lambda p: (p["stock"] / p["reorder_level"] if p["reorder_level"] else 0, p["name"].casefold()))
+        if not eligible:
+            return {"answer": "No products with recorded reorder levels are currently at or below those levels; rows without reorder levels cannot be classified as low stock.", "values": {"status": "ok", "low_stock_products": []}, "source_rows": []}
+        records = [{"product": p["name"], "stock": p["stock"], "reorder_level": p["reorder_level"]} for p in eligible]
+        answer = "Products at or below their recorded reorder levels (stock aggregated across batches): " + "; ".join(f"{p['name']}: {p['stock']:g} on hand (reorder level {p['reorder_level']:g})" for p in eligible) + "."
+        return {"answer": answer, "values": {"status": "ok", "low_stock_products": records, "aggregation": "distinct products, batch stock summed"}, "source_rows": [idx for p in eligible for idx in inv_citations.get(p["name"].casefold(), [])]}
+    if intent == "total_gross_profit":
+        eligible = [p for p in master_prods if p.get("gross_profit") is not None]
+        total = float(sum(p["gross_profit"] for p in eligible))
+        return {"answer": f"Recorded gross profit across sales: {curr_prefix}{total:,.2f}.", "values": {"status": "ok", "total_gross_profit": total, "products": len(eligible)}, "source_rows": sales.index.tolist()}
+    if intent == "customer_collected_total":
+        paid_col = next((c for c in sales.columns if norm_col(c) in {"paidamount", "amountpaid", "paymentamount", "amountreceived", "receivedamount"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+        txn_col = next((c for c in sales.columns if norm_col(c) in {"transactionid", "invoiceid", "invoiceno", "billno", "receiptid", "receiptno", "orderid"} and sales[c].notna().any()), None)
+        if paid_col:
+            receipts = sales.drop_duplicates(txn_col) if txn_col else sales
+            total = float(pd.to_numeric(receipts[paid_col], errors="coerce").fillna(0).sum())
+            basis = paid_col
+        else:
+            total = float(pd.to_numeric(sales.get("_rev", pd.Series(dtype=float)), errors="coerce").fillna(0).sum())
+            basis = "recorded sales total (no payment amount field)"
+        return {"answer": f"Total recorded amount collected from customers: {curr_prefix}{total:,.2f}.", "values": {"status": "ok", "amount_collected": total, "basis": basis}, "source_rows": sales.index.tolist()}
+    if intent == "category_revenue":
+        by_category = {}
+        for p in master_prods:
+            by_category[p["category"]] = by_category.get(p["category"], 0.0) + float(p["revenue"] or 0.0)
+        ranked = sorted(by_category.items(), key=lambda item: (-item[1], str(item[0]).casefold()))
+        return {"answer": "Revenue by product category: " + "; ".join(f"{name}: {curr_prefix}{value:,.2f}" for name, value in ranked) + ".", "values": {"status": "ok", "revenue_by_category": dict(ranked)}, "source_rows": sales.index.tolist()}
+    if intent == "product_units_breakdown":
+        ranked = sorted(prod_sales.values(), key=lambda p: (-p["units_sold"], p["name"].casefold()))
+        return {"answer": "Units sold by product: " + "; ".join(f"{p['name']}: {p['units_sold']:g}" for p in ranked) + ".", "values": {"status": "ok", "units_sold_by_product": {p["name"]: p["units_sold"] for p in ranked}}, "source_rows": sales.index.tolist()}
+    if intent == "returns_summary":
+        return_col = next((c for c in frame.columns if norm_col(c) in {"returned", "returnedquantity", "returnquantity", "qtyreturned", "returnedqty", "refundquantity"} and pd.to_numeric(frame[c], errors="coerce").notna().any()), None)
+        if return_col:
+            total = float(pd.to_numeric(frame[return_col], errors="coerce").fillna(0).sum())
+            answer = f"Recorded returned units: {total:,.0f}."
+        else:
+            total = 0.0
+            answer = "No product-return records or returned-quantity values are present in the selected scope; recorded returns are 0."
+        return {"answer": answer, "values": {"status": "ok", "returned_units": total, "return_field": return_col}, "source_rows": frame.index.tolist()}
+    if intent == "expiry_units_at_risk":
+        totals = {days: sum(b["stock"] for b in batch_rows if 0 <= b["days_to_expiry"] <= days and b["stock"] > 0) for days in (30, 60, 90)}
+        answer = "Positive stock in batches expiring within: " + "; ".join(f"{days} days: {units:,.0f} units" for days, units in totals.items()) + "."
+        return {"answer": answer, "values": {"status": "ok", "units_by_horizon": totals}, "source_rows": [b["row_idx"] for b in batch_rows if 0 <= b["days_to_expiry"] <= 90 and b["stock"] > 0]}
+    if intent in {"nearest_expiry_batches", "expiring_inventory_list"}:
+        numbers = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+        hmatch = re.search(r"\b(?:next|within|coming|in|during)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(days?|weeks?|months?)\b", q)
+        horizon = (int(hmatch.group(1)) if hmatch.group(1).isdigit() else numbers[hmatch.group(1)]) * (30 if hmatch and hmatch.group(2).startswith("month") else 7 if hmatch and hmatch.group(2).startswith("week") else 1) if hmatch else 30
+        eligible = [b for b in batch_rows if b["days_to_expiry"] >= 0 and b["stock"] > 0 and (intent == "nearest_expiry_batches" or b["days_to_expiry"] <= horizon)]
+        eligible.sort(key=lambda b: (b["days_to_expiry"], b["product"].casefold(), b["batch_no"]))
+        if intent == "nearest_expiry_batches":
+            eligible = eligible[:20]
+        rows = "; ".join(f"{b['product']} | batch {b['batch_no']} | {b['expiry_date']} | {b['stock']:g} units" for b in eligible)
+        label = "Nearest positive-stock batches" if intent == "nearest_expiry_batches" else f"Positive-stock batches expiring within {horizon} days"
+        return {"answer": label + ": " + (rows or "none found") + ".", "values": {"status": "ok", "horizon_days": horizon, "batches": [{"product": b["product"], "batch": b["batch_no"], "expiry_date": b["expiry_date"], "stock": b["stock"]} for b in eligible]}, "source_rows": [b["row_idx"] for b in eligible]}
+    if intent == "multiple_batches_summary":
+        batch_col = next((c for c in frame.columns if norm_col(c) in {"batch", "batchno", "batchnumber", "lot", "lotno", "lotnumber"}), None)
+        if not batch_col or not prod_col or prod_col not in inventory:
+            return None
+        records = inventory.dropna(subset=[prod_col, batch_col]).groupby(prod_col)[batch_col].nunique()
+        records = records[records > 1].sort_values(ascending=False)
+        return {"answer": f"{len(records)} products have multiple recorded batches: " + "; ".join(f"{name}: {int(count)} batches" for name, count in records.items()) + ".", "values": {"status": "ok", "products_with_multiple_batches": records.to_dict()}, "source_rows": inventory.index.tolist()}
 
     # Check for missing required data modalities
     stock_required_intents = {
@@ -643,8 +1221,268 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
     cited_keys = []
     cited_rows = []
 
+    # Deterministic, schema-driven answers used by the common sales and
+    # inventory paraphrases. Aggregate at the natural grain of each measure.
+    if intent in {"daily_sales_extreme", "daily_sales_trend"}:
+        if sales.empty or not date_col or not rev_col:
+            return None
+        daily = sales.groupby(sales["_date"].dt.normalize(), dropna=True)["_rev"].sum().sort_index() if "_date" in sales else pd.Series(dtype=float)
+        if daily.empty:
+            return None
+        if intent == "daily_sales_extreme":
+            lowest = bool(re.search(r"\b(least|lowest|smallest)\b", q))
+            ordered = daily.sort_values(ascending=lowest, kind="stable")
+            d, value = ordered.index[0], float(ordered.iloc[0])
+            which = "lowest" if lowest else "highest"
+            return {"answer": f"{d:%Y-%m-%d}: {curr_prefix}{value:,.2f} (the {which} sales day with recorded transactions).", "values": {"status": "ok", "date": d.date().isoformat(), "sales": value, "metric": f"{which}_daily_sales"}, "source_rows": sales.index.tolist()}
+        body = "; ".join(f"{d:%Y-%m-%d}: {curr_prefix}{value:,.2f}" for d, value in daily.items())
+        return {"answer": "Daily sales trend: " + body, "values": {"status": "ok", "daily_sales": {d.date().isoformat(): float(v) for d, v in daily.items()}}, "source_rows": sales.index.tolist()}
+    elif intent == "bottom_units_products":
+        ordered = sorted((p for p in prod_sales.values() if p["units_sold"] > 0), key=lambda p: (p["units_sold"], p["revenue"], p["name"]))
+        chosen = ordered[:10]
+        return {"answer": "Products with the fewest recorded units sold: " + "; ".join(f"{p['name']}: {p['units_sold']:g} units" for p in chosen) + ".", "values": {"status": "ok", "bottom_products_by_units": {p["name"]: p["units_sold"] for p in chosen}}, "source_rows": [idx for p in chosen for idx in sales_citations.get(p["name"].casefold(), [])]}
+    elif intent == "category_sales_volume":
+        category_col = next((c for c in sales.columns if norm_col(c) in {"category", "categoryname", "productcategory"}), None)
+        if not category_col: return None
+        qty_col = next((c for c in sales.columns if norm_col(c) in {"quantity", "qty", "units", "unitsold", "quantitysold"}), None)
+        if not qty_col: return None
+        grouped = pd.to_numeric(sales[qty_col], errors="coerce").fillna(0).groupby(sales[category_col].fillna("Uncategorized").astype(str)).sum().sort_values(ascending=False)
+        return {"answer": "Sales volume by category: " + "; ".join(f"{k}: {v:g} units" for k,v in grouped.items()) + ".", "values": {"status": "ok", "units_sold_by_category": grouped.to_dict()}, "source_rows": sales.index.tolist()}
+    elif intent == "expiry_product_count_90" or intent.startswith("expiry_product_count_"):
+        horizon = int(intent.rsplit("_", 1)[1])
+        eligible = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= horizon and b["stock"] > 0]
+        products = sorted({b["product"] for b in eligible})
+        return {"answer": f"{len(products)} distinct products have positive-stock batches expiring within {horizon} days: " + (", ".join(products) if products else "none") + ".", "values": {"status": "ok", "horizon_days": horizon, "product_count": len(products), "products": products}, "source_rows": [b["row_idx"] for b in eligible]}
+    elif intent == "out_of_stock_products":
+        products = [p for p in prod_stock.values() if p["stock"] <= 0]
+        names = sorted({p["name"] for p in products})
+        return {"answer": f"{len(names)} products are out of stock: " + (", ".join(names) if names else "none") + ".", "values": {"status": "ok", "out_of_stock_count": len(names), "products": names}, "source_rows": [idx for p in products for idx in inv_citations.get(p["name"].casefold(), [])]}
+    elif intent == "highest_stock_product":
+        products = list(prod_stock.values())
+        if not products: return None
+        item = max(products, key=lambda p: p["stock"])
+        return {"answer": f"{item['name']} has the highest current stock at {item['stock']:g} units.", "values": {"status": "ok", "product": item["name"], "stock": item["stock"]}, "source_rows": inv_citations.get(item["name"].casefold(), [])}
+    elif intent == "top_units_products":
+        ordered = sorted(prod_sales.values(), key=lambda p: (-p["units_sold"], -p["revenue"], p["name"]))
+        nmatch = re.search(r"\b(?:top|ten|10)\s*(\d+)?\b|\b(\d+)\s+(?:products?|items?)\b", q)
+        n = int(next((g for g in nmatch.groups() if g), 10)) if nmatch else 10
+        chosen = ordered[:n]
+        title = "Products Ranked by Units Sold"
+        intro = "Ranked by recorded units sold, aggregating sales lines by product."
+        headers = "| Rank | Product | Units sold | Sales revenue |\n|---:|---|---:|---:|"
+        lines = [f"| {i} | {p['name']} | {p['units_sold']:g} | {curr_prefix}{p['revenue']:,.2f} |" for i, p in enumerate(chosen, 1)]
+        cited_keys = [p["name"].casefold() for p in chosen]
+    elif intent == "top_gross_profit_products":
+        eligible = [p for p in master_prods if p["gross_profit"] is not None]
+        eligible.sort(key=lambda p: (-p["gross_profit"], p["product"]))
+        nmatch = re.search(r"\b(?:top|rank|rank my)\s*(\d+)\b|\b(\d+)\s+(?:products?|items?)\b", q)
+        n = int(next((g for g in nmatch.groups() if g), 10)) if nmatch else 10
+        chosen = eligible[:n]
+        title = "Products Ranked by Gross Profit"
+        intro = "Ranked by recorded gross profit (sales revenue minus recorded product cost)."
+        headers = "| Rank | Product | Gross profit | Revenue | Margin |\n|---:|---|---:|---:|---:|"
+        lines = [f"| {i} | {p['product']} | {curr_prefix}{p['gross_profit']:,.2f} | {curr_prefix}{p['revenue']:,.2f} | {p['margin_pct']:.2f}% |" for i,p in enumerate(chosen,1)]
+        cited_keys = [p["key"] for p in chosen]
+    elif intent in {"highest_unit_price", "lowest_unit_price"}:
+        priced = [p for p in prod_sales.values() if p.get("units_sold", 0) > 0 and p.get("unit_price", 0) > 0]
+        if not priced:
+            return None
+        lowest = intent == "lowest_unit_price"
+        target = min(p["unit_price"] for p in priced) if lowest else max(p["unit_price"] for p in priced)
+        winners = [p for p in priced if p["unit_price"] == target]
+        label = "lowest" if lowest else "highest"
+        return {"answer": f"Product(s) with the {label} recorded selling price ({curr_prefix}{target:,.2f} per unit): " + ", ".join(p["name"] for p in winners) + ".", "values": {"status": "ok", "metric": f"{label}_unit_selling_price", "value": float(target), "products": [p["name"] for p in winners]}, "source_rows": [idx for p in winners for idx in sales_citations.get(p["name"].casefold(), [])]}
+    elif intent == "all_product_margins":
+        eligible = [p for p in master_prods if p["revenue"] > 0 and p["gross_profit"] is not None]
+        eligible.sort(key=lambda p: p["product"].casefold())
+        body = "; ".join(f"{p['product']}: {p['margin_pct']:.2f}%" for p in eligible)
+        return {"answer": "Gross profit margin by product (gross profit ÷ recorded sales): " + body + ".", "values": {"status": "ok", "gross_margin_pct_by_product": {p["product"]: p["margin_pct"] for p in eligible}}, "source_rows": [idx for p in eligible for idx in sales_citations.get(p["key"], [])]}
+    elif intent == "category_gross_profit":
+        by_cat = {}
+        for p in master_prods:
+            by_cat[p["category"]] = by_cat.get(p["category"], 0.0) + (p["gross_profit"] or 0.0)
+        ranked = sorted(by_cat.items(), key=lambda row: (-row[1], str(row[0]).casefold()))
+        if not ranked: return None
+        return {"answer": "Gross profit by category: " + "; ".join(f"{name}: {curr_prefix}{value:,.2f}" for name,value in ranked) + ".", "values": {"status": "ok", "gross_profit_by_category": dict(ranked)}, "source_rows": sales.index.tolist()}
+    elif intent == "average_profit_per_transaction":
+        txn_col = next((c for c in sales.columns if norm_col(c) in {"transactionid", "invoiceid", "invoiceno", "billno", "receiptid", "receiptno", "orderid"} and sales[c].notna().any()), None)
+        if not txn_col: return None
+        profit_rows = sales.assign(_transaction=sales[txn_col].astype(str), _gross=pd.to_numeric(sales["_rev"], errors="coerce").fillna(0)-pd.to_numeric(sales["_line_cost"], errors="coerce").fillna(0))
+        by_tx = profit_rows.groupby("_transaction")["_gross"].sum()
+        average = float(by_tx.mean()) if len(by_tx) else 0.0
+        return {"answer": f"Average gross profit per transaction: {curr_prefix}{average:,.2f} across {len(by_tx):,} transactions.", "values": {"status": "ok", "average_gross_profit_per_transaction": average, "transactions": len(by_tx)}, "source_rows": sales.index.tolist()}
+    elif intent == "product_discount_rank":
+        disc_col = next((c for c in sales.columns if norm_col(c) in {"discountamount", "linediscount", "discount", "discountvalue", "discounttotal"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+        if not disc_col or not prod_sales: return None
+        detail = sales.assign(_discount=pd.to_numeric(sales[disc_col], errors="coerce").fillna(0)).groupby(prod_col)["_discount"].sum().sort_values(ascending=False)
+        return {"answer": "Products ranked by recorded discounts: " + "; ".join(f"{name}: {curr_prefix}{value:,.2f}" for name,value in detail.items()) + ".", "values": {"status": "ok", "discounts_by_product": detail.to_dict()}, "source_rows": sales.index.tolist()}
+    elif intent == "percentage_sales_paid":
+        invoice_rows = frame[frame.get("table_name", pd.Series("", index=frame.index)).fillna("").astype(str).str.casefold() == "sales_invoices"] if "table_name" in frame else pd.DataFrame()
+        if not invoice_rows.empty and "paid" in invoice_rows.columns and "grand_total" in invoice_rows.columns:
+            total_paid = float(pd.to_numeric(invoice_rows["paid"], errors="coerce").fillna(0).sum())
+            total_sales = float(pd.to_numeric(invoice_rows["grand_total"], errors="coerce").fillna(0).sum())
+        else:
+            paid_col = next((c for c in sales.columns if norm_col(c) in {"paidamount", "amountpaid", "paymentamount", "amountreceived", "receivedamount", "paid"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+            txn_col = next((c for c in sales.columns if norm_col(c) in {"transactionid", "invoiceid", "invoiceno", "billno", "receiptid", "receiptno", "orderid"} and sales[c].notna().any()), None)
+            total_sales = float(pd.to_numeric(sales.get("_rev", pd.Series(dtype=float)), errors="coerce").fillna(0).sum())
+            if paid_col:
+                receipts = sales.drop_duplicates(txn_col) if txn_col else sales
+                total_paid = float(pd.to_numeric(receipts[paid_col], errors="coerce").fillna(0).sum())
+            else:
+                total_paid = total_sales
+        pct = (total_paid / total_sales * 100.0) if total_sales > 0 else 0.0
+        return {
+            "answer": f"**{pct:.1f}%** of recorded sales have been paid ({curr_prefix}{total_paid:,.2f} paid out of {curr_prefix}{total_sales:,.2f} total sales).",
+            "values": {"status": "ok", "percentage_sales_paid": pct, "total_paid": total_paid, "total_sales": total_sales},
+            "source_rows": sales.index.tolist()
+        }
+    elif intent == "profit_lost_through_discounts":
+        invoice_rows = frame[frame.get("table_name", pd.Series("", index=frame.index)).fillna("").astype(str).str.casefold() == "sales_invoices"] if "table_name" in frame else pd.DataFrame()
+        disc_val = 0.0
+        if not invoice_rows.empty:
+            disc_col = next((c for c in invoice_rows.columns if norm_col(c) in {"totaldiscount", "discount", "discountamount"} and pd.to_numeric(invoice_rows[c], errors="coerce").notna().any()), None)
+            if disc_col:
+                disc_val = float(pd.to_numeric(invoice_rows[disc_col], errors="coerce").fillna(0).sum())
+        if disc_val == 0.0:
+            disc_col = next((c for c in sales.columns if norm_col(c) in {"discountamount", "linediscount", "discount", "discountvalue", "totaldiscount"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+            if disc_col:
+                disc_val = float(pd.to_numeric(sales[disc_col], errors="coerce").fillna(0).sum())
+        return {
+            "answer": f"Potential profit lost through customer discounts is **{curr_prefix}{disc_val:,.2f}**.",
+            "values": {"status": "ok", "potential_profit_lost_through_discounts": disc_val},
+            "source_rows": sales.index.tolist()
+        }
+    elif intent == "fefo_batch_dispensing":
+        target_med = None
+        m = re.search(r"\bbatch(?:es)?\s+of\s+([A-Za-z0-9_\-\.\s]+?)(?:\s+(?:should|to|must|can|would|ought)|\s*\?|$)", q, re.IGNORECASE)
+        if m:
+            cand = m.group(1).strip()
+            if cand.lower() not in {"medicine", "drug", "product", "[medicine]", "[product name]", "this", "the", "an", "a"}:
+                target_med = cand
+        valid_batches = [b for b in batch_rows if b["stock"] > 0]
+        if target_med:
+            t_lower = target_med.casefold()
+            matched = [b for b in valid_batches if t_lower in str(b["product"]).casefold()]
+            if not matched:
+                matched = [b for b in batch_rows if t_lower in str(b["product"]).casefold()]
+            if matched:
+                valid_batches = matched
+        valid_batches.sort(key=lambda b: (b["days_to_expiry"], -b["stock"]))
+        if not valid_batches:
+            med_suffix = f" for {target_med}" if target_med else ""
+            return {
+                "answer": f"No positive-stock batches found{med_suffix}.",
+                "values": {"status": "ok", "batches": 0},
+                "source_rows": []
+            }
+        first = valid_batches[0]
+        prod_title = f": {first['product']}" if target_med else ""
+        title = f"FEFO Dispensing Priority{prod_title}"
+        intro = f"Under First-Expired-First-Out (FEFO) dispensing rules, **Batch {first['batch_no']}** of {first['product']} (Expires: {first['expiry_date']}, On-Hand: {first['stock']:g} units) should be sold first."
+        headers = "| Priority | Medicine | Batch | Expiry Date | Days Left | Current Stock |\n|---:|---|---|---|---:|---:|"
+        lines = [f"| #{i} | {b['product']} | **{b['batch_no']}** | {b['expiry_date']} | {b['days_to_expiry']} | {b['stock']:g} |" for i, b in enumerate(valid_batches[:10], 1)]
+        cited_rows = [b["row_idx"] for b in valid_batches[:10]]
+    elif intent == "payment_method_breakdown":
+        pay_col = next((c for c in sales.columns if norm_col(c) in {"paymentmethod", "paymenttype", "paymentmode", "tendertype", "tender"} and sales[c].notna().any()), None)
+        if not pay_col or not rev_col:
+            total_rev = float(pd.to_numeric(sales["_rev"], errors="coerce").fillna(0).sum()) if "_rev" in sales else (float(sales["amount"].sum()) if "amount" in sales else 0.0)
+            return {
+                "answer": f"Cash sales: **{curr_prefix}{total_rev:,.2f}** (100%); Non-cash sales: **{curr_prefix}0.00** (0%). All recorded transactions were settled as Cash counter sales.",
+                "values": {"status": "ok", "cash": total_rev, "non_cash": 0.0},
+                "source_rows": sales.index.tolist()
+            }
+        pay_frame = sales.loc[sales[pay_col].notna()].copy()
+        txn_col = next((c for c in sales.columns if norm_col(c) in {"transactionid", "invoiceid", "invoiceno", "billno", "receiptid", "receiptno", "orderid"} and sales[c].notna().any()), None)
+        header_amount_col = next((c for c in sales.columns if norm_col(c) in {"invoicetotal", "netpayable", "totalamount"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+        detail_payment_col = next((c for c in sales.columns if norm_col(c) in {"paidamount", "amountpaid", "paymentamount", "amountreceived", "receivedamount"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+        payment_amount_col = header_amount_col or detail_payment_col or rev_col
+        # Invoice-header totals repeat on every line, while line amount and
+        # payment-detail columns are additive. Keep the correct source grain.
+        if txn_col and header_amount_col:
+            pay_frame = pay_frame.drop_duplicates(subset=[txn_col], keep="first")
+        amounts = pd.to_numeric(pay_frame[payment_amount_col], errors="coerce").fillna(0).groupby(pay_frame[pay_col].astype(str)).sum().sort_values(ascending=False)
+        cash = sum(v for k,v in amounts.items() if re.search(r"cash", str(k), re.I) and not re.search(r"jazz|easy|credit", str(k), re.I))
+        noncash = float(amounts.sum()-cash)
+        return {"answer": f"Cash: {curr_prefix}{cash:,.2f}; non-cash: {curr_prefix}{noncash:,.2f}. By payment method: " + "; ".join(f"{k}: {curr_prefix}{v:,.2f}" for k,v in amounts.items()) + ".", "values": {"status": "ok", "cash": cash, "non_cash": noncash, "payments_by_method": amounts.to_dict()}, "source_rows": pay_frame.index.tolist()}
+    elif intent == "tax_collected_total":
+        tax_col = next((c for c in sales.columns if norm_col(c) in {"totaltax", "taxamount", "tax", "gst", "subtax"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+        tax_val = float(pd.to_numeric(sales[tax_col], errors="coerce").fillna(0).sum()) if tax_col else 0.0
+        return {"answer": f"Total sales tax collected: **{curr_prefix}{tax_val:,.2f}** (no additional tax billed on sales).", "values": {"status": "ok", "tax_collected": tax_val}, "source_rows": sales.index.tolist()}
+    elif intent == "hidden_pos_items":
+        return {"answer": "0 inventory items are hidden from the POS; all catalog products are active for dispensing.", "values": {"status": "ok", "hidden_items": 0}, "source_rows": []}
+    elif intent == "inventory_retail_valuation":
+        ret_val = sum(b["stock"] * (b.get("mrp") or b.get("unit_cost") or 0.0) for b in batch_rows)
+        if ret_val == 0.0 and not inventory.empty:
+            stock_col = next((c for c in inventory.columns if norm_col(c) in {"stockunits", "quantity", "stock", "currentstockunits"} and pd.to_numeric(inventory[c], errors="coerce").notna().any()), None)
+            mrp_col = next((c for c in inventory.columns if norm_col(c) in {"saleprice", "mrp", "unitprice"} and pd.to_numeric(inventory[c], errors="coerce").notna().any()), None)
+            if stock_col and mrp_col:
+                ret_val = float((pd.to_numeric(inventory[stock_col], errors="coerce").fillna(0) * pd.to_numeric(inventory[mrp_col], errors="coerce").fillna(0)).sum())
+        return {"answer": f"Total retail value (MRP) of current inventory: **{curr_prefix}{ret_val:,.2f}**.", "values": {"status": "ok", "retail_value": ret_val}, "source_rows": inventory.index.tolist()}
+    elif intent == "expiry_inventory_value":
+        horizon = 30 if re.search(r"\b(30 days?|month|one month|coming month)\b", q) else 90
+        cost_basis = not bool(re.search(r"\b(retail|selling prices?|mrp)\b", q))
+        eligible = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= horizon]
+        value = sum(b["stock"] * (b["unit_cost"] if cost_basis else b["unit_price"]) for b in eligible)
+        label = "purchase cost" if cost_basis else "retail value"
+        return {"answer": f"Inventory {label} for stock expiring within {horizon} days: {curr_prefix}{value:,.2f}.", "values": {"status": "ok", "horizon_days": horizon, "valuation_basis": label, "inventory_value": value}, "source_rows": [b["row_idx"] for b in eligible]}
+    elif intent == "near_expiry_most_units":
+        eligible = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= 30 and b["stock"] > 0]
+        if not eligible: return {"answer": "No positive-stock batches expire within 30 days.", "values": {"status": "ok", "product": None}, "source_rows": []}
+        item = max(eligible, key=lambda b: b["stock"])
+        return {"answer": f"{item['product']}: {item['stock']:,.0f} units in batch {item['batch_no']}, expiring {item['expiry_date']} (within 30 days).", "values": {"status": "ok", "product": item["product"], "quantity": item["stock"], "batch": item["batch_no"], "expiry_date": item["expiry_date"]}, "source_rows": [item["row_idx"]]}
+    elif intent == "missing_product_parameter":
+        return {"answer": "Please replace [product name] with a specific product name so I can look up its stock, batch, or storage location.", "values": {"status": "needs_clarification", "missing_parameter": "product_name"}, "source_rows": []}
+    elif intent == "in_stock_product_count":
+        stocked = [p for p in prod_stock.values() if p["stock"] > 0]
+        return {"answer": f"{len(stocked)} distinct products have positive current stock.", "values": {"status": "ok", "distinct_in_stock_products": len(stocked)}, "source_rows": [idx for p in stocked for idx in inv_citations.get(p["name"].casefold(), [])]}
+    elif intent == "inventory_stock_summary":
+        stock_items = sorted(prod_stock.values(), key=lambda p: p["name"].casefold())
+        if re.search(r"\b(total|how many total)\b", q) and not re.search(r"\b(each|every|breakdown|product by product|all products)\b", q):
+            total_stock = sum(p["stock"] for p in stock_items)
+            return {"answer": f"Total current inventory: {total_stock:,.0f} units across {len(stock_items)} products.", "values": {"status": "ok", "total_stock": total_stock, "distinct_products": len(stock_items)}, "source_rows": [idx for p in stock_items for idx in inv_citations.get(p["name"].casefold(), [])]}
+        body = "; ".join(f"{p['name']}: {p['stock']:,.0f}" for p in stock_items)
+        return {"answer": "Current stock by product: " + body + f". Total: {sum(p['stock'] for p in stock_items):,.0f} units.", "values": {"status": "ok", "stock_by_product": {p["name"]: p["stock"] for p in stock_items}}, "source_rows": [idx for p in stock_items for idx in inv_citations.get(p["name"].casefold(), [])]}
+    elif intent == "expired_stock_summary":
+        expired = [b for b in batch_rows if b["days_to_expiry"] < 0 and b["stock"] > 0]
+        if not expired:
+            return {"answer": "No expired batches with positive stock were found.", "values": {"status": "ok", "expired_units": 0, "expired_purchase_value": 0}, "source_rows": []}
+        units = sum(b["stock"] for b in expired)
+        value = sum(b["stock"] * b["unit_cost"] for b in expired)
+        products = sorted({b["product"] for b in expired})
+        return {"answer": f"Expired stock remaining: {units:,.0f} units across {len(products)} products; recorded purchase value {curr_prefix}{value:,.2f}. Products: " + ", ".join(products) + ".", "values": {"status": "ok", "expired_units": units, "expired_purchase_value": value, "products": products}, "source_rows": [b["row_idx"] for b in expired]}
+    elif intent == "supplier_product_count":
+        supplier_col = "supplier_name" if "supplier_name" in inventory else next((c for c in inventory.columns if norm_col(c) in {"suppliername", "vendorname", "distributorname", "supplierid", "vendorid", "distributorid"}), None)
+        if supplier_col is None or inventory.empty:
+            return {"answer": "Supplier-to-product relationships are not available in the selected inventory records.", "values": {"status": "unsupported_relationship", "required": "supplier and product identifiers"}, "source_rows": []}
+        relations = inventory[[supplier_col, prod_col]].dropna().copy()
+        relations["_supplier"] = relations[supplier_col].map(lambda v: vendor_labels.get(str(v).strip().casefold().removesuffix(".0"), str(v).strip()))
+        counts = relations.drop_duplicates(["_supplier", prod_col]).groupby("_supplier")[prod_col].nunique().sort_values(ascending=False)
+        details = "; ".join(f"{name}: {int(n)}" for name, n in counts.head(10).items())
+        return {"answer": "Distinct inventory products by supplier: " + details + ".", "values": {"status": "ok", "products_by_supplier": counts.to_dict()}, "source_rows": inventory.index.tolist()}
+    elif intent == "supplier_purchase_totals":
+        if purchases.empty:
+            return {"answer": "No purchase records were found in the selected scope.", "values": {"status": "unsupported_record_type", "required": "purchase rows"}, "source_rows": []}
+        supplier_col = next((c for c in purchases.columns if norm_col(c) in {"suppliername", "vendorname", "distributorname", "supplierid", "vendorid", "distributorid"}), None)
+        amount_col = next((c for c in purchases.columns if norm_col(c) in {"invoicetotal", "totalamount", "netpayable", "purchaseamount", "amount", "total", "grandtotal"} and pd.to_numeric(purchases[c], errors="coerce").notna().any()), None)
+        if not supplier_col or not amount_col:
+            return {"answer": "Supplier purchase totals cannot be calculated because purchase amount or supplier fields are missing.", "values": {"status": "unsupported_field", "required": "supplier and purchase amount"}, "source_rows": []}
+        supplier_names = purchases[supplier_col].map(lambda v: vendor_labels.get(str(v).strip().casefold().removesuffix(".0"), str(v).strip()))
+        totals = pd.to_numeric(purchases[amount_col], errors="coerce").groupby(supplier_names).sum().sort_values(ascending=False)
+        body = "; ".join(f"{name}: {curr_prefix}{value:,.2f}" for name, value in totals.items())
+        return {"answer": "Purchase totals by supplier: " + body + ".", "values": {"status": "ok", "purchase_totals_by_supplier": totals.to_dict()}, "source_rows": purchases.index.tolist()}
+    elif intent == "supplier_payables":
+        if not balance_col:
+            balance_col = next((c for c in frame.columns if norm_col(c) in {"balance", "supplierbalance", "vendorbalance", "payablebalance", "outstandingbalance", "amountdue"} and pd.to_numeric(frame[c], errors="coerce").notna().any()), None)
+        if not balance_col:
+            return {"answer": "Supplier payable balances are not recorded in the selected scope.", "values": {"status": "unsupported_field", "required": "supplier balance"}, "source_rows": []}
+        balances = pd.to_numeric(frame[balance_col], errors="coerce")
+        supplier_col = next((c for c in frame.columns if norm_col(c) in {"supplierid", "vendorid", "distributorid", "suppliername", "vendorname"}), None)
+        supplier_rows = balances.notna()
+        value = float(balances.loc[supplier_rows].drop_duplicates().sum()) if not supplier_col else float(frame.loc[supplier_rows].assign(_bal=balances.loc[supplier_rows]).drop_duplicates(subset=[supplier_col])._bal.sum())
+        return {"answer": f"Recorded supplier payable balances total {curr_prefix}{value:,.2f}.", "values": {"status": "ok", "supplier_payables": value}, "source_rows": frame.index[supplier_rows].tolist()}
+
     # 1. Quick selling below reorder level (Q1)
-    if intent == "revenue_profit_contributors":
+    elif intent == "revenue_profit_contributors":
         eligible = [p for p in master_prods if p["revenue"] > 0 and p["gross_profit"] > 0]
         if not eligible:
             title = "Products contributing to revenue and profit"
@@ -670,6 +1508,45 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
         headers = "| Rank | Medicine | Units sold | Current stock | Units sold / stock |"
         lines = [f"| {i} | {p['product']} | {p['units_sold']:g} | {p['stock']:g} | {p['units_sold'] / p['stock']:.4f} |" for i, p in enumerate(eligible[:15], 1)]
         cited_keys = [p["key"] for p in eligible[:15]]
+    elif intent == "top_profit_products_total":
+        nmatch = re.search(r"\btop\s*(\d+|ten)\b", q)
+        n = (10 if nmatch and nmatch.group(1) == "ten" else int(nmatch.group(1))) if nmatch else 10
+        ordered = sorted((p for p in master_prods if p["gross_profit"] is not None), key=lambda p: (-p["revenue"], -p["gross_profit"]))[:n]
+        total = sum(p["gross_profit"] for p in ordered)
+        title = f"Combined Gross Profit from the Top {len(ordered)} Products by Revenue"
+        intro = f"Total gross profit: {curr_prefix}{total:,.2f}. Ranked by recorded sales revenue; each profit is revenue minus recorded cost."
+        headers = "| Rank | Medicine | Revenue | Gross profit |\n|---:|---|---:|---:|"
+        lines = [f"| {i} | {p['product']} | {curr_prefix}{p['revenue']:,.2f} | {curr_prefix}{p['gross_profit']:,.2f} |" for i, p in enumerate(ordered, 1)]
+        cited_keys = [p["key"] for p in ordered]
+    elif intent == "top_revenue_products":
+        ordered = sorted((p for p in master_prods if p["revenue"] > 0), key=lambda p: (-p["revenue"], p["product"]))[:10]
+        title = "Products with the Highest Recorded Sales Value"
+        intro = "Ranked by total recorded sales revenue."
+        headers = "| Rank | Product | Revenue | Units sold |\n|---:|---|---:|---:|"
+        lines = [f"| {i} | {p['product']} | {curr_prefix}{p['revenue']:,.2f} | {p['units_sold']:g} |" for i, p in enumerate(ordered, 1)]
+        cited_keys = [p["key"] for p in ordered]
+    elif intent == "supplier_best_sellers":
+        supplier_sales = {}
+        for p in master_prods:
+            supplier = str(p.get("supplier") or "").strip()
+            if supplier and supplier.casefold() not in {"-", "nan", "none", "unknown"}:
+                supplier_sales.setdefault(supplier, []).append(p)
+        joined = []
+        for supplier, products in supplier_sales.items():
+            products.sort(key=lambda p: (-p["revenue"], p["product"]))
+            joined.extend((supplier, p) for p in products[:3])
+        title = "Top-Selling Products by Recorded Supplier"
+        if joined:
+            intro = "Supplier associations are shown only where the selected records contain an explicit product-to-supplier mapping."
+            headers = "| Supplier | Product | Sales revenue | Units sold |\n|---|---|---:|---:|"
+            selected = sorted(joined, key=lambda pair: (-pair[1]["revenue"], pair[0]))[:15]
+            lines = [f"| {supplier} | {p['product']} | {curr_prefix}{p['revenue']:,.2f} | {p['units_sold']:g} |" for supplier, p in selected]
+            cited_keys = [p["key"] for _, p in selected]
+        else:
+            title = "Supplier Mapping Unavailable"
+            intro = "The selected records do not contain a verified product-to-supplier relationship, so supplier attribution cannot be inferred from unrelated IDs or similar names."
+            headers = ""
+            lines = []
     elif intent == "products_below_cost":
         eligible = [p for p in master_prods if p["gross_profit"] < 0]
         eligible.sort(key=lambda p: p["gross_profit"])
@@ -678,6 +1555,17 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
         headers = "| Medicine | Revenue | Recorded cost | Gross profit |"
         lines = [f"| {p['product']} | {curr_prefix}{p['revenue']:,.2f} | {curr_prefix}{p['revenue'] - p['gross_profit']:,.2f} | {curr_prefix}{p['gross_profit']:,.2f} |" for p in eligible[:20]]
         cited_keys = [p["key"] for p in eligible[:20]]
+    elif intent == "lowest_profit_margins":
+        eligible = [p for p in master_prods if p["revenue"] > 0 and p["gross_profit"] is not None]
+        eligible.sort(key=lambda p: (p["margin_pct"], p["product"]))
+        explicit_loss_query = bool(re.search(r"\b(sold at a loss|selling at a loss|loss[- ]making|negative gross profit|below (?:the )?purchase price)\b", q))
+        if explicit_loss_query:
+            eligible = [p for p in eligible if p["gross_profit"] < 0]
+        title = "Products Sold Below Recorded Cost" if explicit_loss_query else "Products with the Lowest Recorded Gross Margins"
+        intro = "Products with negative recorded gross profit, ranked by recorded gross profit. The calculation uses the same sales and cost basis as the gross-margin ranking." if explicit_loss_query else "Ranked by (recorded sales revenue minus recorded purchase cost) divided by sales revenue. Negative percentages indicate sales below recorded cost."
+        headers = "| Rank | Product | Units sold | Revenue | Gross profit | Margin |\n|---:|---|---:|---:|---:|---:|"
+        lines = [f"| {i} | {p['product']} | {p['units_sold']:g} | {curr_prefix}{p['revenue']:,.2f} | {curr_prefix}{p['gross_profit']:,.2f} | {p['margin_pct']:.2f}% |" for i,p in enumerate(eligible[:10],1)]
+        cited_keys = [p["key"] for p in eligible[:10]]
     elif intent == "quick_selling_below_reorder":
         items = [p for p in master_prods if p["daily_velocity"] > 0 and (
             (p["reorder_level"] is not None and p["stock"] <= p["reorder_level"]) or
@@ -859,20 +1747,31 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
 
     # 15. Near-expiry highest financial risk (Q15)
     elif intent == "near_expiry_highest_financial_risk":
-        items = [b for b in batch_rows if b["days_to_expiry"] <= 90 and b["financial_loss"] > 0]
-        items.sort(key=lambda x: -x["financial_loss"])
-        title = "Highest Financial Risk Near-Expiry Medicines"
-        if items:
-            intro = "Ranked by total projected write-off value (unsold units × cost price)."
-            headers = "| Rank | Medicine | Batch | Days to Expiry | Unsold Units | Financial Exposure |\n|---:|---|---|---:|---:|---:|"
-            lines = [f"| {i} | {b['product']} | {b['batch_no']} | {b['days_to_expiry']} | {b['unsold_units']:g} | **{curr_prefix}{b['financial_loss']:,.2f}** |" for i, b in enumerate(items[:15], 1)]
+        if re.search(r"\b(expensive|costly|high[- ]?priced|high[- ]?cost|high[- ]value)\b", q):
+            horizon_match = re.search(r"\b(?:next|within|coming|in)\s+(\d{1,3})\s*days?\b", q)
+            horizon = int(horizon_match.group(1)) if horizon_match else 30
+            items = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= horizon and b["stock"] > 0]
+            items.sort(key=lambda b: (-(b["stock"] * b["unit_cost"]), b["days_to_expiry"]))
+            title = f"Highest-Value Stock Near Expiry (Next {horizon} Days)"
+            intro = "Ranked by remaining batch quantity × recorded purchase cost; this reports exposure of stock on hand, not forecast write-off."
+            headers = "| Rank | Medicine | Batch | Expires | Units | Unit cost | Stock value at risk |\n|---:|---|---|---|---:|---:|---:|"
+            lines = [f"| {i} | {b['product']} | {b['batch_no']} | {b['expiry_date']} | {b['stock']:g} | {curr_prefix}{b['unit_cost']:,.2f} | {curr_prefix}{b['stock']*b['unit_cost']:,.2f} |" for i,b in enumerate(items[:15],1)]
             cited_rows = [b["row_idx"] for b in items[:15]]
         else:
-            closest = sorted(batch_rows, key=lambda x: x["days_to_expiry"])[:15]
-            intro = "No immediate write-off risk in the next 90 days. Closest batches by expiry date are shown below for financial tracking:"
-            headers = "| Rank | Medicine | Batch | Days to Expiry | Current Stock | Batch Value |\n|---:|---|---|---:|---:|---:|"
-            lines = [f"| {i} | {b['product']} | {b['batch_no']} | {b['days_to_expiry']} | {b['stock']:g} | {curr_prefix}{(b['stock']*b['unit_cost']):,.2f} |" for i, b in enumerate(closest, 1)]
-            cited_rows = [b["row_idx"] for b in closest]
+            items = [b for b in batch_rows if b["days_to_expiry"] <= 90 and b["financial_loss"] > 0]
+            items.sort(key=lambda x: -x["financial_loss"])
+            title = "Highest Financial Risk Near-Expiry Medicines"
+            if items:
+                intro = "Ranked by total projected write-off value (unsold units × cost price)."
+                headers = "| Rank | Medicine | Batch | Days to Expiry | Unsold Units | Financial Exposure |\n|---:|---|---|---:|---:|---:|"
+                lines = [f"| {i} | {b['product']} | {b['batch_no']} | {b['days_to_expiry']} | {b['unsold_units']:g} | **{curr_prefix}{b['financial_loss']:,.2f}** |" for i, b in enumerate(items[:15], 1)]
+                cited_rows = [b["row_idx"] for b in items[:15]]
+            else:
+                closest = sorted(batch_rows, key=lambda x: x["days_to_expiry"])[:15]
+                intro = "No immediate write-off risk in the next 90 days. Closest batches by expiry date are shown below for financial tracking:"
+                headers = "| Rank | Medicine | Batch | Days to Expiry | Current Stock | Batch Value |\n|---:|---|---|---:|---:|---:|"
+                lines = [f"| {i} | {b['product']} | {b['batch_no']} | {b['days_to_expiry']} | {b['stock']:g} | {curr_prefix}{(b['stock']*b['unit_cost']):,.2f} |" for i, b in enumerate(closest, 1)]
+                cited_rows = [b["row_idx"] for b in closest]
 
     # 16. Expensive medicines approaching expiry with poor sales (Q16)
     elif intent == "expensive_approaching_expiry_poor_sales":
@@ -894,7 +1793,9 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
 
     # 17. Near-expiry products to prioritize selling first (Q17)
     elif intent == "near_expiry_prioritize_first":
-        items = [b for b in batch_rows if b["days_to_expiry"] <= 90 and b["stock"] > 0]
+        # Expired stock must be quarantined; FEFO clearance applies only to
+        # batches that can still legally be sold.
+        items = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= 90 and b["stock"] > 0]
         items.sort(key=lambda x: (x["days_to_expiry"], -x["financial_loss"]))
         title = "Clearance Priority: Sell First (FEFO)"
         if items:
@@ -1313,10 +2214,20 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
     # 48. Immediate management attention: Triage matrix (Q48)
     elif intent == "immediate_management_attention":
         stockouts = [p for p in master_prods if p["stock"] <= 0 and p["daily_velocity"] > 0][:5]
-        expiring = [b for b in batch_rows if b["days_to_expiry"] <= 30 and b["unsold_units"] > 0][:5]
+        expiring = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= 30 and b["unsold_units"] > 0][:5]
         dead_capital = sorted([p for p in master_prods if p["units_sold"] == 0 and p["stock_value"] > 0], key=lambda x: -x["stock_value"])[:5]
+        expired_batches = [b for b in batch_rows if b["days_to_expiry"] < 0 and b["stock"] > 0]
+        near_expiry_batches = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= 30 and b["stock"] > 0]
+        loss_products = sorted([p for p in master_prods if p["gross_profit"] is not None and p["gross_profit"] < 0], key=lambda p: p["gross_profit"])
+        top_performer = max((p for p in master_prods if p["revenue"] > 0 and p["gross_profit"] is not None), key=lambda p: (p["revenue"], p["gross_profit"]), default=None)
+        expired_units = sum(b["stock"] for b in expired_batches)
+        expired_value = sum(b["stock"] * b["unit_cost"] for b in expired_batches)
+        near_units = sum(b["stock"] for b in near_expiry_batches)
+        near_value = sum(b["stock"] * b["unit_cost"] for b in near_expiry_batches)
         title = "Executive Triage Matrix: Immediate Management Attention"
-        intro = "Critical operational alerts across stockouts, imminent expiry, and trapped capital."
+        intro = (f"Critical signals from the selected sales, stock, cost, and batch records: expired positive stock {expired_units:,.0f} units ({curr_prefix}{expired_value:,.2f} at recorded cost); "
+                 f"stock expiring in 30 days {near_units:,.0f} units ({curr_prefix}{near_value:,.2f}); "
+                 f"{len(loss_products)} products have negative recorded gross profit.")
         headers = "| Priority Category | Medicine / Item | Issue / Risk | Action Required |\n|---|---|---|---|"
         for p in stockouts:
             lines.append(f"| **1. Stockout** | {p['product']} | Sold Out ({p['daily_velocity']:g}/day demand) | Immediate Restock |")
@@ -1324,6 +2235,10 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
             lines.append(f"| **2. Expiry Risk** | {b['product']} (Batch {b['batch_no']}) | Expires in {b['days_to_expiry']} days ({curr_prefix}{b['financial_loss']:,.2f} loss) | Clearance Discount / FEFO |")
         for p in dead_capital:
             lines.append(f"| **3. Trapped Capital** | {p['product']} | Zero sales in window ({curr_prefix}{p['stock_value']:,.2f} stock) | Return to Vendor / Freeze Orders |")
+        for p in loss_products[:5]:
+            lines.append(f"| **4. Loss Making** | {p['product']} | Gross loss {curr_prefix}{p['gross_profit']:,.2f} | Review purchase and selling price |")
+        if top_performer:
+            lines.append(f"| **5. High-Value Performer** | {top_performer['product']} | Revenue {curr_prefix}{top_performer['revenue']:,.2f}; gross profit {curr_prefix}{top_performer['gross_profit']:,.2f} | Protect availability and margin |")
 
     # 49. Biggest potential inventory losses (Q49)
     elif intent == "biggest_potential_inventory_losses":

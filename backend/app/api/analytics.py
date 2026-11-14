@@ -24,10 +24,8 @@ from app.analytics.filters import KPIFilters
 from app.connectors.base import detect_connector
 from app.core.config import settings, get_default_domain
 from app.schema.domain import get_domain_pack
-from app.schema.mapper import map_headers
 from app.schema.normalize import apply_mapping
 from app.schema.validate import validate
-from app.ingestion.store import KnowledgeBase
 from app.ingestion.registry import file_registry
 
 router = APIRouter(prefix="/api/analytics", tags=["analytics"])
@@ -45,6 +43,7 @@ class AnalyticsFilters(BaseModel):
     supplier_id: Optional[str] = None
     customer_id: Optional[str] = None
     txn_type: Optional[str] = None
+    store_id: Optional[str] = None
     as_of: Optional[str] = Field(
         None,
         description="Reference date KPIs compute 'now' against (YYYY-MM-DD). Defaults to today.",
@@ -71,8 +70,6 @@ class KPIRequest(BaseModel):
 
 
 from app.analytics.cache import (
-    get_cached_table,
-    set_cached_table,
     clear_analytics_cache as _clear_cache,
 )
 
@@ -215,7 +212,16 @@ def _build_canonical_database(df: pd.DataFrame) -> pd.DataFrame:
     for name, t_df in tables.items():
         if _has_valid_col(t_df, "product_id") and _has_valid_col(t_df, "product_code"):
             for _, r in t_df.iterrows():
-                p_name = str(r.get("product_id", "")).strip()
+                # Prefer a human-readable catalog field when the canonical
+                # product_id column is actually a numeric key. This lets sales
+                # line IDs resolve to medicine names across opaque table names.
+                display_col = next((column for column in (
+                    "product_name", "medicine_name", "item_name", "drug_name",
+                    "_extra.PRODUCT_NAME", "_extra.MEDICINE_NAME", "_extra.ITEM_NAME",
+                    "_extra.DRUG_NAME", "product", "medicine", "item",
+                ) if column in t_df.columns and pd.notna(r.get(column))
+                    and str(r.get(column)).strip().casefold() not in {"", "nan", "none", "null"}), None)
+                p_name = str(r.get(display_col) if display_col else r.get("product_id", "")).strip()
                 p_code = str(r.get("product_code", "")).strip()
                 # A source primary key is often preserved as _extra.ID by the
                 # schema normalizer when it is not a canonical business field.
@@ -228,6 +234,11 @@ def _build_canonical_database(df: pd.DataFrame) -> pd.DataFrame:
                     if r_id: prod_map[r_id] = p_name
                     if p_code: prod_map[p_code.lower()] = p_name
                     if p_code: prod_map[p_code] = p_name
+                    for code_col in ("barcode", "bar_code", "sku", "item_code", "_extra.BARCODE", "_extra.BAR_CODE", "_extra.SKU"):
+                        code = str(r.get(code_col, "")).strip()
+                        if code and code.casefold() not in {"nan", "none", "null"}:
+                            prod_map[code] = p_name
+                            prod_map[code.lower()] = p_name
 
         if _has_valid_col(t_df, "reorder_level"):
             for _, r in t_df.iterrows():
@@ -248,6 +259,57 @@ def _build_canonical_database(df: pd.DataFrame) -> pd.DataFrame:
                 if v_name and v_name.lower() not in ("nan", "none", ""):
                     if s_id: vendor_map[s_id] = v_name
                     if r_id: vendor_map[r_id] = v_name
+
+        # Supplier master schemas commonly use either supplier_id/name or the
+        # generic primary-key/name pair. Resolve labels only from a table with a
+        # supplier/vendor role; this prevents unrelated numeric IDs from being
+        # mistaken for supplier relationships.
+        supplier_label = next((c for c in ("supplier_name", "vendor_name", "distributor_name", "company_name") if _has_valid_col(t_df, c)), None)
+        supplier_key = next((c for c in ("supplier_id", "vendor_id", "distributor_id", "id", "row_id") if _has_valid_col(t_df, c)), None)
+        supplier_role = bool(re.search(r"supplier|vendor|distributor", str(name), re.I))
+        if supplier_role and supplier_label and supplier_key:
+            for _, r in t_df.iterrows():
+                key = str(r.get(supplier_key, "")).strip()
+                label = str(r.get(supplier_label, "")).strip()
+                if key and key.casefold() not in {"nan", "none", "null"} and label and label.casefold() not in {"nan", "none", "null"}:
+                    vendor_map[key] = label
+        elif supplier_role and _has_valid_col(t_df, "name") and supplier_key:
+            for _, r in t_df.iterrows():
+                key = str(r.get(supplier_key, "")).strip()
+                label = str(r.get("name", "")).strip()
+                if key and key.casefold() not in {"nan", "none", "null"} and label and label.casefold() not in {"nan", "none", "null"}:
+                    vendor_map[key] = label
+
+        # If a database export gives tables opaque names, infer a supplier
+        # master only from an exact ID/name table whose IDs are referenced by
+        # an explicit supplier foreign key in the selected database.
+        raw_col = lambda aliases: next((c for c in t_df.columns if re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra.")) in aliases and t_df[c].notna().any()), None)
+        generic_id_col = raw_col({"id", "recordid"})
+        generic_name_col = raw_col({"name", "company", "businessname"})
+        if not supplier_role and generic_id_col and generic_name_col:
+            supplier_refs = set()
+            for other in tables.values():
+                fk_col = next((c for c in other.columns if re.sub(r"[^a-z0-9]", "", str(c).casefold().removeprefix("_extra.")) in {"supplierid", "vendorid", "distributorid"} and other[c].notna().any()), None)
+                if fk_col:
+                    supplier_refs.update(other[fk_col].dropna().astype(str).str.strip())
+            for _, r in t_df.iterrows():
+                key = str(r.get(generic_id_col, "")).strip()
+                label = str(r.get(generic_name_col, "")).strip()
+                if key in supplier_refs and key and label and label.casefold() not in {"nan", "none", "null"} and not label.isdigit():
+                    vendor_map[key] = label
+
+        # Some product masters store a supplier foreign key alongside an exact
+        # product key. Defer the label join until the master supplier map is
+        # complete, then attach supplier_name to product-level records.
+        if _has_valid_col(t_df, "supplier_id") and (_has_valid_col(t_df, "product_id") or _has_valid_col(t_df, "product_code")):
+            for _, r in t_df.iterrows():
+                supplier_id = str(r.get("supplier_id", "")).strip()
+                product_id = str(r.get("product_id", "")).strip()
+                product_code = str(r.get("product_code", "")).strip().casefold()
+                if supplier_id and product_id:
+                    prod_supplier_map[product_id.casefold()] = vendor_map.get(supplier_id, supplier_id)
+                if supplier_id and product_code:
+                    prod_supplier_map[product_code] = vendor_map.get(supplier_id, supplier_id)
 
         if _has_valid_col(t_df, "supplier_name") and (_has_valid_col(t_df, "product_id") or _has_valid_col(t_df, "product_code")):
             for _, r in t_df.iterrows():
@@ -510,6 +572,13 @@ def _build_canonical_database(df: pd.DataFrame) -> pd.DataFrame:
                 sales["product_id"] = sales["product_code"].astype(str).str.lower().map(prod_map)
         elif "product_code" in sales.columns:
             sales["product_id"] = sales["product_id"].combine_first(sales["product_code"].astype(str).str.lower().map(prod_map))
+        # product_id can be a foreign key even when populated. Resolve it by
+        # the catalog's source row ID before product-level analytics group it.
+        if "product_id" in sales.columns:
+            sales["product_id"] = sales["product_id"].map(
+                lambda value: prod_map.get(str(value).strip(), prod_map.get(str(value).strip().lower(), value))
+                if pd.notna(value) else value
+            )
 
         if "category" not in sales.columns or not sales["category"].notna().any():
             if "product_code" in sales.columns:
@@ -547,12 +616,15 @@ def _build_canonical_database(df: pd.DataFrame) -> pd.DataFrame:
 
         parts.append(sales)
 
+    for product_key, supplier_value in list(prod_supplier_map.items()):
+        prod_supplier_map[product_key] = vendor_map.get(str(supplier_value).strip(), supplier_value)
+
     # 2. Assemble Purchases / Expenses (money paid out to suppliers)
     purchases = None
     used_sales_names = [n for n in [sd_name, sh_name, sg_name] if n]
     purchase_header, ph_name = find_table(r"purchase.*header|expense.*header|vendor_bill|supplier_invoice", exclude=used_sales_names)
-    purchase_gen, pg_name = find_table(r"^(tbl_)?(purchases?|expenses?|supplier_bills?|bills_payable)$", exclude=used_sales_names)
-    purch_detail, pdet_name = find_table(r"purchase.*detail|purchase.*item|expense.*detail|vendor.*detail", exclude=used_sales_names)
+    purchase_gen, _pg_name = find_table(r"^(tbl_)?(purchases?|expenses?|supplier_bills?|bills_payable)$", exclude=used_sales_names)
+    purch_detail, _pdet_name = find_table(r"purchase.*detail|purchase.*item|expense.*detail|vendor.*detail", exclude=used_sales_names)
 
     # Generic purchase header fallback: table with supplier_id and amount/paid_amount/sales_subtotal (e.g. tbl_14)
     if purchase_header is None and purchase_gen is None:
@@ -570,7 +642,7 @@ def _build_canonical_database(df: pd.DataFrame) -> pd.DataFrame:
             if name in used_sales_names or name in (ph_name, st_name):
                 continue
             if _has_valid_col(candidate, "purchase_order_no") and _has_valid_col(candidate, "quantity"):
-                purch_detail, pdet_name = candidate.copy(), name
+                purch_detail, _pdet_name = candidate.copy(), name
                 break
     if purch_detail is not None and purchase_header is not None:
         for key in ("purchase_order_no", "transaction_id"):
@@ -592,7 +664,7 @@ def _build_canonical_database(df: pd.DataFrame) -> pd.DataFrame:
             clean_pd = purch_detail.drop(
                 columns=[c for c in header_cols if c in purch_detail.columns and not purch_detail[c].notna().any()]
             )
-            purchases, join_key = _safe_detail_header_join(
+            purchases, _join_key = _safe_detail_header_join(
                 clean_pd, purchase_header, join_keys, header_cols
             )
             purchases["txn_type"] = "expense"
@@ -666,7 +738,14 @@ def _build_canonical_database(df: pd.DataFrame) -> pd.DataFrame:
             else:
                 stock["product_id"] = stock["product_id"].fillna(stock_code_pnames).map(lambda x: prod_map.get(str(x).lower(), x))
         elif "product_id" in stock.columns:
-            stock["product_id"] = stock["product_id"].astype(str).map(lambda x: prod_map.get(x, x))
+            stock["product_id"] = stock["product_id"].astype(str).map(lambda x: prod_map.get(str(x), prod_map.get(str(x).lower(), x)))
+        for code_col in ("barcode", "bar_code", "sku", "item_code", "_extra.BARCODE", "_extra.BAR_CODE", "_extra.SKU"):
+            if code_col in stock.columns:
+                names = stock[code_col].astype(str).map(lambda x: prod_map.get(str(x), prod_map.get(str(x).lower())))
+                if "product_id" not in stock.columns:
+                    stock["product_id"] = names
+                else:
+                    stock["product_id"] = stock["product_id"].fillna(names)
 
         if "reorder_level" not in stock.columns or stock["reorder_level"].isna().all():
             if "product_code" in stock.columns:
@@ -719,7 +798,8 @@ def _build_canonical_database(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _fetch_metadatas_from_sqlite(chroma_dir: str, where_field: str, where_values: Optional[List[str]] = None, collection_name: Optional[str] = None) -> List[Dict[str, Any]]:
+def _fetch_metadatas_from_sqlite(chroma_dir: str, where_field: str, where_values: Optional[List[str]] = None,
+                                 collection_name: Optional[str] = None, domain: Optional[str] = None) -> List[Dict[str, Any]]:
     import sqlite3
     import json
     from app.security.crypto import decrypt_string
@@ -727,7 +807,10 @@ def _fetch_metadatas_from_sqlite(chroma_dir: str, where_field: str, where_values
     db_path = os.path.join(chroma_dir, "chroma.sqlite3")
     if not os.path.exists(db_path):
         return []
-    conn = sqlite3.connect(db_path)
+    from app.ingestion.chroma_metadata import open_metadata
+    from app.ingestion.chroma_process import ChromaUnavailable
+    try:conn = open_metadata(chroma_dir)
+    except ChromaUnavailable as exc:raise HTTPException(status_code=503,detail=str(exc),headers={'Retry-After':'5'}) from exc
     conn.row_factory = sqlite3.Row
     try:
         if not where_values:
@@ -754,10 +837,21 @@ def _fetch_metadatas_from_sqlite(chroma_dir: str, where_field: str, where_values
                 ids = [r[0] for r in cursor2.fetchall()]
 
         # Temporary staging and rollback collections are not business data.
-        active_ids = {row[0] for row in conn.execute(
-            "SELECT e.id FROM embeddings e JOIN segments s ON s.id=e.segment_id "
-            "JOIN collections c ON c.id=s.collection WHERE c.name=?",
-            (collection_name or settings.collection_name,))}
+        # Check only candidate IDs, not every embedding in a large collection
+        # for each dashboard request. Preserve the active-collection boundary.
+        active_ids = set()
+        for offset in range(0,len(ids),500):
+            candidates=ids[offset:offset+500]
+            placeholders=','.join('?' for _ in candidates)
+            domain_clause = (
+                " AND EXISTS (SELECT 1 FROM embedding_metadata m WHERE m.id=e.id"
+                " AND m.key='domain' AND m.string_value=?)" if domain else ""
+            )
+            params = candidates + [collection_name or settings.collection_name] + ([domain] if domain else [])
+            active_ids.update(row[0] for row in conn.execute(
+                f'SELECT e.id FROM embeddings e JOIN segments s ON s.id=e.segment_id '
+                f'JOIN collections c ON c.id=s.collection WHERE e.id IN ({placeholders}) AND c.name=?'
+                + domain_clause, params))
         ids = [identifier for identifier in ids if identifier in active_ids]
         if not ids:
             return []
@@ -800,19 +894,290 @@ def _fetch_metadatas_from_sqlite(chroma_dir: str, where_field: str, where_values
                     rows_by_id[eid][k] = val
             for eid, record in rows_by_id.items():
                 record["chunk_id"] = chunk_ids[eid]
+                if domain:
+                    record["domain"] = domain
             results.extend(rows_by_id.values())
         return results
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=503,detail='Knowledge-base metadata is busy or exceeded its query budget',headers={'Retry-After':'5'}) from exc
     finally:
         conn.close()
 
 
+def _infer_ecommerce_grain(df: pd.DataFrame) -> str:
+    """Classify the grain of a canonical e-commerce DataFrame."""
+    if "record_grain" in df.columns and df["record_grain"].notna().any():
+        vals = [str(v).strip().lower() for v in df["record_grain"].dropna().unique() if str(v).strip()]
+        if len(vals) == 1 and vals[0] != "unspecified":
+            return vals[0]
+    src_opts = df.attrs.get("source_options", {}) if hasattr(df, "attrs") else {}
+    if src_opts.get("record_grain") and src_opts.get("record_grain") != "unspecified":
+        return str(src_opts["record_grain"]).strip().lower()
+    if src_opts.get("kind"):
+        kind_map = {
+            "orders": "order_header",
+            "order_lines": "order_line",
+            "refunds": "refund_event",
+            "catalog": "product_variant",
+            "inventory": "inventory_observation",
+            "reviews": "review",
+        }
+        if src_opts["kind"] in kind_map:
+            return kind_map[src_opts["kind"]]
+
+    cols = set(df.columns)
+    has_order = any(c in cols and df[c].notna().any() for c in ("order_id", "platform_order_id", "display_number"))
+    has_line = any(c in cols and df[c].notna().any() for c in ("line_id", "shopify_line_item_id", "product_sku", "product_name", "variant_id"))
+    has_sale_amt = any(c in cols and df[c].notna().any() for c in ("sale_amount", "gross_amount", "order_total_price", "net_amount"))
+    has_refund = any(c in cols and df[c].notna().any() for c in ("refund_id", "refund_date")) or (
+        "refund_amount" in cols and df["refund_amount"].notna().any() and not has_sale_amt
+    )
+    has_review = any(c in cols and df[c].notna().any() for c in ("rating", "review_text", "review_id")) and not has_sale_amt
+    has_stock = any(c in cols and df[c].notna().any() for c in ("stock_qty", "location_id", "observed_at")) and not has_order
+
+    if has_review:
+        return "review"
+    if has_refund:
+        return "refund_line" if has_line else "refund_event"
+    if has_stock and not ("unit_price" in cols or "cost_per_item" in cols):
+        return "inventory_observation"
+    if not has_order and (has_line or has_stock):
+        return "product_variant"
+    if has_order and not has_line:
+        return "order_header"
+    return "order_line"
+
+
+def _build_canonical_ecommerce(frames: List[pd.DataFrame]) -> pd.DataFrame:
+    """
+    Combine and reconcile multi-source / multi-grain e-commerce DataFrames:
+      - Enforces store-scoped keys (`store_id`, `platform_order_id` / `order_id`).
+      - Deduplicates identical overlapping exports; raises ValueError on conflicting duplicate identities.
+      - Joins `order_header` onto `order_line` without multiplying header totals across lines.
+      - Allocates `refund_line` / `refund_event` records or preserves standalone refund rows.
+      - Enriches product metadata (`category`, `vendor`, `product_name`) from `product_variant`
+        using `variant_id` or unambiguous `product_sku`, while refusing to overwrite historical cost
+        with mutable catalog cost.
+      - Preserves `product_variant`, `inventory_observation`, and `review` rows with explicit `record_grain`
+        and `txn_type` so inventory and review KPIs work alongside sales KPIs.
+    """
+    if not frames:
+        return pd.DataFrame()
+
+    coverage_warnings: List[str] = []
+    by_grain: Dict[str, List[pd.DataFrame]] = {
+        "order_header": [],
+        "order_line": [],
+        "refund_event": [],
+        "refund_line": [],
+        "product_variant": [],
+        "inventory_observation": [],
+        "review": [],
+    }
+
+    for f in frames:
+        if f is None or f.empty:
+            continue
+        df_c = f.copy()
+        if "record_grain" in df_c.columns and df_c["record_grain"].dropna().astype(str).str.strip().nunique() > 1:
+            sub_frames = [
+                grp.copy()
+                for _, grp in df_c.groupby(df_c["record_grain"].fillna("").astype(str).str.strip().str.lower(), sort=False)
+                if not grp.empty
+            ]
+        else:
+            sub_frames = [df_c]
+        for sub_df in sub_frames:
+            grain = _infer_ecommerce_grain(sub_df)
+            if "record_grain" not in sub_df.columns or sub_df["record_grain"].isna().all() or (sub_df["record_grain"].astype(str).str.strip() == "").all():
+                sub_df["record_grain"] = grain
+            if "txn_type" not in sub_df.columns or sub_df["txn_type"].isna().all():
+                if grain in ("order_header", "order_line"):
+                    sub_df["txn_type"] = "sale"
+                elif grain in ("refund_event", "refund_line"):
+                    sub_df["txn_type"] = "refund"
+                elif grain in ("product_variant", "inventory_observation"):
+                    sub_df["txn_type"] = "inventory"
+                elif grain == "review":
+                    sub_df["txn_type"] = "review"
+            by_grain.setdefault(grain, []).append(sub_df)
+
+    def _dedup_grain(grain_frames: List[pd.DataFrame], key_candidates: List[str], value_cols: List[str]) -> Optional[pd.DataFrame]:
+        if not grain_frames:
+            return None
+        combined = pd.concat(grain_frames, ignore_index=True)
+        id_col = next((c for c in key_candidates if c in combined.columns and combined[c].notna().any()), None)
+        if not id_col:
+            return combined
+        key_cols = ([c for c in ("store_id",) if c in combined.columns and combined[c].notna().any()] + [id_col])
+        for extra_k in ("line_id", "shopify_line_item_id", "variant_id", "product_sku"):
+            if extra_k not in key_cols and extra_k in key_candidates and extra_k in combined.columns and combined[extra_k].notna().any():
+                key_cols.append(extra_k)
+                break
+        compare_cols = [c for c in key_cols + value_cols if c in combined.columns]
+        combined = combined.drop_duplicates(subset=compare_cols, keep="first")
+        valid_keys = combined.dropna(subset=[id_col])
+        if valid_keys.duplicated(subset=key_cols).any():
+            # Check if duplicated keys have conflicting monetary amounts
+            for _, grp in valid_keys.groupby(key_cols, dropna=False):
+                if len(grp) <= 1:
+                    continue
+                for vcol in value_cols:
+                    if vcol in grp.columns and grp[vcol].dropna().nunique() > 1:
+                        raise ValueError(
+                            f"Conflicting duplicate records for {key_cols} on field '{vcol}'; "
+                            "disambiguate store_id or select non-overlapping exports"
+                        )
+        return combined.reset_index(drop=True)
+
+    headers_df = _dedup_grain(by_grain["order_header"], ["platform_order_id", "order_id"], ["order_total_price", "sale_amount", "gross_amount"])
+    lines_df = _dedup_grain(by_grain["order_line"], ["platform_order_id", "order_id", "line_id", "shopify_line_item_id", "variant_id", "product_sku"], ["sale_amount", "gross_amount", "quantity"])
+    refunds_df = _dedup_grain(by_grain["refund_event"] + by_grain["refund_line"], ["refund_id", "platform_order_id", "order_id"], ["refund_amount", "merchandise_refund_amount"])
+    catalog_df = _dedup_grain(by_grain["product_variant"], ["variant_id", "product_sku", "platform_product_id"], ["unit_price"])
+    inventory_df = _dedup_grain(by_grain["inventory_observation"], ["variant_id", "product_sku", "location_id", "observed_at"], ["stock_qty"])
+    reviews_df = _dedup_grain(by_grain["review"], ["review_id"], ["rating"])
+
+    # Join order_header and order_line if both exist
+    sales_df: Optional[pd.DataFrame] = None
+    if headers_df is not None and lines_df is not None:
+        join_id = next((c for c in ("platform_order_id", "order_id") if c in headers_df.columns and c in lines_df.columns and headers_df[c].notna().any() and lines_df[c].notna().any()), None)
+        if join_id:
+            join_keys = ([c for c in ("store_id",) if c in headers_df.columns and c in lines_df.columns and headers_df[c].notna().any() and lines_df[c].notna().any()] + [join_id])
+            header_meta_cols = [
+                c for c in (
+                    "order_date", "date", "customer_id", "customer_email", "customer_name",
+                    "payment_status", "financial_status", "fulfillment_status", "payment_gateway",
+                    "shipping_city", "shipping_country", "currency", "order_currency", "is_test", "cancelled_at",
+                    "order_total_price", "order_subtotal_price", "order_total_discounts",
+                    "order_total_shipping", "order_total_tax", "shipping_amount", "tax_amount",
+                )
+                if c in headers_df.columns and headers_df[c].notna().any()
+            ]
+            clean_h = headers_df[list(dict.fromkeys(join_keys + header_meta_cols))].drop_duplicates(subset=join_keys, keep="first").copy()
+            # Map header shipping_amount / tax_amount / sale_amount to order_* so lines don't multiply them
+            if "shipping_amount" in clean_h.columns and "order_total_shipping" not in clean_h.columns:
+                clean_h["order_total_shipping"] = clean_h["shipping_amount"]
+            if "tax_amount" in clean_h.columns and "order_total_tax" not in clean_h.columns:
+                clean_h["order_total_tax"] = clean_h["tax_amount"]
+            if "sale_amount" in headers_df.columns and "order_total_price" not in clean_h.columns:
+                clean_h["order_total_price"] = headers_df.drop_duplicates(subset=join_keys, keep="first")["sale_amount"].values
+
+            merge_cols = [c for c in clean_h.columns if c in join_keys or c not in lines_df.columns or lines_df[c].isna().all()]
+            clean_l = lines_df.drop(columns=[c for c in merge_cols if c not in join_keys and c in lines_df.columns], errors="ignore")
+            sales_df = clean_l.merge(clean_h[merge_cols], on=join_keys, how="left", validate="many_to_one")
+
+            # Zero out header-only shipping_amount / tax_amount on non-first lines of each order
+            dup_order_mask = sales_df.duplicated(subset=join_keys, keep="first")
+            for h_only_col in ("shipping_amount", "tax_amount"):
+                if h_only_col in sales_df.columns and h_only_col in merge_cols:
+                    sales_df.loc[dup_order_mask, h_only_col] = 0.0
+
+            # Check for unmatched lines or headers
+            l_keys = set(lines_df[join_id].dropna().astype(str))
+            h_keys = set(headers_df[join_id].dropna().astype(str))
+            unmatched_l = l_keys - h_keys
+            unmatched_h = h_keys - l_keys
+            if unmatched_l:
+                coverage_warnings.append(f"{len(unmatched_l)} order line(s) had no matching order header")
+            if unmatched_h:
+                coverage_warnings.append(f"{len(unmatched_h)} order header(s) had no matching order lines")
+                orphan_headers = headers_df[headers_df[join_id].astype(str).isin(unmatched_h)].copy()
+                sales_df = pd.concat([sales_df, orphan_headers], ignore_index=True)
+        else:
+            sales_df = pd.concat([headers_df, lines_df], ignore_index=True)
+    elif lines_df is not None:
+        sales_df = lines_df
+    elif headers_df is not None:
+        sales_df = headers_df
+
+    # Enrich sales_df from catalog_df (product_variant)
+    if sales_df is not None and catalog_df is not None and not catalog_df.empty:
+        # 1. Unambiguous variant_id lookup
+        if "variant_id" in sales_df.columns and "variant_id" in catalog_df.columns:
+            cat_var = catalog_df[catalog_df["variant_id"].notna()].drop_duplicates(subset=["variant_id"], keep="first")
+            var_cat_map = dict(zip(cat_var["variant_id"].astype(str), cat_var["category"])) if "category" in cat_var.columns else {}
+            var_name_map = dict(zip(cat_var["variant_id"].astype(str), cat_var["product_name"])) if "product_name" in cat_var.columns else {}
+            if var_cat_map and ("category" not in sales_df.columns or sales_df["category"].isna().any()):
+                mapped_cat = sales_df["variant_id"].astype(str).map(var_cat_map)
+                sales_df["category"] = sales_df["category"].combine_first(mapped_cat) if "category" in sales_df.columns else mapped_cat
+            if var_name_map and ("product_name" not in sales_df.columns or sales_df["product_name"].isna().any()):
+                mapped_name = sales_df["variant_id"].astype(str).map(var_name_map)
+                sales_df["product_name"] = sales_df["product_name"].combine_first(mapped_name) if "product_name" in sales_df.columns else mapped_name
+
+        # 2. Unambiguous product_sku lookup (skip any SKU that maps to multiple variants/products!)
+        if "product_sku" in sales_df.columns and "product_sku" in catalog_df.columns:
+            sku_series = catalog_df["product_sku"].dropna().astype(str).str.strip()
+            sku_counts = sku_series.value_counts()
+            unambiguous_skus = set(sku_counts[sku_counts == 1].index)
+            ambiguous_skus = set(sku_counts[sku_counts > 1].index)
+            if ambiguous_skus:
+                coverage_warnings.append(
+                    f"Skipped catalog join on {len(ambiguous_skus)} ambiguous SKU(s) ({', '.join(sorted(ambiguous_skus)[:5])})"
+                )
+            cat_unambig = catalog_df[catalog_df["product_sku"].astype(str).str.strip().isin(unambiguous_skus)]
+            if "category" in cat_unambig.columns:
+                sku_cat_map = dict(zip(cat_unambig["product_sku"].astype(str).str.strip(), cat_unambig["category"]))
+                mapped_cat = sales_df["product_sku"].astype(str).str.strip().map(sku_cat_map)
+                sales_df["category"] = sales_df["category"].combine_first(mapped_cat) if "category" in sales_df.columns else mapped_cat
+            # Never overwrite historical cost with mutable catalog cost; tag if only catalog cost exists
+            has_hist_cost = any(c in sales_df.columns and sales_df[c].notna().any() for c in ("historical_unit_cost", "cost_per_item", "cost"))
+            if not has_hist_cost and "cost_per_item" in cat_unambig.columns and cat_unambig["cost_per_item"].notna().any():
+                sku_cost_map = dict(zip(cat_unambig["product_sku"].astype(str).str.strip(), cat_unambig["cost_per_item"]))
+                sales_df["_catalog_cost_per_item"] = sales_df["product_sku"].astype(str).str.strip().map(sku_cost_map)
+                sales_df["_cost_source"] = "mutable_catalog"
+                coverage_warnings.append("Catalog cost is mutable current cost; historical order-time cost is absent")
+
+    parts = [p for p in (sales_df, refunds_df, catalog_df, inventory_df, reviews_df) if p is not None and not p.empty]
+    if not parts:
+        return pd.DataFrame()
+    combined_all = pd.concat(parts, ignore_index=True)
+    for f in frames:
+        if hasattr(f, "attrs") and f.attrs:
+            for k, v in f.attrs.items():
+                if k not in combined_all.attrs and v is not None:
+                    combined_all.attrs[k] = v
+    if coverage_warnings:
+        combined_all.attrs["coverage_warnings"] = coverage_warnings
+    return combined_all
+
+
 def _load_canonical(req: KPIRequest, include_raw: bool = False):
+
     """Connector -> mapping -> canonical DataFrame with in-memory caching."""
+
+    from app.ingestion.domain_scope import require_source_domain
+
+    require_source_domain(req.domain, path=req.file_path)
+
+    def scoped_metadata(directory, field, values):
+        return [row for row in _fetch_metadatas_from_sqlite(directory, field, values, domain=req.domain)
+                if row.get("domain") == req.domain]
 
     def _loaded(canonical, mapping, raw=None):
         if include_raw:
             return canonical.copy(deep=False), mapping, (raw if raw is not None else canonical).copy(deep=False)
         return canonical.copy(), mapping
+
+    # Handle Multi-Source E-Commerce Selection (e.g. ecom://all or comma-separated files/shopify:// URIs)
+    if req.domain == "ecommerce" and (req.file_path.startswith("ecom://") or ("," in req.file_path and not req.file_path.startswith("db://"))):
+        if req.file_path.startswith("ecom://"):
+            sub_paths = [
+                f.file_path for f in file_registry.list_files()
+                if f.file_path and getattr(f, "domain", "ecommerce") == "ecommerce"
+            ]
+        else:
+            sub_paths = [p.strip() for p in req.file_path.split(",") if p.strip()]
+        if not sub_paths:
+            raise HTTPException(status_code=404, detail="No e-commerce sources found to combine.")
+        frames = []
+        combined_mapping: Dict[str, str] = {}
+        for sp in sub_paths:
+            sub_req = req.model_copy(update={"file_path": sp})
+            sub_df, sub_map = _load_canonical(sub_req, include_raw=False)
+            frames.append(sub_df)
+            combined_mapping.update(sub_map)
+        canonical = _build_canonical_ecommerce(frames)
+        return _loaded(canonical, combined_mapping)
 
     # Handle Whole Database Selection (e.g. db://PharmacyPOS or db://inventory,sales)
     if req.file_path.startswith("db://"):
@@ -822,25 +1187,34 @@ def _load_canonical(req: KPIRequest, include_raw: bool = False):
         if cache_key in _df_cache:
             return _loaded(_df_cache[cache_key]["canonical"], _df_cache[cache_key]["mapping"])
         try:
+            from app.home.builder import HomeBuilder
+
+            canonical, mapping, _ = HomeBuilder.load_canonical_data(req.file_path, req.domain)
+            if canonical is not None and not canonical.empty:
+                _df_cache[cache_key] = {"canonical": canonical, "mapping": mapping}
+                return _loaded(canonical, mapping)
+        except Exception:
+            pass
+        try:
             import pandas as pd
             chroma_dir = settings.chroma_dir
             if raw_target.lower() in ("all", "all_databases", "all_pos_databases", "*"):
-                all_metas = _fetch_metadatas_from_sqlite(chroma_dir, "source_type", ["database"])
+                all_metas = scoped_metadata(chroma_dir, "source_type", ["database"])
                 if not all_metas:
-                    all_metas = _fetch_metadatas_from_sqlite(chroma_dir, "domain", [req.domain])
+                    all_metas = scoped_metadata(chroma_dir, "domain", [req.domain])
             elif "," in raw_target:
                 db_names = [d.strip() for d in raw_target.split(",") if d.strip()]
-                all_metas = _fetch_metadatas_from_sqlite(chroma_dir, "group_name", db_names)
+                all_metas = scoped_metadata(chroma_dir, "group_name", db_names)
                 if not all_metas:
-                    all_metas = _fetch_metadatas_from_sqlite(chroma_dir, "database_name", db_names)
+                    all_metas = scoped_metadata(chroma_dir, "database_name", db_names)
                 if not all_metas:
-                    all_metas = _fetch_metadatas_from_sqlite(chroma_dir, "sql_prefix", db_names)
+                    all_metas = scoped_metadata(chroma_dir, "sql_prefix", db_names)
             else:
-                all_metas = _fetch_metadatas_from_sqlite(chroma_dir, "group_name", [db_name])
+                all_metas = scoped_metadata(chroma_dir, "group_name", [db_name])
                 if not all_metas:
-                    all_metas = _fetch_metadatas_from_sqlite(chroma_dir, "database_name", [db_name])
+                    all_metas = scoped_metadata(chroma_dir, "database_name", [db_name])
                 if not all_metas:
-                    all_metas = _fetch_metadatas_from_sqlite(chroma_dir, "sql_prefix", [db_name])
+                    all_metas = scoped_metadata(chroma_dir, "sql_prefix", [db_name])
             if not all_metas:
                 raise HTTPException(status_code=404, detail=f"Database '{raw_target}' records not found in KnowledgeBase")
 
@@ -860,12 +1234,21 @@ def _load_canonical(req: KPIRequest, include_raw: bool = False):
         if cache_key in _df_cache:
             return _loaded(_df_cache[cache_key]["canonical"], _df_cache[cache_key]["mapping"])
         try:
+            from app.home.builder import HomeBuilder
+
+            canonical, mapping, _ = HomeBuilder.load_canonical_data(req.file_path, req.domain)
+            if canonical is not None and not canonical.empty:
+                _df_cache[cache_key] = {"canonical": canonical, "mapping": mapping}
+                return _loaded(canonical, mapping)
+        except Exception:
+            pass
+        try:
             import pandas as pd
             chroma_dir = settings.chroma_dir
-            metas = _fetch_metadatas_from_sqlite(chroma_dir, "source_file", [req.file_path])
+            metas = scoped_metadata(chroma_dir, "source_file", [req.file_path])
             if not metas:
                 table_name = req.file_path.split("/")[-1]
-                metas = _fetch_metadatas_from_sqlite(chroma_dir, "table_name", [table_name])
+                metas = scoped_metadata(chroma_dir, "table_name", [table_name])
             if not metas:
                 raise HTTPException(status_code=404, detail="Database table records not found in KnowledgeBase")
             
@@ -880,20 +1263,35 @@ def _load_canonical(req: KPIRequest, include_raw: bool = False):
             raise HTTPException(status_code=400, detail=f"Error loading database records: {e}")
 
     actual_path = req.file_path
-    if not os.path.exists(actual_path):
+    from app.connectors.base import is_network_or_custom_source
+    is_shopify = actual_path.startswith("shopify://")
+    is_virtual = is_shopify or is_network_or_custom_source(actual_path)
+    if not is_virtual and not os.path.exists(actual_path):
         fname = Path(req.file_path).name
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         up_cand = os.path.join(base_dir, "data", "uploads", fname)
         samp_cand = os.path.join(base_dir, "data", "samples", fname)
-        if os.path.exists(up_cand):
+        scoped_upload = os.path.join(base_dir, "data", "uploads", req.domain, fname)
+        if os.path.exists(scoped_upload):
+            actual_path = scoped_upload
+        elif os.path.exists(up_cand):
             actual_path = up_cand
         elif os.path.exists(samp_cand):
             actual_path = samp_cand
         else:
             raise HTTPException(status_code=404, detail=f"File '{fname}' does not exist on disk.")
 
+    require_source_domain(req.domain, path=actual_path)
+
     try:
-        mtime = os.path.getmtime(actual_path)
+        if is_shopify:
+            from app.connectors.shopify import get_shopify_snapshot_revision
+            rev = get_shopify_snapshot_revision(actual_path) or "live"
+            mtime = rev
+        elif is_virtual:
+            mtime = "virtual"
+        else:
+            mtime = os.path.getmtime(actual_path)
         mapping_str = str(sorted(req.mapping.items())) if req.mapping else "auto"
         cache_key = f"{actual_path}:{mtime}:{req.domain}:{req.sheet_name}:{req.table_or_query}:{mapping_str}"
         
@@ -910,7 +1308,20 @@ def _load_canonical(req: KPIRequest, include_raw: bool = False):
     if req.table_or_query:
         kwargs["table_or_query"] = req.table_or_query
 
-    raw = connector.fetch(**kwargs)
+    from app.schema.source_contract import read_frame
+    try:
+        raw = read_frame(
+            connector,
+            actual_path,
+            req.domain,
+            sheet=req.sheet_name,
+            query=req.table_or_query,
+            allow_cached_snapshot=True,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     domain_pack = None
     try:
@@ -919,24 +1330,32 @@ def _load_canonical(req: KPIRequest, include_raw: bool = False):
         pass
 
     from app.schema.profile import source_signature, source_identity, confirmed_mapping
+    effective_query = raw.attrs.get("selected_query") or req.table_or_query
     saved = confirmed_mapping(source_signature(list(raw.columns), connector.__class__.__name__, req.domain,
-                              source_identity(actual_path, req.sheet_name, req.table_or_query)), raw, req.domain)
+                              source_identity(actual_path, raw.attrs.get('selected_sheet'), effective_query)), raw, req.domain)
     if not req.mapping and saved is not None:
         mapping = saved
-    elif not req.mapping:
+    elif not req.mapping and is_shopify:
         from app.schema.mapper import suggest_mapping
-        sample_records = raw.head(5).to_dict(orient="records") if hasattr(raw, "head") else []
-        proposal = suggest_mapping(list(raw.columns), sample_records, domain_pack, resolve_conflicts=True)
-        mapping = {s.source_column: s.canonical_field for s in proposal.suggestions if s.canonical_field is not None}
+        proposal = suggest_mapping(
+            columns=list(raw.columns),
+            sample_rows=raw.head(5).to_dict(orient="records"),
+            domain_pack=domain_pack,
+        )
+        mapping = {s.source_column: s.canonical_field for s in proposal.suggestions if s.canonical_field}
+    elif not req.mapping:
+        raise HTTPException(status_code=400,detail='Review and confirm this source mapping in Connect Source before calculating analytics.')
     else:
         mapping = req.mapping
     canonical = apply_mapping(raw, mapping, domain=req.domain, keep_extras=True)
+
     # Keep the source currency with the canonical frame so deterministic
     # tabular answers can name the unit without guessing or hardcoding one.
     currency_tokens = {"USD": r"(?:usd|\$|dollar)", "PKR": r"(?:pkr|rs\.?|₨|rupee)", "EUR": r"(?:eur|€|euro)", "GBP": r"(?:gbp|£|pound)"}
     detected_currencies = [code for code, pattern in currency_tokens.items()
                            if any(re.search(pattern, str(col), re.I) for col in raw.columns)]
-    canonical.attrs["source_currency"] = detected_currencies[0] if len(detected_currencies) == 1 else ("MIXED" if detected_currencies else None)
+    if not canonical.attrs.get("source_currency"):
+        canonical.attrs["source_currency"] = detected_currencies[0] if len(detected_currencies) == 1 else ("MIXED" if detected_currencies else canonical.attrs.get("store_currency"))
 
     # Preserve common spreadsheet fields that the general pharmacy mapper
     # cannot represent as one-to-one canonical columns. These rules are based
@@ -978,7 +1397,7 @@ def _load_canonical(req: KPIRequest, include_raw: bool = False):
 
 
 def _filters(req: KPIRequest, canonical: Optional[pd.DataFrame] = None) -> KPIFilters:
-    current_dict = req.filters.dict() if req.filters else {}
+    current_dict = req.filters.model_dump() if req.filters else {}
 
     # If range_preset is provided and not 'all', dynamically calculate date_from and date_to
     if req.range_preset and req.range_preset.lower().strip() not in ("all", "all_time") and canonical is not None:
@@ -1155,7 +1574,7 @@ def trend(req: TrendRequest):
 
                 if date_from:
                     date_to = max_date.strftime("%Y-%m-%d")
-                    current_filters = req.filters.dict() if req.filters else {}
+                    current_filters = req.filters.model_dump() if req.filters else {}
                     current_filters["date_from"] = date_from
                     current_filters["date_to"] = date_to
                     effective_filters = AnalyticsFilters(**current_filters)
@@ -1175,7 +1594,10 @@ def trend(req: TrendRequest):
         body["trend"] = trend_dict
         body["monthly"] = series
         body["series"] = series
-        body["total_revenue"] = round(sum(p.get("value", 0) for p in series), 2)
+        if effective_req.domain == "ecommerce":
+            body["total_revenue"] = result.value if result.is_available and all(p["status"] == "ok" for p in series) else None
+        else:
+            body["total_revenue"] = round(sum(p.get("value", 0) for p in series), 2)
         body["point_count"] = len(series)
         return _sanitize_json(body)
 
@@ -1262,3 +1684,20 @@ def expiry_report(req: ExpiryReportRequest):
         raise
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+class AsaanQueryRequest(BaseModel):
+    question: str = Field(min_length=1,max_length=2000)
+    file_ids: List[str] = Field(default_factory=list)
+    source_files: List[str] = Field(default_factory=list)
+
+@router.post('/asaan/query')
+def query_asaan(req: AsaanQueryRequest):
+    """Execute the verified Roman Urdu planner over selected registered Asaan sources."""
+    from app.analytics.asaan_pos import selected_sources,execute_question
+    try:
+        sources=selected_sources(req.file_ids,req.source_files,file_registry)
+        if sources is None:raise HTTPException(status_code=400,detail='Select registered Asaan POS sources')
+        return execute_question(req.question,sources[0],selected=sources[1])
+    except HTTPException:raise
+    except (ValueError,OSError,RuntimeError,ImportError) as exc:raise HTTPException(status_code=503,detail=str(exc)) from exc

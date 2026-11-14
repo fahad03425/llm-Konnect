@@ -10,14 +10,13 @@ FIX (BUG 6): a module-level singleton `_kb` is used across all requests so the
 from fastapi import APIRouter, HTTPException, Query, Path
 from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any, List
-import os
 import logging
 
 logger = logging.getLogger(__name__)
 from app.core.config import get_default_domain
+from app.ingestion.domain_scope import require_source_domain as require_source_owner
 
-from app.connectors.base import detect_connector, source_exists
-from app.schema.mapper import map_headers
+from app.connectors.base import detect_connector
 from app.schema.normalize import apply_mapping
 from app.schema.source_domain import require_source_domain, pharmacy_evidence, database_pharmacy_context
 from app.schema.profile import sql_signature, confirmed_mapping, save_profile, source_signature, source_identity
@@ -37,6 +36,7 @@ class IngestRequest(BaseModel):
     domain: str = Field(default_factory=get_default_domain, description="Business domain context")
     sheet_name: Optional[str] = None
     table_or_query: Optional[str] = None
+    source_options: Optional[Dict[str, Any]] = None
     strategy: str = "row"
     merge_key: Optional[str] = None
     file_id: Optional[str] = None
@@ -62,7 +62,7 @@ class SearchRequest(BaseModel):
 def list_ingested_sources(domain: Optional[str] = None):
     """List all registered ingested files with chunk counts, domain, and status."""
     try:
-        files = file_registry.list_files(domain=domain)
+        files = file_registry.list_files(domain=domain or get_default_domain())
         total_chunks = sum(int(getattr(f, "chunk_count", 0) or 0) for f in files)
         return {
             "files": [f.model_dump() for f in files],
@@ -75,41 +75,60 @@ def list_ingested_sources(domain: Optional[str] = None):
 
 @router.post("/ingest")
 def ingest_source(req: IngestRequest):
+    from app.api.files import _begin_ingestion, _finish_ingestion, _is_task_cancelled, _tasks_lock
+
+    require_source_owner(req.domain, path=req.file_path, file_id=req.file_id, registry=file_registry)
     active_file_id = req.file_id
+    published = False
     previous_record = file_registry.get_file_by_path(req.file_path)
-    if not source_exists(req.file_path):
-        raise HTTPException(status_code=404, detail="File not found")
-        
+    _begin_ingestion(req.file_path)
+
     try:
         connector = detect_connector(req.file_path)
+        if hasattr(connector, "cancel_check"):
+            connector.cancel_check = lambda: _is_task_cancelled(req.file_path)
         kwargs = {}
         if req.sheet_name:
             kwargs['sheet_name'] = req.sheet_name
         if req.table_or_query:
             kwargs['table_or_query'] = req.table_or_query
-            
-        df = connector.fetch(**kwargs)
+
+        is_shopify = req.file_path.startswith("shopify://")
+        refresh_shopify = is_shopify and not connector.offline_snapshot_only
+        from app.schema.source_contract import read_frame
+        df = read_frame(
+            connector,
+            req.file_path,
+            req.domain,
+            sheet=req.sheet_name,
+            query=req.table_or_query,
+            options=req.source_options,
+            force_refresh=refresh_shopify,
+        )
         require_source_domain(df, req.domain)
         if df.empty:
             raise ValueError("The source file is empty.")
-            
-        domain_pack = None
+
         try:
-            domain_pack = get_domain_pack(req.domain)
+            get_domain_pack(req.domain)
         except ValueError:
             pass
-            
+
+        selected_sheet = df.attrs.get('selected_sheet')
+        selected_query = df.attrs.get('selected_query') or req.table_or_query
+
         mapping = req.mapping
         if mapping is None:
-            signature = source_signature(list(df.columns), connector.__class__.__name__, req.domain,
-                                         source_identity(req.file_path, req.sheet_name, req.table_or_query))
+            signature = source_signature(
+                list(df.columns),
+                connector.__class__.__name__,
+                req.domain,
+                source_identity(req.file_path, selected_sheet, selected_query),
+            )
             mapping = confirmed_mapping(signature, df, req.domain)
             if mapping is None:
-                existing = file_registry.get_file_by_path(req.file_path)
-                if existing is None or existing.chunk_count == 0:
-                    raise ValueError('Review and confirm this new source mapping before importing it.')
-                mapping = map_headers(list(df.columns), domain_pack, resolve_conflicts=True)
-            
+                raise ValueError('Review and confirm this source mapping before importing it.')
+
         canonical_df = apply_mapping(df, mapping, domain=req.domain, keep_extras=True)
 
         report = validate(canonical_df, domain=req.domain)
@@ -122,7 +141,7 @@ def ingest_source(req: IngestRequest):
 
         # Check if identical duplicate file content is already ingested under another file
         file_hash = file_registry.calculate_hash(req.file_path)
-        existing_by_hash = file_registry.get_file_by_hash(file_hash)
+        existing_by_hash = file_registry.get_file_by_hash(file_hash, domain=req.domain)
         if existing_by_hash and existing_by_hash.status == "active" and existing_by_hash.chunk_count > 0:
             norm_existing = existing_by_hash.file_path.replace("\\", "/").lower()
             norm_req = req.file_path.replace("\\", "/").lower()
@@ -132,77 +151,84 @@ def ingest_source(req: IngestRequest):
                     detail=f"Duplicate content: This file is identical to '{existing_by_hash.filename}', which is already ingested ({existing_by_hash.chunk_count} chunks)."
                 )
 
-        # Check existing registration or assign ID
         existing_reg = file_registry.get_file_by_path(req.file_path)
         active_file_id = req.file_id or (existing_reg.file_id if existing_reg else None)
+
+        if refresh_shopify:
+            connector.stage_import(df)
 
         source_meta = {
             "source_file": req.file_path,
             "source_connector": connector.__class__.__name__
         }
+        if selected_sheet:
+            source_meta["selected_sheet"] = selected_sheet
+        if selected_query:
+            source_meta["selected_query"] = selected_query
+        if df.attrs.get("snapshot_revision"):
+            source_meta["snapshot_revision"] = str(df.attrs["snapshot_revision"])
 
         total_rows = len(canonical_df)
-        file_registry.set_file_status(
-            file_path=req.file_path,
-            status="processing",
-            progress=15.0,
-            step_text=f"Ingesting chunks: 0 / {total_rows} (15%)...",
-            file_id=active_file_id
-        )
+        with _tasks_lock:
+            if _is_task_cancelled(req.file_path):
+                raise InterruptedError("Ingestion was cancelled")
+            record = file_registry.set_file_status(
+                file_path=req.file_path, status="processing", domain=req.domain,
+                strategy=req.strategy, progress=15.0,
+                step_text=f"Ingesting chunks: 0 / {total_rows} (15%)...",
+                file_id=active_file_id,
+            )
+            active_file_id = record.file_id
 
         def on_kb_progress(pct: float, step: str):
-            try:
-                file_registry.set_file_status(
-                    file_path=req.file_path,
-                    status="processing",
-                    progress=pct,
-                    step_text=step,
-                    file_id=active_file_id
-                )
-            except Exception:
-                pass
-        
-        try:
-            summary = _kb.add_dataframe(
-                canonical_df,
-                source_meta=source_meta,
-                domain=req.domain,
-                strategy=req.strategy,
-                merge_key=req.merge_key,
-                file_id=active_file_id,
-                progress_callback=on_kb_progress,
-                replace_existing=True,
-            )
-        except Exception as ingest_err:
-            file_registry.set_file_status(
-                file_path=req.file_path,
-                status="active" if previous_record and previous_record.chunk_count > 0 else "failed",
-                error_message=str(ingest_err),
-                file_id=active_file_id
-            )
-            raise ingest_err
+            with _tasks_lock:
+                if _is_task_cancelled(req.file_path):
+                    raise InterruptedError("Ingestion was cancelled")
+                file_registry.update_progress(req.file_path, pct, step)
 
-        # Register in file registry
-        reg_record = file_registry.register_or_update(
-            file_path=req.file_path,
-            chunk_count=summary.total_chunks,
+        summary = _kb.add_dataframe(
+            canonical_df,
+            source_meta=source_meta,
             domain=req.domain,
             strategy=req.strategy,
-            file_id=active_file_id
+            merge_key=req.merge_key,
+            file_id=active_file_id,
+            progress_callback=on_kb_progress,
+            cancel_check=lambda: _is_task_cancelled(req.file_path),
+            replace_existing=True,
         )
+        published = True
+        with _tasks_lock:
+            if _is_task_cancelled(req.file_path):
+                raise InterruptedError("Ingestion was cancelled")
+            if refresh_shopify:
+                connector.publish_import(df)
 
-        file_registry.set_file_status(
-            file_path=req.file_path,
-            status="active",
-            progress=100.0,
-            step_text=f"Completed ({summary.total_chunks} chunks)",
-            file_id=active_file_id
-        )
-        
+            reg_record = file_registry.register_or_update(
+                file_path=req.file_path, chunk_count=summary.total_chunks,
+                domain=req.domain, strategy=req.strategy, file_id=active_file_id,
+            )
+
+        try:
+            from app.api.analytics import clear_analytics_cache
+            clear_analytics_cache()
+        except Exception:
+            pass
+
         result = summary.model_dump()
         result["connector_warnings"] = df.attrs.get("connector_warnings", [])
         result["file_id"] = reg_record.file_id
         result["filename"] = reg_record.filename
+        if selected_sheet:
+            result["selected_sheet"] = selected_sheet
+        if selected_query:
+            result["selected_query"] = selected_query
+        if df.attrs.get("shopify_meta"):
+            result["shopify_meta"] = df.attrs["shopify_meta"]
+        if df.attrs.get("snapshot_revision"):
+            result["snapshot_revision"] = df.attrs["snapshot_revision"]
+        if df.attrs.get("snapshot_manifest"):
+            result["snapshot_manifest"] = df.attrs["snapshot_manifest"]
 
         if report.warnings:
             result["validation_warnings"] = [p.message for p in report.warnings]
@@ -210,17 +236,25 @@ def ingest_source(req: IngestRequest):
     except HTTPException:
         raise
     except Exception as e:
-        file_registry.set_file_status(
-            file_path=req.file_path,
-            status="active" if previous_record and previous_record.chunk_count > 0 else "failed",
-            error_message=str(e),
-            file_id=active_file_id
-        )
-        raise HTTPException(status_code=400, detail=str(e))
+        from app.connectors.shopify import _scrub_secrets
+        safe_err = _scrub_secrets(str(e), getattr(connector, "access_token", None) if "connector" in locals() else None)
+        with _tasks_lock:
+            if _is_task_cancelled(req.file_path):
+                raise HTTPException(status_code=409, detail="Ingestion was cancelled") from e
+            file_registry.set_file_status(
+                file_path=req.file_path, domain=req.domain,
+                status="active" if previous_record and previous_record.chunk_count > 0 else "failed",
+                error_message=safe_err, file_id=active_file_id,
+            )
+        raise HTTPException(status_code=400, detail=safe_err) from e
+    finally:
+        _finish_ingestion(req.file_path, active_file_id, published)
+
 
 @router.get("/ingest-progress")
-def get_ingest_progress(file_path: str = Query(...)):
+def get_ingest_progress(file_path: str = Query(...), domain: Optional[str] = None):
     """Return live ingestion progress for a specific file."""
+    require_source_owner(domain, path=file_path, registry=file_registry)
     record = file_registry.get_file_by_path(file_path)
     if not record:
         return {"status": "idle", "progress": 0.0, "step_text": "", "chunk_count": 0}
@@ -248,29 +282,35 @@ def search_kb(req: SearchRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.get("/stats")
-def get_stats():
+def get_stats(domain: Optional[str] = None):
+    from app.ingestion.chroma_process import ChromaUnavailable
     try:
-        return _kb.stats()
+        result = list_ingested_sources(domain)
+        return {"total_chunks": result["total_chunks"], "total_files": result["total_files"],
+                "collection_name": result["collection_name"]}
+    except ChromaUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e), headers={'Retry-After': '5'})
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.delete("/sources/{file_id}")
-def uningest_source_by_id(file_id: str = Path(..., description="The unique file ID or path to un-ingest")):
+def uningest_source_by_id(file_id: str = Path(..., description="The unique file ID or path to un-ingest"), domain: Optional[str] = None):
     """Granularly un-ingest a file from the knowledge base and remove from registry."""
+    require_source_owner(domain, file_id=file_id, path=file_id, registry=file_registry)
     try:
         record = file_registry.get_file_by_id(file_id)
         target_path = record.file_path if record else file_id
-        
-        # Delete from Chroma
-        _kb.delete_source(file_id)
-        if target_path:
-            _kb.delete_source(target_path)
-            
-        # Delete from SQLite registry
-        file_registry.delete_file(file_id)
-        if target_path:
-            file_registry.delete_file(target_path)
-        
+
+        _kb.delete_source(file_id, source_path=target_path, domain=domain or get_default_domain())
+        if record:
+            file_registry.mark_uningested(record.file_id)
+
+        try:
+            from app.api.analytics import clear_analytics_cache
+            clear_analytics_cache()
+        except Exception:
+            pass
+
         return {
             "status": "success",
             "message": f"Successfully un-ingested {record.filename if record else file_id}",
@@ -280,11 +320,19 @@ def uningest_source_by_id(file_id: str = Path(..., description="The unique file 
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.delete("/source")
-def delete_source(source_file: str = Query(...)):
+def delete_source(source_file: str = Query(...), domain: Optional[str] = None):
     """Legacy source deletion by path or ID."""
+    require_source_owner(domain, file_id=source_file, path=source_file, registry=file_registry)
     try:
-        _kb.delete_source(source_file)
-        file_registry.delete_file(source_file)
+        _kb.delete_source(source_file, domain=domain or get_default_domain())
+        record = file_registry.get_file_by_id(source_file) or file_registry.get_file_by_path(source_file)
+        if record:
+            file_registry.mark_uningested(record.file_id)
+        try:
+            from app.api.analytics import clear_analytics_cache
+            clear_analytics_cache()
+        except Exception:
+            pass
         return {"status": "success", "message": f"Deleted chunks for {source_file}"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -296,11 +344,14 @@ def ingest_sql_database(req: IngestDatabaseRequest):
     try:
         connector = SQLConnector(connection_string=req.connection_string, db_type=req.db_type)
         database_name = connector.extract_db_name()
-        
+        connection = file_registry.get_db_connection(database_name)
+        if connection and connection.domain != req.domain:
+            raise HTTPException(409, "This database name is unavailable in the selected domain.")
+
         tables_to_ingest = req.tables
         if not tables_to_ingest:
             tables_to_ingest = connector.list_tables()
-            
+
         if not tables_to_ingest:
             raise ValueError(f"No user tables found in database '{database_name}'.")
 
@@ -325,9 +376,8 @@ def ingest_sql_database(req: IngestDatabaseRequest):
             except Exception as dom_err:
                 logger.warning(f"Source domain notice: {dom_err}")
 
-        domain_pack = None
         try:
-            domain_pack = get_domain_pack(req.domain)
+            get_domain_pack(req.domain)
         except ValueError:
             pass
 
@@ -335,12 +385,11 @@ def ingest_sql_database(req: IngestDatabaseRequest):
         total_rows = 0
         table_results = []
         total_tables = len(tables_to_ingest)
-        
+
         for idx, table_name in enumerate(tables_to_ingest):
             table_path = f"sql://{database_name}/{table_name}"
             file_id = f"db_{database_name}_{table_name}".replace(" ", "_").replace("-", "_").replace(".", "_").lower()
-            
-            # Update progress in registry
+
             progress_pct = round((idx / total_tables) * 100, 1)
             file_registry.set_file_status(
                 file_path=table_path,
@@ -355,7 +404,7 @@ def ingest_sql_database(req: IngestDatabaseRequest):
                 filename_override=f"{database_name} — {table_name}",
                 status="processing"
             )
-            
+
             try:
                 if table_name in fetch_errors:
                     raise fetch_errors[table_name]
@@ -384,7 +433,6 @@ def ingest_sql_database(req: IngestDatabaseRequest):
                     )
                     continue
 
-                # Mapping
                 mapping = None
                 if req.table_mappings and table_name in req.table_mappings:
                     mapping = req.table_mappings[table_name]
@@ -402,7 +450,6 @@ def ingest_sql_database(req: IngestDatabaseRequest):
                             raise ValueError(f"Cannot map table '{table_name}': {mapping_error}") from mapping_error
 
                 canonical_df = apply_mapping(df, mapping, domain=req.domain, keep_extras=True)
-                # For database tables (which are relational/normalized), perform soft validation without blocking
                 try:
                     report = validate(canonical_df, domain=req.domain)
                     if report and not report.is_usable:
@@ -411,7 +458,7 @@ def ingest_sql_database(req: IngestDatabaseRequest):
                     logger.warning(f"Validation notice on {table_name}: {val_err}")
                 signature = sql_signature(list(df.columns), connector.__class__.__name__, req.domain, req.connection_string, table_name)
                 save_profile(signature, mapping, f'Database table — {table_name}')
-                
+
                 source_meta = {
                     "source_file": table_path,
                     "filename": f"{database_name} — {table_name}",
@@ -422,10 +469,6 @@ def ingest_sql_database(req: IngestDatabaseRequest):
                     "source_type": "database"
                 }
 
-                # Reconcile database table with Knowledge Base:
-                # - Only embeds brand new or updated rows
-                # - Automatically deletes removed rows from ChromaDB
-                # - Skips unchanged rows and tables without re-embedding
                 pk_cols = connector.get_table_primary_key(table_name)
                 rec_res = _kb.reconcile_database_table(
                     canonical_df=canonical_df,
@@ -516,7 +559,6 @@ def ingest_sql_database(req: IngestDatabaseRequest):
             if error_tables:
                 err_names = ", ".join(t['table_name'] for t in error_tables)
                 msg += f" ({len(error_tables)} tables failed: {err_names})."
-            # Automatically save connection for continuous background auto-sync (<2ms DMV check)
             file_registry.save_db_connection(
                 database_name=database_name,
                 connection_string=req.connection_string,
@@ -551,22 +593,25 @@ def ingest_sql_database(req: IngestDatabaseRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.delete("/database/{database_name}")
-def delete_database_group(database_name: str = Path(..., description="The database group name to delete")):
+def delete_database_group(database_name: str = Path(..., description="The database group name to delete"), domain: Optional[str] = None):
     """Delete all tables belonging to a database group from Chroma and registry."""
+    scope = domain or get_default_domain()
+    connection = file_registry.get_db_connection(database_name)
+    if connection and connection.domain != scope:
+        raise HTTPException(404, "Database not found in the selected domain.")
     try:
-        # Find all files belonging to this group
-        records = [f for f in file_registry.list_files(include_all=True) if f.group_name and f.group_name.lower() == database_name.lower()]
+        records = [f for f in file_registry.list_files(domain=scope, include_all=True) if f.group_name and f.group_name.lower() == database_name.lower()]
         for r in records:
-            _kb.delete_source(r.file_id)
-            _kb.delete_source(r.file_path)
+            _kb.delete_source(r.file_id, source_path=r.file_path, domain=scope)
         try:
             col = _kb._get_chroma()
-            col.delete(where={"group_name": database_name})
+            col.delete(where={"$and": [{"group_name": database_name}, {"domain": scope}]})
         except Exception:
             pass
-        
-        deleted_count = file_registry.delete_group(database_name)
-        file_registry.delete_db_connection(database_name)
+
+        deleted_count = sum(bool(file_registry.delete_file(record.file_id)) for record in records)
+        if connection:
+            file_registry.delete_db_connection(database_name)
         return {
             "status": "success",
             "message": f"Successfully deleted database group '{database_name}' ({deleted_count} tables removed).",
@@ -576,8 +621,11 @@ def delete_database_group(database_name: str = Path(..., description="The databa
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.post("/sync-database/{database_name}")
-def sync_database_on_demand(database_name: str = Path(..., description="Database name to sync")):
+def sync_database_on_demand(database_name: str = Path(..., description="Database name to sync"), domain: Optional[str] = None):
     """Manually trigger immediate sync of all tables for a specific database."""
+    connection = file_registry.get_db_connection(database_name)
+    if not connection or connection.domain != (domain or get_default_domain()):
+        raise HTTPException(404, "Database not found in the selected domain.")
     from app.ingestion.sync_worker import sync_worker
     try:
         res = sync_worker.sync_database_now(database_name)
@@ -586,12 +634,14 @@ def sync_database_on_demand(database_name: str = Path(..., description="Database
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.get("/database-connections")
-def list_database_connections():
+def list_database_connections(domain: Optional[str] = None):
     """List all registered database connections and their auto-sync status."""
     try:
         conns = file_registry.list_db_connections()
         public_connections = []
         for connection in conns:
+            if connection.domain != (domain or get_default_domain()):
+                continue
             item = connection.model_dump()
             item["connection_string"] = "[stored securely]"
             item["has_saved_connection"] = bool(connection.connection_string)
@@ -605,10 +655,10 @@ class UpdateDBConnectionRequest(BaseModel):
     sync_interval_sec: Optional[int] = None
 
 @router.patch("/database-connections/{database_name}")
-def update_database_connection(database_name: str, req: UpdateDBConnectionRequest):
+def update_database_connection(database_name: str, req: UpdateDBConnectionRequest, domain: Optional[str] = None):
     """Update auto-sync settings for a database connection."""
     conn = file_registry.get_db_connection(database_name)
-    if not conn:
+    if not conn or conn.domain != (domain or get_default_domain()):
         raise HTTPException(status_code=404, detail=f"Database '{database_name}' connection not found")
     auto_sync_val = (1 if req.auto_sync else 0) if req.auto_sync is not None else conn.auto_sync
     interval_val = req.sync_interval_sec if req.sync_interval_sec is not None else conn.sync_interval_sec
@@ -629,7 +679,10 @@ def receive_sync_event(event: Dict[str, Any]):
     from app.ingestion.sync_worker import sync_worker, ChangeEvent
     try:
         event_obj = ChangeEvent(**event)
+        require_sync_domain(event_obj)
         return sync_worker.push_event(event_obj)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -639,14 +692,30 @@ def receive_sync_batch(events: List[Dict[str, Any]]):
     from app.ingestion.sync_worker import sync_worker, ChangeEvent
     try:
         event_objs = [ChangeEvent(**e) for e in events]
+        for event in event_objs:
+            require_sync_domain(event)
         return sync_worker.push_batch(event_objs)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+def require_sync_domain(event):
+    connection = file_registry.get_db_connection(event.database_name)
+    if connection and connection.domain != event.domain:
+        raise HTTPException(404, "Database not found in the selected domain.")
+    require_source_owner(event.domain, path=f"sql://{event.database_name}/{event.table_name}", registry=file_registry)
+
+
 @router.get("/sync-status")
-def get_sync_status():
+def get_sync_status(domain: Optional[str] = None):
     """Get the current health, metrics, and queue status of the real-time sync worker."""
     from app.ingestion.sync_worker import sync_worker
-    return sync_worker.get_status()
-
-
+    state = sync_worker.get_status()
+    connections = list_database_connections(domain)["connections"]
+    return {
+        "is_running": state["is_running"],
+        "sync_interval_sec": state["sync_interval_sec"],
+        "db_poll_interval_sec": state["db_poll_interval_sec"],
+        "connections": connections,
+    }

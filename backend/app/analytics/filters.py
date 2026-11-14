@@ -26,7 +26,7 @@ _FIELD_COLUMNS = {
 # (and shown in provenance) but never filter anything by themselves.
 _ROW_FILTER_FIELDS = (
     "date_from", "date_to", "month", "day", "year",
-    "category", "product_id", "supplier_id", "customer_id", "txn_type", "payment_label",
+    "category", "product_id", "supplier_id", "customer_id", "txn_type", "payment_label", "store_id",
 )
 
 
@@ -62,6 +62,7 @@ class KPIFilters:
     customer_id: Optional[str] = None
     txn_type: Optional[str] = None
     payment_label: Optional[str] = None
+    store_id: Optional[str] = None
     as_of: Optional[str] = None
     options: Dict[str, Any] = field(default_factory=dict)
 
@@ -173,5 +174,17 @@ def apply_filters(
         else:
             col = df[column].astype(str).str.strip().str.casefold()
             mask &= col == str(filters.payment_label).strip().casefold()
+
+    if filters.store_id is not None:
+        store_col = next(
+            (name for name in ("store_id", "_extra.store_id", "shop", "_extra.shop") if name in df.columns),
+            None,
+        )
+        if store_col is None:
+            notes.append("store_id filter requested but no store column exists; filter was NOT applied")
+        else:
+            col = df[store_col].fillna("").astype(str).str.strip().str.casefold()
+            w_store = str(filters.store_id).strip().casefold()
+            mask &= col == w_store
 
     return df.loc[mask], notes

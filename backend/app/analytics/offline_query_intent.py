@@ -21,13 +21,13 @@ _ROLE_ALIASES = {
     "transaction": ("purchaseorderno", "purchaseid", "transactionid", "invoiceid", "orderno", "receiptid", "billno"),
     "date": ("date", "purchasedate", "invoicedate", "transactiondate", "orderdate", "createdat"),
     "quantity": ("quantity", "qty", "units", "unitssold", "qtysold", "qtyordered", "receivedqty"),
-    "unit_cost": ("cost", "unitcost", "costperunit", "unitprice", "purchaseprice", "priceperunit"),
+    "unit_cost": ("cost", "unitcost", "costperunit", "costpertablet", "purchasecost", "purchasecostpertablet", "unitprice", "purchaseprice", "priceperunit"),
     "amount": ("invoicetotal", "totalamount", "amount", "netpayable", "purchasevalue", "lineamount", "spend", "expenditure", "revenue", "salesvalue"),
 }
 
 _WORDS = {
     "supplier": r"\b(suppliers?|vendors?|distributors?|providers?)\b",
-    "product": r"\b(products?|medicines?|drugs?|items?|skus?)\b",
+    "product": r"\b(products?|medicines?|drugs?|items?|skus?|dawai|dawain|dawaein|daroo|cheez)\b",
     "category": r"\b(categories|category|classes|class|groups|group)\b",
     "branch": r"\b(branches|branch|stores?|locations?|warehouses?|sites?)\b",
     "transaction": r"\b(transactions?|invoices?|bills?|orders?|purchase ids?|purchase orders?|receipts?)\b",
@@ -64,7 +64,7 @@ def _role_from_word(word: str) -> str | None:
     """Map a natural-language entity mention to its canonical schema role."""
     w=word.casefold()
     if w.startswith(("supplier","vendor","distributor","provider")): return "supplier"
-    if w.startswith(("product","medicine","drug","item","sku")): return "product"
+    if w.startswith(("product","medicine","drug","item","sku","dawai","dawain","dawaein","daroo","cheez")): return "product"
     if w.startswith(("categor","class","group")): return "category"
     if w.startswith(("branch","store","location","warehouse","site")): return "branch"
     if w.startswith(("transaction","invoice","bill","order","receipt","purchase")): return "transaction"
@@ -134,9 +134,22 @@ def _aggregation(q: str, roles: dict[str, list[str]]) -> tuple[str, str | None, 
             return ("max" if re.search(r"\b(highest|largest|greatest|maximum)\b",q) else "min","quantity","purchase quantity")
         if re.search(r"\b(average|mean|avg)\b", q): return ("mean", "quantity", "average quantity")
         return ("sum", "quantity", "total quantity")
+    # In a POS sales context, plain "sales" / "sold" language names the
+    # revenue measure even when the user does not say amount or value.
+    if re.search(r"\b(sales?|revenue|sold|selling|sells?)\b", q) and not (
+        re.search(r"\b(percent(?:age)?|share|proportion)\b", q)
+        and re.search(r"\b(paid|settled|outstanding)\b", q)
+    ):
+        if re.search(r"\b(units?|quantity|qty|volume|most units|best[- ]selling|fast[- ]selling|frequently)\b", q):
+            return ("sum", "quantity", "units sold")
+        if re.search(r"\b(most|highest|largest|top|best[- ]selling|sab se ziada|sabse zyada|sab se zyada)\b", q) and re.search(r"\b(products?|medicines?|categories|category|dawai|dawain|dawaein)\b", q) and not re.search(r"\b(revenue|sales value|amount|price|money)\b", q):
+            return ("sum", "quantity", "units sold")
+        if re.search(r"\b(highest|largest|greatest|most|top|bottom|lowest|smallest|least|rank|ranking)\b", q):
+            return ("sum", "amount", "sales revenue")
+        return ("sum", "amount", "sales revenue")
     if re.search(r"\bsame products?\b",q) and re.search(r"\b(branch|branches)\b",q) and re.search(r"\b(pay|paying|cost|price)\b",q):
         return ("mean","unit_cost","branch unit cost comparison")
-    if re.search(r"\b(unit\s+costs?|unit\s+prices?|cost\s+per\s+unit|purchase\s+prices?|prices?)\b", q):
+    if re.search(r"\b(unit\s+costs?|unit\s+prices?|cost\s+per\s+(?:unit|tablet|capsule|dose)|purchase\s+prices?|prices?)\b", q):
         if re.search(r"\b(average|mean|avg)\b", q): return ("mean", "unit_cost", "average unit cost")
         if re.search(r"\b(highest|largest|greatest|maximum|max|most expensive|lowest|smallest|least|minimum|min|top|bottom)\b",q): return ("max" if re.search(r"\b(highest|largest|greatest|maximum|max|most expensive|top)\b",q) else "min","unit_cost","unit cost")
         return ("mean", "unit_cost", "unit price")
@@ -220,10 +233,197 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
     q = re.sub(r"\s+", " ", normalize_roman_urdu_intent(str(question or "")).casefold()).strip()
     if not q:
         return None
+    # Keep inventory batch, expiry and cost-composition requests in the
+    # inventory planner; generic row/product counts ignore their batch grain,
+    # horizon and valuation basis.
+    if (re.search(r"\b(batch|batches|lot|lots|fefo|first expired|sold first)\b", q)
+            and re.search(r"\b(expir\w*|first|earliest|multiple|different|which|what)\b", q)):
+        return None
+    if (re.search(r"\b(expir\w*|expired|near[- ]?expiry|expiring)\b", q)
+            and re.search(r"\b(how many|count|number of|units?|quantity|value|worth|cost|purchase value|retail value|largest|highest|most)\b", q)):
+        return None
+    if re.search(r"\b(inventory|stock)\b", q) and re.search(r"\b(money|capital|value|worth|cost)\b", q) and re.search(r"\b(category|categories|supplier|vendor|rank|most|highest|top|by)\b", q):
+        return None
+    if re.search(r"\bcurrent follow-up:\s*(?:same one|same|that|it|those)\b", q) and re.search(r"\b(batch|lot|expiry|date|stock|quantity|status|total|supplier)\b", q):
+        return None
+    if re.search(r"\b(deliver(?:y)?|lead[- ]?time|turnaround)\b", q) and re.search(r"\b(days?|weeks?)\b", q):
+        duration_col = next((column for column in frame.columns if re.sub(r"[^a-z0-9]", "", str(column).casefold().removeprefix("_extra.")) in {"leadtime", "leadtimedays", "deliverydays", "averagedeliverydays", "turnarounddays"} and frame[column].notna().any()), None)
+        if duration_col is None:
+            evidence = pd.Series(False, index=frame.index)
+            for column in frame.columns:
+                if pd.api.types.is_numeric_dtype(frame[column]):
+                    continue
+                values = frame[column].dropna().astype(str).unique()
+                for value in values:
+                    value = value.strip()
+                    if len(value) >= 4 and value.casefold() in q:
+                        evidence |= frame[column].fillna("").astype(str).str.casefold().eq(value.casefold())
+            return {"answer": "Supplier delivery lead time is not recorded in the selected data, so I can't determine how many days it usually takes.", "values": {"status": "unsupported", "reason": "delivery_lead_time_field_missing"}, "source_rows": frame.loc[evidence, "source_row"].dropna().tolist() if "source_row" in frame else []}
+    # Resolve explicit source identifiers at record grain before generic
+    # analytics intent can reinterpret "total" or "how many" as a whole-file
+    # aggregation. The fields and requested measure are detected from schema.
+    identifier_match = re.search(r"\b(?:inv|invoice|rec|receipt|sale|sales|pur|purchase|po|batch|lot|sku)[-_/ ]+[a-z0-9/-]*\d[a-z0-9/-]*\b", q)
+    if identifier_match:
+        identifier = identifier_match.group(0).split()[-1].strip("-_/ ") if " " in identifier_match.group(0) else identifier_match.group(0)
+        id_columns = [column for column in frame.columns if re.sub(r"[^a-z0-9]", "", str(column).casefold().removeprefix("_extra.")) in {
+            "invoiceid", "transactionid", "receiptid", "billno", "batchno", "batchnumber", "lotno", "sku", "productcode", "purchaseorderno", "orderid"
+        }]
+        match_column = next((column for column in id_columns if frame[column].fillna("").astype(str).str.casefold().eq(identifier.casefold()).any()), None)
+        if match_column:
+            matched = frame.loc[frame[match_column].fillna("").astype(str).str.casefold().eq(identifier.casefold())].copy()
+            if re.search(r"\b(batch|lot)\b", q) and re.search(r"\b(counts?|quantit(?:y|ies)|units?)\b", q):
+                count_col = next((column for column in ("quantity", "qty", "stock_qty", "count") if column in matched.columns and matched[column].notna().any()), None)
+                date_col = next((column for column in ("date", "recorded_at", "updated_at", "created_at") if column in matched.columns and matched[column].notna().any()), None)
+                if count_col:
+                    count_values = pd.to_numeric(matched[count_col], errors="coerce")
+                    if date_col and re.search(r"\bwhen|date|recorded\b", q):
+                        events = matched.loc[count_values.notna(), [count_col, date_col, *( ["source_row"] if "source_row" in matched else [])]]
+                        details = [{"count": _scalar(row[count_col]), "date": str(row[date_col])} for _, row in events.iterrows()]
+                        answer = "; ".join(f"{row['count']} on {row['date']}" for row in details)
+                        return {"answer": answer, "values": {"status": "ok", "identifier": identifier, "events": details}, "source_rows": events["source_row"].dropna().tolist() if "source_row" in events else []}
+                    total = float(count_values.sum())
+                    return {"answer": f"{identifier}: {total:g} recorded units.", "values": {"status": "ok", "identifier": identifier, "quantity": total}, "source_rows": matched["source_row"].dropna().tolist() if "source_row" in matched else []}
+            if re.search(r"\b(how many|quantity|units?|sold)\b", q):
+                quantity_col = next((column for column in ("quantity", "qty", "units_sold", "qty_sold") if column in matched.columns and matched[column].notna().any()), None)
+                if quantity_col:
+                    value = float(pd.to_numeric(matched[quantity_col], errors="coerce").fillna(0).sum())
+                    return {"answer": f"Recorded quantity for {identifier}: {value:g}.", "values": {"status": "ok", "identifier": identifier, "quantity": value}, "source_rows": matched["source_row"].dropna().tolist() if "source_row" in matched else []}
+            if re.search(r"\b(total|amount|value|paid|payable)\b", q):
+                amount_col = next((column for column in ("invoice_total", "net_payable", "total_amount", "amount", "sales_subtotal") if column in matched.columns and matched[column].notna().any()), None)
+                if amount_col:
+                    total = float(pd.to_numeric(matched[amount_col], errors="coerce").drop_duplicates().sum())
+                    return {"answer": f"Recorded total for {identifier}: {total:,.2f}.", "values": {"status": "ok", "identifier": identifier, "total": total, "field": amount_col}, "source_rows": matched["source_row"].dropna().tolist() if "source_row" in matched else []}
+    # Short follow-ups carry an exact code in the rewritten context instead of
+    # repeating its field name. Resolve that code against populated ID columns.
+    followup_code = re.search(r"\brelevant prior entities:\s*([A-Z]{1,8}[-_/][A-Z0-9/-]*\d[A-Z0-9/-]*)", q, re.I)
+    if followup_code and re.search(r"\b(batch|lot)\b", q):
+        code = followup_code.group(1)
+        code_col = next((column for column in frame.columns if re.sub(r"[^a-z0-9]", "", str(column).casefold().removeprefix("_extra.")) in {"batchno", "batchnumber", "lotno", "lotnumber"} and frame[column].fillna("").astype(str).str.casefold().eq(code.casefold()).any()), None)
+        if code_col:
+            hits = frame.loc[frame[code_col].fillna("").astype(str).str.casefold().eq(code.casefold())]
+            return {"answer": f"Batch {code}.", "values": {"status": "ok", "batch": code}, "source_rows": hits["source_row"].dropna().tolist() if "source_row" in hits else []}
     if re.search(r"\b(?:invoice|receipt|bill|transaction|purchase|order|sale|sales|sku|batch|lot)\s*(?:number|no\.?|#|[-_/])?\s*[a-z0-9/-]*\d[a-z0-9/-]*\b", q) and re.search(r"\b(show|find|lookup|details?|what (?:was|is) (?:in|on)|which products?)\b", q):
         return None
+    # Consolidated POS scopes contain header, line, purchase, and stock rows.
+    # Keep single-domain sales calculations on sale rows so unrelated rows and
+    # repeated header values cannot contaminate totals or rankings. Combined
+    # sales/inventory decisions retain the full frame for relational logic.
+    sales_question = bool(re.search(r"\b(sales?|revenue|sold|selling|sells?|transactions?|invoices?|receipts?|returns?|returned|refunded|refunds?|discounts?|tax|cash|payment)\b", q))
+    cross_domain_question = bool(re.search(r"\b(inventory|stock|reorder|expir\w*|near[- ]?expiry|batches?|supply|days? of stock)\b", q))
+    if sales_question and not cross_domain_question and "txn_type" in frame.columns:
+        kinds = frame["txn_type"].fillna("").astype(str).str.casefold()
+        sale_rows = kinds.str.contains(r"\b(sale|sales|return|refund|invoice|transaction)\b", regex=True)
+        if sale_rows.any():
+            frame = frame.loc[sale_rows].copy()
+    purchase_cost_question = bool(re.search(r"\b(purchase cost|cost per (?:tablet|unit|capsule|dose)|purchase price|purchases? from|purchase orders?)\b", q))
+    if purchase_cost_question:
+        if "txn_type" in frame.columns:
+            purchase_rows = frame["txn_type"].fillna("").astype(str).str.casefold().str.contains(r"purchase|procurement", regex=True)
+            if purchase_rows.any():
+                frame = frame.loc[purchase_rows].copy()
+        elif "table_name" in frame.columns:
+            purchase_rows = frame["table_name"].fillna("").astype(str).str.casefold().str.contains(r"purchase|procurement", regex=True)
+            if purchase_rows.any():
+                frame = frame.loc[purchase_rows].copy()
+        elif "purchase_order_no" in frame.columns:
+            purchase_rows = frame["purchase_order_no"].fillna("").astype(str).str.strip().ne("")
+            if purchase_rows.any():
+                frame = frame.loc[purchase_rows].copy()
     roles = _resolve_roles(frame)
+    if not roles.get("unit_cost") and roles.get("amount") and roles.get("quantity") and re.search(r"\b(cost|purchase price|per tablet|per unit|per capsule|per dose)\b", q):
+        amount_col, quantity_col = roles["amount"][0], roles["quantity"][0]
+        amount = pd.to_numeric(frame[amount_col], errors="coerce")
+        quantity = pd.to_numeric(frame[quantity_col], errors="coerce").replace(0, pd.NA)
+        frame = frame.copy()
+        frame["_derived_unit_cost"] = amount / quantity
+        roles["unit_cost"] = ["_derived_unit_cost"]
     requested = _requested_roles(q)
+    # Header measures are repeated or blanked on line rows in a consolidated
+    # POS frame. Count/average at the invoice grain using source provenance
+    # where available, then fall back to an actual invoice identifier.
+    has_explicit_record_id = bool(re.search(r"\b(?:invoice|receipt|bill|transaction|purchase|order|sale|sales|sku|batch|lot)\s*(?:number|no\.?|#|[-_/])?\s*[a-z0-9/-]*\d[a-z0-9/-]*\b", q) or re.search(r"\b(?:inv|rec|receipt|sale|sales|pur|purchase|po|batch)[-_/][a-z0-9/-]*\d[a-z0-9/-]*\b", q))
+    if not has_explicit_record_id and re.search(r"\b(how many|number of|count|total|average|avg|mean)\b", q) and re.search(r"\b(transactions?|invoices?|receipts?|bills?)\b", q) and sales_question and not cross_domain_question:
+        header_keys = [column for column in ("_header_source_file", "_header_source_row") if column in frame.columns]
+        id_col = next((column for column in ("transaction_id", "invoice_id", "receipt_id", "bill_no") if column in frame.columns and frame[column].notna().any()), None)
+        headers = frame
+        if len(header_keys) == 2:
+            headers = frame.loc[frame[header_keys].notna().all(axis=1)].drop_duplicates(header_keys)
+        elif id_col:
+            headers = frame.dropna(subset=[id_col]).drop_duplicates(id_col)
+        if re.search(r"\b(average|avg|mean)\b", q):
+            amount_col = next((column for column in ("invoice_total", "net_payable", "total_amount", "amount") if column in headers.columns and headers[column].notna().any()), None)
+            if amount_col:
+                values = pd.to_numeric(headers[amount_col], errors="coerce").dropna()
+                if not values.empty:
+                    value = float(values.mean())
+                    return {"answer": f"Average transaction value: {value:,.2f} across {len(values):,} transactions.", "values": {"status": "ok", "average_transaction_value": value, "transaction_count": int(len(values)), "amount_field": amount_col, "grain": "distinct invoice header"}, "source_rows": headers.loc[values.index, "source_row"].dropna().tolist() if "source_row" in headers else []}
+        else:
+            count = int(len(headers))
+            return {"answer": f"Transaction Count: {count:,}.", "values": {"status": "ok", "transaction_count": count, "grain": "distinct invoice header"}, "source_rows": headers["source_row"].dropna().tolist() if "source_row" in headers else []}
+    if sales_question and not cross_domain_question and re.search(r"\b(percent(?:age)?|share|proportion)\b", q) and re.search(r"\b(paid|settled)\b", q):
+        amount_col = next((column for column in ("invoice_total", "net_payable", "total_amount", "amount") if column in frame.columns and frame[column].notna().any()), None)
+        paid_col = next((column for column in ("paid_amount", "amount_paid", "payment_amount") if column in frame.columns and frame[column].notna().any()), None)
+        if amount_col and paid_col:
+            headers = frame
+            header_keys = [column for column in ("_header_source_file", "_header_source_row") if column in frame.columns]
+            if len(header_keys) == 2:
+                headers = frame.loc[frame[header_keys].notna().all(axis=1)].drop_duplicates(header_keys)
+            denominator = pd.to_numeric(headers[amount_col], errors="coerce").sum()
+            numerator = pd.to_numeric(headers[paid_col], errors="coerce").sum()
+            percent = float(numerator / denominator * 100) if denominator else 0.0
+            return {"answer": f"{percent:.2f}% of recorded sales has been paid.", "values": {"status": "ok", "paid_amount": float(numerator), "sales_amount": float(denominator), "paid_percentage": percent}, "source_rows": headers["source_row"].dropna().tolist() if "source_row" in headers else []}
+    if sales_question and not cross_domain_question and re.search(r"\b(discount|tax)\b", q) and re.search(r"\b(total|how much|collected|given)\b", q):
+        target_names = ("invoice_discount", "header_discount", "discount") if re.search(r"discount", q) else ("invoice_tax", "tax", "gst_amount")
+        value_col = next((column for column in target_names if column in frame.columns and frame[column].notna().any()), None)
+        if value_col:
+            rows = frame
+            header_keys = [column for column in ("_header_source_file", "_header_source_row") if column in frame.columns]
+            if len(header_keys) == 2:
+                rows = frame.loc[frame[header_keys].notna().all(axis=1)].drop_duplicates(header_keys)
+            total = float(pd.to_numeric(rows[value_col], errors="coerce").fillna(0).sum())
+            label = "Invoice discounts" if "discount" in q else "Invoice tax"
+            return {"answer": f"{label}: {total:,.2f}.", "values": {"status": "ok", "total": total, "field": value_col}, "source_rows": rows["source_row"].dropna().tolist() if "source_row" in rows else []}
+    if sales_question and re.search(r"\b(returned|returns?|refunded|refunds?)\b", q):
+        return_col = next((column for column in frame.columns if re.sub(r"[^a-z0-9]", "", str(column).casefold()) in {"returned", "returnedquantity", "returnquantity", "qtyreturned", "returnedqty", "refundquantity"} and frame[column].notna().any()), None)
+        if return_col:
+            returned = float(pd.to_numeric(frame[return_col], errors="coerce").fillna(0).sum())
+            return {"answer": f"Recorded returned items: {returned:,.0f}.", "values": {"status": "ok", "returned_items": returned, "field": return_col}, "source_rows": frame["source_row"].dropna().tolist() if "source_row" in frame else []}
+    # Time-series questions need a date dimension even when it is phrased as
+    # "which day" rather than "by date". Aggregate sale-line amounts per day.
+    daily_sales = sales_question and not cross_domain_question and "date" in roles and "amount" in roles and bool(re.search(r"\b(daily|day|days|trend|over time)\b", q))
+    if daily_sales:
+        date_col = roles["date"][0]
+        amount_col = roles["amount"][0]
+        series = frame[[date_col, amount_col]].copy()
+        series[date_col] = pd.to_datetime(series[date_col], errors="coerce").dt.normalize()
+        series[amount_col] = pd.to_numeric(series[amount_col], errors="coerce")
+        series = series.dropna().groupby(date_col, dropna=True)[amount_col].sum().sort_index()
+        if not series.empty:
+            if re.search(r"\b(highest|largest|most)\b", q):
+                series = series.sort_values(ascending=False, kind="stable").head(1)
+            elif re.search(r"\b(lowest|smallest|least)\b", q):
+                series = series.sort_values(ascending=True, kind="stable").head(1)
+            details = [{"date": day.strftime("%Y-%m-%d"), "sales": float(value)} for day, value in series.items()]
+            answer = "; ".join(f"{item['date']}: {item['sales']:,.2f}" for item in details)
+            return {"answer": answer, "values": {"status": "ok", "daily_sales": details, "date_field": date_col, "amount_field": amount_col}, "source_rows": frame.loc[frame[date_col].isin(pd.to_datetime([item["date"] for item in details])), "source_row"].dropna().tolist() if "source_row" in frame else []}
+    # Handle returns before generic entity-count and sales-revenue intents.
+    # POS schemas commonly store return quantity as a line measure; treating
+    # "products being returned" as a distinct-product count fabricates returns
+    # when the recorded return quantity is actually zero.
+    if re.search(r"\b(returned|returns?|refunded|refunds?)\b", q):
+        return_col = next((column for column in frame.columns
+                           if _norm(column) in {"returned", "returnedquantity", "returnquantity", "qtyreturned", "returnedqty", "refundquantity"}
+                           and frame[column].notna().any()), None)
+        if return_col:
+            values = pd.to_numeric(frame[return_col], errors="coerce").fillna(0)
+            total = float(values.sum())
+            if total == 0:
+                answer = "No product returns are recorded; the selected sales rows have zero returned quantity."
+            else:
+                answer = f"Recorded returned items: {total:,.0f}."
+            return {"answer": answer, "values": {"status": "ok", "returned_items": total, "field": return_col},
+                    "source_rows": frame.loc[values.index, "source_row"].dropna().tolist() if "source_row" in frame else []}
+
     aggregation = _aggregation(q, roles)
     explicit_relationship=bool(re.search(r"\b(multiple suppliers?|multiple branches?|only one supplier|single supplier|widest range|wide variety|most products?|most branches?)\b",q))
     relationship = bool(re.search(r"\b(which|what|list|show|for each)\b",q) and re.search(r"\b(provide|suppl(?:y|ies|ied)|purchas(?:e|ed|es|ing) from|buy(?:ing)? from|bought from|multiple suppliers?|multiple branches?|only one supplier|single supplier|widest range)\b",q) and len(requested)>=2 and (explicit_relationship or not re.search(r"\b(quantity|qty|units?|unit cost|unit price|amount|money|spend|spent|expenditure|cost|price|average|mean|percentage|percent|share)\b",q)))
@@ -303,9 +503,9 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
     # honor each/per/by followed by a field term. Do not infer a grouping when
     # the sentence only refers to an entity as the measure population.
     group_role=None
-    entity_words=r"(suppliers?|vendors?|distributors?|products?|medicine|drug|item|categor(?:y|ies)|group|branch(?:es)?|stores?|warehouse|transaction|invoice|order)"
+    entity_words=r"(suppliers?|vendors?|distributors?|products?|medicines?|drugs?|items?|dawai|dawain|dawaein|daroo|cheez|categor(?:y|ies)|group|branch(?:es)?|stores?|warehouse|transaction|invoice|order)"
     group_match=re.search(rf"\b(?:by|per|each|every|among|across)\s+(?:each\s+)?{entity_words}\b",q)
-    rank_match=re.search(rf"\b(?:which|what)\s+{entity_words}\b",q)
+    rank_match=re.search(rf"\b(?:which|what|konsi|konsa|kaunsi|kaunsa)\s+{entity_words}\b",q)
     top_match=re.search(rf"\b(?:top|bottom)\s+(?:\d+|one|two|three|four|five|ten)\s+{entity_words}\b",q)
     if group_match or rank_match or top_match:
         word=(group_match or rank_match or top_match).group(1)
@@ -410,8 +610,8 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
             else:
                 numeric=pd.to_numeric(work[metric_col],errors="coerce")
                 values=work.assign(_metric=numeric).groupby([parent,child],dropna=True)["_metric"].agg({"sum":"sum","mean":"mean","min":"min","max":"max"}[op]).rename("value").reset_index()
-            if re.search(r"\b(most|highest|largest|lowest|smallest|least|fewest)\b",q):
-                is_low=bool(re.search(r"\b(lowest|smallest|least|fewest)\b",q))
+            if re.search(r"\b(most|highest|largest|lowest|smallest|least|fewest|sab se ziada|sabse zyada|sab se zyada|sab se kam|sabse kam)\b",q):
+                is_low=bool(re.search(r"\b(lowest|smallest|least|fewest|sab se kam|sabse kam)\b",q))
                 extreme=values.groupby(parent)["value"].transform("min" if is_low else "max")
                 values=values.loc[values["value"].eq(extreme)]
             values=values.sort_values([parent,"value",child],ascending=[True,False,True],kind="stable")
@@ -463,7 +663,7 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
         if relationship and op=="nunique" and re.search(r"\bmultiple branches?\b",q): grouped=grouped[grouped.gt(1)]
         if relationship and op=="nunique" and re.search(r"\bmultiple suppliers?|more than one supplier\b",q): grouped=grouped[grouped.gt(1)]
         if relationship and op=="nunique" and re.search(r"\b(?:only one|single) supplier\b",q): grouped=grouped[grouped.eq(1)]
-        ranked=bool(re.search(r"\b(highest|largest|greatest|most|lowest|smallest|least|fewest|widest|top|bottom|rank|ranking)\b",q))
+        ranked=bool(re.search(r"\b(highest|largest|greatest|most|lowest|smallest|least|fewest|widest|top|bottom|rank|ranking|sab se ziada|sabse zyada|sab se zyada|sab se kam|sabse kam)\b",q))
         grouped=grouped.sort_values(ascending=ascending,kind="stable") if ranked or op=="share" else grouped
         if ranked: grouped=grouped.head(limit)
         results=[{group_col:_scalar(k),"value":_scalar(v)} for k,v in grouped.items()]

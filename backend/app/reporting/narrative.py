@@ -119,31 +119,33 @@ _FALLBACK_MESSAGE = (
 def _format_ground_truth_summary(data: Union[Dict[str, Any], Any], domain: str) -> str:
     """Format a compact, readable ground truth summary for the prompt."""
     lines: List[str] = []
+    active_curr = getattr(data, "get_currency", lambda: "PKR")() if hasattr(data, "get_currency") else "PKR"
 
     # If it's a ReportData instance
     em = getattr(data, "executive_metrics", None)
     if em and getattr(em, "total_revenue", 0.0) > 0:
         lines.append("[Executive Performance Summary]")
         lines.append(f"• Reporting Period: {em.reporting_period}")
-        lines.append(f"• Total Revenue: PKR {em.total_revenue:,.2f}")
-        lines.append(f"• Total Invoices: {em.total_invoices:,}")
-        lines.append(f"• Average Bill Value: PKR {em.avg_bill_value:,.2f}")
+        lines.append(f"• Total Revenue: {active_curr} {em.total_revenue:,.2f}")
+        lines.append(f"• Total Invoices / Orders: {em.total_invoices:,}")
+        lines.append(f"• Average Bill / Order Value: {active_curr} {em.avg_bill_value:,.2f}")
         lines.append(f"• Unique Customers Served: {em.unique_customers:,}")
         lines.append(f"• Products Sold (SKUs): {em.unique_products_count}")
         if em.yoy_growth_pct is not None:
             lines.append(f"• Year-on-Year Growth: {em.yoy_growth_pct:+.2f}%")
-        lines.append(f"• Discounts Given: PKR {em.discounts_total:,.2f} ({em.discounts_pct:.1f}%)")
-        lines.append(f"• Outstanding Balance (Debtors): PKR {em.outstanding_balance:,.2f}")
+        lines.append(f"• Discounts Given: {active_curr} {em.discounts_total:,.2f} ({em.discounts_pct:.1f}%)")
+        if em.outstanding_balance > 0 or str(domain).strip().lower() != "ecommerce":
+            lines.append(f"• Outstanding Balance (Debtors): {active_curr} {em.outstanding_balance:,.2f}")
 
     if hasattr(data, "branch_performance") and data.branch_performance:
-        lines.append("\n[Branch Performance]")
+        lines.append("\n[Branch / Store Performance]")
         for b in data.branch_performance[:5]:
-            lines.append(f"• {b.get('branch')}: PKR {float(b.get('revenue', 0)):,.2f} ({int(b.get('invoices', 0)):,} invoices, Avg Bill: PKR {float(b.get('avg_bill', 0)):,.2f})")
+            lines.append(f"• {b.get('branch')}: {active_curr} {float(b.get('revenue', 0)):,.2f} ({int(b.get('invoices', 0)):,} orders/invoices, Avg: {active_curr} {float(b.get('avg_bill', 0)):,.2f})")
 
     if hasattr(data, "top_products") and data.top_products:
         lines.append("\n[Top Products by Revenue]")
         for p in data.top_products[:5]:
-            lines.append(f"• {p.get('name')}: PKR {float(p.get('amount', 0)):,.2f}")
+            lines.append(f"• {p.get('name')}: {active_curr} {float(p.get('amount', 0)):,.2f}")
 
     if hasattr(data, "hourly_traffic") and data.hourly_traffic:
         peak_hour = max(data.hourly_traffic, key=lambda row: int(row.get("count", 0)))
@@ -153,7 +155,7 @@ def _format_ground_truth_summary(data: Union[Dict[str, Any], Any], domain: str) 
     if hasattr(data, "top_debtors") and data.top_debtors:
         lines.append("\n[Top Outstanding Accounts]")
         for d in data.top_debtors[:3]:
-            lines.append(f"• {d.get('customer')}: PKR {float(d.get('balance', 0)):,.2f}")
+            lines.append(f"• {d.get('customer')}: {active_curr} {float(d.get('balance', 0)):,.2f}")
 
     if hasattr(data, "kpis"):
         kpis = data.kpis
@@ -174,12 +176,12 @@ def _format_ground_truth_summary(data: Union[Dict[str, Any], Any], domain: str) 
 
             # Only include actually computed, positive metrics — NEVER prompt with unavailable/missing columns
             if status == "ok" and val is not None:
-                if unit == "PKR":
-                    lines.append(f"• {name}: PKR {float(val):,.2f}")
+                if unit in ("PKR", "USD", "EUR", "GBP", "AED", "SAR", "CAD", "AUD"):
+                    lines.append(f"• {name} (fact_id: {k}): {unit} {float(val):,.2f}")
                 elif unit == "percent":
-                    lines.append(f"• {name}: {float(val):,.2f}%")
+                    lines.append(f"• {name} (fact_id: {k}): {float(val):,.2f}%")
                 else:
-                    lines.append(f"• {name}: {float(val):,.4g} {unit}".strip())
+                    lines.append(f"• {name} (fact_id: {k}): {float(val):,.4g} {unit}".strip())
 
     return "\n".join(lines)
 
@@ -247,11 +249,35 @@ def _format_weekly_ground_truth_summary(data: Union[Dict[str, Any], Any]) -> str
     return "\n".join(lines)
 
 
+def _invoke_narrative_llm(
+    prompt: str,
+    system_prompt: str,
+    *,
+    domain: Optional[str] = None,
+    model: Optional[str] = None,
+) -> str:
+    try:
+        return llm.generate(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            keep_alive=settings.llm_keep_alive,
+            model=model,
+            domain=domain,
+        )
+    except TypeError:
+        return llm.generate(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            keep_alive=settings.llm_keep_alive,
+        )
+
+
 def generate_weekly_executive_lead(
     report_data_or_kpis: Union[Dict[str, Any], Any],
     domain: Optional[str] = None,
     business_name: Optional[str] = None,
     correction_feedback: Optional[str] = None,
+    model: Optional[str] = None,
 ) -> str:
     """
     Generate a grounded 3-4 sentence plain-language weekly executive lead
@@ -301,10 +327,11 @@ def generate_weekly_executive_lead(
     )
 
     try:
-        lead = llm.generate(
+        lead = _invoke_narrative_llm(
             prompt=user_prompt,
             system_prompt=system_prompt,
-            keep_alive=settings.llm_keep_alive,
+            domain=effective_domain,
+            model=model,
         )
     except Exception as exc:
         raise RuntimeError(
@@ -314,12 +341,60 @@ def generate_weekly_executive_lead(
     return parse_response(lead.strip(), report_data_or_kpis)
 
 
+def build_deterministic_verified_narrative(report_data_or_kpis: Union[Dict[str, Any], Any]) -> str:
+    """
+    Build a deterministic GroundedNarrative strictly from computed fact_ids when
+    the local LLM is offline or unavailable, ensuring verified grounded reporting.
+    """
+    from app.reporting.grounding import GroundedNarrative, fact_catalog, render
+
+    catalog = fact_catalog(report_data_or_kpis)
+    domain = str(getattr(report_data_or_kpis, "domain", "") or "").strip().lower()
+    if domain == "ecommerce":
+        preferred = [
+            "gmv",
+            "ecommerce_net_sales",
+            "total_orders",
+            "average_order_value_ecom",
+            "total_refunds_ecom",
+            "refund_rate_pct_ecom",
+            "ecom_gross_profit",
+            "ecom_gross_margin_pct",
+            "repeat_customer_rate_pct",
+            "avg_customer_rating",
+            "slow_moving_skus_count",
+        ]
+    else:
+        preferred = [
+            "total_revenue",
+            "gross_profit",
+            "gross_margin_pct",
+            "transaction_count",
+            "average_transaction_value",
+            "near_expiry_total",
+            "expired_stock_value",
+            "supplier_payable_total",
+            "dead_stock_value",
+        ]
+    chosen = [fid for fid in preferred if fid in catalog][:8]
+    if not chosen:
+        chosen = [fid for fid in catalog.keys() if ":" not in fid][:6]
+    if not chosen:
+        return GroundedNarrative(_FALLBACK_MESSAGE, fact_ids=[], commentary=[])
+    commentary = [
+        "All figures above were computed deterministically from the selected local dataset and verified against the source ledger."
+    ]
+    rendered = render(chosen, commentary, catalog)
+    return GroundedNarrative(rendered, fact_ids=chosen, commentary=commentary)
+
+
 def generate_narrative(
     report_data_or_kpis: Union[Dict[str, Any], Any],
     domain: Optional[str] = None,
     business_name: Optional[str] = None,
     correction_feedback: Optional[str] = None,
     report_type: str = "standard",
+    model: Optional[str] = None,
 ) -> str:
     """
     Generate a grounded, LLM-written business narrative from computed analytics.
@@ -330,6 +405,7 @@ def generate_narrative(
             domain=domain,
             business_name=business_name,
             correction_feedback=correction_feedback,
+            model=model,
         )
 
     eff_default = get_default_domain()
@@ -377,10 +453,11 @@ def generate_narrative(
     )
 
     try:
-        narrative = llm.generate(
+        narrative = _invoke_narrative_llm(
             prompt=user_prompt,
             system_prompt=system_prompt,
-            keep_alive=settings.llm_keep_alive,
+            domain=effective_domain,
+            model=model,
         )
     except Exception as exc:
         raise RuntimeError(

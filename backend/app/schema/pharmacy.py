@@ -1,4 +1,4 @@
-from typing import Dict, List, Any
+from typing import Dict, List
 import datetime
 import pandas as pd
 
@@ -30,7 +30,8 @@ class PharmacyDomainPack(DomainPack):
             "line_discount_amount", "line_tax_amount", "invoice_discount",
             "invoice_tax", "carriage_charges", "other_charges"
             , "original_price", "discounted_price", "availability"
-            , "pharmacist_name", "prescription_required", "purchase_order_no", "line_cost", "sub_items", "unit_name", "customer_due_date"
+            , "pharmacist_name", "prescription_required", "purchase_order_no", "line_cost", "sub_items", "unit_name", "customer_due_date",
+            "voucher_type", "source_ref", "opening_balance", "stock_value"
         ]
 
     @property
@@ -73,7 +74,7 @@ class PharmacyDomainPack(DomainPack):
             "opening_stock_qty", "closing_stock_qty"
             , "warehouse", "original_price", "discounted_price", "availability",
             "pharmacist_name", "prescription_required"
-            , "purchase_order_no"
+            , "purchase_order_no", "voucher_type", "source_ref", "opening_balance", "stock_value"
         ]
 
     @property
@@ -236,20 +237,6 @@ class PharmacyDomainPack(DomainPack):
                 "inventory stock", "inventory quantity", "stock balance", "balance quantity",
                 "physical stock", "total stock",
             ],
-            "reorder_level": [
-                "reorder", "reorder level", "min stock", "minimum stock",
-                "reorder point", "rop", "min level", "minimum level", "min stock level",
-                "minimum stock quantity", "minimum inventory", "restock level", "restock point",
-                "reorder threshold", "reorder limit", "low stock threshold", "restock threshold",
-                "minimum inventory level", "stock minimum", "minimum on hand", "minimum on hand qty", "min qty on hand",
-                "minimum quantity on hand", "reorder at",
-                "minstocklevel", "minimumstocklevel",
-            ],
-            "reorder_quantity": [
-                "reorder qty", "reorder quantity", "order qty", "order quantity",
-                "suggested order quantity", "replenishment quantity", "restock quantity",
-            ],
-            "safety_stock_qty": ["safety stock", "safety stock qty", "safety stock quantity"],
             "time_of_day": [
                 "time", "time of sale", "time of transaction", "transaction time",
                 "timeofsale", "transactiontime", "bill time", "billtime",
@@ -355,9 +342,13 @@ class PharmacyDomainPack(DomainPack):
             "paid_amount": ["paid amount", "amount paid", "payment amount", "paid"],
             "line_cost": ["purchase sub total", "purchase subtotal", "line cost", "line cogs", "total cogs"],
             "sub_items": ["sub items"],
-            "unit_name": ["unit name", "unit"],
+            "unit_name": ["unit name", "unit", "base units", "baseunits"],
             "customer_due_date": ["customer due date", "customer payment due date"],
-            "customer_balance": ["customer balance", "balance due"],
+            "customer_balance": ["customer balance", "balance due", "ledger balance", "party balance"],
+            "opening_balance": ["opening_balance", "opening bal"],
+            "stock_value": ["closing value", "stock value", "closing_value"],
+            "source_ref": ["source ref", "source_ref", "sourceref"],
+            "voucher_type": ["vch type", "vchtype"],
             "previous_balance": ["previous balance", "prior balance"],
             "invoice_tax_pct": ["invoice gst percentage", "invoice gst percent", "invoice tax percentage"],
             "invoice_discount_pct": ["discount by percentage", "invoice discount percentage"],
@@ -386,6 +377,7 @@ class PharmacyDomainPack(DomainPack):
                 "name", "product name", "item name", "brand name", "medicine",
                 "product", "drug name", "medicine name", "drug",
                 "item", "product desc", "product_name", "item_name", "drug_name", "product title",
+                "stock item name", "stockitemname",
             ],
             "supplier_id": [
                 "supplier id", "vendor", "vendor id", "distributor id", "party", "party id", "party name",
@@ -394,6 +386,7 @@ class PharmacyDomainPack(DomainPack):
                 "patient name", "patient", "patientname", "customer",
                 "client", "customer name", "patient name", "buyer",
                 "client name", "customer_name",
+                "party ledger name", "partyledgername", "ledger name", "ledgername",
             ],
             "description": [
                 "desc", "description", "details", "particulars",
@@ -408,10 +401,11 @@ class PharmacyDomainPack(DomainPack):
                 "qty", "quantity", "units", "stock units", "stockunits", "current stock units",
                 "currentstockunits", "on hand units", "onhandunits",
                 "quantity sold", "qty sold", "units sold", "sold quantity", "sales quantity",
+                "billed qty", "actual qty", "billedqty", "actualqty",
             ],
             "unit_price": [
                 "price", "rate", "unit price", "rate pkr",
-                "selling rate", "per unit",
+                "selling rate", "per unit", "closing rate", "closingrate",
             ],
             "original_price": [
                 "original price", "price before", "price_before", "list price", "regular price",
@@ -448,10 +442,11 @@ class PharmacyDomainPack(DomainPack):
                 "sale date", "sales date", "sales_date", "order date", "order_date",
                 "purchase date", "purchase_date", "purchased date",
                 "created at", "created_at", "timestamp", "time stamp", "entry time date", "dated", "receipt date", "receipt_date",
+                "vch date", "vchdate",
             ],
             "invoice_id": [
                 "invoice", "reference number", "bill no", "receipt no", "invoice no",
-                "invoice number", "bill number", "voucher no",
+                "invoice number", "bill number", "voucher no", "voucher number", "vouchernumber", "vchno", "guid", "masterid",
                 "challan no", "order no", "billno", "bill_no", "inv no", "inv_no",
                 "invoice_no", "invoice_id", "invoiceid", "bill_id", "billid",
                 "transaction_id", "transaction id", "transaction_no", "transaction no",
@@ -479,7 +474,7 @@ class PharmacyDomainPack(DomainPack):
             ],
             "txn_type": [
                 "type", "txn type", "transaction type", "voucher type",
-                "entry type",
+                "voucher type name", "vouchertypename", "entry type",
             ],
             "status": ["status", "transaction status", "order status", "sale status", "payment status", "payment_status"],
             "warehouse": ["warehouse", "warehouse name", "stock location", "storage location", "depot"],

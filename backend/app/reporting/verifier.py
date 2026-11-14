@@ -160,10 +160,65 @@ def verify(
             expected = render(narrative.fact_ids, narrative.commentary, catalog)
             if str(narrative) != expected:
                 raise ValueError("Narrative differs from its grounded facts")
-            return VerificationReport(claims=[
-                VerifiedClaim(key, catalog[key][0], key, STATUS_VERIFIED, catalog[key][0])
-                for key in narrative.fact_ids
-            ])
+            claims_list: List[VerifiedClaim] = []
+            meta_by_id = {
+                str(m.get("fact_id")): m
+                for m in getattr(narrative, "claims_meta", [])
+                if isinstance(m, dict) and m.get("fact_id")
+            }
+            report_period_str = ""
+            if hasattr(kpi_results, "period") and getattr(kpi_results, "period") is not None:
+                p_obj = getattr(kpi_results, "period")
+                report_period_str = f"{getattr(p_obj, 'start', '')}..{getattr(p_obj, 'end', '')}"
+            for key in narrative.fact_ids:
+                exp_val, exp_unit, _ = catalog[key]
+                meta = meta_by_id.get(key)
+                if meta:
+                    # Verify value if explicitly asserted
+                    if meta.get("value") is not None:
+                        claimed_val = float(meta["value"])
+                        if abs(claimed_val - exp_val) > max(0.01, abs(exp_val) * 0.005):
+                            claims_list.append(
+                                VerifiedClaim(
+                                    key,
+                                    claimed_val,
+                                    key,
+                                    STATUS_MISMATCH,
+                                    exp_val,
+                                    reason=f"Claimed value {claimed_val} for '{key}' does not match ground truth {exp_val}",
+                                )
+                            )
+                            continue
+                    # Verify unit/currency if explicitly asserted
+                    claimed_unit = str(meta.get("unit") or meta.get("currency") or "").strip()
+                    if claimed_unit and exp_unit and claimed_unit.upper() != str(exp_unit).upper():
+                        claims_list.append(
+                            VerifiedClaim(
+                                key,
+                                exp_val,
+                                key,
+                                STATUS_MISMATCH,
+                                exp_val,
+                                reason=f"Claimed currency/unit '{claimed_unit}' for '{key}' does not match ground truth '{exp_unit}'",
+                            )
+                        )
+                        continue
+                    # Verify period if explicitly asserted
+                    claimed_period = str(meta.get("period") or "").strip()
+                    if claimed_period and report_period_str and claimed_period not in report_period_str:
+                        claims_list.append(
+                            VerifiedClaim(
+                                key,
+                                exp_val,
+                                key,
+                                STATUS_MISMATCH,
+                                exp_val,
+                                reason=f"Claimed period '{claimed_period}' for '{key}' does not match report period '{report_period_str}'",
+                            )
+                        )
+                        continue
+                claims_list.append(VerifiedClaim(key, exp_val, key, STATUS_VERIFIED, exp_val))
+            return VerificationReport(claims=claims_list)
         except (ValueError, TypeError, KeyError) as exc:
             return VerificationReport(claims=[VerifiedClaim(
                 str(narrative), 0.0, None, STATUS_MISMATCH, reason=str(exc)

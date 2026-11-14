@@ -16,14 +16,23 @@ class GroundedNarrative(str):
     """
     fact_ids: List[str]
     commentary: List[str]
+    claims_meta: List[Dict[str, Any]]
     error: Optional[str]
 
-    def __new__(cls, content: str, fact_ids: Optional[List[str]] = None, commentary: Optional[List[str]] = None, error: Optional[str] = None):
-        obj = super().__new__(cls, content)
-        obj.fact_ids = fact_ids or []
-        obj.commentary = commentary or []
-        obj.error = error
-        return obj
+    def __new__(
+        cls,
+        content: str,
+        fact_ids: Optional[List[str]] = None,
+        commentary: Optional[List[str]] = None,
+        error: Optional[str] = None,
+        claims_meta: Optional[List[Dict[str, Any]]] = None,
+    ):
+        inst = super().__new__(cls, content)
+        inst.fact_ids = fact_ids or []
+        inst.commentary = commentary or []
+        inst.claims_meta = claims_meta or []
+        inst.error = error
+        return inst
 
 
 def fact_catalog(ground_truth: Any) -> Dict[str, Tuple[float, str, str]]:
@@ -40,6 +49,7 @@ def fact_catalog(ground_truth: Any) -> Dict[str, Tuple[float, str, str]]:
             catalog[key] = (val, unit, key)
 
     kpis = getattr(ground_truth, "kpis", ground_truth if isinstance(ground_truth, dict) else {})
+    default_currency = getattr(ground_truth, "get_currency", lambda: "PKR")() if hasattr(ground_truth, "get_currency") else "PKR"
     if isinstance(kpis, dict):
         for k, res in kpis.items():
             val = getattr(res, "value", None) if not isinstance(res, dict) else res.get("value")
@@ -47,7 +57,7 @@ def fact_catalog(ground_truth: Any) -> Dict[str, Tuple[float, str, str]]:
             name = getattr(res, "name", k) if not isinstance(res, dict) else res.get("name", k)
             if val is not None:
                 try:
-                    catalog[k] = (float(val), unit or "PKR", name)
+                    catalog[k] = (float(val), unit or default_currency, name)
                 except (ValueError, TypeError):
                     pass
 
@@ -66,6 +76,8 @@ def render(fact_ids: List[str], commentary: List[str], catalog: Dict[str, Tuple[
             raise KeyError(f"Fact '{fid}' not found in ground truth catalog")
         val, unit, name = catalog[fid]
         if unit in ("PKR", "USD", "EUR", "GBP"):
+            fact_lines.append(f"{name}: {unit} {val:,.2f}")
+        elif unit in ("AED", "SAR", "CAD", "AUD"):
             fact_lines.append(f"{name}: {unit} {val:,.2f}")
         elif unit == "percent":
             fact_lines.append(f"{name}: {val:.2f}%")
@@ -126,12 +138,28 @@ def parse_response(raw_text: str, ground_truth: Any) -> Union[GroundedNarrative,
     if json_str:
         try:
             data = json.loads(json_str)
-            if isinstance(data, dict) and "fact_ids" in data:
-                fact_ids = data.get("fact_ids", [])
+            if isinstance(data, dict) and ("fact_ids" in data or "claims" in data):
+                raw_facts = data.get("fact_ids", [])
+                raw_claims = data.get("claims", [])
+                fact_ids: List[str] = []
+                claims_meta: List[Dict[str, Any]] = []
+                for item in raw_facts:
+                    if isinstance(item, str):
+                        fact_ids.append(item)
+                    elif isinstance(item, dict) and item.get("fact_id"):
+                        fid = str(item["fact_id"])
+                        fact_ids.append(fid)
+                        claims_meta.append(item)
+                for item in raw_claims:
+                    if isinstance(item, dict) and item.get("fact_id"):
+                        fid = str(item["fact_id"])
+                        if fid not in fact_ids:
+                            fact_ids.append(fid)
+                        claims_meta.append(item)
                 commentary = data.get("commentary", [])
                 catalog = fact_catalog(ground_truth)
                 rendered = render(fact_ids, commentary, catalog)
-                return GroundedNarrative(rendered, fact_ids=fact_ids, commentary=commentary)
+                return GroundedNarrative(rendered, fact_ids=fact_ids, commentary=commentary, claims_meta=claims_meta)
         except Exception as exc:
             return GroundedNarrative(text, [], [], error=str(exc))
 

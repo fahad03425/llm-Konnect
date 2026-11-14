@@ -21,6 +21,9 @@ def analyze_specialized_question(question, frame, filters, domain):
     from app.language.roman_urdu import normalize_roman_urdu_intent
     question = normalize_roman_urdu_intent(question)
     if str(domain or "").casefold() != "pharmacy":
+        if str(domain or "").casefold() == "ecommerce":
+            from app.analytics.domains.ecommerce import analyze_ecommerce_question
+            return analyze_ecommerce_question(question, frame, filters, domain=domain)
         return None
 
     from dataclasses import replace

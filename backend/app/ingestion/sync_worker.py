@@ -321,10 +321,17 @@ class SyncWorker:
                 filename_override=f"{database_name} — {table_name}"
             )
 
-            # Invalidate backend analytics cache for this database
+            # Invalidate backend analytics cache for this database and advance Home revision
             try:
                 from app.api.analytics import clear_analytics_cache
+                from app.home.revisions import home_revision_tracker
+                from app.home.store import home_facts_store
                 clear_analytics_cache(database_name)
+                home_revision_tracker.advance_source(database_name)
+                try:
+                    home_facts_store.save_table(database_name, table_name, df)
+                except Exception:
+                    pass
             except Exception:
                 pass
 
@@ -586,6 +593,17 @@ class SyncWorker:
                     )
             except Exception as reg_err:
                 print(f"[KBSyncWorker] Registry update warning: {reg_err}")
+
+        # 4. Invalidate analytics cache and advance Home revision for affected databases
+        affected_dbs = {db_name for db_name, _, _ in affected_tables}
+        for adb in affected_dbs:
+            try:
+                from app.api.analytics import clear_analytics_cache
+                from app.home.revisions import home_revision_tracker
+                clear_analytics_cache(adb)
+                home_revision_tracker.advance_source(adb)
+            except Exception:
+                pass
 
         with self.stats_lock:
             self.last_sync_time = datetime.now().isoformat()

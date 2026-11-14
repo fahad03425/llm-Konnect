@@ -185,3 +185,24 @@ def test_kpi_engine_ecommerce_integration(sample_ecommerce_df):
     assert "ecom_gross_profit" in keys
     assert results["gmv"].status == STATUS_OK
     assert results["gmv"].value == 185.0
+
+
+def test_commerce_revenue_trend_excludes_void_orders():
+    paid = {
+        "date": "2026-06-01", "currency": "USD", "store_id": "shop",
+        "order_id": "001", "line_item_id": "11", "product_sku": "007",
+        "financial_status": "paid", "quantity": 2, "unit_price": 50,
+        "sale_amount": 100, "discount_amount": 0,
+    }
+    voided = dict(paid, order_id="002", line_item_id="12",
+                  financial_status="voided", sale_amount=500, unit_price=250)
+    frame = pd.DataFrame([paid, voided])
+    engine = KPIEngine()
+
+    trend = engine.compute("revenue_trend", frame, domain="ecommerce")
+    sales = engine.compute("ecommerce_net_sales", frame, domain="ecommerce")
+
+    assert trend.status == STATUS_OK
+    assert trend.value == sales.value == 100
+    assert trend.unit == sales.unit == "USD"
+    assert [point["value"] for point in trend.series] == [100]

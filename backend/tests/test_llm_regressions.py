@@ -139,3 +139,13 @@ def test_offline_model_poll_is_a_status_response(url, monkeypatch):
     assert data["active_model"] == llm.model
     assert data["ollama"]["available"] is False
     assert "connection refused" in data["ollama"]["error"]
+
+
+def test_commerce_narration_excludes_pharmacy_planner(service, monkeypatch):
+    planner = "pharmacy-planner-v13:latest"
+    service.model = planner
+    monkeypatch.setattr(service, "_get_client", lambda: client_with(planner, "qwen2.5:1.5b"))
+    monkeypatch.setattr(service, "detect_hardware", lambda: {"recommended_models": ["qwen2.5:1.5b"]})
+
+    assert service.resolve_chat_model("english", domain="pharmacy") == planner
+    assert service.resolve_chat_model("english", domain="ecommerce") == "qwen2.5:1.5b"

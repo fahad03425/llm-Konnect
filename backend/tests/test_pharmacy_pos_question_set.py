@@ -229,8 +229,9 @@ OWNER_ADVICE_QUESTIONS = [
 ]
 
 
-def test_owner_advice_questions_use_full_dataset_analytics_not_top_k_rag():
-    assert [classify_route(question) for question in OWNER_ADVICE_QUESTIONS] == [RouteType.ANALYTICS] * 10
+def test_broad_sales_strategy_uses_rag_and_data_driven_recommendations_use_analytics():
+    assert classify_route(OWNER_ADVICE_QUESTIONS[0]) == RouteType.RAG
+    assert [classify_route(question) for question in OWNER_ADVICE_QUESTIONS[1:]] == [RouteType.ANALYTICS] * 9
 
 
 def test_owner_advice_answers_return_evidence_or_explicit_data_limitations():

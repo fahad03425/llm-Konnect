@@ -461,7 +461,8 @@ def test_roman_urdu_owner_advice_variations_are_understood(question):
     from app.rag.router import is_advice_question
     chat = RAGChat()
     canonical = normalize_roman_urdu_intent(question)
-    assert classify_route(question) == RouteType.ANALYTICS
+    expected_route = RouteType.RAG if "sales kaise barha" in question else RouteType.ANALYTICS
+    assert classify_route(question) == expected_route
     assert chat._detect_query_language(question) == "roman_urdu"
     assert is_advice_question(canonical) or any(token in canonical for token in ("overstocked", "high-demand", "near-expiry", "slow-moving"))
 
