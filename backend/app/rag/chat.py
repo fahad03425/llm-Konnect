@@ -1,5 +1,6 @@
 """Module 6.5 — RAG Chatbot Core."""
 
+import os
 import time
 import json
 import math
@@ -16,7 +17,8 @@ from app.ingestion.models import RetrievedChunk
 from app.ingestion.store import KnowledgeBase
 from app.rag.models import ChatRequest, ChatResponse, SourceReference
 from app.rag.history import session_manager
-from app.rag.intent import analytics_request_guard, is_dataset_question_suggestion_request, is_procedural_how_to_question
+from app.analytics.tabular_formatter import ensure_tabular_markdown
+from app.rag.intent import analytics_request_guard, is_dataset_overview_question, is_dataset_question_suggestion_request, is_procedural_how_to_question
 from app.rag.router import classify_route, extract_filters, is_advice_question, AnalyticsRouter, RouteType
 from app.language.roman_urdu import normalize_roman_urdu_intent
 from app.language.pharmacy_vocabulary import normalize_pharmacy_vocabulary
@@ -694,9 +696,90 @@ class RAGChat:
         return question
 
     @staticmethod
+    def _is_followup_candidate(question: str) -> bool:
+        """Fast heuristic gate to decide if a query might depend on prior conversation context."""
+        import re
+        clean = question.strip().casefold()
+        if not clean or clean in {"hi", "hello", "hey", "ok", "okay", "thanks", "thank you", "bye", "assalam o alaikum", "salam"}:
+            return False
+        words = clean.split()
+        # Explicit continuation / pivot openers or pronouns
+        if re.search(r"^(?:what about|how about|and\b|aur\b|only\b|just\b|sirf\b|except\b|without\b|sort by|group by|filter by|instead|now\b|phir\b|for\b|in\b|during\b)", clean):
+            return True
+        if re.search(r"\b(?:same|it|that|those|them|there|ones?|they|these|us|uska|unki|unmein|unke|what about|how about|runner[- ]?up|second(?:[- ](?:highest|place|one))?|number two)\b", clean):
+            return True
+        # Short fragments (<= 6 words) that don't start with a full standalone question phrase
+        if len(words) <= 6 and not re.match(r"^(?:what is|what are|what were|how many|how much|which|show me|list|give me|tell me|calculate|find|compare|kitni|kitne|kaun|kon)\b", clean):
+            return True
+        return False
+
+    @staticmethod
+    def _llm_rewrite_with_context(history: List[Dict[str, Any]], question: str) -> Optional[str]:
+        """RNN-style hidden-state carryover: compress recent turns + new input into a standalone query."""
+        if not history or os.environ.get("PYTEST_CURRENT_TEST"):
+            return None
+        try:
+            import urllib.request
+            import json as _json
+            from app.core.config import settings
+
+            recent = [m for m in history if m.get("role") in ("user", "assistant")][-4:]
+            if not recent:
+                return None
+
+            turns_text = "\n".join(
+                f"{'User' if m.get('role') == 'user' else 'Assistant'}: {str(m.get('content', ''))[:240]}"
+                for m in recent
+            )
+            active = str(getattr(llm, "model", "") or settings.llm_model)
+            rewriter_model = "qwen2.5:3b" if "pharmacy-planner" in active else active
+
+            prompt = (
+                "You are a query rewriter for a pharmacy & business analytics assistant. "
+                "Given the conversation history, rewrite the user's latest message into a standalone, self-contained question.\n"
+                "Rules:\n"
+                "- Preserve the language (English or Roman Urdu).\n"
+                "- Carry over the metric, subject, and active filters from the prior user question unless the latest message replaces them.\n"
+                "- If the latest message answers a clarification question (like a year, product, or filter), merge it into the original question.\n"
+                "- If the latest message is already an unrelated standalone question, return it unchanged.\n"
+                "- Output ONLY the rewritten question, nothing else.\n\n"
+                f"History:\n{turns_text}\n\n"
+                f"Latest message: {question}\n"
+                "Rewritten standalone question:"
+            )
+            body = {
+                "model": rewriter_model,
+                "prompt": prompt,
+                "stream": False,
+                "keep_alive": "5m",
+                "options": {"temperature": 0, "num_predict": 96, "num_ctx": 2048},
+            }
+            req = urllib.request.Request(
+                settings.ollama_host.rstrip("/") + "/api/generate",
+                data=_json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=35.0) as resp:
+                data = _json.load(resp)
+            rewritten = str(data.get("response", "")).strip().strip('"\'`')
+            if rewritten and len(rewritten) <= 400 and "{" not in rewritten and "<|" not in rewritten:
+                return rewritten
+        except Exception:
+            pass
+        return None
+
+    @staticmethod
     def _rewrite_follow_up(question: str, session_id: str) -> str:
         """Carry an explicit prior entity into short follow-up retrieval queries."""
         import re
+
+        # 0ms fast-path: if fine_tuned_chat has an active clarification slot, let it handle the raw reply directly
+        try:
+            from app.analytics.fine_tuned_chat import has_pending_clarification
+            if has_pending_clarification(session_id):
+                return question
+        except Exception:
+            pass
 
         clean_q = question.strip().casefold()
         is_bare_time = bool(
@@ -709,6 +792,9 @@ class RAGChat:
             history = session_manager.get_history(session_id)
         except Exception:
             history = []
+
+        if not history:
+            return question
 
         if is_bare_time and history:
             user_questions = [
@@ -723,6 +809,12 @@ class RAGChat:
                 base_q = re.sub(r"\s*(?:for\s+)?(?:this|last|past|next|current)\s*(?:day|week|month|year|quarter)\s*[.!?]*$", "", base_q, flags=re.I).strip(" ?.")
                 prefix = "" if clean_q.startswith(("for ", "in ", "during ", "over ")) else ("across " if "all" in clean_q else "for ")
                 return f"{base_q} {prefix}{question.strip()}"
+
+        # Dynamic RNN-style contextual rewriter for unseen follow-ups and fragments
+        if RAGChat._is_followup_candidate(question):
+            rewritten = RAGChat._llm_rewrite_with_context(history, question)
+            if rewritten:
+                return rewritten
 
         if not re.search(r"\b(?:same|it|that|those|them|there|ones?|they|these|he|she|him|her|his|hers|their|theirs|among those|how many left|what about|runner[- ]?up|second(?:[- ](?:highest|place|one))?|number two|next)\b", question, re.IGNORECASE):
             return question
@@ -1673,7 +1765,13 @@ class RAGChat:
                 "For factual lookup questions, if the Context Records are empty or contain no relevant data for the question asked, "
                 "respond with: 'No records found for that query in the connected data sources.'"
             )
-            if is_advice_question(question):
+            if domain == "ecommerce":
+                base_prompt += (
+                    " Describe qualitative themes as observations from the retrieved sample. "
+                    "Use structured analytics for totals, percentages, and claims about prevalence. "
+                    "Attribute a reported problem to the cited record and avoid inferring its cause."
+                )
+            elif is_advice_question(question):
                 base_prompt += (
                     " The user is asking for advice or an action plan, not a KPI total. Give a short, practical answer. "
                     "Use Context Records only for claims about this pharmacy; do not pretend a few retrieved rows are a full-dataset analysis. "
@@ -1868,11 +1966,15 @@ class RAGChat:
 
         chunks = []
         seen_citations = set()
-        if not used_by_file and hasattr(records, "columns") and "source_row" in records.columns:
+        if (domain == "ecommerce" or not used_by_file) and hasattr(records, "columns") and "source_row" in records.columns:
             import pandas as pd
 
+            candidate_numbers = used | {row_number for _, row_number in used_by_file}
             row_numbers = pd.to_numeric(records["source_row"], errors="coerce")
-            records = records.loc[row_numbers.isin(used)]
+            matches = row_numbers.isin(candidate_numbers)
+            if used_by_file and "_header_source_row" in records.columns:
+                matches |= pd.to_numeric(records["_header_source_row"], errors="coerce").isin(candidate_numbers)
+            records = records.loc[matches]
         rows = (row.to_dict() for _, row in records.iterrows()) if hasattr(records, "iterrows") else iter(records)
         rows = list(rows)
         bare_candidates = {}
@@ -2558,6 +2660,71 @@ class RAGChat:
         from app.analytics.filters import KPIFilters
         from app.analytics.seam import results_to_payload
 
+        question_request = is_dataset_question_suggestion_request(question) or bool(re.search(
+            r"\bwhat can (?:i|we) ask\b|\bwhat can you help (?:me )?with\b", question, re.I
+        ))
+        action_request = bool(re.search(
+            r"\b(?:what should (?:i|we) (?:investigate|prioriti[sz]e|fix)|what needs (?:my )?attention|recommend (?:store )?actions)\b",
+            intent_question, re.I,
+        ))
+        if question_request or action_request:
+            records, _ = self._get_records_for_analytics(request, {})
+            suggestions = []
+            refs = []
+            if records is not None and not records.empty and not records.attrs.get("ecommerce_conflict_error"):
+                if action_request:
+                    from app.analytics.filters import apply_filters
+                    from app.anomaly.detectors import detect_ecommerce_negative_stock, detect_ecommerce_review_rating_drops
+
+                    action_filters = self._resolve_relative_date_filter(extract_filters(intent_question, request.domain), records)
+                    if not action_filters.get("_date_filter_error"):
+                        scoped, notes = apply_filters(records, KPIFilters.from_dict(action_filters))
+                        if not notes:
+                            findings = [
+                                (finding, action)
+                                for detector, action in (
+                                    (detect_ecommerce_negative_stock, "Reconcile the inventory observation with fulfillment and stock adjustments."),
+                                    (detect_ecommerce_review_rating_drops, "Review the linked feedback for recurring product issues."),
+                                )
+                                for finding in detector(scoped)
+                            ]
+                            findings.sort(key=lambda item: (item[0].severity.value != "high", item[0].id))
+                            for finding, action in findings[:4]:
+                                suggestions.append(f"{finding.title}. {finding.rule_reason} {action}")
+                                refs.extend((ref.source_file, ref.source_row) for ref in finding.affected_records
+                                            if ref.source_file and ref.source_row is not None)
+                else:
+                    for candidate in (
+                        "How many orders were placed?",
+                        "What is the total recorded revenue?",
+                        "Which category sold the most units?",
+                        "How many unique customers purchased?",
+                        "What is the average rating?",
+                        "What percentage of orders were returned?",
+                    ):
+                        plan = parse_commerce_intent(candidate)
+                        if plan and execute_commerce_intent(plan, records, KPIFilters()).is_available:
+                            suggestions.append(candidate)
+                        if len(suggestions) == 4:
+                            break
+            roman_urdu = self._detect_query_language(question) == "roman_urdu"
+            if action_request:
+                answer = ("Findings in the selected records:\n" + "\n".join(f"- {item}" for item in suggestions)
+                          if suggestions else "No inventory or review action could be verified from the selected records and filters.")
+            elif suggestions:
+                intro = "Is data ke liye aap yeh sawal pooch sakte hain:" if roman_urdu else "You can ask these questions about the selected data:"
+                answer = intro + "\n" + "\n".join(f"- {item}" for item in suggestions)
+            else:
+                answer = ("In sources mein filhal sawal suggest karne ke liye kafi data nahi hai." if roman_urdu
+                          else "The selected sources do not have enough validated data to suggest analytics questions.")
+            timing = round(time.time() - start_time, 3)
+            sources = self._format_sources(self._analytics_citations(records, refs, request.domain))
+            session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
+            session_manager.append_turn(request.session_id, "assistant", answer, domain=request.domain,
+                                        route=RouteType.ANALYTICS, sources=[source.model_dump() for source in sources], timing=timing)
+            return ChatResponse(answer=answer, route=RouteType.ANALYTICS, sources=sources,
+                                session_id=request.session_id, timing=timing)
+
         intent = parse_commerce_intent(intent_question)
         if intent is None:
             return None
@@ -2568,6 +2735,11 @@ class RAGChat:
             answer = guard["answer"]
             payload = {"query": {"name": "Requested analysis", "value": None,
                                  "status": guard["values"]["status"], "reason": answer}}
+            sources = []
+        elif records is not None and records.attrs.get("ecommerce_conflict_error"):
+            answer = records.attrs["ecommerce_conflict_error"]
+            payload = {"query": {"name": "Requested analysis", "value": None,
+                                 "status": "unavailable", "reason": answer}}
             sources = []
         elif records is None or getattr(records, "empty", True):
             answer = "No eligible records are available from the selected commerce sources."
@@ -2612,6 +2784,48 @@ class RAGChat:
             for ref in (value.get("provenance") or {}).get("source_row_refs", [])
         ]
         return refs or source_rows
+
+    def _commerce_review_context(self, request, question, filters, limit):
+        """Recover scoped review evidence when the semantic index is unavailable."""
+        if request.domain != "ecommerce":
+            return []
+        general_summary = re.fullmatch(r"summari[sz]e (?:the )?(?:customer )?reviews[?.!]?", question.strip(), re.I)
+        entity = re.fullmatch(
+            r"summari[sz]e (?:the )?(?:reviews|complaints|feedback) (?:for|about) (sku|variant)\s+(?:id\s+)?[\"']?([\w/-]+)[\"']?[?.!]?[ ]*",
+            question.strip(), re.I,
+        )
+        if not general_summary and not entity:
+            return []
+
+        from app.analytics.filters import KPIFilters, apply_filters
+        from app.schema.domain import get_domain_pack
+
+        records, _ = self._get_records_for_analytics(request, filters)
+        if records is None or records.empty or "review_text" not in records or records.attrs.get("ecommerce_conflict_error"):
+            return []
+        text = records["review_text"].astype("string").str.strip()
+        reviews = records.loc[text.notna() & text.ne("")].copy()
+        if entity:
+            identifier = "product_sku" if entity[1].casefold() == "sku" else "variant_id"
+            if identifier not in reviews:
+                return []
+            reviews = reviews.loc[reviews[identifier].astype("string").str.casefold().eq(entity[2].casefold())]
+            if any(column in reviews and reviews[column].dropna().nunique() > 1 for column in ("store_id", "variant_id")):
+                return []
+        if "review_date" in reviews and reviews["review_date"].notna().any():
+            reviews["date"] = reviews["review_date"]
+        filters = self._resolve_relative_date_filter(filters, reviews)
+        if filters.get("_date_filter_error"):
+            return []
+        reviews, notes = apply_filters(reviews, KPIFilters.from_dict(filters))
+        if notes:
+            return []
+        pack = get_domain_pack("ecommerce")
+        return [
+            RetrievedChunk(text=pack.row_to_text(record), metadata=record, score=1.0, source_row=row)
+            for record in reviews.head(limit).to_dict(orient="records")
+            if (row := _valid_source_row(record.get("source_row"))) is not None
+        ]
 
     @staticmethod
     def _format_commerce_result(result, dimension):
@@ -2678,13 +2892,92 @@ class RAGChat:
         return ChatResponse(answer=text,route=RouteType.RAG,sources=sources,
                             computed_values={'retrieval_evidence':details},session_id=request.session_id,timing=timing)
 
-    @staticmethod
-    def _resolve_request_chat_model(lang: Optional[str], domain: Optional[str], active_model: Optional[str]) -> str:
+    _PLANNER_ONLY_MODELS = {
+        'pharmacy-planner-v11',
+        'pharmacy-planner-v11:latest',
+        'pharmacy-planner-v13',
+        'pharmacy-planner-v13:latest',
+    }
+
+    @classmethod
+    def _resolve_request_chat_model(cls, lang: Optional[str], domain: Optional[str], active_model: Optional[str]) -> str:
+        effective_active = active_model if active_model is not None else getattr(llm, "model", None)
+        if effective_active in cls._PLANNER_ONLY_MODELS:
+            # Planner LoRA adapters are trained for JSON planning, not RAG prose.
+            # Pick the best installed general chat model instead.
+            try:
+                client = llm._get_client()
+                installed = llm._installed_names(client)
+                non_planner = [
+                    name for name in installed
+                    if name not in cls._PLANNER_ONLY_MODELS
+                    and not str(name).casefold().startswith("pharmacy-planner-")
+                    and llm.is_compatible_chat_model(name, domain=domain)
+                ]
+                if non_planner:
+                    if lang in ("roman_urdu", "urdu_script"):
+                        preferred = llm._match_model("llama3.2:3b", non_planner)
+                        if preferred:
+                            return preferred
+                    for pref in llm.detect_hardware().get("recommended_models", []):
+                        matched = llm._match_model(pref, non_planner)
+                        if matched:
+                            return matched
+                    return non_planner[0]
+            except Exception:
+                pass
         try:
             return llm.resolve_chat_model(lang, domain=domain, active_model=active_model)
         except TypeError:
             return (llm.resolve_chat_model(lang, domain=domain)
                     if domain == "ecommerce" else llm.resolve_chat_model(lang))
+
+    def _try_drap_answer(self, question: str, request: ChatRequest, start_time: float) -> Optional[ChatResponse]:
+        """Fast deterministic DRAP recall/MRP/regulatory lookup for the pharmacy domain."""
+        if str(request.domain or "").casefold() != "pharmacy":
+            return None
+        from app.regulatory.drap_service import answer_drap_question, detect_drap_intent
+        intent = detect_drap_intent(question)
+        if not intent:
+            return None
+        records = None
+        wants_inventory_check = bool(re.search(r"\b(inventory|stock|my|our|pos|store|warehouse|active)\b", question, re.I))
+        if intent == "recall" and wants_inventory_check:
+            try:
+                records, _ = self._get_records_for_analytics(request, {})
+            except Exception:
+                records = None
+        drap_out = answer_drap_question(question, records=records)
+        if not drap_out:
+            return None
+        ans_text, raw_sources, computed_vals = drap_out
+        sources = [
+            SourceReference(
+                source_file=str(s.get("url") or "https://www.dra.gov.pk/"),
+                source_row=None,
+                label=str(s.get("title") or "DRAP Notice") + (f" ({s['date']})" if s.get("date") else ""),
+            )
+            for s in raw_sources
+        ]
+        timing = round(time.time() - start_time, 3)
+        session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
+        session_manager.append_turn(
+            request.session_id,
+            "assistant",
+            ans_text,
+            domain=request.domain,
+            route=RouteType.RAG,
+            sources=[s.model_dump() for s in sources],
+            timing=timing,
+        )
+        return ChatResponse(
+            answer=ans_text,
+            route=RouteType.RAG,
+            sources=sources,
+            computed_values=jsonable_encoder(computed_vals),
+            session_id=request.session_id,
+            timing=timing,
+        )
 
     def _asaan_semantic_pilot(self, question, request, start_time, *, active_model: Optional[str] = None):
         if str(request.domain or "").casefold() != "pharmacy":
@@ -2704,14 +2997,74 @@ class RAGChat:
                 date_res = self._answer_date_range_inquiry(request.question, request, start_time)
                 if date_res:
                     return date_res
+            effective_q = self._rewrite_follow_up(request.question, request.session_id)
+            from app.analytics.fine_tuned_chat import has_pending_clarification
+            from app.analytics.dynamic_sql_analyst import (
+                is_complex_or_relational_query,
+                answer_with_dynamic_sql,
+                has_tabular_file_scope,
+                summarize_tabular_scope_for_advice,
+            )
             from app.analytics.pharmacy_intelligence import detect_pharmacy_business_intent, answer_pharmacy_business_question, load_asaan_pos_canonical_frame
-            biz_intent = detect_pharmacy_business_intent(request.question)
-            if biz_intent:
+            pending_clarification = has_pending_clarification(request.session_id)
+            if not pending_clarification:
+                if is_dataset_overview_question(effective_q) or is_dataset_overview_question(request.question):
+                    return None
+                if is_advice_question(effective_q) and has_tabular_file_scope(request.file_ids, request.source_files):
+                    summary_txt = summarize_tabular_scope_for_advice(request.file_ids, request.source_files)
+                    if summary_txt:
+                        advice_prompt = (
+                            "You are a business data analyst. Using ONLY the verified SQL summary statistics below, "
+                            "answer the user's request with concrete, practical recommendations that cite the exact figures.\n\n"
+                            f"Verified Data Summary:\n{summary_txt}\n\n"
+                            f"User Request: {request.question}\n"
+                            "Answer:"
+                        )
+                        advice_ans = llm.generate(
+                            advice_prompt,
+                            options={"num_predict": 700, "temperature": 0.2},
+                            domain=request.domain,
+                        )
+                        if advice_ans and advice_ans.strip():
+                            timing = round(time.time() - start_time, 3)
+                            session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
+                            session_manager.append_turn(request.session_id, 'assistant', advice_ans.strip(), domain=request.domain,
+                                                        route=RouteType.ANALYTICS, sources=[], timing=timing)
+                            return ChatResponse(
+                                answer=advice_ans.strip(),
+                                route=RouteType.ANALYTICS,
+                                sources=[],
+                                computed_values={"status": "ok", "engine": "tabular_advice_summary"},
+                                session_id=request.session_id,
+                                timing=timing,
+                            )
+                if (
+                    not is_complex_or_relational_query(effective_q)
+                    and not detect_pharmacy_business_intent(effective_q)
+                    and classify_route(effective_q) in (RouteType.RAG, RouteType.CHITCHAT)
+                ):
+                    return None
+                if has_tabular_file_scope(request.file_ids, request.source_files):
+                    sql_res = answer_with_dynamic_sql(effective_q, request.file_ids, request.source_files)
+                    if sql_res and sql_res.get('answer'):
+                        timing = round(time.time() - start_time, 3)
+                        session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
+                        session_manager.append_turn(request.session_id, 'assistant', sql_res['answer'], domain=request.domain,
+                                                    route=RouteType.ANALYTICS, sources=[], timing=timing)
+                        return ChatResponse(answer=sql_res['answer'], route=RouteType.ANALYTICS, sources=[],
+                                            computed_values=jsonable_encoder(sql_res.get('values', {})), session_id=request.session_id, timing=timing)
+            has_complex_modifier = bool(re.search(
+                r"\b(age|aged|gender|male|female|per\s+transaction|each\s+month|in\s+each|at\s+least|greater\s+than|below|above|percentage|percent|correlation|relationship|day\s+of\s+the\s+week|daily|prefer|combination|debit\s+card|mobile\s+payment)\b",
+                effective_q,
+                re.IGNORECASE,
+            ))
+            biz_intent = None if has_complex_modifier else detect_pharmacy_business_intent(effective_q)
+            if not pending_clarification and biz_intent:
                 records = load_asaan_pos_canonical_frame(request.file_ids, request.source_files)
                 if records is None or getattr(records, 'empty', True):
                     records, _ = self._get_records_for_analytics(request, {})
                 if records is not None and (hasattr(records, 'empty') and not records.empty or len(records) > 0):
-                    biz_res = answer_pharmacy_business_question(request.question, records)
+                    biz_res = answer_pharmacy_business_question(effective_q, records)
                     if biz_res and biz_res.get('answer'):
                         timing = round(time.time() - start_time, 3)
                         session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
@@ -2719,33 +3072,69 @@ class RAGChat:
                                                     route=RouteType.ANALYTICS, sources=[], timing=timing)
                         return ChatResponse(answer=biz_res['answer'], route=RouteType.ANALYTICS, sources=[],
                                             computed_values=jsonable_encoder(biz_res.get('values', {})), session_id=request.session_id, timing=timing)
-            effective_q = self._rewrite_follow_up(request.question, request.session_id)
             from app.analytics.fine_tuned_chat import answer
             result = answer(effective_q, request)
-            if result.get('values', {}).get('status') in {'clarify', 'unsupported'} and any(
-                phrase in str(result.get('answer', ''))
-                for phrase in ('Planner ki calculation ya conditions valid contract se match nahin kartin', 'Planner returned a semantically invalid plan', 'Recovery option not confirmed')
+            res_vals = result.get('values') or {}
+            res_status = res_vals.get('status')
+            res_reasons = set((res_vals.get('execution') or {}).get('reasons') or [])
+            is_policy_refusal = bool(res_reasons & {'forecast_not_available_in_adapter', 'scope'})
+            is_unmapped_or_invalid_clarify = (
+                res_status == 'clarification'
+                or (
+                    res_status == 'clarify'
+                    and any(
+                        phrase in str(result.get('answer', ''))
+                        for phrase in (
+                            'Planner ki calculation ya conditions valid contract se match nahin kartin',
+                            'Planner returned a semantically invalid plan',
+                            'Recovery option not confirmed',
+                            'Is selected source mein is calculation ke verified roles nahin mile',
+                            'Plan mein',
+                            'Koi hisaab execute nahin hua',
+                            'I recognized a data question',
+                        )
+                    )
+                )
+            )
+            if (
+                (res_status in ('unsupported', 'unavailable') and not is_policy_refusal)
+                or is_unmapped_or_invalid_clarify
+                or (res_status == 'clarify' and 'file_record_kind' in res_reasons and has_tabular_file_scope(request.file_ids, request.source_files))
             ):
+                from app.analytics.fine_tuned_chat import clear_pending_clarification
+                clear_pending_clarification(request.session_id)
+                fallback_q = str(res_vals.get('clarification_context_question') or effective_q)
+                sql_res = answer_with_dynamic_sql(fallback_q, request.file_ids, request.source_files)
+                if sql_res and sql_res.get('answer'):
+                    timing = round(time.time() - start_time, 3)
+                    session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
+                    session_manager.append_turn(request.session_id, 'assistant', sql_res['answer'], domain=request.domain,
+                                                route=RouteType.ANALYTICS, sources=[], timing=timing)
+                    return ChatResponse(answer=sql_res['answer'], route=RouteType.ANALYTICS, sources=[],
+                                        computed_values=jsonable_encoder(sql_res.get('values', {})), session_id=request.session_id, timing=timing)
                 from app.analytics.pharmacy_intelligence import load_asaan_pos_canonical_frame
                 records = load_asaan_pos_canonical_frame(request.file_ids, request.source_files)
                 if records is None or getattr(records, 'empty', True):
                     records, _ = self._get_records_for_analytics(request, {})
                 if records is not None and (hasattr(records, 'empty') and not records.empty or len(records) > 0):
                     from app.analytics.tabular_query import answer_tabular_question
-                    tab_res = answer_tabular_question(request.question, records)
+                    fallback_q = str(result.get('values', {}).get('clarification_context_question') or effective_q)
+                    tab_res = answer_tabular_question(fallback_q, records)
                     if tab_res and tab_res.get('answer'):
+                        tab_answer = ensure_tabular_markdown(tab_res['answer'], tab_res.get('values'), effective_q)
                         timing = round(time.time() - start_time, 3)
                         session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
-                        session_manager.append_turn(request.session_id, 'assistant', tab_res['answer'], domain=request.domain,
+                        session_manager.append_turn(request.session_id, 'assistant', tab_answer, domain=request.domain,
                                                     route=RouteType.ANALYTICS, sources=[], timing=timing)
-                        return ChatResponse(answer=tab_res['answer'], route=RouteType.ANALYTICS, sources=[],
+                        return ChatResponse(answer=tab_answer, route=RouteType.ANALYTICS, sources=[],
                                             computed_values=jsonable_encoder(tab_res.get('values', {})), session_id=request.session_id, timing=timing)
+            final_answer = ensure_tabular_markdown(result['answer'], result.get('values'), effective_q)
             timing = round(time.time() - start_time, 3)
             sources = [SourceReference(**source) for source in result['sources']]
             session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
-            session_manager.append_turn(request.session_id, 'assistant', result['answer'], domain=request.domain,
+            session_manager.append_turn(request.session_id, 'assistant', final_answer, domain=request.domain,
                                         route=RouteType.ANALYTICS, sources=result['sources'], timing=timing)
-            return ChatResponse(answer=result['answer'], route=RouteType.ANALYTICS, sources=sources,
+            return ChatResponse(answer=final_answer, route=RouteType.ANALYTICS, sources=sources,
                                 computed_values=jsonable_encoder(result['values']), session_id=request.session_id, timing=timing)
         if current_model in {'asaan-top10-lora', 'asaan-top10-lora:latest'} and request.domain == 'pharmacy':
             if self._get_fast_chitchat_response(question, self._detect_query_language(question)):
@@ -2774,7 +3163,7 @@ class RAGChat:
         
         question = self._normalize_question(request.question)
         capability = self._capability_reply(question, self._detect_query_language(question))
-        if capability:
+        if capability and request.domain != "ecommerce":
             timing = round(time.time() - start_time, 3)
             session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
             session_manager.append_turn(request.session_id, "assistant", capability, domain=request.domain, route=RouteType.CHITCHAT, timing=timing)
@@ -2782,6 +3171,10 @@ class RAGChat:
         intent_question = self._intent_question(question, request)
         lang = self._detect_query_language(question)
         suggestion_request = is_dataset_question_suggestion_request(question)
+
+        drap_res = self._try_drap_answer(question, request, start_time)
+        if drap_res is not None:
+            return drap_res
 
         protected_answer = self._protected_question_answer(question, lang)
         if protected_answer:
@@ -3041,11 +3434,12 @@ class RAGChat:
                  
         elif route == RouteType.RAG:
             # Dynamic retrieval depth: widen when date or category filters are active
+            overview_request = is_dataset_overview_question(intent_question)
             retrieval_k = 25 if filters or suggestion_request else settings.retrieval_top_k
             retrieval_started = time.perf_counter()
             try:
                 chunks = self.kb.search(
-                    "table fields columns and recorded values in the selected data" if suggestion_request else intent_question,
+                    "table fields columns and recorded values in the selected data" if (suggestion_request or overview_request) else intent_question,
                     top_k=retrieval_k,
                     filters=filters,
                     domain=request.domain,
@@ -3055,30 +3449,8 @@ class RAGChat:
             except Exception as search_err:
                 logger.warning("KB vector search unavailable (%s); falling back to structured records", search_err)
                 chunks = []
-            if not chunks and str(request.domain or "").casefold() == "ecommerce":
-                # Fallback to structured e-commerce records (e.g. published Shopify snapshot or CSV)
-                # when vector embeddings are offline or only snapshot storage is present.
-                try:
-                    fallback_df, _ = self._get_records_for_analytics(request, filters)
-                    if hasattr(fallback_df, "iterrows") and not fallback_df.empty:
-                        from app.schema.domain import get_domain_pack
-                        pack = get_domain_pack("ecommerce")
-                        work_df = fallback_df
-                        if re.search(r"\b(reviews?|feedback|rating|stars|complaints?|comments?)\b", intent_question, re.I) and "review_text" in work_df.columns:
-                            rev_rows = work_df[work_df["review_text"].notna() & (work_df["review_text"].astype(str).str.strip() != "")]
-                            if not rev_rows.empty:
-                                work_df = rev_rows
-                        for idx, (_, r) in enumerate(work_df.head(retrieval_k).iterrows()):
-                            r_dict = r.to_dict()
-                            s_row = _valid_source_row(r_dict.get("source_row", idx + 1))
-                            chunks.append(RetrievedChunk(
-                                text=pack.row_to_text(r_dict),
-                                metadata=r_dict,
-                                score=0.9,
-                                source_row=s_row,
-                            ))
-                except Exception:
-                    pass
+            if not chunks and request.domain == "ecommerce":
+                chunks = self._commerce_review_context(request, intent_question, filters, retrieval_k)
             logger.info("rag_stage_timing stage=retrieval seconds=%.3f chunks=%d", time.perf_counter() - retrieval_started, len(chunks))
             
             if not chunks:
@@ -3129,6 +3501,7 @@ class RAGChat:
 
         if route == RouteType.ANALYTICS:
             answer = tabular_answer or self._format_analytics_answer(question, computed_values, lang, filters)
+            answer = ensure_tabular_markdown(answer, computed_values, question)
             timing = round(time.time() - start_time, 2)
             session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
             session_manager.append_turn(
@@ -3232,7 +3605,7 @@ class RAGChat:
         request_model = getattr(llm, "model", None)
         question = self._normalize_question(request.question)
         capability = self._capability_reply(question, self._detect_query_language(question))
-        if capability:
+        if capability and request.domain != "ecommerce":
             timing = round(time.time() - start_time, 3)
             session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
             session_manager.append_turn(request.session_id, "assistant", capability, domain=request.domain, route=RouteType.CHITCHAT, timing=timing)
@@ -3241,6 +3614,11 @@ class RAGChat:
         intent_question = self._intent_question(question, request)
         lang = self._detect_query_language(question)
         suggestion_request = is_dataset_question_suggestion_request(question)
+
+        drap_res = self._try_drap_answer(question, request, start_time)
+        if drap_res is not None:
+            yield json.dumps(jsonable_encoder({"chunk": drap_res.answer, "route": drap_res.route, "sources": [s.model_dump() for s in drap_res.sources], "computed_values": drap_res.computed_values}), allow_nan=False) + "\n"
+            return
 
         protected_answer = self._protected_question_answer(question, lang)
         if protected_answer:
@@ -3473,11 +3851,12 @@ class RAGChat:
                 sources = self._format_sources(matched)
                  
         elif route == RouteType.RAG:
+            overview_request = is_dataset_overview_question(intent_question)
             retrieval_k = 25 if filters or suggestion_request else settings.retrieval_top_k
             retrieval_started = time.perf_counter()
             try:
                 chunks = self.kb.search(
-                    "table fields columns and recorded values in the selected data" if suggestion_request else intent_question,
+                    "table fields columns and recorded values in the selected data" if (suggestion_request or overview_request) else intent_question,
                     top_k=retrieval_k,
                     filters=filters,
                     domain=request.domain,
@@ -3487,28 +3866,8 @@ class RAGChat:
             except Exception as search_err:
                 logger.warning("KB vector search unavailable (%s); falling back to structured records", search_err)
                 chunks = []
-            if not chunks and str(request.domain or "").casefold() == "ecommerce":
-                try:
-                    fallback_df, _ = self._get_records_for_analytics(request, filters)
-                    if hasattr(fallback_df, "iterrows") and not fallback_df.empty:
-                        from app.schema.domain import get_domain_pack
-                        pack = get_domain_pack("ecommerce")
-                        work_df = fallback_df
-                        if re.search(r"\b(reviews?|feedback|rating|stars|complaints?|comments?)\b", intent_question, re.I) and "review_text" in work_df.columns:
-                            rev_rows = work_df[work_df["review_text"].notna() & (work_df["review_text"].astype(str).str.strip() != "")]
-                            if not rev_rows.empty:
-                                work_df = rev_rows
-                        for idx, (_, r) in enumerate(work_df.head(retrieval_k).iterrows()):
-                            r_dict = r.to_dict()
-                            s_row = _valid_source_row(r_dict.get("source_row", idx + 1))
-                            chunks.append(RetrievedChunk(
-                                text=pack.row_to_text(r_dict),
-                                metadata=r_dict,
-                                score=0.9,
-                                source_row=s_row,
-                            ))
-                except Exception:
-                    pass
+            if not chunks and request.domain == "ecommerce":
+                chunks = self._commerce_review_context(request, intent_question, filters, retrieval_k)
             logger.info("rag_stage_timing stage=retrieval seconds=%.3f chunks=%d", time.perf_counter() - retrieval_started, len(chunks))
             if not chunks:
                 yield json.dumps({
@@ -3535,6 +3894,7 @@ class RAGChat:
 
         if route == RouteType.ANALYTICS:
             answer = tabular_result["answer"] if tabular_result is not None else self._format_analytics_answer(question, computed_values, lang, filters)
+            answer = ensure_tabular_markdown(answer, computed_values, question)
             timing = round(time.time() - start_time, 2)
             serializable_sources = [
                 s.model_dump() if hasattr(s, "model_dump") else s.dict() for s in sources
