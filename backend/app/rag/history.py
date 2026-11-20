@@ -150,6 +150,19 @@ class SessionManager:
         self._save_session_data(curr)
         return curr
 
+    @staticmethod
+    def scope_signature(
+        file_ids: Optional[List[str]] = None,
+        source_files: Optional[List[str]] = None,
+    ) -> Optional[str]:
+        """Return a canonical string representing the selected source scope, or None if unscoped."""
+        parts: List[str] = []
+        if file_ids:
+            parts.extend(f"id:{str(x).strip()}" for x in sorted(set(file_ids)) if str(x).strip())
+        if source_files:
+            parts.extend(f"sf:{str(x).strip()}" for x in sorted(set(source_files)) if str(x).strip())
+        return "|".join(parts) if parts else None
+
     def append_turn(
         self,
         session_id: str,
@@ -158,7 +171,8 @@ class SessionManager:
         domain: Optional[str] = None,
         route: Optional[str] = None,
         sources: Optional[List[Any]] = None,
-        timing: Optional[float] = None
+        timing: Optional[float] = None,
+        scope: Optional[str] = None,
     ):
         curr = self.get_session(session_id)
         msg_obj: Dict[str, Any] = {
@@ -173,6 +187,8 @@ class SessionManager:
             msg_obj["sources"] = sources
         if timing is not None:
             msg_obj["timing"] = timing
+        if scope is not None:
+            msg_obj["scope"] = scope
 
         if "messages" not in curr:
             curr["messages"] = []
@@ -180,6 +196,8 @@ class SessionManager:
         curr["updated_at"] = self._now_iso()
         if domain:
             curr["domain"] = domain
+        if scope is not None:
+            curr["last_scope"] = scope
 
         # Auto-set title from first user message if needed
         if curr.get("title") in ("New Conversation", "Conversation", "", None) and role == "user":
@@ -188,10 +206,33 @@ class SessionManager:
         self._sessions[session_id] = curr
         self._save_session_data(curr)
 
-    def get_history(self, session_id: str) -> List[Dict[str, str]]:
+    def get_last_scope(self, session_id: str) -> Optional[str]:
+        """Return the scope signature recorded on the most recent turn in this session."""
+        curr = self.get_session(session_id)
+        if curr.get("last_scope") is not None:
+            return curr.get("last_scope")
+        for m in reversed(curr.get("messages", [])):
+            if isinstance(m, dict) and m.get("scope") is not None:
+                return m.get("scope")
+        return None
+
+    def get_history(self, session_id: str, scope: Optional[str] = None) -> List[Dict[str, str]]:
         curr = self.get_session(session_id)
         msgs = curr.get("messages", [])
-        
+
+        # When a scope is provided, only carry turns since the most recent scope switch
+        # so prior-source entities/dates never leak into a newly selected file/database.
+        if scope is not None:
+            scoped_msgs: List[Dict[str, Any]] = []
+            for m in reversed(msgs):
+                if not isinstance(m, dict):
+                    continue
+                m_scope = m.get("scope")
+                if m_scope is not None and m_scope != scope:
+                    break
+                scoped_msgs.append(m)
+            msgs = list(reversed(scoped_msgs))
+
         # Format for LLM prompt context: [{"role": ..., "content": ...}]
         llm_turns = []
         for m in msgs:

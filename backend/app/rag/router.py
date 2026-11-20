@@ -1,7 +1,7 @@
 import re
 from datetime import date, timedelta
 from typing import Dict, Any, Optional
-from app.rag.intent import is_dataset_question_suggestion_request, is_knowledge_question, is_procedural_how_to_question
+from app.rag.intent import is_dataset_overview_question, is_dataset_question_suggestion_request, is_knowledge_question, is_procedural_how_to_question
 from app.core.config import get_default_domain
 from app.schema.domain import get_domain_pack
 from app.language.roman_urdu import normalize_roman_urdu_intent
@@ -22,8 +22,14 @@ class RouteType:
 def is_advice_question(question: str) -> bool:
     """Recognize requests for a decision or recommendation, not a KPI value."""
     q = question.casefold().strip()
-    action = r"(increase|improve|grow|boost|raise|expand|reduce|lower|cut|manage|attract|retain|promote|optimi[sz]e|fix|prevent|reorder|order|restock|purchase|stock)"
+    action = r"(increase|improve|grow|boost|raise|expand|reduce|lower|cut|manage|attract|retain|promote|optimi[sz]e|fix|prevent|reorder|restock)"
     business_goal = r"(sales?|revenue|profit|margin|cash\s*flow|stock|inventory|business|customers?|medicine|products?)"
+    # Pure factual lookup/filter/ranking questions (without explicit recommendation language) are NOT advice.
+    if (
+        re.match(r"^(?:which|what|how\s+many|how\s+much|list|show|compare|count|calculate|find)\b", q)
+        and not re.search(r"\b(should\s+(?:i|we)|recommend|suggest|advice|strateg|improve|increase|reduce|optimi[sz]e|action|changes|problems|affect|karun|karein|chahiye)\b", q)
+    ):
+        return False
     return bool(
         re.search(r"\b(recommend(?:ation|ations)?|suggest(?:ion|ions)?|advice|strategy|strategies|what should i|what should we|ways to)\b", q)
         or re.search(r"\b(which|what)\s+(?:medicines?|products?|items?)\b.{0,100}\b(?:should\s+(?:i|we)|karun|karein|chahiye)\b", q)
@@ -36,7 +42,7 @@ def is_advice_question(question: str) -> bool:
         or (
             re.search(rf"\b{action}\b", q)
             and re.search(rf"\b{business_goal}\b", q)
-            and re.search(r"\b(my|our|the|store|business|pharmacy)\b", q)
+            and re.search(r"\b(my|our|store|business|pharmacy)\b", q)
         )
         or (re.search(r"\b(karun|karein|chahiye)\b", q) and re.search(rf"\b{business_goal}\b", q))
         or (re.search(r"\b(tabdeeli|tabdeelian)\b", q) and re.search(r"\b(inventory|stock|sales?|profit|karobar|pharmacy)\b", q))
@@ -145,6 +151,8 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
     # Example-question requests ask for grounded retrieval guidance, even when
     # they include a number such as "give me 4 questions". They are not KPI asks.
     if is_dataset_question_suggestion_request(question):
+        return RouteType.RAG
+    if is_dataset_overview_question(question):
         return RouteType.RAG
     if is_procedural_how_to_question(question):
         return RouteType.RAG

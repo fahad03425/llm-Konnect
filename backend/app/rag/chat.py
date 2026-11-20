@@ -7,6 +7,7 @@ import math
 import re
 import logging
 from datetime import date
+from pathlib import Path
 from typing import Generator, List, Dict, Any, Optional, Tuple
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
@@ -18,7 +19,7 @@ from app.ingestion.store import KnowledgeBase
 from app.rag.models import ChatRequest, ChatResponse, SourceReference
 from app.rag.history import session_manager
 from app.analytics.tabular_formatter import ensure_tabular_markdown
-from app.rag.intent import analytics_request_guard, is_dataset_overview_question, is_dataset_question_suggestion_request, is_procedural_how_to_question
+from app.rag.intent import analytics_request_guard, is_dataset_overview_question, is_dataset_question_suggestion_request, is_knowledge_question, is_procedural_how_to_question, supplier_ranking_request
 from app.rag.router import classify_route, extract_filters, is_advice_question, AnalyticsRouter, RouteType
 from app.language.roman_urdu import normalize_roman_urdu_intent
 from app.language.pharmacy_vocabulary import normalize_pharmacy_vocabulary
@@ -217,7 +218,12 @@ class RAGChat:
 
 
     @staticmethod
-    def _capability_reply(question: str, lang: str):
+    def _capability_reply(question: str, request: ChatRequest):
+        if request.domain == "pharmacy":
+            from app.analytics.capability_service import describe_calculation_capability
+            answer = describe_calculation_capability(question, request)
+            if answer:
+                return answer
         q = re.sub(r"[^a-z0-9\s]", "", question.casefold())
         q = " ".join(q.split())
         if not re.fullmatch(r"what (?:(?:type|types|kind|kinds) of )?questions can you answer|what can you help (?:me )?with", q):
@@ -344,6 +350,7 @@ class RAGChat:
                         tot = sum(amounts)
                         return f"Invoice {identifier.upper()} recorded total: {tot:g}.", exact
 
+                requested = []
                 if re.search(r"\b(customer|buyer|patient)\b", q): requested.append(("Customer", field_value("Customer")))
                 if re.search(r"\b(product|medicine|item)\b", q): requested.append(("Product", field_value("Product Name", "Product")))
                 if re.search(r"\b(quantity|units? sold|how many|stock|in stock)\b", q): requested.append(("Quantity", field_value("Quantity", "Stock quantity", "Stock")))
@@ -586,7 +593,12 @@ class RAGChat:
 
     def _intent_question(self, question: str, request: ChatRequest) -> str:
         if request.domain != "ecommerce":
-            return normalize_roman_urdu_intent(self._rewrite_follow_up(question, request.session_id))
+            current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
+            try:
+                rewritten = self._rewrite_follow_up(question, request.session_id, current_scope=current_scope)
+            except TypeError:
+                rewritten = self._rewrite_follow_up(question, request.session_id)
+            return normalize_roman_urdu_intent(rewritten)
 
         normalized = self._normalize_commerce_intent(question)
         if not self._commerce_follow_up(normalized):
@@ -769,9 +781,28 @@ class RAGChat:
         return None
 
     @staticmethod
-    def _rewrite_follow_up(question: str, session_id: str) -> str:
-        """Carry an explicit prior entity into short follow-up retrieval queries."""
+    def _rewrite_follow_up(
+        question: str,
+        session_id: str,
+        current_scope: Optional[str] = None,
+    ) -> str:
+        """Carry an explicit prior entity into short follow-up retrieval queries within the same source scope."""
         import re
+
+        # Strict source-switch isolation: if the user switched selected files/databases,
+        # never carry over filters, dates, or entities from the previous source.
+        if current_scope is not None:
+            try:
+                last_scope = session_manager.get_last_scope(session_id)
+                if last_scope is not None and last_scope != current_scope:
+                    try:
+                        from app.analytics.fine_tuned_chat import clear_pending_clarification
+                        clear_pending_clarification(session_id)
+                    except Exception:
+                        pass
+                    return question
+            except Exception:
+                pass
 
         # 0ms fast-path: if fine_tuned_chat has an active clarification slot, let it handle the raw reply directly
         try:
@@ -789,6 +820,13 @@ class RAGChat:
         )
 
         try:
+            history = (
+                session_manager.get_history(session_id, scope=current_scope)
+                if current_scope is not None
+                else session_manager.get_history(session_id)
+            )
+        except TypeError:
+            # Backward compatibility for mocked session_manager.get_history(session_id)
             history = session_manager.get_history(session_id)
         except Exception:
             history = []
@@ -1612,6 +1650,91 @@ class RAGChat:
                 unique_names.append(n)
         return unique_names
 
+    def _supplier_ranking(self, question: str, request: ChatRequest, start_time: float) -> Optional[ChatResponse]:
+        if request.domain != "pharmacy":
+            return None
+        clarification = "Should I rank suppliers by total purchase spend across all selected records? Reply “by purchase spend” to confirm, or specify another measure and period."
+        ranking = supplier_ranking_request(question)
+        is_confirmation = re.fullmatch(r"(?:by\s+)?(?:total\s+)?purchase\s+(?:spend|amount)[?.!]*", question.strip(), re.I)
+        if ranking is None and not is_confirmation:
+            return None
+        scope = session_manager.scope_signature(request.file_ids, request.source_files)
+        if ranking is None:
+            turns = session_manager.get_history(request.session_id, scope=scope)
+            if (len(turns) >= 2 and turns[-2].get("role") == "user"
+                    and turns[-1].get("role") == "assistant" and turns[-1].get("content") == clarification):
+                prior = supplier_ranking_request(turns[-2].get("content", ""))
+                if prior and prior[0] == "ambiguous":
+                    ranking = "spend", prior[1], prior[2]
+        if ranking is None:
+            return None
+
+        basis, limit, direction = ranking
+        if basis == "ambiguous":
+            answer, sources, status = clarification, [], "needs_clarification"
+        else:
+            from app.analytics.capability_service import rank_suppliers_by_spend
+            answer, raw_sources, status = rank_suppliers_by_spend(request.file_ids, request.source_files, request.domain, limit, direction)
+            sources = self._build_scope_source_refs(raw_sources, request) if status == "answer" else []
+        timing = round(time.time() - start_time, 3)
+        session_manager.append_turn(request.session_id, "user", question, domain=request.domain, scope=scope)
+        session_manager.append_turn(
+            request.session_id, "assistant", answer, domain=request.domain, scope=scope,
+            route=RouteType.ANALYTICS, sources=[source.model_dump() for source in sources], timing=timing,
+        )
+        return ChatResponse(answer=answer, route=RouteType.ANALYTICS, sources=sources,
+                            computed_values={"status": status}, session_id=request.session_id, timing=timing)
+
+    def _tabular_overview(self, question: str, request: ChatRequest, start_time: float) -> Optional[ChatResponse]:
+        if not is_dataset_overview_question(question) or not (request.file_ids or request.source_files):
+            return None
+
+        from app.connectors.csv_excel import CSVConnector, ExcelConnector
+        from app.ingestion.registry import file_registry
+
+        ids, paths = set(request.file_ids or []), set(request.source_files or [])
+        selected = [
+            record for record in file_registry.list_files(domain=request.domain)
+            if record.file_id in ids or record.file_path in paths
+        ]
+        if not selected or any(Path(record.file_path).suffix.casefold() not in {".csv", ".tsv", ".xls", ".xlsx", ".xlsm"} for record in selected):
+            return None
+
+        sections, sources = [], []
+        roman_urdu = self._detect_query_language(question) == "roman_urdu"
+        for record in selected:
+            try:
+                if Path(record.file_path).suffix.casefold() in {".csv", ".tsv"}:
+                    columns = CSVConnector(record.file_path).preview(n=0).columns
+                    sheets = {record.filename: [str(column) for column in columns if column not in {"source_connector", "source_row"}]}
+                else:
+                    sheets = ExcelConnector(record.file_path).sheet_columns()
+            except Exception:
+                logger.exception("Could not inspect tabular headers for %s", record.file_id)
+                sections.append(f"**{record.filename}** — " + ("columns parhe nahi ja sake." if roman_urdu else "the columns could not be read."))
+                continue
+
+            lines = [f"**{record.filename}**"]
+            for sheet, fields in sheets.items():
+                label = f"**{sheet}** — " if sheet != record.filename else ""
+                visible = ", ".join(fields[:20])
+                if len(fields) > 20:
+                    visible += f" (+{len(fields) - 20} {'aur' if roman_urdu else 'more'})"
+                column_label = "columns" if roman_urdu else ("column" if len(fields) == 1 else "columns")
+                lines.append(f"- {label}{len(fields)} {column_label}" + (f" · {visible}" if visible else ""))
+            sections.append("\n".join(lines))
+            sources.append(SourceReference(source_file=record.filename, label=record.filename))
+
+        answer = "\n\n".join(sections)
+        timing = round(time.time() - start_time, 3)
+        scope = session_manager.scope_signature(request.file_ids, request.source_files)
+        session_manager.append_turn(request.session_id, "user", question, domain=request.domain, scope=scope)
+        session_manager.append_turn(
+            request.session_id, "assistant", answer, domain=request.domain, scope=scope,
+            route=RouteType.ANALYTICS, sources=[source.model_dump() for source in sources], timing=timing,
+        )
+        return ChatResponse(answer=answer, route=RouteType.ANALYTICS, sources=sources, session_id=request.session_id, timing=timing)
+
     def _format_data_source_response(self, file_ids: Optional[List[str]] = None, source_files: Optional[List[str]] = None, lang: str = "english", question: str = "") -> str:
         sources = self._get_active_source_names(file_ids, source_files)
         if re.search(r"\b(how many|number of|count)\b.{0,24}\btables?\b", question, re.I):
@@ -1759,9 +1882,12 @@ class RAGChat:
         # ── Guardrail 2: Route-specific instructions ─────────────────────────
         if route == RouteType.RAG:
             base_prompt += (
-                "Answer the user's question clearly, accurately, and concisely in 1 to 3 sentences using the provided Context Records. "
-                "Do not repeat raw metadata tags or row numbers unless specifically requested. "
-                "Be concise and do not guess information not in the records. "
+                "Lead with the direct result in 1 to 3 concise sentences using ONLY the provided Context Records. "
+                "Preserve exact numbers, dates, units, and identifiers (such as invoice/bill numbers, product codes, and batch numbers) verbatim. "
+                "Include the relevant time period, units, and source name(s) needed to verify the answer. "
+                "Answer every supported part of a multi-part question; if part of the question cannot be verified from the Context Records, state clearly what is missing. "
+                "If ambiguity would materially change the answer, ask one focused clarifying question instead of guessing. "
+                "Do not guess information not in the records. "
                 "For factual lookup questions, if the Context Records are empty or contain no relevant data for the question asked, "
                 "respond with: 'No records found for that query in the connected data sources.'"
             )
@@ -1782,17 +1908,17 @@ class RAGChat:
         elif route == RouteType.ANALYTICS:
             base_prompt += (
                 "CRITICAL: The exact numeric answer has already been calculated and provided below under 'Calculated Metric'.\n"
-                "State the calculated number accurately in a direct, short, natural 1 to 2 sentence reply to answer the user's question.\n"
-                "DO NOT write 'Computed Values', DO NOT write 'Status: ok', and DO NOT output bullet points or lists.\n"
+                "Lead with the direct result in a clear, concise reply. Preserve every computed number, unit, period, and exact identifier verbatim.\n"
+                "Answer every supported part of a multi-part question, and mention the period, units, and source scope needed to verify it.\n"
+                "DO NOT write 'Computed Values' or 'Status: ok'.\n"
                 "Never say data is unavailable or cannot be determined when a calculated metric with a number is provided.\n"
-                "If the user asks about a metric (such as profit margin, total expenses, or purchase amount), state the provided calculated metric directly.\n"
                 "If a value has \"is_estimate\": true, it is a FORECAST, not a measured fact. "
                 "Say so plainly and give the range from \"estimate_range\" "
                 "(for example: 'roughly X, likely between A and B'). "
                 "Never present a forecast as a certainty and never narrow the range.\n"
                 "If a Detailed Breakdown is provided (such as top products or top suppliers), identify the top item (item #1) and state its name and value clearly.\n"
-                "If one metric is unavailable while another relevant metric is available, answer directly using the available metric.\n"
-                "ONLY if all metrics are unavailable, inform the user that the metric cannot be determined.\n"
+                "If one metric is unavailable while another relevant metric is available, answer directly using the available metric and explain exactly what is missing for the unsupported part.\n"
+                "ONLY if all metrics are unavailable, explain specifically what data or columns are missing.\n"
                 "If a metric is 0 (such as 0 expired batches), state directly that none are expired (e.g. in Roman-Urdu: 'Stock mein koi bhi batch expire nahi hua hai, expired count 0 hai.').\n"
                 "NO-DATA PERIOD RULE: If the values show zero records or no data for the requested period, "
                 "start with: 'No records found for that query.'"
@@ -2979,25 +3105,127 @@ class RAGChat:
             timing=timing,
         )
 
-    def _asaan_semantic_pilot(self, question, request, start_time, *, active_model: Optional[str] = None):
+    def _build_scope_source_refs(
+        self,
+        raw_sources: Optional[List[Any]],
+        request: ChatRequest,
+    ) -> List[SourceReference]:
+        """Convert raw citation dicts into SourceReference objects, falling back to selected scope metadata."""
+        refs: List[SourceReference] = []
+        for s in raw_sources or []:
+            if isinstance(s, SourceReference):
+                refs.append(s)
+            elif isinstance(s, dict):
+                sf = s.get("source_file") or s.get("source") or s.get("table_name")
+                lbl = s.get("label") or s.get("table_name") or sf
+                if sf and lbl:
+                    refs.append(SourceReference(source_file=str(sf), source_row=_valid_source_row(s.get("source_row")), label=str(lbl)))
+        if refs:
+            return refs
+        try:
+            from app.analytics.sql_reasoning import build_source_citations
+            cites = build_source_citations(None, {}, {}, request.file_ids, request.source_files)
+            return [
+                SourceReference(source_file=str(c["source_file"]), source_row=c.get("source_row"), label=str(c["label"]))
+                for c in cites
+                if c.get("source_file") and c.get("label")
+            ]
+        except Exception:
+            return []
+
+    def _attach_mixed_text_evidence(
+        self,
+        question: str,
+        answer_text: str,
+        sources: List[SourceReference],
+        request: ChatRequest,
+    ) -> Tuple[str, List[SourceReference]]:
+        """When a structured analytics question ALSO asks about policy/notes/guidelines/procedures, attach retrieved text evidence."""
+        ql = str(question or "").casefold()
+        if not re.search(r"\b(policy|policies|notes?|guidelines?|sop|storage\s+(?:instruction|rule|requirement|condition)|return\s+policy|refund\s+policy|dispensing\s+rule|comments?|remarks?)\b", ql):
+            return answer_text, sources
+        try:
+            chunks = self.kb.search(
+                question,
+                top_k=4,
+                domain=request.domain,
+                file_ids=request.file_ids,
+                source_files=request.source_files,
+            )
+        except Exception:
+            chunks = []
+        if not chunks:
+            return answer_text, sources
+        # Filter to textual/policy-relevant chunks rather than raw numeric CSV rows
+        text_chunks = [
+            c for c in chunks
+            if not str(c.metadata.get("file_path", "")).startswith("sql://")
+            or re.search(r"policy|note|guideline|return|storage|rule|remark|comment", c.text, re.I)
+        ][:3]
+        if not text_chunks:
+            return answer_text, sources
+        notes_lines = ["\n\n**Related Policy / Document Evidence:**"]
+        for c in text_chunks:
+            src_lbl = c.metadata.get("filename") or c.metadata.get("source") or c.metadata.get("table_name") or "Selected document"
+            snippet = self._sanitize_untrusted_record_text(c.text)[:260].strip()
+            notes_lines.append(f"- *{src_lbl}*: {snippet}")
+        extra_refs = self._format_sources(text_chunks)
+        seen = {(r.source_file, r.source_row, r.label) for r in sources}
+        merged_sources = list(sources)
+        for r in extra_refs:
+            key = (r.source_file, r.source_row, r.label)
+            if key not in seen:
+                seen.add(key)
+                merged_sources.append(r)
+        return answer_text + "\n".join(notes_lines), merged_sources
+
+    @staticmethod
+    def _is_direct_sql_priority_query(question: str) -> bool:
+        """Return True for compound multi-step, explicit two-month comparison, or multi-part scalar queries."""
+        from app.analytics.sql_reasoning import stock_growth_horizon_days
+
+        ql = str(question or "").casefold()
+        # 1. Compound growth + stock coverage
+        if stock_growth_horizon_days(ql) is not None:
+            return True
+        # 2. Explicit two-month comparison
+        months = re.findall(
+            r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s+20\d{2}\b|\b20\d{2}-(?:0[1-9]|1[0-2])\b",
+            ql,
+        )
+        if len(set(months)) >= 2 and re.search(r"\b(compare|comparison|versus|vs\.?|between|percentage\s+(?:change|increase|decrease)|growth|difference)\b", ql):
+            return True
+        # 3. Multi-part scalar summary (e.g. distinct bills + total net sales + balance)
+        parts = sum([
+            bool(re.search(r"\b(how\s+many|distinct|number\s+of|count\s+of)\b.{0,30}\b(bills?|invoices?|transactions?|orders?)\b", ql)),
+            bool(re.search(r"\b(total\s+(?:net\s+)?(?:sales|revenue|billed|bill|invoice)|billed\s+amount|net\s+sales\s+revenue)\b", ql)),
+            bool(re.search(r"\b(outstanding\s+balance|unpaid\s+balance|total\s+balance|remaining\s+balance|balance\s+amount)\b", ql)),
+            bool(re.search(r"\b(total\s+paid|paid\s+amount|amount\s+collected)\b", ql)),
+        ])
+        if parts >= 2 and not re.search(r"\b(by\s+|per\s+|each\s+|top\s+\d+|which\s+)\b", ql):
+            return True
+        return False
+
+    def _asaan_semantic_pilot(self, question, request, start_time, *, active_model: Optional[str] = None, effective_question: Optional[str] = None):
         if str(request.domain or "").casefold() != "pharmacy":
             return None
         current_model = active_model if active_model is not None else getattr(llm, "model", None)
         if current_model in {'pharmacy-planner-v11', 'pharmacy-planner-v11:latest', 'pharmacy-planner-v13', 'pharmacy-planner-v13:latest'}:
+            current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
             from app.analytics.planner_request_constraints import is_pure_greeting
             if is_pure_greeting(request.question):
                 reply = self._get_fast_chitchat_response(request.question, self._detect_query_language(request.question))
                 timing = round(time.time() - start_time, 3)
-                session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
+                session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain, scope=current_scope)
                 session_manager.append_turn(request.session_id, 'assistant', reply, domain=request.domain,
-                                            route=RouteType.CHITCHAT, sources=[], timing=timing)
+                                            route=RouteType.CHITCHAT, sources=[], timing=timing, scope=current_scope)
                 return ChatResponse(answer=reply, route=RouteType.CHITCHAT, sources=[],
                                     session_id=request.session_id, timing=timing)
             if self._is_date_range_inquiry(request.question):
                 date_res = self._answer_date_range_inquiry(request.question, request, start_time)
                 if date_res:
                     return date_res
-            effective_q = self._rewrite_follow_up(request.question, request.session_id)
+            effective_q = effective_question or question
             from app.analytics.fine_tuned_chat import has_pending_clarification
             from app.analytics.dynamic_sql_analyst import (
                 is_complex_or_relational_query,
@@ -3007,7 +3235,26 @@ class RAGChat:
             )
             from app.analytics.pharmacy_intelligence import detect_pharmacy_business_intent, answer_pharmacy_business_question, load_asaan_pos_canonical_frame
             pending_clarification = has_pending_clarification(request.session_id)
+
+            def _emit_pilot_response(ans_text: str, raw_sources: Optional[List[Any]], vals: Dict[str, Any]) -> ChatResponse:
+                refs = self._build_scope_source_refs(raw_sources, request)
+                ans_text, refs = self._attach_mixed_text_evidence(effective_q, ans_text, refs, request)
+                timing = round(time.time() - start_time, 3)
+                ref_dicts = [r.model_dump() for r in refs]
+                session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain, scope=current_scope)
+                session_manager.append_turn(request.session_id, 'assistant', ans_text, domain=request.domain,
+                                            route=RouteType.ANALYTICS, sources=ref_dicts, timing=timing, scope=current_scope)
+                return ChatResponse(answer=ans_text, route=RouteType.ANALYTICS, sources=refs,
+                                    computed_values=jsonable_encoder(vals), session_id=request.session_id, timing=timing)
+
             if not pending_clarification:
+                guard_res = analytics_request_guard(effective_q)
+                if guard_res is not None:
+                    return _emit_pilot_response(
+                        guard_res["answer"],
+                        None,
+                        {"tabular_result": {"name": "Tabular query", "value": guard_res["values"], "status": guard_res["values"].get("status", "needs_clarification")}},
+                    )
                 if is_dataset_overview_question(effective_q) or is_dataset_overview_question(request.question):
                     return None
                 if is_advice_question(effective_q) and has_tabular_file_scope(request.file_ids, request.source_files):
@@ -3026,35 +3273,50 @@ class RAGChat:
                             domain=request.domain,
                         )
                         if advice_ans and advice_ans.strip():
-                            timing = round(time.time() - start_time, 3)
-                            session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
-                            session_manager.append_turn(request.session_id, 'assistant', advice_ans.strip(), domain=request.domain,
-                                                        route=RouteType.ANALYTICS, sources=[], timing=timing)
-                            return ChatResponse(
-                                answer=advice_ans.strip(),
-                                route=RouteType.ANALYTICS,
-                                sources=[],
-                                computed_values={"status": "ok", "engine": "tabular_advice_summary"},
-                                session_id=request.session_id,
-                                timing=timing,
+                            return _emit_pilot_response(
+                                advice_ans.strip(),
+                                None,
+                                {"status": "ok", "engine": "tabular_advice_summary"},
                             )
-                if (
-                    not is_complex_or_relational_query(effective_q)
-                    and not detect_pharmacy_business_intent(effective_q)
-                    and classify_route(effective_q) in (RouteType.RAG, RouteType.CHITCHAT)
-                ):
+                priority_sql = self._is_direct_sql_priority_query(effective_q)
+                route = classify_route(effective_q)
+                complex_query = is_complex_or_relational_query(effective_q)
+                business_intent = detect_pharmacy_business_intent(effective_q)
+                use_document_path = (
+                    is_dataset_question_suggestion_request(effective_q)
+                    or is_procedural_how_to_question(effective_q)
+                    or is_knowledge_question(effective_q)
+                    or self._is_data_source_inquiry(effective_q)
+                    or self._is_table_field_inquiry(effective_q)
+                )
+                if use_document_path and not priority_sql:
                     return None
-                if has_tabular_file_scope(request.file_ids, request.source_files):
-                    sql_res = answer_with_dynamic_sql(effective_q, request.file_ids, request.source_files)
+                outside_analytics_route = (
+                    not priority_sql
+                    and not complex_query
+                    and not business_intent
+                    and route in (RouteType.RAG, RouteType.CHITCHAT)
+                )
+                # Give unfamiliar wording one schema-grounded attempt before
+                # a catch-all route can reduce it to a generic KPI.
+                supplier_question = re.search(r"\b(suppliers?|vendors?|wholesalers?)\b", effective_q, re.I)
+                if (
+                    priority_sql or supplier_question or (complex_query and not business_intent)
+                    or (outside_analytics_route and route == RouteType.RAG)
+                    or has_tabular_file_scope(request.file_ids, request.source_files)
+                ):
+                    sql_res = answer_with_dynamic_sql(effective_q, request.file_ids, request.source_files, interactive=True)
                     if sql_res and sql_res.get('answer'):
-                        timing = round(time.time() - start_time, 3)
-                        session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
-                        session_manager.append_turn(request.session_id, 'assistant', sql_res['answer'], domain=request.domain,
-                                                    route=RouteType.ANALYTICS, sources=[], timing=timing)
-                        return ChatResponse(answer=sql_res['answer'], route=RouteType.ANALYTICS, sources=[],
-                                            computed_values=jsonable_encoder(sql_res.get('values', {})), session_id=request.session_id, timing=timing)
+                        return _emit_pilot_response(
+                            sql_res['answer'],
+                            sql_res.get('sources'),
+                            sql_res.get('values', {}),
+                        )
+                if outside_analytics_route:
+                    return None
             has_complex_modifier = bool(re.search(
-                r"\b(age|aged|gender|male|female|per\s+transaction|each\s+month|in\s+each|at\s+least|greater\s+than|below|above|percentage|percent|correlation|relationship|day\s+of\s+the\s+week|daily|prefer|combination|debit\s+card|mobile\s+payment)\b",
+                r"\b(age|aged|gender|male|female|per\s+transaction|each\s+month|in\s+each|at\s+least|greater\s+than|below|above|percentage|percent|correlation|relationship|day\s+of\s+the\s+week|daily|prefer|combination|debit\s+card|mobile\s+payment|"
+                r"january|february|march|april|may|june|july|august|september|october|november|december|20\d{2})\b",
                 effective_q,
                 re.IGNORECASE,
             ))
@@ -3066,12 +3328,11 @@ class RAGChat:
                 if records is not None and (hasattr(records, 'empty') and not records.empty or len(records) > 0):
                     biz_res = answer_pharmacy_business_question(effective_q, records)
                     if biz_res and biz_res.get('answer'):
-                        timing = round(time.time() - start_time, 3)
-                        session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
-                        session_manager.append_turn(request.session_id, 'assistant', biz_res['answer'], domain=request.domain,
-                                                    route=RouteType.ANALYTICS, sources=[], timing=timing)
-                        return ChatResponse(answer=biz_res['answer'], route=RouteType.ANALYTICS, sources=[],
-                                            computed_values=jsonable_encoder(biz_res.get('values', {})), session_id=request.session_id, timing=timing)
+                        return _emit_pilot_response(
+                            biz_res['answer'],
+                            biz_res.get('sources'),
+                            biz_res.get('values', {}),
+                        )
             from app.analytics.fine_tuned_chat import answer
             result = answer(effective_q, request)
             res_vals = result.get('values') or {}
@@ -3101,60 +3362,60 @@ class RAGChat:
                 or is_unmapped_or_invalid_clarify
                 or (res_status == 'clarify' and 'file_record_kind' in res_reasons and has_tabular_file_scope(request.file_ids, request.source_files))
             ):
-                from app.analytics.fine_tuned_chat import clear_pending_clarification
-                clear_pending_clarification(request.session_id)
                 fallback_q = str(res_vals.get('clarification_context_question') or effective_q)
-                sql_res = answer_with_dynamic_sql(fallback_q, request.file_ids, request.source_files)
+                sql_res = answer_with_dynamic_sql(fallback_q, request.file_ids, request.source_files, interactive=True)
                 if sql_res and sql_res.get('answer'):
-                    timing = round(time.time() - start_time, 3)
-                    session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
-                    session_manager.append_turn(request.session_id, 'assistant', sql_res['answer'], domain=request.domain,
-                                                route=RouteType.ANALYTICS, sources=[], timing=timing)
-                    return ChatResponse(answer=sql_res['answer'], route=RouteType.ANALYTICS, sources=[],
-                                        computed_values=jsonable_encoder(sql_res.get('values', {})), session_id=request.session_id, timing=timing)
-                from app.analytics.pharmacy_intelligence import load_asaan_pos_canonical_frame
-                records = load_asaan_pos_canonical_frame(request.file_ids, request.source_files)
-                if records is None or getattr(records, 'empty', True):
-                    records, _ = self._get_records_for_analytics(request, {})
-                if records is not None and (hasattr(records, 'empty') and not records.empty or len(records) > 0):
-                    from app.analytics.tabular_query import answer_tabular_question
-                    fallback_q = str(result.get('values', {}).get('clarification_context_question') or effective_q)
-                    tab_res = answer_tabular_question(fallback_q, records)
-                    if tab_res and tab_res.get('answer'):
-                        tab_answer = ensure_tabular_markdown(tab_res['answer'], tab_res.get('values'), effective_q)
-                        timing = round(time.time() - start_time, 3)
-                        session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
-                        session_manager.append_turn(request.session_id, 'assistant', tab_answer, domain=request.domain,
-                                                    route=RouteType.ANALYTICS, sources=[], timing=timing)
-                        return ChatResponse(answer=tab_answer, route=RouteType.ANALYTICS, sources=[],
-                                            computed_values=jsonable_encoder(tab_res.get('values', {})), session_id=request.session_id, timing=timing)
+                    from app.analytics.fine_tuned_chat import clear_pending_clarification
+                    clear_pending_clarification(request.session_id)
+                    return _emit_pilot_response(
+                        sql_res['answer'],
+                        sql_res.get('sources'),
+                        sql_res.get('values', {}),
+                    )
             final_answer = ensure_tabular_markdown(result['answer'], result.get('values'), effective_q)
-            timing = round(time.time() - start_time, 3)
-            sources = [SourceReference(**source) for source in result['sources']]
-            session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain)
-            session_manager.append_turn(request.session_id, 'assistant', final_answer, domain=request.domain,
-                                        route=RouteType.ANALYTICS, sources=result['sources'], timing=timing)
-            return ChatResponse(answer=final_answer, route=RouteType.ANALYTICS, sources=sources,
-                                computed_values=jsonable_encoder(result['values']), session_id=request.session_id, timing=timing)
-        if current_model in {'asaan-top10-lora', 'asaan-top10-lora:latest'} and request.domain == 'pharmacy':
-            if self._get_fast_chitchat_response(question, self._detect_query_language(question)):
+            return _emit_pilot_response(final_answer, result.get('sources'), result.get('values', {}))
+        return None
+
+    def _try_pharmacy_priority_sql(self, intent_question: str, request: ChatRequest, start_time: float) -> Optional[ChatResponse]:
+        """Allow non-v13 models to use verified compound/comparison/multi-part SQL reasoning in pharmacy domain."""
+        if str(request.domain or "").casefold() != "pharmacy":
+            return None
+        if not (request.file_ids or request.source_files):
+            return None
+        if not self._is_direct_sql_priority_query(intent_question):
+            if (
+                "pharmacy-planner" in str(getattr(llm, "model", "")).casefold()
+                or classify_route(intent_question) != RouteType.RAG
+                or is_knowledge_question(intent_question)
+                or is_procedural_how_to_question(intent_question)
+                or is_dataset_overview_question(intent_question)
+                or is_dataset_question_suggestion_request(intent_question)
+                or self._is_data_source_inquiry(intent_question)
+                or self._is_table_field_inquiry(intent_question)
+            ):
                 return None
-            from app.analytics.top10_adapter import answer
-            result = answer(question, request)
+        try:
+            from app.analytics.dynamic_sql_analyst import answer_with_dynamic_sql
+            sql_res = answer_with_dynamic_sql(intent_question, request.file_ids, request.source_files, interactive=True)
+            if not sql_res or not sql_res.get("answer"):
+                return None
+            refs = self._build_scope_source_refs(sql_res.get("sources"), request)
+            ans_text, refs = self._attach_mixed_text_evidence(intent_question, sql_res["answer"], refs, request)
             timing = round(time.time() - start_time, 3)
-            session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
-            session_manager.append_turn(request.session_id, "assistant", result["answer"], domain=request.domain, route=RouteType.ANALYTICS, sources=[], timing=timing)
-            return ChatResponse(answer=result["answer"], route=RouteType.ANALYTICS, sources=[], computed_values=result["values"], session_id=request.session_id, timing=timing)
-        if not settings.asaan_semantic_pilot_enabled or request.session_id not in settings.asaan_semantic_pilot_session_ids or request.domain != "pharmacy":
+            current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
+            ref_dicts = [r.model_dump() for r in refs]
+            session_manager.append_turn(request.session_id, "user", request.question, domain=request.domain, scope=current_scope)
+            session_manager.append_turn(
+                request.session_id, "assistant", ans_text, domain=request.domain,
+                route=RouteType.ANALYTICS, sources=ref_dicts, timing=timing, scope=current_scope,
+            )
+            return ChatResponse(
+                answer=ans_text, route=RouteType.ANALYTICS, sources=refs,
+                computed_values=jsonable_encoder(sql_res.get("values", {})),
+                session_id=request.session_id, timing=timing,
+            )
+        except Exception:
             return None
-        from app.analytics.asaan_semantic import answer_pilot
-        result = answer_pilot(question, request)
-        if result is None:
-            return None
-        timing = round(time.time() - start_time, 3)
-        session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
-        session_manager.append_turn(request.session_id, "assistant", result["answer"], domain=request.domain, route=RouteType.ANALYTICS, sources=[], timing=timing)
-        return ChatResponse(answer=result["answer"], route=RouteType.ANALYTICS, sources=[], computed_values=result["values"], session_id=request.session_id, timing=timing)
 
     def ask(self, request: ChatRequest) -> ChatResponse:
         """End-to-end non-streaming RAG pipeline."""
@@ -3162,7 +3423,13 @@ class RAGChat:
         request_model = getattr(llm, "model", None)
         
         question = self._normalize_question(request.question)
-        capability = self._capability_reply(question, self._detect_query_language(question))
+        supplier_ranking = self._supplier_ranking(question, request, start_time)
+        if supplier_ranking is not None:
+            return supplier_ranking
+        overview = self._tabular_overview(question, request, start_time)
+        if overview is not None:
+            return overview
+        capability = self._capability_reply(question, request)
         if capability and request.domain != "ecommerce":
             timing = round(time.time() - start_time, 3)
             session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
@@ -3183,9 +3450,13 @@ class RAGChat:
             session_manager.append_turn(request.session_id, "assistant", protected_answer, domain=request.domain, route=RouteType.RAG, timing=timing)
             return ChatResponse(answer=protected_answer, route=RouteType.RAG, sources=[], computed_values=None, session_id=request.session_id, timing=timing)
 
-        pilot = self._asaan_semantic_pilot(question, request, start_time, active_model=request_model)
+        pilot = self._asaan_semantic_pilot(question, request, start_time, active_model=request_model, effective_question=intent_question)
         if pilot is not None:
             return pilot
+
+        priority_sql = self._try_pharmacy_priority_sql(intent_question, request, start_time)
+        if priority_sql is not None:
+            return priority_sql
 
         commerce = self._commerce_analysis(question, intent_question, request, start_time)
         if commerce is not None:
@@ -3516,7 +3787,11 @@ class RAGChat:
 
         # Build prompt messages
         system_prompt = self._get_system_prompt(request.domain, route, selected_sources=request.file_ids, lang=lang, question=question)
-        history = session_manager.get_history(request.session_id)
+        current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
+        try:
+            history = session_manager.get_history(request.session_id, scope=current_scope) if current_scope is not None else session_manager.get_history(request.session_id)
+        except TypeError:
+            history = session_manager.get_history(request.session_id)
         
         messages = [{"role": "system", "content": system_prompt}]
         messages.extend(history)
@@ -3604,7 +3879,22 @@ class RAGChat:
         start_time = time.time()
         request_model = getattr(llm, "model", None)
         question = self._normalize_question(request.question)
-        capability = self._capability_reply(question, self._detect_query_language(question))
+        supplier_ranking = self._supplier_ranking(question, request, start_time)
+        if supplier_ranking is not None:
+            yield json.dumps({
+                "chunk": supplier_ranking.answer, "route": supplier_ranking.route,
+                "sources": [source.model_dump() for source in supplier_ranking.sources],
+                "computed_values": supplier_ranking.computed_values,
+            }) + "\n"
+            return
+        overview = self._tabular_overview(question, request, start_time)
+        if overview is not None:
+            yield json.dumps({
+                "chunk": overview.answer, "route": overview.route,
+                "sources": [source.model_dump() for source in overview.sources],
+            }) + "\n"
+            return
+        capability = self._capability_reply(question, request)
         if capability and request.domain != "ecommerce":
             timing = round(time.time() - start_time, 3)
             session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
@@ -3628,9 +3918,14 @@ class RAGChat:
             yield json.dumps({"chunk": protected_answer, "route": RouteType.RAG, "sources": [], "computed_values": None}) + "\n"
             return
 
-        pilot = self._asaan_semantic_pilot(question, request, start_time, active_model=request_model)
+        pilot = self._asaan_semantic_pilot(question, request, start_time, active_model=request_model, effective_question=intent_question)
         if pilot is not None:
             yield json.dumps(jsonable_encoder({"chunk": pilot.answer, "route": pilot.route, "sources": [s.model_dump() for s in pilot.sources], "computed_values": pilot.computed_values}), allow_nan=False) + "\n"
+            return
+
+        priority_sql = self._try_pharmacy_priority_sql(intent_question, request, start_time)
+        if priority_sql is not None:
+            yield json.dumps(jsonable_encoder({"chunk": priority_sql.answer, "route": priority_sql.route, "sources": [s.model_dump() for s in priority_sql.sources], "computed_values": priority_sql.computed_values}), allow_nan=False) + "\n"
             return
 
         commerce = self._commerce_analysis(question, intent_question, request, start_time)
@@ -3911,7 +4206,11 @@ class RAGChat:
             return
 
         system_prompt = self._get_system_prompt(request.domain, route, selected_sources=request.file_ids, lang=lang, question=question)
-        history = session_manager.get_history(request.session_id)
+        current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
+        try:
+            history = session_manager.get_history(request.session_id, scope=current_scope) if current_scope is not None else session_manager.get_history(request.session_id)
+        except TypeError:
+            history = session_manager.get_history(request.session_id)
         
         messages = [{"role": "system", "content": system_prompt}]
         messages.extend(history)

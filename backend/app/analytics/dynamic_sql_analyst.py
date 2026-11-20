@@ -16,7 +16,7 @@ _FORBIDDEN_SQL_RE = re.compile(
 
 _COMPLEX_QUERY_RE = re.compile(
     r"\b("
-    r"distinct|average|avg|per\s+transaction|line\s+items?|subtotals?|grand\s+totals?|"
+    r"distinct|different|unique|average|avg|per\s+transaction|line\s+items?|subtotals?|grand\s+totals?|"
     r"positive|negative|net\s+total|tie|lowest\s+(?:transaction|order|line|purchase|gross|margin)|"
     r"highest\s+(?:positive|daily|recorded|purchase|cost|gross|quantity|quantities)|"
     r"calendar\s+days?|calendar\s+date|latest\s+recorded|seven[\s-]+day|7[\s-]+day|30[\s-]+day|"
@@ -65,6 +65,42 @@ def _sanitize_sql_ident(name: str, fallback: str = "records") -> str:
     return cleaned[:48]
 
 
+def _normalize_dataframe_dates(df: Any) -> Any:
+    """Normalize date-like columns in a pandas DataFrame to ISO YYYY-MM-DD strings for SQLite DATE()/strftime()."""
+    import pandas as pd
+
+    if df is None or df.empty:
+        return df
+    df = df.copy()
+    for col in df.columns:
+        col_str = str(col)
+        series = df[col]
+        if pd.api.types.is_datetime64_any_dtype(series):
+            has_time = (series.dropna().dt.hour != 0).any() or (series.dropna().dt.minute != 0).any()
+            fmt = "%Y-%m-%d %H:%M:%S" if has_time else "%Y-%m-%d"
+            df[col] = series.dt.strftime(fmt).where(series.notna(), None)
+            continue
+        if (series.dtype == object or pd.api.types.is_string_dtype(series)) and re.search(r"date|time_stamp|expir", col_str, re.IGNORECASE):
+            non_null = series.dropna().astype(str).str.strip()
+            non_null = non_null[non_null != ""]
+            if non_null.empty:
+                continue
+            # Skip already-ISO dates
+            sample = non_null.head(20)
+            if sample.str.match(r"^\d{4}-\d{2}-\d{2}").all():
+                continue
+            dayfirst = bool(sample.str.match(r"^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}").any())
+            try:
+                parsed = pd.to_datetime(series, errors="coerce", format="mixed", dayfirst=dayfirst)
+            except TypeError:
+                parsed = pd.to_datetime(series, errors="coerce", dayfirst=dayfirst)
+            if parsed.notna().mean() >= 0.8 * (non_null.shape[0] / max(len(series), 1)):
+                has_time = (parsed.dropna().dt.hour != 0).any() or (parsed.dropna().dt.minute != 0).any()
+                fmt = "%Y-%m-%d %H:%M:%S" if has_time else "%Y-%m-%d"
+                df[col] = parsed.dt.strftime(fmt).where(parsed.notna(), series)
+    return df
+
+
 def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, Path, List[str]]]:
     """Materialize a CSV/Excel file (all non-empty sheets) into a cached read-only SQLite file."""
     import io
@@ -81,7 +117,7 @@ def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, 
     db_name = f"tab_{fid}"
     default_tbl = _sanitize_sql_ident(fp.stem, fallback="records")
     cache_dir.mkdir(parents=True, exist_ok=True)
-    sqlite_path = cache_dir / f"{fid}_{stat.st_mtime_ns}_{stat.st_size}_ms.sqlite3"
+    sqlite_path = cache_dir / f"{fid}_{stat.st_mtime_ns}_{stat.st_size}_ms2.sqlite3"
     if sqlite_path.exists():
         conn = sqlite3.connect(sqlite_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2.0)
         try:
@@ -94,14 +130,17 @@ def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, 
     raw = decrypt_file_to_bytes(str(fp)) if is_encrypted_file(str(fp)) else fp.read_bytes()
     if ext == ".csv":
         df = pd.read_csv(io.BytesIO(raw))
-        sheets = {default_tbl: df} if df is not None and not df.empty else {}
+        sheets = {default_tbl: _normalize_dataframe_dates(df)} if df is not None and not df.empty else {}
     else:
         book = pd.read_excel(io.BytesIO(raw), sheet_name=None)
         non_empty = [(k, v) for k, v in (book or {}).items() if v is not None and not v.empty]
         if len(non_empty) == 1:
-            sheets = {default_tbl: non_empty[0][1]}
+            sheets = {default_tbl: _normalize_dataframe_dates(non_empty[0][1])}
         else:
-            sheets = {_sanitize_sql_ident(k, fallback=f"sheet_{idx}"): v for idx, (k, v) in enumerate(non_empty, start=1)}
+            sheets = {
+                _sanitize_sql_ident(k, fallback=f"sheet_{idx}"): _normalize_dataframe_dates(v)
+                for idx, (k, v) in enumerate(non_empty, start=1)
+            }
     if not sheets:
         return None
 
@@ -236,33 +275,37 @@ def _role_hints_for_db(db_name: str, db_path: Optional[Path] = None, tables: Opt
                         tl = t.lower()
                         cnames = [r[1] for r in conn.execute(f'PRAGMA table_info("{t}")').fetchall()]
                         cmap = {c.lower(): c for c in cnames}
-                        amt = next((cmap[k] for k in ("nettotalamount", "grand_total", "grandtotal", "netpayable", "totalamount", "total_price", "totalprice", "total_revenue", "revenue", "sales_amount", "amount", "sub_total") if k in cmap), None)
-                        dt = next((cmap[k] for k in ("invoicedatetime", "invoicedate", "time_stamp", "date", "transaction_date", "order_date", "expirydate") if k in cmap), None)
+                        amt = next((cmap[k] for k in ("nettotalamount", "grand_total", "grandtotal", "netpayable", "net_payable", "invoice_total", "total_amount", "totalamount", "bill_amount", "net_amount", "total_price", "totalprice", "total_revenue", "revenue", "sales_amount", "total_sales", "amount", "sub_total", "total") if k in cmap), None)
+                        dt = next((cmap[k] for k in ("invoicedatetime", "invoicedate", "invoice_date", "bill_date", "billdate", "purchase_date", "sale_date", "time_stamp", "date", "transaction_date", "order_date", "expirydate", "expiry_date") if k in cmap), None)
+                        stock_c = next((cmap[k] for k in ("currentstockunits", "stockunits", "stock_units", "quantity_on_hand", "qty_on_hand", "on_hand", "available_stock", "stock") if k in cmap), None)
                         if ("sales" in tl or "invoice" in tl) and ("header" in tl or "bill" in tl or "nettotalamount" in cmap or "grand_total" in cmap):
-                            paid_c = next((cmap[k] for k in ("paidamount", "paid", "amountpaid") if k in cmap), None)
-                            bal_c = next((cmap[k] for k in ("balanceamount", "amount_due", "balance") if k in cmap), None)
-                            disc_c = next((cmap[k] for k in ("itemdiscounttotal", "total_discount", "discountamount", "discount") if k in cmap), None)
-                            dim_cols = [cmap[k] for k in ("clienttype", "cashieruser", "doctorname", "payment_type") if k in cmap]
+                            paid_c = next((cmap[k] for k in ("paidamount", "paid_amount", "paid", "amountpaid") if k in cmap), None)
+                            bal_c = next((cmap[k] for k in ("balanceamount", "balance_amount", "amount_due", "balance") if k in cmap), None)
+                            disc_c = next((cmap[k] for k in ("itemdiscounttotal", "total_discount", "discountamount", "discount_amount", "discount") if k in cmap), None)
+                            dim_cols = [cmap[k] for k in ("clienttype", "client_type", "cashieruser", "doctorname", "payment_type", "branch") if k in cmap]
                             dims_str = f", dims={'/'.join(dim_cols)}" if dim_cols else ""
                             extras = "".join(f", {col} ({lbl})" for lbl, col in (("paid", paid_c), ("balance", bal_c), ("discount", disc_c)) if col)
                             inferred[t] = f"headers (invoice-level): {amt} (amount){extras}{dims_str}, {dt} (date)"
                         elif ("sales" in tl or "invoice" in tl) and ("detail" in tl or "line" in tl or "item" in tl):
                             inferred[t] = f"lines (product/line-item level): {amt} (amount)"
-                        elif "purchase" in tl and ("header" in tl or "netpayable" in cmap):
+                        elif "purchase" in tl and ("header" in tl or "netpayable" in cmap or "invoice_total" in cmap):
                             inferred[t] = f"purchase_headers (purchase-invoice level): {amt} (amount), {dt} (date)"
                         elif "purchase" in tl and ("detail" in tl or "line" in tl):
                             inferred[t] = f"purchase_lines (purchase line-item level): {amt} (amount)"
-                        elif db_name.startswith("tab_") and (amt or dt):
+                        elif db_name.startswith("tab_") and (amt or dt or stock_c):
                             parts = []
                             if amt:
                                 parts.append(f"{amt} (amount)")
+                            if stock_c:
+                                parts.append(f"{stock_c} (stock)")
                             if dt:
                                 parts.append(f"{dt} (date)")
-                            inferred[t] = f"headers (single-table records): {', '.join(parts)}"
+                            role_lbl = "inventory (single-table records)" if (stock_c and not amt) else "headers (single-table records)"
+                            inferred[t] = f"{role_lbl}: {', '.join(parts)}"
                         elif "product" in tl:
-                            inferred[t] = "products"
-                        elif "batch" in tl:
-                            inferred[t] = "batches"
+                            inferred[t] = f"products ({stock_c} stock)" if stock_c else "products"
+                        elif "batch" in tl or "inventory" in tl:
+                            inferred[t] = f"batches ({stock_c} stock)" if stock_c else "batches"
                         elif "customer" in tl:
                             inferred[t] = "customers"
                         elif "supplier" in tl or "vendor" in tl:
@@ -428,6 +471,16 @@ def _build_schema_context(
                 lines.append(f"{db_name}.{tbl}{role} ({cnt} rows): {', '.join(cols)}{note_str}{grain_str}{sample_str}")
         finally:
             conn.close()
+    from app.analytics.sql_reasoning import inspect_schema_metadata
+    try:
+        meta = inspect_schema_metadata(db_paths, db_tables)
+        rels = meta.get("relationships") or []
+        if rels:
+            lines.append("Relationships: " + "; ".join(rels))
+        for warn in meta.get("overlap_warnings") or []:
+            lines.append(f"WARNING: {warn}")
+    except Exception:
+        pass
     result = "\n".join(lines)
     _SCHEMA_CACHE[cache_key] = (now, result)
     return result
@@ -528,6 +581,8 @@ def _execute_readonly_sql(
     db_paths: Dict[str, Path],
     sql: str,
     max_rows: int = 100,
+    *,
+    selected_tables: Optional[Dict[str, List[str]]] = None,
 ) -> Tuple[List[str], List[Tuple[Any, ...]]]:
     cleaned = sql.strip().rstrip(";").strip()
     if not re.match(r"^(SELECT|WITH)\b", cleaned, re.IGNORECASE):
@@ -543,7 +598,24 @@ def _execute_readonly_sql(
         for db_name, db_path in db_paths.items():
             uri = db_path.resolve().as_uri() + "?mode=ro"
             conn.execute(f'ATTACH DATABASE ? AS "{db_name}"', (uri,))
+        reads = set()
+        if selected_tables is not None:
+            allowed = {(db.casefold(), table.casefold()) for db, tables in selected_tables.items() for table in tables}
+
+            def authorize(action, table, _column, database, _source):
+                if action == sqlite3.SQLITE_READ:
+                    if database is None and table and any(name == table.casefold() for _, name in allowed):
+                        return sqlite3.SQLITE_OK
+                    key = ((database or "").casefold(), (table or "").casefold())
+                    if key not in allowed:
+                        return sqlite3.SQLITE_DENY
+                    reads.add(key)
+                return sqlite3.SQLITE_OK
+
+            conn.set_authorizer(authorize)
         cur = conn.execute(cleaned)
+        if selected_tables is not None and not reads:
+            raise ValueError("The query did not read any selected source data.")
         cols = [d[0] for d in (cur.description or [])]
         rows = cur.fetchmany(max_rows)
         return cols, rows
@@ -580,6 +652,8 @@ def answer_with_dynamic_sql(
     question: str,
     file_ids: Optional[Sequence[str]],
     source_files: Optional[Sequence[str]] = None,
+    *,
+    interactive: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Dynamically translate a question into read-only SQLite SQL over selected sources."""
     if _EXTERNAL_WORLD_RE.search(str(question or "")):
@@ -589,28 +663,104 @@ def answer_with_dynamic_sql(
             "sources": [],
         }
 
+    from app.analytics.sql_reasoning import (
+        inspect_schema_metadata,
+        check_missing_schema_concepts,
+        stock_growth_horizon_days,
+        try_compound_growth_and_stock_sql,
+        try_period_comparison_sql,
+        try_multipart_summary_sql,
+        sanitize_sqlite_syntax,
+        build_source_citations,
+        format_verified_sql_answer,
+    )
+
     db_paths, db_tables = _resolve_db_tables(file_ids, source_files)
-    if not db_paths:
+    is_stock_growth = stock_growth_horizon_days(question) is not None
+    if not db_paths and not is_stock_growth:
         print(f"[dynamic_sql] no db_paths for file_ids={file_ids} source_files={source_files}", flush=True)
         return None
 
-    schema_text = _build_schema_context(db_paths, db_tables)
+    schema_meta = inspect_schema_metadata(db_paths, db_tables)
+    _cite = lambda q_sql, period=None: build_source_citations(q_sql, db_paths, db_tables, file_ids, source_files, period_hint=period)
+
+    if is_stock_growth:
+        missing = check_missing_schema_concepts(question, schema_meta)
+        if missing is not None:
+            missing["sources"] = _cite(None)
+            return missing
+        try:
+            solved = try_compound_growth_and_stock_sql(question, db_paths, schema_meta, _execute_readonly_sql, _cite)
+            if solved is not None:
+                return solved
+        except (sqlite3.Error, ValueError) as exc:
+            print(f"[dynamic_sql] stock growth calculation failed: {exc}", flush=True)
+        return {
+            "answer": "I couldn't verify this comparison from the selected sources. It requires dated product sales quantities and current on-hand stock linked by product.",
+            "values": {"status": "unsupported", "reason": "stock_growth_requires_linked_sales_and_inventory", "engine": "dynamic_sql"},
+            "sources": _cite(None),
+        }
+
+    if interactive:
+        schema_text = "\n".join(
+            f'{table["fq_plain"]} [role: {table["role"]}]: {", ".join(table["cols"])}'
+            for table in schema_meta.get("tables", [])
+        )
+        relationships = schema_meta.get("relationships", [])
+        if relationships:
+            schema_text += "\nKnown join candidates: " + "; ".join(relationships)
+    else:
+        schema_text = _build_schema_context(db_paths, db_tables)
     if not schema_text:
         print(f"[dynamic_sql] empty schema_text for db_paths={db_paths}", flush=True)
+        if interactive:
+            return {
+                "answer": "I couldn't inspect any usable tables in the selected sources.",
+                "values": {"status": "unsupported", "reason": "no_readable_selected_tables", "engine": "dynamic_sql"},
+                "sources": [],
+            }
         return None
+
+    def unavailable(answer, reason):
+        return {
+            "answer": answer,
+            "values": {"status": "unavailable", "reason": reason, "engine": "dynamic_sql"},
+            "sources": [],
+        }
 
     # Dynamic check for city/branch/location filters not present in schema or distinct values
     loc_match = re.search(r"\b(lahore|karachi|islamabad|rawalpindi|faisalabad|multan|peshawar|quetta|sialkot|hyderabad)\b", str(question or ""), re.IGNORECASE)
-    if loc_match:
+    if loc_match and not interactive:
         loc = loc_match.group(1)
         if loc.casefold() not in schema_text.casefold():
             return {
                 "answer": f"The selected data cannot answer this request: There is no column or recorded value matching location/branch '{loc}' in the selected tables.",
                 "values": {"status": "unsupported", "reason": f"missing_location:{loc}", "engine": "dynamic_sql"},
-                "sources": [],
+                "sources": _cite(None, None),
             }
 
+    # Fast fail-closed check when question explicitly asks for concepts/columns absent from selected schema
+    missing_check = check_missing_schema_concepts(question, schema_meta)
+    if missing_check is not None:
+        missing_check["sources"] = _cite(None, None)
+        return missing_check
+
+    # Schema-driven deterministic solvers for complex multi-step / comparison / multi-part queries
+    for solver in (
+        try_period_comparison_sql,
+        try_multipart_summary_sql,
+    ):
+        try:
+            solved = solver(question, db_paths, schema_meta, _execute_readonly_sql, _cite)
+            if solved is not None:
+                return solved
+        except Exception as exc:
+            print(f"[dynamic_sql] {solver.__name__} skipped: {exc}", flush=True)
+
     model = _select_rewriter_model()
+    distinct_scalar = bool(re.search(r"\b(?:how many|count(?: of)?|number of)\s+(?:distinct|different|unique)\b", question, re.I)) and not re.search(
+        r"\b(?:per|by|each|every|for each|breakdown|compare|versus|between)\b", question, re.I
+    )
     needs_relative_date_rules = bool(re.search(
         r"\b(latest(?:\s+recorded)?\s+(?:day|date|sales\s+day)|last\s+\d+|today|yesterday|zero\s+transactions|7[\s-]+day|seven\s+calendar|30[\s-]+day)\b",
         str(question or ""),
@@ -624,8 +774,12 @@ def answer_with_dynamic_sql(
         else "- Query all matching rows directly without any date filter unless a specific month/year/date range is requested.\n"
     )
     base_prompt = (
-        "You are an expert SQLite data analyst. Write ONE read-only SQLite SELECT/WITH query to answer the question using the tables below.\n"
-        "ALL required sales, product, batch, expiry, and purchase tables ARE present in the schema below. ALWAYS output a valid SQLite SELECT or WITH query—never refuse or say a table is missing.\n\n"
+        "You are an expert SQLite data analyst. First verify which tables, exact columns, and Relationships in the Schema below support the question, then write ONE read-only SQLite SELECT/WITH query.\n"
+        "If a required metric, entity, or concept does NOT exist in ANY table in the Schema below, do NOT invent column names—reply ONLY with `UNSUPPORTED: <exact missing field or table>`.\n"
+        "If a word such as biggest, best, or busiest does not define a ranking measure, reply ONLY with `CLARIFY: <one question naming the plausible measures>`.\n"
+        "Never substitute a related scalar for an entity ranking. Keep every requested measure, grouping, filter, and period. "
+        "Purchase orders, actual payments, outstanding balances, and units sold are different measures. If the needed join is not supported, return UNSUPPORTED.\n"
+        "For multi-step questions (comparisons, ratios, rankings with filters, or cross-table stock checks), break the computation into clean CTEs (`WITH step1 AS (...), step2 AS (...) SELECT ...`) validated strictly against the exact table and column names in the Schema.\n\n"
         "SQLite Rules:\n"
         "- Always use the exact `<db>.<table>` name and exact column names listed after `(N rows):` in the schema (NEVER use backticks or role-hint labels like `paid`, `balance`, or `amount` unless that exact column exists in the table).\n"
         "- For sales/purchase revenue, totals, or averages, ALWAYS use the mapped `(amount)` column from the schema (e.g. GRAND_TOTAL, NetTotalAmount, SUB_TOTAL, Amount, TOTAL, NetPayable). Use PaidAmount/PAID, BalanceAmount/AMOUNT_DUE, Discount, or Tax ONLY when the question explicitly asks for paid, balance/due, discount, or tax.\n"
@@ -662,28 +816,112 @@ def answer_with_dynamic_sql(
         "- For what-if discount or balance reduction ('reduces discounts/balances by X%, how much additional revenue / how much must be recovered'), the delta/amount is `ROUND(SUM(<col>) * (X / 100.0), 2)` (use `X / 100.0`, NOT `1 - X / 100.0`).\n"
         "- For 'which <entities> were sold in all <groups>' (e.g. all branches/stores/months), use `GROUP BY <entity_col> HAVING COUNT(DISTINCT <group_col>) = (SELECT COUNT(DISTINCT <group_col>) FROM <tbl>)`.\n"
         "- For 'which <group> should management focus on improving based on revenue and outstanding balance', return `<group>`, `SUM(<total_col>) AS revenue`, `SUM(<balance_col>) AS outstanding`, and `ROUND(100.0 * SUM(<balance_col>) / NULLIF(SUM(<total_col>), 0), 2) AS unpaid_pct`, ordered by `unpaid_pct DESC, revenue ASC LIMIT 1`.\n"
-        "- Output ONLY the SQLite query (no markdown prose).\n\n"
+        "- If supported and unambiguous, output ONLY the SQLite query (no markdown prose).\n\n"
         f"Schema:\n{schema_text}\n\n"
         f"Question: {question}\n"
         "SQL:"
     )
+    if interactive:
+        from app.analytics.capability_data import ASAAN
 
+        available = {table["fq_plain"]: set(table["cols"]) for table in schema_meta.get("tables", [])}
+        mappings = []
+        for database, roles in ASAAN.items():
+            for role, relation in roles.items():
+                name = f'{database}.{relation["table"]}'
+                fields = [f"{key}={field}" for key, field in relation["fields"].items() if field in available.get(name, set())]
+                if fields:
+                    mappings.append(f"{name} is {database} {role}: {', '.join(fields)}")
+        if mappings:
+            schema_text = "Registered field meanings:\n" + "\n".join(mappings) + "\n\n" + schema_text
+        mapped = ASAAN["inventory"]
+        purchase, supplier = mapped["purchase_headers"], mapped["suppliers"]
+        purchase_name, supplier_name = f'inventory.{purchase["table"]}', f'inventory.{supplier["table"]}'
+        purchase_fields, supplier_fields = purchase["fields"], supplier["fields"]
+        has_supplier_spend = (
+            {purchase_fields["supplier_id"], purchase_fields["amount"]} <= available.get(purchase_name, set())
+            and {supplier_fields["id"], supplier_fields["name"]} <= available.get(supplier_name, set())
+        )
+        if has_supplier_spend:
+            schema_text += (
+                f'\nPurchase order totals: {purchase_name}.{purchase_fields["amount"]}. '
+                f'Supplier join: {purchase_name}.{purchase_fields["supplier_id"]} = {supplier_name}.{supplier_fields["id"]}. '
+                "Order totals are not proof of supplier payments."
+            )
+        base_prompt = (
+            "You are a read-only SQLite query planner. Return exactly one decision for the question.\n"
+            "CLARIFY: <one question> if the measure or meaning is ambiguous.\n"
+            "UNSUPPORTED: <specific missing field or relationship> if the required facts cannot be computed.\n"
+            "DISTINCT_COUNT: database.table.physical_column for an unfiltered count of different values across all rows of one selected table.\n"
+            + ("SUPPLIER_SPEND: highest|lowest <integer> for ranking suppliers by total purchase order amount across all selected records, with no extra filters. "
+               "Use highest for most spend and lowest for least spend. Examples: SUPPLIER_SPEND: highest 1 or SUPPLIER_SPEND: lowest 1. "
+               "Never choose it for actual payments, balances, an explicit percentage, or a selected period.\n" if has_supplier_spend else "")
+            + "Otherwise return one SQLite SELECT or WITH statement only. Use exact selected names and joins, descriptive aliases, and literals rather than parameters. "
+            "Use only alias.column when a table has an alias. Preserve the requested metric, entity, filters, period, and grouping. "
+            "For rankings, return the named entity and its measure. Purchase orders, payments, stock, sales units and revenue are distinct. "
+            "For the number of different values in a field use COUNT(DISTINCT physical_column) and return a single row without GROUP BY, unless the user explicitly requests a per-group breakdown.\n\n"
+            f"Selected schema:\n{schema_text}\n\nUser question: {question}\nDecision:"
+        )
+
+    model_started = time.monotonic()
     try:
-        raw = _call_ollama(base_prompt, model=model, num_predict=450, timeout=60.0)
+        raw = _call_ollama(base_prompt, model=model, num_predict=320 if interactive else 450, timeout=25.0 if interactive else 60.0)
     except Exception as exc:
         print(f"[dynamic_sql] base _call_ollama failed: {exc}", flush=True)
+        if interactive:
+            return unavailable("I couldn't build a query from the selected data because the local query model didn't respond successfully.", "query_model_unavailable")
         return None
 
-    if raw.upper().startswith("UNSUPPORTED:"):
+    if interactive and has_supplier_spend:
+        supplier_plan = re.fullmatch(r"SUPPLIER_SPEND:\s*(highest|lowest)\s+([1-9]\d?)", raw, re.I)
+        if supplier_plan:
+            direction = supplier_plan[1].casefold()
+            low = bool(re.search(r"\b(?:least|lowest|smallest|minimum|bottom|cheapest)\b", question, re.I))
+            high = bool(re.search(r"\b(?:most|highest|largest|maximum|top|biggest)\b", question, re.I))
+            if (low and direction != "lowest") or (high and direction != "highest"):
+                return unavailable("I couldn't verify that the ranking direction matches what you asked for.", "query_did_not_match_request")
+            if re.search(r"\b(pay(?:ment|ments|ing)?|paid|cash)\b", question, re.I):
+                return unavailable("I couldn't verify supplier payments from the selected data. Purchase order totals do not show what was actually paid to a supplier.", "supplier_payment_measure_not_verified")
+            if re.search(r"\b(balance|balances|count|quantity|units|percent\w*|ratio|today|yesterday|months?|weeks?|years?|20\d{2})\b", question, re.I):
+                return unavailable("I couldn't verify that a purchase-order spend ranking uses the measure and period you requested.", "query_did_not_match_request")
+            from app.analytics.capability_service import rank_suppliers_by_spend
+
+            answer, sources, status = rank_suppliers_by_spend(file_ids, source_files, "pharmacy", int(supplier_plan[2]), direction)
+            return {"answer": answer, "sources": sources, "values": {"status": status, "engine": "semantic_supplier_ranking"}}
+
+    if raw.upper().startswith("CLARIFY:"):
         reason = raw.split(":", 1)[1].strip()
+        if reason:
+            return {
+                "answer": reason,
+                "values": {"status": "needs_clarification", "reason": "ambiguous_request", "engine": "dynamic_sql"},
+                "sources": [],
+            }
+
+    if raw.upper().startswith("UNSUPPORTED:"):
+        reason = re.sub(r"^(?:followed by (?:the )?reason that\s+)", "", raw.split(":", 1)[1].strip(), flags=re.I)
         return {
-            "answer": f"The selected data cannot answer this request: {reason}",
+            "answer": (f"I couldn't verify this request from the selected data. {reason}" if interactive else f"The selected data cannot answer this request: {reason}"),
             "values": {"status": "unsupported", "reason": reason, "engine": "dynamic_sql"},
-            "sources": [],
+            "sources": _cite(None, None),
         }
 
-    sql = _extract_sql(raw)
-    sql = sql.replace("'%M-%Y'", "'%m-%Y'").replace('"%M-%Y"', '"%m-%Y"').replace("'%Y-%M'", "'%Y-%m'").replace('"%Y-%M"', '"%Y-%m"')
+    distinct_plan = re.fullmatch(r"DISTINCT_COUNT:\s*([\w]+)\.([\w]+)\.([\w]+)", raw, re.I) if interactive and distinct_scalar else None
+    if distinct_plan:
+        database, table_name, field = (value.casefold() for value in distinct_plan.groups())
+        sql = None
+        for table in schema_meta["tables"]:
+            if (table["db"].casefold(), table["table"].casefold()) != (database, table_name):
+                continue
+            column = next((item for item in table["cols"] if item.casefold() == field), None)
+            if column is not None:
+                quoted = column.replace('"', '""')
+                sql = f'SELECT COUNT(DISTINCT "{quoted}") AS "Distinct {quoted}" FROM {table["fq"]}'
+            break
+        if sql is None:
+            return unavailable("I couldn't match the field for this distinct count to a column in the selected tables.", "query_validation_failed")
+    else:
+        sql = sanitize_sqlite_syntax(_extract_sql(raw))
     sql = re.sub(
         r"(?<!DATE\()(?<!\w)([A-Za-z_][A-Za-z0-9_.]*(?:Date|DateTime|Time_Stamp|Created|Updated)[A-Za-z0-9_]*)\s+BETWEEN\s+'(\d{4}-\d{2}-\d{2})'\s+AND\s+'(\d{4}-\d{2}-\d{2})'",
         r"DATE(\1) BETWEEN '\2' AND '\3'",
@@ -696,23 +934,24 @@ def answer_with_dynamic_sql(
         for _t in _tlist:
             if _t.lower().startswith("tbl_"):
                 all_tbl_map[_t[4:].lower()] = _t
-    for attempt in range(3):
+    attempts = 2 if interactive else 3
+    for attempt in range(attempts):
         try:
             for _short, _full in all_tbl_map.items():
                 if not re.search(rf"\b(?:WITH|,)\s+{re.escape(_short)}\s+AS\b", sql, re.IGNORECASE):
                     sql = re.sub(rf"(\b(?:FROM|JOIN)\s+(?:[A-Za-z_][A-Za-z0-9_]*\.)?){re.escape(_short)}\b", rf"\g<1>{_full}", sql, flags=re.IGNORECASE)
             sql = re.sub(r"\b([A-Za-z_][A-Za-z0-9_]*\.)?(IsCancelled|RETURNED|SERVICE_ITEM)\s*=\s*(?:'false'|false\b)", r"COALESCE(\1\2, 0) = 0", sql, flags=re.IGNORECASE)
-            cols, rows = _execute_readonly_sql(db_paths, sql)
+            cols, rows = _execute_readonly_sql(db_paths, sql, selected_tables=db_tables)
             top_n_match = re.search(r"\b(?:top|bottom|first|which)\s+(\d+)\b", str(question or ""), re.IGNORECASE)
             want_n = int(top_n_match.group(1)) if top_n_match else (
                 5 if re.search(r"\bwhich\s+(?:doctors|products|customers|suppliers|cashiers|items)\b", str(question or ""), re.IGNORECASE) else 0
             )
-            if want_n > 1 and len(rows) == 1 and re.search(r"\bLIMIT\s+1\b", sql, re.IGNORECASE):
+            if not interactive and want_n > 1 and len(rows) == 1 and re.search(r"\bLIMIT\s+1\b", sql, re.IGNORECASE):
                 sql = re.sub(r"\bLIMIT\s+1\b", f"LIMIT {want_n}", sql, flags=re.IGNORECASE)
-                cols, rows = _execute_readonly_sql(db_paths, sql)
+                cols, rows = _execute_readonly_sql(db_paths, sql, selected_tables=db_tables)
             needs_topn_repair = want_n > 1 and len(rows) == 1
             is_empty_or_null = not rows or (len(rows) == 1 and all(v is None for v in rows[0]))
-            if is_empty_or_null:
+            if is_empty_or_null and not interactive:
                 # Generalized deterministic fallback: if an exact string equality filter on a name/text column
                 # returned 0/NULL rows, broaden it to case-insensitive substring matching (`LOWER(col) LIKE '%val%'`).
                 like_sql = re.sub(
@@ -723,7 +962,7 @@ def answer_with_dynamic_sql(
                 )
                 if like_sql != sql:
                     try:
-                        cols2, rows2 = _execute_readonly_sql(db_paths, like_sql)
+                        cols2, rows2 = _execute_readonly_sql(db_paths, like_sql, selected_tables=db_tables)
                         if rows2 and not (len(rows2) == 1 and all(v is None for v in rows2[0])):
                             sql, cols, rows = like_sql, cols2, rows2
                             is_empty_or_null = False
@@ -734,6 +973,8 @@ def answer_with_dynamic_sql(
                 re.search(r"\b(by|per|each|every|break\s*down|breakdown|top|bottom|compare|trend|monthly|daily|weekly|which|who|highest|lowest|list|between|among|versus|vs\.?|prefer|different|80%|gender|age\s+group)\b", q_for_scalar, re.I)
             )
             needs_scalar_repair = is_scalar_q and len(rows) > 1
+            if interactive and distinct_scalar and (len(rows) != 1 or len(cols) != 1 or not re.search(r"\bCOUNT\s*\(\s*DISTINCT\b", sql, re.I)):
+                return unavailable("I couldn't verify a single distinct count for the field you requested.", "query_did_not_match_request")
             has_agg = bool(re.search(r"\b(SUM|AVG|COUNT|MIN|MAX)\s*\(", sql, re.IGNORECASE))
             joined_tbls = re.findall(r"\bJOIN\s+(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*)", sql, re.IGNORECASE)
             ql = str(question or "").casefold()
@@ -869,13 +1110,29 @@ def answer_with_dynamic_sql(
             needs_repeated_bill_col_repair = repeated_bill_col is not None
             needs_pct_change_repair = (
                 bool(re.search(r"\bpercentage\s+(?:increase|decrease|change)\b", ql))
-                and "/" not in sql
+                and (
+                    "/" not in sql
+                    or (len(rows) == 1 and len(cols) == 1 and rows[0][0] in (0, 0.0, None))
+                )
             )
             needs_unrequested_nonzero = (
                 bool(re.search(r"!=\s*0\b", sql))
                 and not bool(re.search(r"\b(non[- ]?zero|not\s+zero|excluding\s+zero|above\s+zero|greater\s+than\s+zero)\b", ql))
             )
-            if ((is_empty_or_null or needs_scalar_groupby_repair or needs_topn_repair or needs_pct_repair or needs_pct_change_repair or needs_month_repair or needs_dow_repair or needs_age_group_repair or needs_count_id_repair or needs_per_group_repair or needs_zero_cmp_repair or needs_entity_groupby_repair or needs_null_group_repair or needs_unrequested_nonzero) and attempt == 0) or ((needs_agg_repair or needs_scalar_repair or needs_unrequested_join_repair or needs_col_alignment_repair or needs_repeated_bill_col_repair) and attempt < 2):
+            result_check_failed = (
+                needs_scalar_groupby_repair or needs_topn_repair or needs_pct_repair
+                or needs_pct_change_repair or needs_month_repair or needs_dow_repair
+                or needs_age_group_repair or needs_count_id_repair or needs_per_group_repair
+                or needs_zero_cmp_repair or needs_entity_groupby_repair or needs_null_group_repair
+                or needs_unrequested_nonzero
+            )
+            shape_check_failed = (
+                needs_agg_repair or needs_scalar_repair or needs_unrequested_join_repair
+                or needs_col_alignment_repair or needs_repeated_bill_col_repair
+            )
+            if interactive and (result_check_failed or shape_check_failed):
+                return unavailable("I couldn't verify that the generated query uses the requested measure, grouping and filters.", "query_did_not_match_request")
+            if not interactive and (((is_empty_or_null or result_check_failed) and attempt == 0) or (shape_check_failed and attempt < 2)):
                 if needs_unrequested_nonzero:
                     repair_reason = (
                         f"Your previous query added an unrequested `!= 0` filter:\n{sql}\n\n"
@@ -998,13 +1255,14 @@ def answer_with_dynamic_sql(
                 )
                 try:
                     raw2 = _call_ollama(repair_prompt, model=model, num_predict=480, timeout=45.0)
-                    sql2 = _extract_sql(raw2)
+                    sql2 = sanitize_sqlite_syntax(_extract_sql(raw2))
                     if sql2 and sql2 != sql:
                         sql = sql2
                         continue
                 except Exception:
                     pass
-            formatted = _format_sql_result(question, cols, rows)
+            citations = _cite(sql, None)
+            formatted = format_verified_sql_answer(question, cols, rows, sql, schema_meta, citations)
             return {
                 "answer": formatted,
                 "values": {
@@ -1013,11 +1271,16 @@ def answer_with_dynamic_sql(
                     "sql": sql,
                     "row_count": len(rows),
                 },
-                "sources": [],
+                "sources": citations,
             }
         except Exception as exc:
             last_err = str(exc)
-            if attempt < 2:
+            if attempt + 1 < attempts:
+                repair_timeout = 45.0
+                if interactive:
+                    repair_timeout = min(8.0, 25.0 - (time.monotonic() - model_started))
+                    if repair_timeout <= 0 or not isinstance(exc, sqlite3.OperationalError) or "not authorized" in last_err.casefold():
+                        break
                 repair_prompt = (
                     f"Schema:\n{schema_text}\n\n"
                     f"Question: {question}\n"
@@ -1025,13 +1288,21 @@ def answer_with_dynamic_sql(
                     f"SQLite error: {last_err}\n"
                     "Check the Schema above for which exact column names exist in which table (never use role-hint labels like 'amount' or 'balance' if the real column is NetTotalAmount/PaidAmount/BalanceAmount; invoice-level dimensions/totals are on `[role: headers ...]`, product/line-item columns are on `[role: lines ...]`). SQLite does NOT support `WITH ROLLUP`/`CUBE`—if deduplicating per Bill_No, use `WITH inv AS (SELECT Bill_No, MAX(<col>) AS val FROM <table> GROUP BY Bill_No) SELECT SUM(val) FROM inv`. If `misuse of window function`, remove LAG/LEAD/window functions or add `OVER (...)` to every window call. Fix the table/column/syntax error and output ONLY a valid SQLite SELECT/WITH query:"
                 )
+                if interactive:
+                    repair_prompt = (
+                        f"{schema_text}\n\nQuestion: {question}\nSQL: {sql}\nSQLite error: {last_err}\n"
+                        "Fix only the SQL error without changing the requested calculation. The physical column name is "
+                        "on the right of each field mapping. Output one SELECT or WITH statement only. Use literal values."
+                    )
                 try:
-                    raw2 = _call_ollama(repair_prompt, model=model, num_predict=480, timeout=45.0)
-                    sql = _extract_sql(raw2)
+                    raw2 = _call_ollama(repair_prompt, model=model, num_predict=320 if interactive else 480, timeout=repair_timeout)
+                    sql = sanitize_sqlite_syntax(_extract_sql(raw2))
                 except Exception as exc2:
                     print(f"[dynamic_sql] repair _call_ollama failed: {exc2}", flush=True)
                     break
     print(f"[dynamic_sql] exhausted retries, last_err={last_err}, sql={sql!r}", flush=True)
+    if interactive:
+        return unavailable("I couldn't verify a runnable query over the selected tables for this request.", "query_validation_failed")
     return None
 
 

@@ -34,6 +34,13 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         return "daily_sales_extreme" if re.search(r"\b(highest|most|least|lowest|peak)\b", q) else "daily_sales_trend"
     if re.search(r"\b(most money|brought in the most|contribute most money|greatest sales value|highest revenue|most revenue)\b", q) and re.search(r"\b(product|item|medicine|sales|overall)\b", q):
         return "top_revenue_products"
+    if (
+        re.search(r"\b(highest|most|top|greatest|best[- ]?selling)\b", q)
+        and re.search(r"\b(quantity|quantities|units?\s+sold)\b", q)
+        and re.search(r"\b(products?|items?|medicines?)\b", q)
+        and not re.search(r"\b(last\s+\d+|past\s+\d+|this\s+month|today|yesterday|week)\b", q)
+    ):
+        return "top_quantity_products"
     if re.search(r"\b(gross margin|margin percentage|profit margin)\b", q) and re.search(r"\b(each|every|all products|every product)\b", q):
         return "all_product_margins"
     if re.search(r"\b(category|categories)\b", q) and re.search(r"\b(gross profit|profit)\b", q) and re.search(r"\b(highest|most|greatest|largest|top)\b", q):
@@ -85,7 +92,7 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         return "category_revenue"
     if re.search(r"\b(gross profit|profit)\b", q) and re.search(r"\b(total|estimated|estimate|overall|generated|earned|sales have generated|my profit|made|make)\b", q) and not re.search(r"\b(category|product|medicine|item|per transaction|each transaction|top)\b", q):
         return "total_gross_profit"
-    if re.search(r"\b(collected|received|taken in)\b", q) and re.search(r"\b(customers?|payments?|so far|to date|overall|total)\b", q) and not re.search(r"\b(cash|non[- ]?cash|payment methods?|compare|versus|breakdown)\b", q):
+    if re.search(r"\b(collected|received|taken in)\b", q) and re.search(r"\b(customers?|payments?|so far|to date|overall|total)\b", q) and not re.search(r"\b(cash|non[- ]?cash|payment methods?|compare|versus|breakdown|tax|gst|sales tax|vat)\b", q):
         return "customer_collected_total"
     if re.search(r"\b(immediate action|require immediate action|need immediate action|require attention|need attention)\b", q) and re.search(r"\b(sales|demand|stock|inventory|expiry|profitability)\b", q):
         return "immediate_management_attention"
@@ -637,6 +644,17 @@ def load_asaan_pos_canonical_frame(file_ids=None, source_files=None, registry=No
 
 def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filters=None) -> Optional[Dict[str, Any]]:
     """Execute generalized pharmacy business intelligence query against database or excel frame."""
+    res = _answer_pharmacy_business_question_impl(question, frame, filters=filters)
+    if res and res.get("answer"):
+        from app.analytics.tabular_formatter import ensure_tabular_markdown
+
+        res = dict(res)
+        res["answer"] = ensure_tabular_markdown(res["answer"], res.get("values"), question)
+    return res
+
+
+def _answer_pharmacy_business_question_impl(question: str, frame: pd.DataFrame, filters=None) -> Optional[Dict[str, Any]]:
+    """Internal implementation for pharmacy business intelligence queries."""
     intent = detect_pharmacy_business_intent(question)
     if not intent:
         return None
@@ -1383,7 +1401,7 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
         lines = [f"| #{i} | {b['product']} | **{b['batch_no']}** | {b['expiry_date']} | {b['days_to_expiry']} | {b['stock']:g} |" for i, b in enumerate(valid_batches[:10], 1)]
         cited_rows = [b["row_idx"] for b in valid_batches[:10]]
     elif intent == "payment_method_breakdown":
-        pay_col = next((c for c in sales.columns if norm_col(c) in {"paymentmethod", "paymenttype", "paymentmode", "tendertype", "tender"} and sales[c].notna().any()), None)
+        pay_col = next((c for c in sales.columns if norm_col(c) in {"paymentmethod", "paymenttype", "paymentmode", "tendertype", "tender", "clienttype"} and sales[c].notna().any()), None)
         if not pay_col or not rev_col:
             total_rev = float(pd.to_numeric(sales["_rev"], errors="coerce").fillna(0).sum()) if "_rev" in sales else (float(sales["amount"].sum()) if "amount" in sales else 0.0)
             return {
@@ -1392,9 +1410,13 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
                 "source_rows": sales.index.tolist()
             }
         pay_frame = sales.loc[sales[pay_col].notna()].copy()
-        txn_col = next((c for c in sales.columns if norm_col(c) in {"transactionid", "invoiceid", "invoiceno", "billno", "receiptid", "receiptno", "orderid"} and sales[c].notna().any()), None)
-        header_amount_col = next((c for c in sales.columns if norm_col(c) in {"invoicetotal", "netpayable", "totalamount"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
-        detail_payment_col = next((c for c in sales.columns if norm_col(c) in {"paidamount", "amountpaid", "paymentamount", "amountreceived", "receivedamount"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+        if "table_name" in pay_frame.columns and (pay_frame["table_name"].astype(str).str.casefold() == "sales_invoices").any():
+            inv_only = pay_frame.loc[pay_frame["table_name"].astype(str).str.casefold() == "sales_invoices"]
+            if inv_only[pay_col].notna().any():
+                pay_frame = inv_only.copy()
+        txn_col = next((c for c in pay_frame.columns if norm_col(c) in {"transactionid", "invoiceid", "invoiceno", "billno", "receiptid", "receiptno", "orderid", "id"} and pay_frame[c].notna().any()), None)
+        header_amount_col = next((c for c in pay_frame.columns if norm_col(c) in {"grandtotal", "nettotalamount", "invoicetotal", "netpayable", "totalamount"} and pd.to_numeric(pay_frame[c], errors="coerce").notna().any()), None)
+        detail_payment_col = next((c for c in pay_frame.columns if norm_col(c) in {"paidamount", "amountpaid", "paymentamount", "amountreceived", "receivedamount", "paid"} and pd.to_numeric(pay_frame[c], errors="coerce").notna().any()), None)
         payment_amount_col = header_amount_col or detail_payment_col or rev_col
         # Invoice-header totals repeat on every line, while line amount and
         # payment-detail columns are additive. Keep the correct source grain.
@@ -1471,15 +1493,20 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
         body = "; ".join(f"{name}: {curr_prefix}{value:,.2f}" for name, value in totals.items())
         return {"answer": "Purchase totals by supplier: " + body + ".", "values": {"status": "ok", "purchase_totals_by_supplier": totals.to_dict()}, "source_rows": purchases.index.tolist()}
     elif intent == "supplier_payables":
-        if not balance_col:
-            balance_col = next((c for c in frame.columns if norm_col(c) in {"balance", "supplierbalance", "vendorbalance", "payablebalance", "outstandingbalance", "amountdue"} and pd.to_numeric(frame[c], errors="coerce").notna().any()), None)
-        if not balance_col:
-            return {"answer": "Supplier payable balances are not recorded in the selected scope.", "values": {"status": "unsupported_field", "required": "supplier balance"}, "source_rows": []}
-        balances = pd.to_numeric(frame[balance_col], errors="coerce")
-        supplier_col = next((c for c in frame.columns if norm_col(c) in {"supplierid", "vendorid", "distributorid", "suppliername", "vendorname"}), None)
+        sup_frame = frame
+        if "table_name" in frame.columns:
+            sup_only = frame.loc[frame["table_name"].fillna("").astype(str).str.casefold() == "suppliers"]
+            if sup_only.empty:
+                return None
+            sup_frame = sup_only
+        sup_bal_col = next((c for c in sup_frame.columns if norm_col(c) in {"balance", "supplierbalance", "vendorbalance", "payablebalance", "outstandingbalance", "amountdue"} and pd.to_numeric(sup_frame[c], errors="coerce").notna().any()), None)
+        if not sup_bal_col:
+            return None
+        balances = pd.to_numeric(sup_frame[sup_bal_col], errors="coerce")
+        supplier_col = next((c for c in sup_frame.columns if norm_col(c) in {"supplierid", "vendorid", "distributorid", "suppliername", "vendorname"} and sup_frame[c].notna().any()), None)
         supplier_rows = balances.notna()
-        value = float(balances.loc[supplier_rows].drop_duplicates().sum()) if not supplier_col else float(frame.loc[supplier_rows].assign(_bal=balances.loc[supplier_rows]).drop_duplicates(subset=[supplier_col])._bal.sum())
-        return {"answer": f"Recorded supplier payable balances total {curr_prefix}{value:,.2f}.", "values": {"status": "ok", "supplier_payables": value}, "source_rows": frame.index[supplier_rows].tolist()}
+        value = float(balances.loc[supplier_rows].sum()) if not supplier_col else float(sup_frame.loc[supplier_rows].assign(_bal=balances.loc[supplier_rows]).drop_duplicates(subset=[supplier_col])._bal.sum())
+        return {"answer": f"Recorded supplier payable balances total {curr_prefix}{value:,.2f}.", "values": {"status": "ok", "supplier_payables": value}, "source_rows": sup_frame.index[supplier_rows].tolist()}
 
     # 1. Quick selling below reorder level (Q1)
     elif intent == "revenue_profit_contributors":
@@ -1519,11 +1546,22 @@ def answer_pharmacy_business_question(question: str, frame: pd.DataFrame, filter
         lines = [f"| {i} | {p['product']} | {curr_prefix}{p['revenue']:,.2f} | {curr_prefix}{p['gross_profit']:,.2f} |" for i, p in enumerate(ordered, 1)]
         cited_keys = [p["key"] for p in ordered]
     elif intent == "top_revenue_products":
-        ordered = sorted((p for p in master_prods if p["revenue"] > 0), key=lambda p: (-p["revenue"], p["product"]))[:10]
-        title = "Products with the Highest Recorded Sales Value"
+        _n_match = re.search(r"\b(?:top|first|best)\s+(\d{1,2})\b", str(question or ""), re.IGNORECASE)
+        _top_n = max(1, min(int(_n_match.group(1)), 50)) if _n_match else 10
+        ordered = sorted((p for p in master_prods if p["revenue"] > 0), key=lambda p: (-p["revenue"], p["product"]))[:_top_n]
+        title = f"Top {len(ordered)} Products with the Highest Recorded Sales Value" if _n_match else "Products with the Highest Recorded Sales Value"
         intro = "Ranked by total recorded sales revenue."
         headers = "| Rank | Product | Revenue | Units sold |\n|---:|---|---:|---:|"
         lines = [f"| {i} | {p['product']} | {curr_prefix}{p['revenue']:,.2f} | {p['units_sold']:g} |" for i, p in enumerate(ordered, 1)]
+        cited_keys = [p["key"] for p in ordered]
+    elif intent == "top_quantity_products":
+        _n_match = re.search(r"\b(?:top|first|best)\s+(\d{1,2})\b", str(question or ""), re.IGNORECASE)
+        _top_n = max(1, min(int(_n_match.group(1)), 50)) if _n_match else 10
+        ordered = sorted((p for p in master_prods if p["units_sold"] > 0), key=lambda p: (-p["units_sold"], p["product"]))[:_top_n]
+        title = f"Top {len(ordered)} Products with the Highest Sold Quantity" if _n_match else "Products with the Highest Sold Quantity"
+        intro = "Ranked by total recorded units sold."
+        headers = "| Rank | Product | Units sold | Revenue |\n|---:|---|---:|---:|"
+        lines = [f"| {i} | {p['product']} | {p['units_sold']:g} | {curr_prefix}{p['revenue']:,.2f} |" for i, p in enumerate(ordered, 1)]
         cited_keys = [p["key"] for p in ordered]
     elif intent == "supplier_best_sellers":
         supplier_sales = {}
