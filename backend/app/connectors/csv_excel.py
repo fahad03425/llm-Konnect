@@ -295,6 +295,19 @@ class ExcelConnector(Connector):
         xls = pd.ExcelFile(self._get_stream())
         return xls.sheet_names
 
+    def sheet_columns(self) -> Dict[str, List[str]]:
+        """Inspect worksheet headers without loading the data rows."""
+        columns = {}
+        with pd.ExcelFile(self._get_stream()) as workbook:
+            for sheet in workbook.sheet_names:
+                sample = workbook.parse(sheet, nrows=30, header=None)
+                if not sample.empty:
+                    header = sample.iloc[_find_excel_header(sample)]
+                    columns[sheet] = [str(value).strip() for value in header.dropna() if str(value).strip()]
+                else:
+                    columns[sheet] = []
+        return columns
+
     def capabilities(self) -> Dict[str, Any]:
         return {"multi_sheet": True}
 

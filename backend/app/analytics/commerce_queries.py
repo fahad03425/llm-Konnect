@@ -121,7 +121,12 @@ def parse_commerce_intent(question: str) -> CommerceIntent | None:
 
     metric = next((key for key, pattern in METRICS if re.search(pattern, q)), None)
     if metric is None:
-        if re.search(r"\bpayment methods?\b", q) and re.search(r"frequent|most used|popular", q):
+        has_named_dim = any(
+            re.search(rf"\b(?:{pattern})\b", q)
+            for candidate, pattern in DIMENSIONS
+            if candidate not in {"order", "month", "year", "week", "day"}
+        )
+        if has_named_dim and re.search(r"\b(?:popular|frequent|most\s+used|most\s+common|least\s+used|least\s+common|leading)\b", q):
             metric = "orders"
         else:
             return None
@@ -135,7 +140,7 @@ def parse_commerce_intent(question: str) -> CommerceIntent | None:
         rank = "asc" if sort_order[1] in {"lowest", "least", "fewest", "smallest"} else "desc"
     elif re.search(r"\b(?:lowest|least|fewest|smallest|bottom|sab se kam|sabse kam)\b", q):
         rank = "asc"
-    elif re.search(r"\b(?:highest|largest|greatest|most|best|top|rank|led|busiest|max|sab se zyada|sabse zyada)\b", q):
+    elif re.search(r"\b(?:highest|largest|greatest|most|best|top|rank|led|leading|busiest|max|popular|frequent|sab se zyada|sabse zyada)\b", q):
         rank = "desc"
 
     dimension = None
@@ -208,7 +213,9 @@ def _labels(frame: pd.DataFrame, candidates: tuple[str, ...]) -> tuple[pd.Series
 
 
 def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: KPIFilters) -> KPIResult:
-    from app.analytics.domains.ecommerce import _filter_ecommerce_df, _get_sale_mask, _order_key_series, _period_from_df
+    from app.analytics.domains.ecommerce import (
+        _extract_valid_reviews, _filter_ecommerce_df, _get_sale_mask, _order_key_series, _period_from_df, _resolve_currency,
+    )
 
     metric, dimension = intent.metric, intent.dimension
     key = "average_order_value_ecom" if metric == "aov" and dimension is None else f"commerce_{metric}"
@@ -223,11 +230,17 @@ def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: K
         if any((filters.date_from, filters.date_to, filters.month, filters.day, filters.year)) and "date" not in df:
             raise ValueError("A date field is required for the requested period.")
         frame, assumptions = _filter_ecommerce_df(df, filters)
-        sale_mask, eligibility = _get_sale_mask(frame)
+        explicit_reviews = (frame["record_grain"].astype("string").str.casefold().eq("review").fillna(False)
+                            if "record_grain" in frame else pd.Series(False, index=frame.index))
+        if metric == "rating" and explicit_reviews.any():
+            frame, _, _, eligibility = _extract_valid_reviews(frame.loc[explicit_reviews])
+        else:
+            sale_mask, eligibility = _get_sale_mask(frame)
+            frame = frame.loc[sale_mask]
         assumptions.extend(eligibility)
-        frame = frame.loc[sale_mask].copy().reset_index(drop=True)
+        frame = frame.copy().reset_index(drop=True)
         if frame.empty:
-            raise ValueError("No eligible order or sales records in the selected scope.")
+            raise ValueError("No eligible records in the selected scope for this calculation.")
         used = []
         if intent.channels:
             channel, column = _labels(frame, ("traffic_source",))
@@ -256,14 +269,10 @@ def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: K
             assumptions.append(f"Filtered {dimension_filter.replace('_', ' ')} to {wanted}.")
 
         if metric in MONEY:
-            currencies = {
-                str(value).strip().upper()
-                for column in ("currency", "order_currency") if column in frame
-                for value in frame[column].dropna().unique() if str(value).strip()
-            }
-            if len(currencies) > 1 or "MIXED" in currencies or (not currencies and frame.attrs.get("source_currency") == "MIXED"):
-                raise ValueError("Selected records contain mixed currencies. Select one currency first.")
-            unit = next(iter(currencies), None) or frame.attrs.get("source_currency") or frame.attrs.get("store_currency") or unit
+            currency, currency_error = _resolve_currency(frame)
+            if currency_error:
+                raise ValueError(currency_error)
+            unit = currency or unit
         if metric in {"profit_margin", "return_rate"} or intent.share:
             unit = "percent"
         elif metric == "units":

@@ -156,3 +156,8 @@ Representative failures caught during evaluation: “What is the highest product
 - The 90/100 number must not be represented as factual accuracy; replace the weak legacy checker with a blind, independently authored set that checks exact product, price, filters, source row IDs, ranking, missing-data behavior, and safe abstention.
 - The source is a price-list snapshot. It cannot answer real-time store inventory, batch/expiry, reorder quantities, historical sales, invoices, or legal/clinical questions. Those require better connected source data and, for ledger joins and time-aware measures, further query-planner engineering.
 - Pack strength is absent for Zestril in this workbook; use another authoritative catalog source to answer strength-specific questions. No database endpoint or credentials were available for external PostgreSQL/MySQL/SQL Server live verification in this run.
+
+
+---
+
+> **2026 Architecture Note**: This document covers offline pharmacy holdout, retrieval ranking, and report-dataset evaluations. For the **Online Cloud LLM Mode** 15-question live SQL/routing accuracy evaluation (14/15 = 93.3%, avg 1.16s) and full codebase map, see [ONLINE_LLM_MODE_ARCHITECTURE.md](ONLINE_LLM_MODE_ARCHITECTURE.md) and [ARCHITECTURE_INDEX.md](ARCHITECTURE_INDEX.md).

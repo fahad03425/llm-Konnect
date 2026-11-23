@@ -3,7 +3,7 @@ from datetime import date
 from types import SimpleNamespace
 import pytest
 
-from app.analytics import pos_source_contract as binding
+from app.analytics import generic_source as binding
 from app.analytics.fine_tuned_chat import execute_plan
 from app.analytics.planner_request_constraints import execution_constraints
 from app.rag.customer_purchase import is_customer_purchase_question

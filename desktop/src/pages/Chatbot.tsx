@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { Bot, Download, Plus, History, ArrowDown, RefreshCw } from 'lucide-react';
+import { Bot, Plus, History, RefreshCw } from 'lucide-react';
+import { apiFetch } from '../utils/api';
 import { MessageBubble } from '../components/chat/MessageBubble';
 import { TypingIndicator } from '../components/chat/TypingIndicator';
 import { SuggestionChips } from '../components/chat/SuggestionChips';
@@ -32,7 +33,6 @@ function ProChatbot() {
         handleResumeSession,
         handleDeleteSession,
         handleClearAllSessions,
-        handleExportChat,
         handleSend,
         handleStopGeneration,
         handleRefreshCurrentChat,
@@ -97,7 +97,7 @@ function ProChatbot() {
         };
 
         const hasTarget = Boolean(
-            navTarget.fileId || navTarget.filePath || navTarget.fileName || 
+            navTarget.fileId || navTarget.filePath || navTarget.fileName ||
             navTarget.tableName || navTarget.dbName
         );
 
@@ -144,6 +144,37 @@ function ProChatbot() {
         }
     };
 
+    const [commerceSuggestions, setCommerceSuggestions] = useState<string[]>([]);
+
+    useEffect(() => {
+        if (user.domain !== 'ecommerce') {
+            setCommerceSuggestions([]);
+            return;
+        }
+        if (selectedFileIds.length === 0) {
+            setCommerceSuggestions([]);
+            return;
+        }
+        let cancelled = false;
+        const params = new URLSearchParams({ domain: 'ecommerce' });
+        selectedFileIds.forEach(id => params.append('file_ids', id));
+        apiFetch(`/api/chat/suggestions?${params.toString()}`)
+            .then(res => (res.ok ? res.json() : null))
+            .then(data => {
+                if (!cancelled && data && Array.isArray(data.suggestions)) {
+                    setCommerceSuggestions(data.suggestions);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setCommerceSuggestions([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user.domain, selectedFileIds]);
+
+    const effectiveChips = user.domain === 'ecommerce' ? commerceSuggestions : activeDomainMeta.suggestedQueries;
+
     const handleSuggestionClick = (suggestion: string) => {
         setInput(suggestion);
         handleSend(suggestion);
@@ -154,12 +185,12 @@ function ProChatbot() {
             {/* Top Interactive Chat Panel */}
             <div className="chat-layout" ref={chatPanelRef}>
                 <div className="chat-header">
-                    <div className="chat-header-title">
-                        <h2>RAG Chatbot</h2>
-                        <select 
+                    <div className="chat-model">
+                        <select
                             className="model-select-dropdown"
                             value={activeModel}
                             onChange={handleModelChange}
+                            aria-label="Local AI model"
                             title="Switch local AI model"
                         >
                             {models.map(m => {
@@ -182,7 +213,7 @@ function ProChatbot() {
                     </div>
                     <div className="chat-actions">
                         {isGenerating ? (
-                            <button 
+                            <button
                                 className="action-btn btn-stop-generation"
                                 onClick={() => handleStopGeneration()}
                                 title="Stop generation and refresh chat"
@@ -190,35 +221,27 @@ function ProChatbot() {
                                 <RefreshCw size={14} className="animate-spin" /> Stop Generation
                             </button>
                         ) : (
-                            <button 
-                                className="action-btn" 
+                            <button
+                                className="action-btn"
                                 onClick={handleRefreshCurrentChat}
                                 title="Refresh current conversation"
                             >
                                 <RefreshCw size={14} /> Refresh
                             </button>
                         )}
-                        <button 
+                        <button
                             className="btn-new-chat-primary"
                             onClick={onNewChatClick}
                             title="Start a fresh conversation"
                         >
                             <Plus size={14} /> New Chat
                         </button>
-                        <button 
-                            className="action-btn" 
+                        <button
+                            className="action-btn"
                             onClick={scrollToHistory}
                             title="Scroll down to view past conversations"
                         >
                             <History size={14} /> Past Chats ({sessions.length})
-                        </button>
-                        <button 
-                            className="action-btn" 
-                            onClick={handleExportChat}
-                            disabled={messages.length === 0}
-                            title="Export current chat as JSON"
-                        >
-                            <Download size={14} /> Export Chat
                         </button>
                     </div>
                 </div>
@@ -232,13 +255,18 @@ function ProChatbot() {
                             <h3>Query your knowledge base</h3>
                             <p>Ask questions across your connected datasets and documents with local AI.</p>
                             <SuggestionChips
-                                chips={activeDomainMeta.suggestedQueries}
+                                chips={effectiveChips}
                                 onSelect={handleSuggestionClick}
                             />
                         </div>
                     ) : (
                         messages.map((msg, index) => (
-                            <MessageBubble key={msg.id} msg={msg} isLatest={index === messages.length - 1} />
+                            <MessageBubble
+                                key={msg.id}
+                                msg={msg}
+                                isLatest={index === messages.length - 1}
+                                isStreaming={index === messages.length - 1 && isLoading}
+                            />
                         ))
                     )}
 
@@ -257,15 +285,6 @@ function ProChatbot() {
                     onSelectFiles={setSelectedFileIds}
                     inputRef={composerInputRef}
                 />
-            </div>
-
-            {/* Scroll-down cue */}
-            <div className="history-scroll-cue" onClick={scrollToHistory}>
-                <div className="history-scroll-cue-content">
-                    <History size={15} />
-                    <span>Scroll down to view all saved conversations</span>
-                    <ArrowDown size={14} className="bounce-arrow" />
-                </div>
             </div>
 
             {/* Dedicated Past Conversations Section below the Chatbot */}

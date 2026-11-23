@@ -160,7 +160,7 @@ def test_quantity_unit_group_is_required_even_without_breakdown_word():
 
 @pytest.mark.parametrize('question,period', [('Yesterday invoice total','yesterday'), ('Is hafte billing total','current_calendar_week'), ('Pichle mahine total sale','previous_calendar_month'), ('Pehli tareekh se aaj billing','current_month')])
 def test_explicit_slot_repairs_are_literal_and_do_not_mutate_input(question,period):
-    from app.analytics.asaan_slots import repair_explicit_slots
+    from app.analytics.asaan_pos import repair_explicit_slots
     original=dict(plan('sales.invoice_total'),period='all_available')
     corrected,changes=repair_explicit_slots(question,original)
     assert corrected['period']==period and changes==['explicit_period']
@@ -168,13 +168,13 @@ def test_explicit_slot_repairs_are_literal_and_do_not_mutate_input(question,peri
 
 @pytest.mark.parametrize('question', ['Kal sale hogi?', 'Last week to now billing', 'First 12 days ka total'])
 def test_compound_or_future_period_is_never_repaired_to_single_past_period(question):
-    from app.analytics.asaan_slots import repair_explicit_slots
+    from app.analytics.asaan_pos import repair_explicit_slots
     original=plan('sales.invoice_total')
     corrected,changes=repair_explicit_slots(question,original)
     assert corrected==original and changes==[]
 
 def test_explicit_balance_total_removes_only_unrequested_grouping():
-    from app.analytics.asaan_slots import repair_explicit_slots
+    from app.analytics.asaan_pos import repair_explicit_slots
     original=dict(plan('balances.customer'),group_by=[dict(table='inventory.tbl_7',field='NAME')])
     corrected,_=repair_explicit_slots('Customer ka total balance kitna',original)
     assert corrected['group_by']==[]
@@ -193,7 +193,7 @@ def test_tomorrow_is_not_yesterday_even_when_spelled_kal():
     assert _semantic_plan_issue('Kal kitni sale hogi',dict(plan('sales.invoice_total'),period='yesterday'))
 
 def test_product_wise_sales_use_lines_without_rewriting_explicit_invoice_request():
-    from app.analytics.asaan_slots import repair_explicit_slots
+    from app.analytics.asaan_pos import repair_explicit_slots
     p=dict(plan('sales.invoice_total'),group_by=[dict(table='sales.tbl_22',field='PRODUCT_NAME')])
     fixed,changes=repair_explicit_slots('Product wise yesterday sales',p)
     assert fixed['calculation']=='sales.line_subtotal'

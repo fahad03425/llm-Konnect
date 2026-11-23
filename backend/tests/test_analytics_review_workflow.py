@@ -187,7 +187,7 @@ def test_overlapping_database_roles_require_explicit_federation(fixture):
 
 @pytest.mark.parametrize('grain',['product','batch'])
 def test_inventory_coverage_supports_both_grains_without_assuming_price_units(grain):
-    from app.analytics.source_readiness import assess_source
+    from app.analytics.capability_data import assess_source
     relations={'products':[{'id':'P01','name':'Alpha','unit':'Tablet'}]}
     if grain=='product':relations['products'][0]['stock']=5
     else:relations['batches']=[{'id':'B01','product_id':'P01','quantity':5,'expiry':'2026-11-01','purchase_price':2}]

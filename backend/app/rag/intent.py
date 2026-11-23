@@ -2,6 +2,38 @@
 import re
 
 
+def supplier_ranking_request(question: str) -> tuple[str, int, str] | None:
+    """Recognize supplier rankings with only a rank limit and optional spend basis."""
+    q = " ".join(question.casefold().strip(" ?.! ").split())
+    q = re.sub(r"^(who|what)['’]s\b", r"\1 is", q)
+    cost_rank = re.fullmatch(
+        r"which (?:supplier|vendor|wholesaler) cost (?:us|me) the (most|least)"
+        r"(?: (?:across|for) all (?:selected )?records)?",
+        q,
+    )
+    if cost_rank:
+        return "spend", 1, "lowest" if cost_rank[1] == "least" else "highest"
+    if re.fullmatch(
+        r"(?:which supplier (?:did (?:i|we) spend the most with|received the most purchase spend)|"
+        r"(?:which|what|who) (?:is|was) (?:my |our |the )?(?:biggest|largest|top) (?:supplier|vendor) by (?:total )?(?:purchase spend|purchase amount|spend))"
+        r"(?: (?:across|for) all (?:selected )?records)?",
+        q,
+    ):
+        return "spend", 1, "highest"
+    match = re.fullmatch(
+        r"(?:(?:which|what|who) (?:is|are|was) |(?:show|list|rank)(?: me)? )?"
+        r"(?:my |our |the )?(biggest|largest|top|leading|smallest|lowest|bottom)(?: (\d{1,2}))? (?:suppliers?|vendors?)"
+        r"(?: by (?:total )?(purchase spend|purchase amount|spend))?"
+        r"(?: (?:across|for) all (?:selected )?records)?",
+        q,
+    )
+    if match:
+        rank, count, basis = match.groups()
+        direction = "lowest" if rank in {"smallest", "lowest", "bottom"} else "highest"
+        return ("spend" if basis else "ambiguous"), max(1, int(count or 1)), direction
+    return None
+
+
 def is_dataset_question_suggestion_request(question: str) -> bool:
     """Recognize requests for example questions grounded in the active scope."""
     q = (question or "").casefold().strip()
@@ -13,6 +45,26 @@ def is_dataset_question_suggestion_request(question: str) -> bool:
             q,
         )
         or re.search(r"\bquestions?\s+(?:i|we)\s+can\s+ask\b.{0,60}\b(?:data|dataset|database|file|table|scope)\b", q)
+    )
+
+
+def is_dataset_overview_question(question: str) -> bool:
+    """Recognize general requests asking what the active dataset/file is about."""
+    q = (question or "").casefold().strip()
+    if re.search(r"\b(calculate|compute|quantify|how much|how many|total|sum(?:med)?|aggregate|average|compare|percentage|percent|trend|rank|top \d+|margin|profit|revenue|count)\b", q):
+        return False
+    return bool(
+        re.search(
+            r"\bwhat\s+(?:is\s+)?(?:this|the)\s+(?:data|dataset|file|table|database|source|csv|excel)\s+(?:is\s+)?about\b"
+            r"|\bwhat\s+(?:kinds?|types?)\s+of\s+(?:data|datasets?|files?|information|records?)\s+"
+            r"(?:(?:is|are)\s+)?(?:this|(?:in|inside)\s+(?:this|the|my|our|your))\b"
+            r"|\bwhat\s+(?:kinds?|types?)\s+of\s+(?:data|information|records?)\s+(?:does|do)\s+(?:this|the|my|our)\s+(?:dataset|file|workbook|database|table)\s+(?:have|contain|include|hold)\b"
+            r"|\b(?:describe|summari[sz]e|overview|explain|tell me about)\s+(?:this|the|my|our)\s+(?:data|dataset|file|table|database|source)\b"
+            r"|\bwhat\s+(?:is|are)\s+in\s+(?:this|the)\s+(?:data|dataset|file|table|database|source)\b"
+            r"|\bye\s+(?:data|file|dataset)\s+kis\s+(?:baray|baare|bare|cheez)\s+mein\b"
+            r"|\bis\s+(?:data|file|dataset)\s+(?:mein|me)\s+kya\s+(?:hai|hy)\b",
+            q,
+        )
     )
 
 

@@ -45,7 +45,7 @@
 }
 
 .anomaly-sev-pill {
-    font-size: 0.72rem;
+    font-size: var(--text-size-meta);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -81,7 +81,7 @@
 
 .anomaly-type-pill,
 .anomaly-scope-pill {
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
     font-weight: 600;
     padding: 0.16rem 0.55rem;
     border-radius: 999px;
@@ -102,7 +102,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary, #4d655e);
 }
 
@@ -142,7 +142,7 @@
     gap: 0.6rem;
     padding: 0.75rem 0.9rem;
     border-radius: 10px;
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     line-height: 1.4;
 }
 
@@ -171,7 +171,7 @@
     border: 1px solid currentColor;
     background: transparent;
     color: inherit;
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     cursor: pointer;
 }
@@ -197,7 +197,7 @@
 }
 
 .anomaly-metric-lbl {
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--text-secondary, #4d655e);
@@ -223,7 +223,7 @@
 
 .anomaly-section-card h3 {
     margin: 0;
-    font-size: 0.92rem;
+    font-size: var(--text-size-body);
     font-weight: 700;
     color: var(--text-primary, #142b26);
 }
@@ -238,7 +238,7 @@
 
 .anomaly-body-text {
     margin: 0;
-    font-size: 0.88rem;
+    font-size: var(--text-size-control);
     line-height: 1.5;
     color: var(--text-primary, #142b26);
 }
@@ -252,13 +252,13 @@
 
 .anomaly-rule-box p {
     margin: 0.25rem 0 0;
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     line-height: 1.45;
     color: var(--text-secondary, #4d655e);
 }
 
 .anomaly-rule-label {
-    font-size: 0.72rem;
+    font-size: var(--text-size-meta);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -273,7 +273,7 @@
 }
 
 .anomaly-meta-grid dt {
-    font-size: 0.72rem;
+    font-size: var(--text-size-meta);
     font-weight: 600;
     color: var(--text-secondary, #4d655e);
     text-transform: uppercase;
@@ -281,7 +281,7 @@
 
 .anomaly-meta-grid dd {
     margin: 0.15rem 0 0;
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     font-weight: 600;
     color: var(--text-primary, #142b26);
     word-break: break-word;
@@ -289,7 +289,7 @@
 
 .anomaly-subtle-note {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary, #4d655e);
 }
 
@@ -324,20 +324,20 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     font-family: 'Roboto Mono', monospace;
     color: var(--text-primary, #142b26);
 }
 
 .anomaly-ref-val {
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     font-weight: 700;
     color: var(--google-amber-text, #92400e);
 }
 
 .anomaly-ref-summary {
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary, #4d655e);
     word-break: break-word;
 }
@@ -346,7 +346,7 @@
     padding: 0.75rem;
     border-radius: 8px;
     background: var(--surface-container-low, #f7faf8);
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary, #4d655e);
 }
 
@@ -365,7 +365,7 @@
     border: 1px solid var(--border-color, #d9e4de);
     background: var(--surface-container-low, #f7faf8);
     color: var(--text-primary, #142b26);
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     cursor: pointer;
 }
@@ -394,7 +394,7 @@
 }
 
 .anomaly-page-status {
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary, #4d655e);
 }
 
@@ -407,7 +407,7 @@
     border: none;
     background: var(--brand-green, #047857);
     color: #ffffff;
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     cursor: pointer;
 }
@@ -443,7 +443,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    font-size: 0.76rem;
+    font-size: var(--text-size-label);
     font-weight: 700;
 }
 
@@ -457,14 +457,14 @@
 
 .anomaly-ai-text {
     margin: 0;
-    font-size: 0.88rem;
+    font-size: var(--text-size-control);
     line-height: 1.5;
     color: var(--text-primary, #142b26);
 }
 
 .anomaly-fallback-reason {
     margin: 0;
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary, #4d655e);
 }
 

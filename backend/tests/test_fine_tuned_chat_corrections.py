@@ -104,6 +104,19 @@ class Corrections(unittest.TestCase):
         q,_,ret=f.followup_request('2',req,with_prediction=True)
         self.assertEqual(ret['execution_context']['product_sales_basis'],'amount')
 
+    def test_all_record_variants_keep_the_pending_revenue_plan(self):
+        request = SimpleNamespace(session_id='all-record-variants', file_ids=['sales'], source_files=[], domain='pharmacy')
+        binding = (('sales',), (), 'pharmacy')
+        question = 'calculate my revenue'
+        prediction = {'repaired_plan': self.plan(metric='invoice_amount', needs=['time'])}
+        for choice in ('all record', 'all records', 'For all selected records!'):
+            with self.subTest(choice=choice):
+                f.remember_expiry_window(question, request, binding, {'status': 'clarify', 'reasons': ['time']}, prediction)
+                original, _, retained = f.followup_request(choice, request, with_prediction=True)
+                self.assertEqual(original, question)
+                self.assertEqual(retained['repaired_plan']['metric'], 'invoice_amount')
+                self.assertEqual(retained['execution_context']['reporting_period'], 'all')
+
     def test_connected_db_cannot_infer_unselected_tables(self):
         from app.analytics.generic_source import load_connected_db_tables
         from unittest.mock import MagicMock,patch

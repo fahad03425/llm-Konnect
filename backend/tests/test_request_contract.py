@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 from app.analytics import fine_tuned_chat as f
-from app.analytics.request_contract import check
+from app.analytics.planner_contracts import check
 from app.analytics.capability_data import Dataset
 from app.rag.chat import llm
 

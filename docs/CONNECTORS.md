@@ -1,41 +1,52 @@
-# Data Connectors
+# Module 6.2 — Data Connectors & Credential Management
 
-This document explains how to add new data sources to LLM-Konnect. The connector architecture is designed to be highly extensible without modifying core ingestion code.
+This document explains every data connector in LLM-Konnect, how files and databases are read and secured, and how to extend the connector layer without modifying core ingestion code.
 
-## 1. Adding a New Domain Pack
-A **Domain Pack** isolates all industry-specific vocabulary, schema extensions, and validation logic. We started with `pharmacy`, but expanding to `grocery` or `electronics` is straightforward.
+---
 
-**Steps:**
-1. Create a new file in `backend/app/schema/` (e.g., `grocery.py`).
-2. Create a class inheriting from `DomainPack` (imported from `app.schema.domain`).
-3. Implement the required properties:
-   - `name`: Returns the unique string identifier (e.g., `"grocery"`).
-   - `extra_fields`: Returns a list of canonical fields unique to this domain (e.g., `["weight", "brand", "is_perishable"]`).
-   - `header_synonyms`: Returns a dictionary mapping canonical fields (core + extra) to raw header names found in typical exports.
-4. Implement `validate_row(row: dict, index: int) -> List[Problem]`:
-   - Add domain-specific validation (e.g., warning if perishable items don't have an expiration).
-5. At the bottom of the file, register your pack: `registry.register(GroceryDomainPack())`.
-6. Import your new module in `backend/app/schema/__init__.py` to ensure it registers on startup.
+## 1. Connector File Map (`backend/app/connectors/`)
 
-## 2. Adding a New Local Pharmacy Software Profile
-The `LocalDBConnector` (in `connectors/tally.py`) currently reads raw tables or executes raw SQL queries against SQLite or MS Access databases.
+| File | Classes / Functions | Supported Sources |
+|---|---|---|
+| `connectors/base.py` | `Connector` (ABC), `detect_connector()` | Base interface: `fetch()`, `preview()`, `describe()`, `capabilities()` |
+| `connectors/csv_excel.py` | `CSVConnector`, `ExcelConnector` | `.csv` (auto delimiter/encoding detection; strict malformed-row errors), `.xlsx` / `.xls` (`openpyxl` + `xlrd`, multi-sheet listing & validation) |
+| `connectors/json.py` | `JSONConnector` | `.json` / `.jsonl` structured arrays & nested exports |
+| `connectors/sql.py` | `SQLConnector` | Universal SQLAlchemy connector: **SQLite**, **PostgreSQL** (`psycopg` v3), **MySQL/MariaDB** (`PyMySQL`), **MS SQL Server** (`pyodbc`). Table discovery, quoted identifiers, complete reads, read-only queries |
+| `connectors/shopify.py` | `ShopifyConnector` | Shopify Admin REST & GraphQL (`orders`, `products`, `reviews` metaobjects; inventory unit cost; line-level refunds; shipping once per order; rate-limit retries & host-locked pagination) |
+| `connectors/tally.py` | `LocalDBConnector`, `TallyConnector` | Local SQLite/Access POS DBs, Tally XML HTTP export, Tally ODBC (`tally+odbc://YourDSN` read-only single `SELECT`) |
+| `connectors/credentials.py` | `CredentialStore` | Encrypts Shopify tokens and SQL connection strings at rest using `app.security.crypto` (AES-256-GCM) and masks secrets in API responses |
+| `connectors/watcher.py` | File/DB change watchers | Feeds live updates to `app/ingestion/sync_worker.py` |
 
-To support a new local POS system out-of-the-box (e.g., "InstaCare"):
-1. Create a configuration file or mapping dictionary that maps the vendor's database schema to our canonical fields. 
-2. Instead of forcing the user to write SQL, you can add a method to `LocalDBConnector` or a new factory function `create_instacare_connector(db_path)` that abstracts the specific `JOIN` queries needed to flatten their relational tables (e.g., `sales` joined with `sale_items` and `products`) into our expected flat transaction rows.
-3. No core connector logic needs to change.
+### Strict Boundary Rule
+Connectors **only** read raw data and attach traceability columns (`source_row`, `source_connector`). They **never** coerce business types or perform schema mapping — that is exclusively Module 6.3 (`app/schema/`).
 
-## 3. Creating a New Connector Type
-If you need to connect to something other than CSV, Excel, JSON, SQLite, Access, or Shopify (e.g., a direct PostgreSQL connection or a different third-party API):
-1. Create a new file in `backend/app/connectors/`.
-2. Inherit from `app.connectors.base.Connector`.
-3. Implement `fetch()`, `preview()`, `describe()`, and `capabilities()`.
-4. Update `detect_connector(path)` in `base.py` if your connector should be auto-detected from a file extension.
+---
 
-## 4. Relational database support
+## 2. Security & Encryption at Rest
+- **Uploaded Files (`data/uploads/`)**: Encrypted at rest with AES-256-GCM via `app/security/crypto.py` (`encrypt_file`, `decrypt_file_to_bytes`, `is_encrypted_file`). Existing plaintext files can be encrypted via `POST /api/security/encrypt-all`.
+- **Database & Shopify Credentials**: Connection strings and access tokens are encrypted in local storage using the vault key (`data/.vault_key`). Source URLs store opaque connection IDs instead of plaintext tokens, and list endpoints mask all credentials.
 
-The universal SQL connector supports SQLite, Microsoft SQL Server, PostgreSQL, and MySQL/MariaDB. PostgreSQL URLs use SQLAlchemy's `psycopg` v3 driver; MySQL and MariaDB URLs use `PyMySQL`. Microsoft SQL Server uses `pyodbc` and requires a compatible system ODBC driver. Install backend dependencies with `pip install -r backend/requirements.txt`.
+---
 
-Use `/api/kb/ingest-database` to ingest all discovered tables, or pass a `tables` list to scope the ingest. The endpoint reports row/chunk totals and every per-table error. Discovery and table lookup quote discovered identifiers; custom `SELECT` queries remain caller-provided SQL and should be limited to authorized, read-only queries. Database connection strings are encrypted in the local registry and masked in the connection-list API.
+## 3. Ingestion & Review API Flow
 
-All rows from each selected table are mapped and indexed as record chunks with database, table, file ID, row ID, and source row metadata. This supports record retrieval and citations across tables. Embeddings do not perform relational joins or replace deterministic aggregate queries: questions that need joins, complete sums, or full-ledger rankings must use the analytics path or a future relational query planner. Table/row coverage should be checked against the ingestion response before relying on an answer.
+1. **File Upload / Preview**: `backend/app/api/files.py` handles upload, sheet selection, preview, header mapping suggestion (`suggest_mapping`), user mapping confirmation, validation (`validate`), optional cleaning (`clean`), and atomic KB ingestion.
+2. **Relational Database Ingestion**: `POST /api/kb/ingest-database` (in `backend/app/api/kb.py`) discovers tables, supports per-table mapping review (`schema/relational_review.py`), and indexes every selected table with `sql://<db_name>/<table_name>` paths and row-level provenance.
+3. **Materialized Local SQLite Facts**: Connected SQL tables and uploaded CSV/Excel files are materialized into read-only SQLite caches (`backend/data/storage/home_facts/*.sqlite3` and `_tabular_cache/*.sqlite3`) so both the Home Overview v2 dashboard (`app/home/`) and Dynamic Text-to-SQL (`dynamic_sql_analyst.py`, `online_router.py`) can execute exact SQL aggregations locally.
+
+---
+
+## 4. Extending Connectors & Domain Packs
+
+### Adding a New Connector Type
+1. Create a module in `backend/app/connectors/` subclassing `app.connectors.base.Connector`.
+2. Implement `fetch()`, `preview()`, `describe()`, and `capabilities()`.
+3. Register file-extension/URL detection in `detect_connector()` inside `backend/app/connectors/base.py`.
+4. Store any secrets via `app/connectors/credentials.py`.
+
+### Adding a New Domain Pack (e.g., `grocery`)
+1. Create `backend/app/schema/grocery.py` subclassing `DomainPack` (`app/schema/domain.py`).
+2. Define `name`, `extra_fields`, `header_synonyms`, `report_sections`, and `validate_dataframe()` / `validate_row()`.
+3. Register via `registry.register(GroceryDomainPack())` and import it in `backend/app/schema/__init__.py`.
+
+> **Testing**: See [DATA_CONNECTOR_TESTING.md](DATA_CONNECTOR_TESTING.md) for the repeatable loopback HTTP/ODBC connector test suite.

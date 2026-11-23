@@ -243,7 +243,11 @@ _DOMAIN_MONEY_FIELDS: Dict[str, frozenset] = {
         "sale_amount", "gross_amount", "net_amount", "discount_amount",
         "refund_amount", "shipping_amount", "tax_amount", "cost_per_item",
         "discounted_unit_price", "shipping_cost", "reported_profit", "reported_gross_profit",
-        "reported_net_profit", "rating"
+        "reported_net_profit", "rating", "refunded_qty", "stock_qty", "historical_unit_cost",
+        "order_total_price", "order_subtotal_price", "order_total_discounts", "order_total_shipping",
+        "order_total_tax", "order_shipping_amount", "order_refund_amount", "merchandise_refund_amount",
+        "shipping_refund_amount", "tax_refund_amount", "unallocated_order_refund_amount",
+        "presentment_amount", "presentment_total_price", "presentment_unit_price", "compare_at_price",
     }),
 }
 
@@ -251,6 +255,10 @@ _DOMAIN_MONEY_FIELDS: Dict[str, frozenset] = {
 # scheme is a text label ("3+1", "buy 2 get 1") — treat as text.
 
 _DATE_FIELDS = frozenset({"date", "expiry_date", "mfg_date", "customer_due_date", "supplier_payment_due_date", "last_sold_date"})
+_ECOMMERCE_DATE_FIELDS = frozenset({
+    "order_date", "refund_date", "review_date", "observed_at", "cost_observed_at",
+    "processed_at", "cancelled_at", "updated_at", "fulfilled_at",
+})
 _PERCENT_FIELDS = frozenset({"discount_pct", "tax_pct", "margin_pct", "invoice_tax_pct", "invoice_discount_pct"})
 _SKIP_COERCE = frozenset({"source_connector", "source_row"})
 
@@ -374,7 +382,7 @@ def normalize(
         if col in _SKIP_COERCE or col.startswith("_extra."):
             continue
         original = df[col].copy()
-        is_date = col in _DATE_FIELDS or (domain == 'ecommerce' and col == 'order_date')
+        is_date = col in _DATE_FIELDS or (domain == "ecommerce" and col in _ECOMMERCE_DATE_FIELDS)
         if is_date:
             parser = (lambda value:parse_source_date(value,source_options,col)) if source_options else (_clean_ecommerce_date if domain == 'ecommerce' else _clean_date)
             df[col] = df[col].apply(parser)

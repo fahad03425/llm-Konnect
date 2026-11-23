@@ -61,7 +61,15 @@ class ReportRequest(KPIRequest):
         description="Target report formats: ['html', 'pdf']"
     )
     report_type: Optional[str] = Field(
-        "standard", description="Report variant: 'standard' or 'weekly_pharmacy'"
+        "dynamic", description="Report variant: 'dynamic', 'standard', 'weekly_pharmacy', or 'weekly_ecommerce'"
+    )
+    report_focus: Optional[str] = Field(
+        "auto",
+        description="Dynamic report lens: 'auto', 'executive_overview', 'inventory_working_capital', 'profitability_margins', or 'risk_audit'",
+    )
+    custom_instructions: Optional[str] = Field(
+        None,
+        description="Optional owner focus question / custom guidance used by Online AI Dynamic Mode",
     )
     generation_id: Optional[str] = Field(None, description="Client-generated ID used to poll report progress")
 
@@ -70,11 +78,11 @@ class ReportRequest(KPIRequest):
 def generate(req: ReportRequest, report_type: Optional[str] = None):
     """
     Generate a verified HTML and PDF analytics report.
-    Returns the KPI snapshot, verification status, and download URLs.
+    Returns the KPI snapshot, verification status, dynamic blueprint metadata, and download URLs.
     """
     try:
         _set_progress(req.generation_id, 2, "Starting report generation", domain=req.domain)
-        effective_report_type = report_type if report_type is not None else (req.report_type or "standard")
+        effective_report_type = report_type if report_type is not None else (req.report_type or "dynamic")
 
         # 1. Load canonical data using existing analytics pipeline
         _set_progress(req.generation_id, 5, "Reading selected data source and mapping columns", domain=req.domain)
@@ -96,6 +104,9 @@ def generate(req: ReportRequest, report_type: Optional[str] = None):
                 report_type=effective_report_type,
                 source_name=req.file_path,
                 progress_callback=lambda pct, stage: _set_progress(req.generation_id, pct, stage, domain=req.domain),
+                report_focus=req.report_focus or "auto",
+                range_preset=req.range_preset,
+                custom_instructions=req.custom_instructions,
             )
 
         # 3. Wrap with metadata envelope
@@ -145,9 +156,15 @@ def generate(req: ReportRequest, report_type: Optional[str] = None):
                     "business_name": req.business_name or "Analytics Report",
                     "domain": req.domain or "pharmacy",
                     "report_type": effective_report_type,
+                    "report_focus": report_result.report_focus,
+                    "generation_mode": report_result.generation_mode,
+                    "model_used": report_result.model_used,
+                    "provider_used": report_result.provider_used,
+                    "executive_headline": report_result.executive_headline,
+                    "sections_included": list(report_result.sections_included or []),
                     "period": report_result.period,
                     "filters": report_result.filters or {},
-                    "range_preset": req.range_preset or "all",
+                    "range_preset": req.range_preset or report_result.range_preset or "all",
                     "anomalies": report_result.anomalies or [],
                     "anomaly_scan": report_result.anomaly_scan,
                     "verification_passed": report_result.verification_passed,
@@ -155,6 +172,12 @@ def generate(req: ReportRequest, report_type: Optional[str] = None):
                     "source_data_complete": getattr(report_result, "source_data_complete", True),
                     "warnings": list(getattr(report_result, "warnings", []) or []),
                 }
+                if req.domain == "ecommerce":
+                    meta_payload["kpi_snapshot"] = {
+                        key: {field: result.get(field) for field in ("value", "unit", "status")}
+                        for key, result in report_result.kpi_snapshot.items()
+                        if key in ("ecommerce_net_sales", "total_orders", "refund_rate_pct_ecom")
+                    }
                 meta_path.write_text(json.dumps(_sanitize_json(meta_payload), indent=2), encoding="utf-8")
         except Exception:
             pass
@@ -239,6 +262,12 @@ def list_reports(domain: Optional[str] = None):
                 "source_revision": meta_data.get("source_revision"),
                 "domain": report_domain,
                 "report_type": meta_data.get("report_type") or "standard",
+                "report_focus": meta_data.get("report_focus") or "auto",
+                "generation_mode": meta_data.get("generation_mode") or "offline_standard",
+                "model_used": meta_data.get("model_used"),
+                "provider_used": meta_data.get("provider_used"),
+                "executive_headline": meta_data.get("executive_headline"),
+                "sections_included": meta_data.get("sections_included") or [],
                 "period": meta_data.get("period"),
                 "filters": meta_data.get("filters") or {},
                 "anomaly_count": len(meta_data.get("anomalies") or []) if isinstance(meta_data.get("anomalies"), list) else None,
@@ -319,7 +348,14 @@ def get_report_meta(report_id: str, domain: Optional[str] = None):
         "stem": stem,
         "domain": eff_domain,
         "business_name": meta_data.get("business_name") or "Analytics Report",
+        **({"kpi_snapshot": meta_data.get("kpi_snapshot") or {}} if eff_domain == "ecommerce" else {}),
         "report_type": meta_data.get("report_type") or "standard",
+        "report_focus": meta_data.get("report_focus") or "auto",
+        "generation_mode": meta_data.get("generation_mode") or "offline_standard",
+        "model_used": meta_data.get("model_used"),
+        "provider_used": meta_data.get("provider_used"),
+        "executive_headline": meta_data.get("executive_headline"),
+        "sections_included": meta_data.get("sections_included") or [],
         "source_file": meta_data.get("source_file") or "Uploaded Dataset",
         "source_path": meta_data.get("source_path"),
         "source_revision": src_rev,

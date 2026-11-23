@@ -120,6 +120,7 @@ def _resolve_currency(df: pd.DataFrame, mask: Optional[pd.Series] = None) -> Tup
     """
     sub = df.loc[mask] if (mask is not None and not df.empty) else df
     codes: set[str] = set()
+    known_rows = pd.Series(False, index=sub.index, dtype=bool)
     for col in ("currency", "order_currency"):
         if col in sub.columns:
             vals = (
@@ -129,13 +130,16 @@ def _resolve_currency(df: pd.DataFrame, mask: Optional[pd.Series] = None) -> Tup
                 .str.strip()
                 .str.upper()
             )
-            valid = [v for v in vals.unique() if v and v.lower() not in _INVALID_ID_TOKENS]
-            codes.update(valid)
+            valid = vals.str.fullmatch(r"[A-Z]{3}") & ~vals.str.lower().isin(_INVALID_ID_TOKENS)
+            codes.update(vals.loc[valid].unique())
+            known_rows.loc[vals.index[valid]] = True
 
     if len(codes) > 1:
         sorted_codes = ", ".join(sorted(codes))
         return None, f"Mixed currencies detected ({sorted_codes}); filter to a single currency before aggregating"
     if len(codes) == 1:
+        if df.attrs.get("commerce_multisource") and not known_rows.all():
+            return None, "Some contributing sources have an unspecified currency; confirm their currency before combining money values"
         return next(iter(codes)), None
 
     # Check DataFrame-level currency attributes
@@ -145,7 +149,7 @@ def _resolve_currency(df: pd.DataFrame, mask: Optional[pd.Series] = None) -> Tup
     if attr_curr and str(attr_curr).strip().upper() not in ("", "NONE", "NAN"):
         return str(attr_curr).strip().upper(), None
 
-    return UNIT_CURRENCY, None
+    return "amount (currency unspecified)", None
 
 
 def _period_from_df(df: pd.DataFrame, mask: pd.Series, date_col: str = "date") -> Optional[Period]:
@@ -568,6 +572,20 @@ def _compute_refund_components(
 
     if has_refund_grain:
         ref_df = filtered_df[refund_row_mask]
+        if "refund_id" in ref_df:
+            grains = ref_df["record_grain"].astype("string").str.strip().str.lower()
+            refund_keys = [c for c in ("store_id", "refund_id") if c in ref_df]
+            line_mask = grains.eq("refund_line").fillna(False)
+            events = ref_df.loc[grains.eq("refund_event")].dropna(subset=refund_keys)
+            if line_mask.any() and not events.empty:
+                ref_df = ref_df.copy()
+                row_keys = pd.MultiIndex.from_frame(ref_df[refund_keys])
+                for component in ("refund_amount", "merchandise_refund_amount", "shipping_refund_amount", "tax_refund_amount",
+                                  "unallocated_order_refund_amount", "unallocated_refund_amount", "order_adjustment_amount"):
+                    if component in events:
+                        known_events = pd.MultiIndex.from_frame(events.loc[events[component].notna(), refund_keys])
+                        ref_df.loc[line_mask & row_keys.isin(known_events), component] = pd.NA
+                assumptions.append("Used event-level amounts where recorded, with linked line allocations for missing components")
         if "merchandise_refund_amount" in ref_df.columns and ref_df["merchandise_refund_amount"].notna().any():
             merch += _dec_sum(ref_df["merchandise_refund_amount"].abs())
             cols_used.append("merchandise_refund_amount")
@@ -2131,7 +2149,8 @@ def _extract_valid_reviews(filtered_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.
         rev_ids = rev_df["review_id"].fillna("").astype(str).str.strip()
         has_id = ~rev_ids.str.lower().isin(_INVALID_ID_TOKENS)
         before_cnt = len(rev_df)
-        with_id = rev_df[has_id].drop_duplicates(subset=["review_id"], keep="first")
+        review_keys = [c for c in ("store_id", "review_provider", "review_id") if c in rev_df]
+        with_id = rev_df[has_id].drop_duplicates(subset=review_keys, keep="first")
         without_id = rev_df[~has_id]
         rev_df = pd.concat([with_id, without_id], ignore_index=False)
         dup_cnt = before_cnt - len(rev_df)

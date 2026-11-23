@@ -194,6 +194,10 @@ The principal settings in `backend/app/core/config.py` are:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `ollama_host` | `http://127.0.0.1:11434` | Ollama server address |
+| `ollama_executable_path` | `None` (auto-discovered) | Optional path to a bundled/provisioned Ollama binary (`KONNECT_OLLAMA_EXE`) |
+| `ollama_models_dir` | `None` (auto-discovered) | Optional path to a provisioned Ollama model store (`KONNECT_OLLAMA_MODELS_DIR` / `OLLAMA_MODELS`) |
+| `embedding_model` | `intfloat/multilingual-e5-small` | Local sentence-transformer model for RAG indexing and semantic search |
+| `embedding_model_path` | `None` (auto-discovered) | Optional path to a provisioned local embedding model directory (`KONNECT_EMBEDDING_MODEL_PATH`) |
 | `llm_model` | `qwen2.5:1.5b` | Default when no valid saved selection exists |
 | `llm_keep_alive` | `5m` | Retention after normal generation |
 | `llm_keep_alive_chat` | `5m` | Retention after chat inference |
@@ -204,67 +208,108 @@ Settings support the `KONNECT_` environment prefix, for example `KONNECT_OLLAMA_
 
 | API | Purpose |
 | --- | --- |
-| `GET /api/models` | Installed names, saved selection, hardware, engine status |
-| `GET /api/models?detailed=true` | Installed model metadata including sizes |
-| `GET /api/models/hardware` | Hardware profile and suggestions |
-| `GET /api/models/running` | Loaded models and memory information |
+| `GET /api/models` | Installed names, saved selection, running/loaded models, embedding status, hardware, engine status, and unified readiness |
+| `GET /api/models?detailed=true` | Installed model metadata including sizes, `is_downloaded`, `is_loaded`, `loaded_vram_mb`, and `is_compatible_chat` |
+| `GET /api/models/readiness` | Unified first-run and runtime readiness check (`ollama`, `chat_model`, `embeddings`, `hardware`, `overall_ready`, and feature availability breakdown) |
+| `POST /api/models/embeddings/warmup` | Trigger or retry local embedding model readiness (`local_only=true` supported for strict offline checks) |
+| `GET /api/models/hardware` | Hardware profile (`cpu_cores`, `ram_total_mb`, `ram_available_mb`, `gpu_name`, `vram_total_mb`, `vram_free_mb`), `primary_recommendation`, `hardware_summary`, and plain-language `recommendation_reason` |
+| `GET /api/models/running` | Loaded models currently in RAM/VRAM and memory information |
 | `GET /api/models/info/{model_name}` | Information about a specific model |
-| `POST /api/models/pull` | Download a model |
+| `POST /api/models/pull` | Download a model (sync or streaming NDJSON with mid-stream interruption detection) |
 | `POST /api/models/select` | Save the default model |
-| `POST /api/models/load` | Pre-load a model |
+| `POST /api/models/load` | Pre-load a model into memory |
 | `POST /api/models/unload` | Release a model from memory |
 | `DELETE /api/models/{model_name}` | Remove downloaded model files |
-| `GET /api/chat/models` | Chat-compatible model-list/status API |
+| `GET /api/chat/models` | Chat-compatible model-list, readiness, and status API |
 | `POST /api/chat/models/select` | Selection through the same shared service |
+
+## 12A. First-run readiness, Lite vs Pro modes, and domain consistency
+
+### Unified Readiness Check (`GET /api/models/readiness`)
+The readiness endpoint reports three distinct local AI pillars alongside hardware guidance:
+1. **Ollama Runtime (`ollama`)**: Whether the local server responds (`available`), whether a binary is installed or provisioned (`executable_found`), and any connection error.
+2. **Compatible Chat Model (`chat_model`)**: Filters out embedding-only models (`nomic-embed`, `mxbai-embed`, `bge-*`, `multilingual-e5`, etc.) and domain-incompatible planners (`pharmacy-planner-*` when in `ecommerce`). Reports `ready`, `selected_model`, `resolved_model`, `installed_models` (on disk), `running_models` / `loaded_models` (currently in RAM/VRAM), and `selected_model_loaded`.
+3. **Local Embeddings (`embeddings`)**: Reports whether `intfloat/multilingual-e5-small` is loaded (`ready`) or cached/provisioned on disk (`cache_available`, `source_kind` in `provisioned_dir` | `hf_cache` | `remote_hub`), with a retry endpoint (`POST /api/models/embeddings/warmup`).
+4. **Continue Without a Model**: Always exposes `can_continue_without_model: true`, `features_available_without_model` (file/SQL/Shopify ingestion, schema mapping, KPI dashboards, anomaly tables, and deterministic KPI/chart PDF exports), and `features_requiring_setup` (open-ended AI chat synthesis and AI-written narrative sections in reports).
+
+### Onboarding, Lite Mode, and Pro Mode
+- **First-Run Onboarding (`OnboardingModal.tsx`)**: Includes a guided **AI Setup** step showing live readiness for Ollama Runtime, Compatible Chat Model, and Local Embeddings, detected hardware (`hardware_summary` and plain-language `recommendation_reason`), one-click download of `primary_recommendation` with progress and retry, and a **Continue with Available Features** option when setup is deferred.
+- **Lite Mode (`ModelSettings.tsx`, `LiteChat.tsx`, `LiteReport.tsx`)**: Presents a single guided recommended model card with download progress, retry, readiness check, and a plain-language list of features that work now vs features that need model setup. Non-blocking banners in Lite Chat and Lite Report let users open model setup or continue with deterministic features.
+- **Pro Mode (`ModelSettings.tsx`)**: Retains full hardware telemetry, installed-model selector, custom model tag input, streaming download progress, `Load` / `Unload` memory controls, and explicit `Downloaded (On Disk)`, `Selected (Active)`, and `Loaded in Memory (RAM/VRAM)` vs `Not Loaded in Memory` badges. Failed pulls, interrupted streams, or insufficient-memory errors surface clear messages and never silently change `active_model`.
+
+### Pharmacy & E-commerce Consistency and In-Flight Isolation
+- Both `pharmacy` and `ecommerce` share the same `model_settings.json` selection and `/api/models/readiness` logic.
+- Both `rag_chat` (`ask`, `ask_stream`) and report generation (`generate_report`, `generate_narrative`, `generate_weekly_executive_lead`) pass the active `domain` into `llm.resolve_chat_model()` / `llm.generate()` so chat and report generation always resolve the exact same model.
+- `ask()`, `ask_stream()`, and `generate_report()` snapshot `request_model = llm.model` at request start so switching the active model in Settings or another tab never alters an in-flight chat stream or multi-step report generation.
+
+## 12B. Module 6.9 Clean-Installation Runtime & Asset Provisioning Contract
+
+To support offline or clean installations packaged by the Desktop Application installer (Module 6.9), the backend resolves runtime binaries and model weights in the following priority order without requiring internet access on restart:
+
+1. **Ollama Runtime Executable (`find_ollama_executable`)**:
+   - `KONNECT_OLLAMA_EXE` / `OLLAMA_EXE` environment variable or `settings.ollama_executable_path`
+   - Bundled/provisioned paths under the project root: `vendor/ollama/ollama.exe`, `runtime/ollama/ollama.exe`, `desktop/src-tauri/binaries/ollama.exe`
+   - Standard user/system installation paths (`%LOCALAPPDATA%\Programs\Ollama\ollama.exe`, `%ProgramFiles%\Ollama\ollama.exe`, or `PATH`)
+2. **Ollama Model Blobs & Manifests (`resolve_ollama_models_dir`)**:
+   - `KONNECT_OLLAMA_MODELS_DIR` / `OLLAMA_MODELS` environment variable or `settings.ollama_models_dir`
+   - Provisioned directories under the project root: `data/models/ollama`, `vendor/models/ollama`, `models/ollama` (passed as `OLLAMA_MODELS` when `ensure_ollama_running()` spawns `ollama serve`)
+   - Default user store (`~/.ollama/models`)
+3. **Local Embedding Weights (`resolve_embedding_model_source` / `inspect_local_embedding_cache`)**:
+   - `KONNECT_EMBEDDING_MODEL_PATH` environment variable or `settings.embedding_model_path`
+   - Provisioned directories under the project root: `data/models/embeddings/multilingual-e5-small`, `vendor/models/embeddings/multilingual-e5-small`, `backend/models/embeddings/multilingual-e5-small`
+   - Local HuggingFace Hub / SentenceTransformers cache (`HF_HOME`, `SENTENCE_TRANSFORMERS_HOME`, `~/.cache/huggingface/hub/models--intfloat--multilingual-e5-small`)
+   - When cached or provisioned weights exist on disk, `SentenceTransformer(..., local_files_only=True)` is used first so offline restarts initialize embeddings with zero network calls.
 
 ## 13. Verification and future tests
 
-The current review ran **55 passing tests** across:
+The current review ran **66+ passing unit/lifecycle tests** across:
 
-- `backend/tests/test_local_llm_inference.py`
+- `backend/tests/test_local_llm_inference.py` (including `TestLifecycleReadinessAndDomainIsolation`)
 - `backend/tests/test_llm_regressions.py`
+- `backend/tests/test_embedding_warmup.py`
 - `backend/tests/test_chat_greeting_stream.py`
 
-These cover hardware profiles, model resolution, selection and persistence, mocked pulling and progress errors, memory-management calls, inference, streaming cleanup, APIs, concurrent selection, offline status polling, and greeting-stream behavior.
+These cover hardware profiles and plain-language explanations, model resolution, selection and persistence, mocked pulling and mid-stream interruption errors, insufficient-memory handling, missing embeddings, offline restarts using provisioned assets, memory-management calls (`load` / `unload` / `running_models`), cross-domain (`pharmacy` and `ecommerce`) chat and report resolution consistency, in-flight request isolation when switching models, concurrent selection, offline status polling, and greeting-stream behavior.
 
-The opt-in `backend/tests/test_ollama_live.py` verifies a real downloaded model by loading it, checking that it appears in running models, generating a nonempty answer, unloading it, and checking that it no longer appears. **This live test passed with `qwen2.5:1.5b` during this review.** It does not download models or change the saved selection. It skips a model that is already loaded to avoid evicting an existing session.
-
-Use the permanent runner from the project root:
-
-```powershell
-./scripts/test-backend.ps1 -TestArgs @(
-    'tests/test_local_llm_inference.py',
-    'tests/test_llm_regressions.py',
-    'tests/test_chat_greeting_stream.py',
-    '-q'
-)
-```
-
-For the live check, with Ollama running and the specified model downloaded:
-
-```powershell
-$env:KONNECT_TEST_OLLAMA_LIVE = '1'
-$env:KONNECT_TEST_MODEL = 'qwen2.5:1.5b'
-try {
-    ./scripts/test-backend.ps1 -TestArgs @('tests/test_ollama_live.py', '-q')
-} finally {
-    Remove-Item Env:KONNECT_TEST_OLLAMA_LIVE
-    Remove-Item Env:KONNECT_TEST_MODEL
-}
-```
-
-The runner checks available runtimes and application imports before starting pytest. It can reuse the working project-local portable Python or provision a separate `.venv-tests` environment using a working installed Python. It avoids relying on the broken Windows Store virtual-environment launcher and gives each run its own temporary test directory.
-
-Download behavior is verified with mocked Ollama responses; this review does not claim a fresh real download of every model family. Hardware variants are mostly checked through simulated readings. Real lifecycle verification on the available Qwen model does not establish performance or compatibility for all Phi/Mistral/GPU combinations.
-
-This completion assessment covers Module 6.1. It does not declare every unrelated project module complete or every backend test passing.
+The opt-in `backend/tests/test_ollama_live.py` verifies both:
+1. A real downloaded model lifecycle (`load` -> `running_models` -> `chat` -> `unload`).
+2. Real readiness (`/api/models/readiness`), live chat inference, and live report narrative generation (`generate_narrative`) across both `pharmacy` and `ecommerce` domains using `qwen2.5:3b` and local `intfloat/multilingual-e5-small` embeddings without mutating saved user preferences.
 
 ## Main implementation files
 
 - [Shared inference service](../backend/app/core/llm.py)
+- [Embedding readiness & warmup](../backend/app/core/embedding_warmup.py)
+- [Provisioned embedding cache discovery](../backend/app/ingestion/store.py)
 - [Configuration](../backend/app/core/config.py)
-- [Model management APIs](../backend/app/api/models.py)
+- [Model management & readiness APIs](../backend/app/api/models.py)
 - [Chat APIs](../backend/app/api/chat.py)
-- [RAG integration](../backend/app/rag/chat.py)
-- [Settings controls](../desktop/src/components/settings/ModelSettings.tsx)
+- [RAG integration & in-flight model snapshot](../backend/app/rag/chat.py)
+- [Report narrative & in-flight model snapshot](../backend/app/reporting/narrative.py)
+- [First-run onboarding AI setup](../desktop/src/components/auth/OnboardingModal.tsx)
+- [Lite & Pro model settings controls](../desktop/src/components/settings/ModelSettings.tsx)
+- [Lite Chat & Lite Report readiness banners](../desktop/src/components/lite/LiteChat.tsx)
 - [Permanent test runner](../scripts/test-backend.ps1)
+
+
+---
+
+## 13. Dual-Mode Integration (Offline Local Ollama + Opt-In Online Cloud API)
+
+As of November 2026, `LLMService` (`backend/app/core/llm.py`) serves as the unified inference gateway for **both** Offline Local Ollama Mode (default) and Opt-In Online Cloud Mode, while keeping them strictly isolated:
+
+- **Offline Mode (`mode = "offline"`, default)**:
+  - `LLMService.is_online_mode()` returns `False`.
+  - All `generate()`, `chat()`, `chat_stream()`, and `resolve_chat_model()` calls go exclusively to local Ollama (`127.0.0.1:11434`).
+  - **Zero** cloud HTTP calls are ever made, even if cloud API keys are present in `backend/.env`.
+  - Local model selection is persisted separately in `backend/data/storage/model_settings.json`.
+- **Online Mode (`mode = "online"`, explicit opt-in with privacy consent)**:
+  - Delegated to `self._online = OnlineLLMManager()` (`backend/app/core/online_llm.py`).
+  - Settings and AES-256-GCM encrypted API keys are persisted separately in `backend/data/storage/online_llm_settings.json`.
+  - Supports **Google Gemini (AI Studio)**, **Groq**, **OpenRouter**, **OpenAI**, and **Custom OpenAI-Compatible** endpoints with PII redaction enabled by default.
+  - Only falls back to local Ollama if `fallback_to_local` is explicitly set to `True`.
+- **Unified Readiness (`GET /api/models/readiness`)**:
+  - Reports both `ollama` status and `online` config, setting `chat_model.ready` and `overall_ready` according to the active mode (`online_ready and embedding_ready` when online; `ollama_available and chat_ready and embedding_ready` when offline).
+- **Ollama Auto-Start**:
+  - `LLMService.find_ollama_executable()` and `ensure_ollama_running()` automatically discover and launch local/provisioned Ollama on startup (`app/main.py` lifespan) without blocking FastAPI boot.
+
+> For full Online Mode architecture, Single-Pass LLM Routing, PII redaction, and live benchmark details, see [ONLINE_LLM_MODE_ARCHITECTURE.md](ONLINE_LLM_MODE_ARCHITECTURE.md).

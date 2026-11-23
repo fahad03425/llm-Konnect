@@ -3,10 +3,13 @@
 No question IDs, known answers, model calls or generated SQL enter this module.
 """
 import copy
+import hashlib
+import json
+import re
+import unicodedata
 from datetime import date,timedelta
 from decimal import Decimal,InvalidOperation
 from itertools import combinations
-import re
 
 from app.analytics.recorded_execution import aggregate
 
@@ -211,7 +214,6 @@ def _numeric(plan,ds,context,today):
         (context.get('sales_label_selection') is not None or not complete_catalog or
          isinstance(entity,dict) and entity.get('status')=='clarify' and not entity.get('clarification',{}).get('options')))
     if label_fallback:
-        from app.analytics.sales_labels import resolve
         eligible=[]
         for original in source:
             row=dict(original)
@@ -220,7 +222,7 @@ def _numeric(plan,ds,context,today):
                 if h is None:raise ValueError('Orphan line or missing invoice date')
                 row['date']=h.get('date')
             if _within(row,bounds):eligible.append(row)
-        label_resolution=resolve(plan,context,ds,source,eligible)
+        label_resolution=_resolve_sales_labels(plan,context,ds,source,eligible)
         if 'status' in label_resolution:return label_resolution
         entity=None
     if isinstance(entity,dict):return entity
@@ -231,8 +233,7 @@ def _numeric(plan,ds,context,today):
         row=dict(original)
         if not header_metric:
             if label_resolution is not None:
-                from app.analytics.sales_labels import row_key
-                if row_key(row,label_resolution['scope']) not in label_resolution['keys']:continue
+                if _sales_label_row_key(row,label_resolution['scope']) not in label_resolution['keys']:continue
             if row.get('date') is None:
                 h=headers.get(row.get('invoice_id'))
                 if h is None:raise ValueError('Orphan line or missing invoice relation')
@@ -678,3 +679,109 @@ def execute(plan,dataset,today,context=None):
         return _observations(p,dataset,context,today)
     except (ValueError,KeyError,TypeError,InvalidOperation,OverflowError) as exc:
         return dict(status='blocked',reasons=['source_or_operation_validation'],error=str(exc))
+
+
+def _sales_label_normal(value):
+    return ' '.join(unicodedata.normalize('NFC', value).casefold().split()) if isinstance(value, str) else ''
+
+
+def _sales_label_tokens(value):
+    return re.findall(r'[^\W\d_]+|\d+(?:\.\d+)?', _sales_label_normal(value), re.UNICODE)
+
+
+def _sales_label_stable_evidence(evidence):
+    keys = {'adapter', 'database', 'bindings', 'mapping_signature', 'selected_sheet', 'source_options'}
+    out = {k: v for k, v in evidence.items() if k in keys}
+    if evidence.get('analytics_review'):
+        out['schema_signature'] = evidence['analytics_review'].get('schema_signature')
+        out['grains'] = evidence['analytics_review'].get('grains')
+    if isinstance(evidence.get('sources'), dict):
+        out['sources'] = {k: _sales_label_stable_evidence(v) for k, v in evidence['sources'].items()}
+    return out
+
+
+def _sales_label_scope_key(dataset):
+    return hashlib.sha256(json.dumps(_sales_label_stable_evidence(dataset.evidence), sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _sales_label_row_key(row, scope):
+    descriptor = [scope, _sales_label_normal(row.get('name'))]
+    for field in ['source_file', 'product_id', 'unit', 'sub_unit', 'pack_size']:
+        value = row.get(field)
+        descriptor.append([field, type(value).__name__, value])
+    return hashlib.sha256(json.dumps(descriptor, default=str, ensure_ascii=False).encode()).hexdigest()
+
+
+def _resolve_sales_labels(plan, context, dataset, source, eligible):
+    scope = _sales_label_scope_key(dataset)
+    groups = {}
+    for row in source:
+        if not _sales_label_normal(row.get('name')):
+            continue
+        key = _sales_label_row_key(row, scope)
+        group = groups.setdefault(key, dict(rows=[], names=set()))
+        group['rows'].append(row)
+        group['names'].add(row['name'])
+    if any(not _sales_label_normal(r.get('name')) for r in eligible):
+        return unsupported('complete recorded sales labels in the selected reporting period')
+    selected = context.get('sales_label_selection')
+    if selected is not None:
+        if (
+            not isinstance(selected, dict)
+            or set(selected) != {'version', 'scope', 'key', 'names'}
+            or selected.get('version') != 1
+            or selected.get('scope') != scope
+            or selected.get('key') not in groups
+            or selected.get('names') != sorted(groups[selected['key']]['names'])
+        ):
+            return dict(status='replan_required', reasons=['recorded_sales_label_or_mapping_changed'])
+        group = groups[selected['key']]
+        if context.get('sales_label_measure') not in {'amount', 'quantity'}:
+            return clarify(
+                'sales_label_measure',
+                'Selected recorded label ka kaunsa hisaab chahiye? Yeh inventory identity ya price conversion nahin hai.',
+                [
+                    ('Recorded sales-line amount; source ke recorded adjustments ke mutabiq', 'amount'),
+                    ('Recorded native quantities; units aur sub-items alag, conversion nahin', 'quantity'),
+                ],
+            )
+        return dict(
+            keys={selected['key']},
+            scope=scope,
+            evidence=dict(
+                version=1,
+                mode='selected_source_recorded_sales_label',
+                labels=sorted(group['names']),
+                unit=group['rows'][0].get('unit'),
+                pack_size=group['rows'][0].get('pack_size'),
+                sub_unit=group['rows'][0].get('sub_unit'),
+                recorded_product_id=group['rows'][0].get('product_id'),
+                source_file=group['rows'][0].get('source_file'),
+                selection_key=selected['key'],
+                scope_key=scope,
+                measure=context['sales_label_measure'],
+                qualification='Matching recorded labels only; no canonical product ID, cross-catalog equivalence or unrecorded aliases inferred.',
+            ),
+        )
+    query = context.get('sales_label_query') or context.get('product_query') or plan['filters'].get('product')
+    if not isinstance(query, str) or not query.strip():
+        return clarify('sales_label_selection', 'Kis recorded sales label ka hisaab chahiye? Naam ya exact recorded label dein.')
+    exact = [(k, g) for k, g in groups.items() if _sales_label_normal(query) in {_sales_label_normal(n) for n in g['names']}]
+    query_tokens = _sales_label_tokens(query)
+    candidates = exact or [(k, g) for k, g in groups.items() if query_tokens and any(_sales_label_tokens(n)[: len(query_tokens)] == query_tokens for n in g['names'])]
+    if not candidates and query_tokens:
+        candidates = [(k, g) for k, g in groups.items() if any(set(query_tokens).issubset(set(_sales_label_tokens(n))) for n in g['names'])]
+    if not candidates:
+        return clarify('sales_label_selection', 'Selected sales records ke labels mein match nahin mila. Exact recorded naam dein; isay zero sales ya missing medicine ka proof nahin samjha gaya.')
+    if len(candidates) > 20:
+        return clarify('sales_label_selection', 'Bohat se recorded label variants mile. Strength, form, packaging ya exact label specify karein.')
+    options = []
+    for key, group in sorted(candidates, key=lambda item: (sorted(item[1]['names']), item[0])):
+        row = group['rows'][0]
+        name = sorted(group['names'])[0]
+        description = name + ' | unit ' + str(row.get('unit', 'unmapped')) + ' | pack ' + str(row.get('pack_size', 'unmapped'))
+        if row.get('product_id') is not None:
+            description += ' | recorded code ' + str(row['product_id'])
+        description += ' | ' + str(row.get('source_file', 'selected source'))
+        options.append((description, dict(version=1, scope=scope, key=key, names=sorted(group['names']))))
+    return clarify('sales_label_selection', 'Recorded sales label/variant select karein. Is selection se inventory ya cross-catalog link verify nahin hota.', options)

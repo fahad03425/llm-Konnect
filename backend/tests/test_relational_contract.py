@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from app.analytics.capability_data import relation, load_relational
 from app.analytics.capability_engine import execute
-from app.analytics.relational_contract import bind_relationships
+from app.analytics.capability_data import bind_relationships
 
 
 @pytest.mark.parametrize('tables,columns',[
@@ -75,7 +75,7 @@ def test_missing_approved_column_is_schema_drift_not_silent_capability_loss():
 
 
 def test_coverage_distinguishes_missing_values_empty_relation_and_zero():
-    from app.analytics.source_readiness import assess_source
+    from app.analytics.capability_data import assess_source
     report=assess_source({'headers':[{'id':1,'date':'2026-10-22','amount':0},
                                      {'id':2,'date':'2026-10-22','amount':None}], 'customers':[]})
     assert report['coverage']['headers']['fields']['amount']=={'non_null':1,'missing':1}

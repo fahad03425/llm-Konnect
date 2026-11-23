@@ -67,6 +67,14 @@ class ReportResult:
     source_revision: Optional[str] = None
     period: Optional[Dict[str, Any]] = None
     filters: Dict[str, Any] = field(default_factory=dict)
+    generation_mode: str = "offline_standard"
+    model_used: Optional[str] = None
+    provider_used: Optional[str] = None
+    executive_headline: Optional[str] = None
+    sections_included: List[str] = field(default_factory=list)
+    report_focus: str = "auto"
+    range_preset: Optional[str] = None
+    blueprint: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -86,6 +94,14 @@ class ReportResult:
             "source_revision": self.source_revision,
             "period": self.period,
             "filters": self.filters,
+            "generation_mode": self.generation_mode,
+            "model_used": self.model_used,
+            "provider_used": self.provider_used,
+            "executive_headline": self.executive_headline,
+            "sections_included": list(self.sections_included),
+            "report_focus": self.report_focus,
+            "range_preset": self.range_preset,
+            "blueprint": self.blueprint,
         }
 
 
@@ -332,15 +348,22 @@ def gather_report_data(
     kpi_results: Optional[Dict[str, Any]] = None,
     report_type: str = "standard",
     source_name: Optional[str] = None,
+    range_preset: Optional[str] = None,
 ) -> ReportData:
     """Gather and assemble ReportData with rich executive dimensions."""
     effective_domain = domain or get_default_domain()
     effective_name = business_name or f"{effective_domain.title()} Business"
     is_weekly_pharmacy = (report_type == "weekly_pharmacy" and str(effective_domain).strip().lower() == "pharmacy")
+    is_dynamic_pharmacy = (report_type == "dynamic" and str(effective_domain).strip().lower() == "pharmacy")
     is_ecommerce = (str(effective_domain).strip().lower() == "ecommerce")
 
-    # Compute all-time results first; weekly sales KPIs are replaced below with an
-    # actual latest-week slice, while stock-on-hand and expiry KPIs remain snapshots.
+    preset_days_map = {"7d": 7, "28d": 28, "30d": 30, "90d": 90}
+    window_days = preset_days_map.get(str(range_preset or "").strip().lower())
+    if window_days is None and report_type in ("weekly_pharmacy", "weekly_ecommerce"):
+        window_days = 7
+
+    # Compute all-time results first; windowed sales KPIs are replaced below with an
+    # actual latest-window slice, while stock-on-hand and expiry KPIs remain snapshots.
     if kpi_results is not None:
         computed_kpis = kpi_results
     elif source_df is not None and is_weekly_pharmacy:
@@ -368,10 +391,11 @@ def gather_report_data(
                     end_date = valid_dates.max().normalize()
                     min_date = valid_dates.min().normalize()
                     span_days = (end_date - min_date).days
-                    if report_type in ("weekly_ecommerce", "weekly_pharmacy") or span_days >= 13:
-                        current_start = end_date - pd.Timedelta(days=6)
+                    eff_win = window_days or (7 if span_days >= 13 else max(1, (span_days + 1) // 2))
+                    if (window_days is not None and span_days >= 1) or span_days >= 13:
+                        current_start = end_date - pd.Timedelta(days=eff_win - 1)
                         prior_end = current_start - pd.Timedelta(days=1)
-                        prior_start = prior_end - pd.Timedelta(days=6)
+                        prior_start = prior_end - pd.Timedelta(days=eff_win - 1)
                         cur_mask = dates.between(current_start, end_date + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1))
                         prv_mask = dates.between(prior_start, prior_end + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1))
                         if cur_mask.any() and prv_mask.any():
@@ -393,23 +417,24 @@ def gather_report_data(
                                     if cv is not None or pv is not None:
                                         dp = ((cv - pv) / abs(pv) * 100.0) if cv is not None and pv not in (None, 0.0) else None
                                         comparison[ck] = {"current": cv, "previous": pv, "change_pct": dp}
-                            if report_type in ("weekly_ecommerce", "weekly_pharmacy"):
+                            if window_days is not None:
                                 weekly_period = Period(start=current_start.strftime("%Y-%m-%d"), end=end_date.strftime("%Y-%m-%d"))
         except Exception:
             pass
-    if is_weekly_pharmacy and source_df is not None and not source_df.empty and kpi_results is None:
+    if (is_weekly_pharmacy or (is_dynamic_pharmacy and window_days is not None)) and source_df is not None and not source_df.empty and kpi_results is None:
         try:
             from app.analytics.kpi import classify_transactions
             from app.analytics.models import Period
 
+            eff_win = window_days or 7
             transaction_types = classify_transactions(source_df)
             dates = pd.to_datetime(source_df["date"], errors="coerce") if "date" in source_df.columns else pd.Series(pd.NaT, index=source_df.index)
             sale_dates = dates[transaction_types.sale & dates.notna()]
             if not sale_dates.empty:
                 end_date = sale_dates.max().normalize()
-                current_start = end_date - pd.Timedelta(days=6)
+                current_start = end_date - pd.Timedelta(days=eff_win - 1)
                 prior_end = current_start - pd.Timedelta(days=1)
-                prior_start = prior_end - pd.Timedelta(days=6)
+                prior_start = prior_end - pd.Timedelta(days=eff_win - 1)
                 current_mask = dates.between(current_start, end_date + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1))
                 prior_mask = dates.between(prior_start, prior_end + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1))
                 weekly_metrics_df = source_df.loc[current_mask & transaction_types.sale]
@@ -423,11 +448,15 @@ def gather_report_data(
                 prior_kpis = {key: engine.compute(key, prior_kpi_df, prior_filters, domain=effective_domain) for key in comparison_keys}
                 snapshot_keys = (
                     "near_expiry_total", "expired_stock_value", "expiring_value_30d",
+                    "expiring_value_60d", "expiring_value_90d",
                     "supplier_payable_total",
                     "supplier_payable_by_supplier", "dead_stock_value", "low_stock_reorder_predictions",
                     "top_declining_products", "gross_margin_by_category", "payment_method_mix",
                 )
-                computed_kpis = dict(current_kpis)
+                if is_weekly_pharmacy:
+                    computed_kpis = dict(current_kpis)
+                else:
+                    computed_kpis.update(current_kpis)
                 for key in snapshot_keys:
                     if engine.has(key, domain=effective_domain):
                         computed_kpis[key] = engine.compute(key, source_df, filters, domain=effective_domain)
@@ -512,7 +541,7 @@ def gather_report_data(
     category_margins = []
     reorder_alerts = []
     category_trend_note = None
-    active_currency = "PKR"
+    active_currency = "" if is_ecommerce else "PKR"
     store_tz: Optional[str] = None
     coverage_notes: List[str] = []
 
@@ -530,7 +559,7 @@ def gather_report_data(
                 tz_vals = source_df["store_timezone"].dropna().astype(str).unique().tolist()
                 if tz_vals:
                     store_tz = tz_vals[0]
-            if "currency" in source_df.columns and active_currency == "PKR":
+            if "currency" in source_df.columns and not active_currency:
                 c_vals = [str(c).strip().upper() for c in source_df["currency"].dropna().unique() if str(c).strip()]
                 if len(c_vals) == 1:
                     active_currency = c_vals[0]
@@ -595,7 +624,7 @@ def gather_report_data(
             "products", "shopping_hours", "cashiers", "credit_risk", "recommendations"
         ]
 
-    if is_weekly_pharmacy:
+    if is_weekly_pharmacy or is_dynamic_pharmacy:
         # Supplier payables from supplier_payable_by_supplier
         sp_res = computed_kpis.get("supplier_payable_by_supplier")
         if sp_res and getattr(sp_res, "breakdown", None):
@@ -1229,6 +1258,7 @@ def _render_weekly_html_document(
   <div class="page">
     <div class="section-title">Executive Summary</div>
     {warn_banner}
+    {f'<div class="callout callout-green"><h4>Executive Narrative</h4><p>{escape(str(narrative)).replace(chr(10), "<br/>")}</p></div>' if narrative and str(narrative).strip() else ''}
     {comparison_html}
     {owner_insights_html or '<p>No owner recommendations could be computed from the available source fields. Add dated sales, product costs, stock levels, and branch identifiers to enable richer analysis.</p>'}
 
@@ -1244,12 +1274,274 @@ def _render_weekly_html_document(
 """
 
 
+def _render_blueprint_html_document(
+    blueprint: Any,
+    report_data: ReportData,
+    verification: VerificationReport,
+    charts: Dict[str, Path],
+) -> str:
+    """
+    Unified publication-grade HTML renderer driven by `ReportBlueprint`.
+    Supports both Pharmacy and E-Commerce in Offline Dynamic and Online Dynamic modes.
+    """
+    is_online = blueprint.generation_mode == "online_dynamic"
+    mode_badge = (
+        f"Online AI Dynamic Report · {escape(blueprint.provider_used or 'Cloud LLM')}"
+        + (f" ({escape(blueprint.model_used)})" if blueprint.model_used else "")
+        if is_online
+        else ("Offline Dynamic Engine (Fallback)" if blueprint.generation_mode == "offline_fallback" else "Offline Verified Dynamic Report")
+    )
+    mode_bg = "#ecfdf5" if is_online else "#eff6ff"
+    mode_fg = "#065f46" if is_online else "#1e40af"
+    mode_brd = "#a7f3d0" if is_online else "#bfdbfe"
+
+    warn_banner = ""
+    if report_data.source_data_warning:
+        warn_banner += (
+            f'<div class="callout callout-orange banner-warn"><h4>Incomplete source data</h4>'
+            f'<p>{escape(report_data.source_data_warning)}</p></div>'
+        )
+    if verification.claims and not verification.all_verified:
+        warn_banner += (
+            '<div class="callout callout-orange banner-warn" style="background:#fef2f2;border-left:4px solid #ef4444;color:#7f1d1d;">'
+            '<h4>Verification Warning</h4>'
+            '<p>One or more numeric claims in AI prose did not match deterministic ledger figures and were flagged or sanitized.</p></div>'
+        )
+
+    # KPI Cards with delta badges
+    kpi_cards_html = ""
+    if blueprint.kpi_cards:
+        cards_parts = []
+        for card in blueprint.kpi_cards:
+            delta_html = ""
+            if card.delta_label:
+                d_col = "#15803d" if card.status == "positive" else ("#b91c1c" if card.status == "negative" else "#b45309")
+                d_bg = "#dcfce7" if card.status == "positive" else ("#fee2e2" if card.status == "negative" else "#fef3c7")
+                delta_html = (
+                    f'<div style="margin-top:0.35rem;"><span style="display:inline-block;padding:2px 7px;border-radius:9999px;'
+                    f'font-size:0.76rem;font-weight:700;background:{d_bg};color:{d_col};">{escape(card.delta_label)}</span></div>'
+                )
+            cards_parts.append(
+                f'<div class="kpi-box"><div class="kpi-val">{escape(card.value_formatted)}</div>'
+                f'<div class="kpi-lbl">{escape(card.label)}</div>{delta_html}</div>'
+            )
+        kpi_cards_html = f'<div class="kpi-grid">{"".join(cards_parts)}</div>'
+
+    bridge_html = (
+        f'<div class="callout callout-green"><h4>Performance Driver Bridge</h4><p>{escape(blueprint.revenue_bridge_note)}</p></div>'
+        if blueprint.revenue_bridge_note
+        else ""
+    )
+
+    # Dynamic Prioritized Sections
+    prio_styles = {
+        "critical": ("#fee2e2", "#991b1b"),
+        "high": ("#ffedd5", "#9a3412"),
+        "watch": ("#fef3c7", "#92400e"),
+        "healthy": ("#dcfce7", "#166534"),
+        "info": ("#e0f2fe", "#075985"),
+    }
+    tone_cls = {
+        "red": "callout-orange",
+        "orange": "callout-orange",
+        "green": "callout-green",
+        "navy": "callout-gold",
+        "gold": "callout-gold",
+    }
+
+    sections_blocks: List[str] = []
+    for idx, sec in enumerate(blueprint.sections, start=1):
+        p_bg, p_fg = prio_styles.get(sec.priority, ("#e2e8f0", "#334155"))
+        badge = (
+            f'<span style="display:inline-block;margin-left:0.6rem;padding:2px 8px;border-radius:9999px;'
+            f'font-size:0.72rem;font-weight:700;text-transform:uppercase;background:{p_bg};color:{p_fg};vertical-align:middle;">'
+            f'{escape(sec.priority)}</span>'
+        )
+
+        # Charts
+        chart_html_parts: List[str] = []
+        seen_paths: set[str] = set()
+        for ck in sec.chart_keys:
+            cpath = charts.get(ck)
+            if cpath and str(cpath) not in seen_paths:
+                img_uri = _image_to_base64(cpath)
+                if img_uri:
+                    chart_html_parts.append(
+                        f'<div class="chart-box"><img class="chart-img" src="{img_uri}" alt="{escape(sec.title)}" /></div>'
+                    )
+                    seen_paths.add(str(cpath))
+
+        # Tables
+        table_html_parts: List[str] = []
+        for tbl in sec.tables:
+            if not tbl.rows:
+                continue
+            th_html = "".join(f"<th>{escape(str(h))}</th>" for h in tbl.headers)
+            tr_html = "".join(
+                "<tr>" + "".join(f"<td>{escape(str(cell))}</td>" for cell in row[:len(tbl.headers)]) + "</tr>"
+                for row in tbl.rows[:15]
+            )
+            cap = f'<div class="chart-caption" style="margin-bottom:0.4rem;">{escape(tbl.caption)}</div>' if tbl.caption else ""
+            t_title = f'<h4 style="margin-top:0.85rem;color:var(--navy);font-size:0.98rem;">{escape(tbl.title)}</h4>' if tbl.title else ""
+            table_html_parts.append(f"{t_title}<table><thead><tr>{th_html}</tr></thead><tbody>{tr_html}</tbody></table>{cap}")
+
+        nar_paras = "".join(
+            f'<p style="margin:0.55rem 0;color:#1e293b;">{escape(p.strip())}</p>'
+            for p in (sec.narrative or "").split("\n\n") if p.strip()
+        )
+        hl_box = (
+            f'<div class="callout {tone_cls.get(sec.callout_tone, "callout-gold")}">'
+            f'<h4>Key Insight</h4><p>{escape(sec.headline_insight)}</p></div>'
+            if sec.headline_insight
+            else ""
+        )
+        acts_box = (
+            '<div class="callout callout-green"><h4>Recommended Owner Actions</h4><ul class="bullet-list" style="margin:0.4rem 0 0 1.2rem;">'
+            + "".join(f"<li>{escape(a)}</li>" for a in sec.recommended_actions)
+            + "</ul></div>"
+            if sec.recommended_actions
+            else ""
+        )
+
+        sections_blocks.append(f"""
+        <div class="page">
+          <div class="section-title">{idx}. {escape(sec.title)} {badge}</div>
+          {f'<div class="section-sub">{escape(sec.subtitle)}</div>' if sec.subtitle else ''}
+          {hl_box}
+          {nar_paras}
+          {''.join(chart_html_parts)}
+          {''.join(table_html_parts)}
+          {acts_box}
+        </div>
+        """)
+
+    # Action Plan Matrix
+    action_plan_html = ""
+    if blueprint.action_plan:
+        ap_rows = []
+        for item in blueprint.action_plan:
+            p_bg = "#fee2e2" if item.priority == "P1" else ("#fef3c7" if item.priority == "P2" else "#e0f2fe")
+            p_fg = "#991b1b" if item.priority == "P1" else ("#92400e" if item.priority == "P2" else "#075985")
+            ap_rows.append(
+                f"<tr>"
+                f"<td><span style='display:inline-block;padding:2px 7px;border-radius:6px;font-weight:700;font-size:0.78rem;background:{p_bg};color:{p_fg};'>{escape(item.priority)}</span><br/><span style='font-size:0.8rem;color:#64748b;'>{escape(item.focus_area)}</span></td>"
+                f"<td><b>{escape(item.horizon)}</b></td>"
+                f"<td><b>{escape(item.title)}</b><br/>{escape(item.recommended_action)}<br/><span style='font-size:0.82rem;color:#64748b;'><i>Evidence: {escape(item.evidence)}</i></span></td>"
+                f"<td>{escape(item.quantified_impact)}</td>"
+                f"</tr>"
+            )
+        action_plan_html = (
+            '<div class="page">'
+            '<div class="section-title">Prioritized Strategic Action Plan</div>'
+            '<div class="section-sub">Owner action matrix ranked by business urgency and financial impact</div>'
+            '<table><thead><tr><th>Priority</th><th>Horizon</th><th>Recommended Action &amp; Evidence</th><th>Expected Impact</th></tr></thead>'
+            f'<tbody>{"".join(ap_rows)}</tbody></table>'
+            + (
+                '<div class="callout callout-orange"><h4>Risks &amp; Watchouts</h4><ul class="bullet-list" style="margin:0.4rem 0 0 1.2rem;">'
+                + "".join(f"<li>{escape(r)}</li>" for r in blueprint.risks_and_watchouts)
+                + "</ul></div>"
+                if blueprint.risks_and_watchouts
+                else ""
+            )
+            + "</div>"
+        )
+
+    # Anomalies section (preserves interactive konnect:open-finding postMessage)
+    anomalies_html = _render_anomalies_html_block(
+        report_data.anomalies,
+        heading="Flagged Anomalies &amp; Audit Evidence",
+        subheading="Deterministic findings with observed vs. expected baselines, source provenance, and interactive inspection",
+        weekly_style=True,
+    )
+
+    # Verification & Methodology Appendix
+    claims_details = ""
+    if verification.claims:
+        claims_details = (
+            "<details style='margin-top:0.75rem;'><summary style='cursor:pointer;font-weight:600;color:var(--navy);'>"
+            f"Verification Audit Trail ({verification.verified_count} verified, {verification.mismatch_count} mismatches)</summary>"
+            "<ul class='bullet-list' style='margin-top:0.5rem;'>"
+            + "".join(
+                f"<li><b>{escape(c.status.upper())}</b>: {escape(c.matched_text)} "
+                f"(expected: {escape(str(c.expected_value))})</li>"
+                for c in verification.claims[:40]
+            )
+            + "</ul></details>"
+        )
+    meth_notes_html = "".join(f"<li>{escape(str(n))}</li>" for n in blueprint.methodology_notes[:10])
+    appendix_html = f"""
+    <div class="page">
+      <div class="section-title">Verification &amp; Methodology Appendix</div>
+      <div class="section-sub">Zero-hallucination audit metadata and source scope</div>
+      <p style="font-size:0.92rem;color:#334155;">
+        <b>Generation Mode:</b> {mode_badge} &nbsp;|&nbsp;
+        <b>Source Completeness:</b> {"Complete" if report_data.source_data_complete else "Incomplete; results are partial"} &nbsp;|&nbsp;
+        <b>Verified Numeric Claims:</b> {verification.verified_count}
+      </p>
+      <ul class="bullet-list" style="margin-top:0.6rem;">{meth_notes_html}</ul>
+      {claims_details}
+    </div>
+    """
+
+    exec_paras = "".join(
+        f'<p style="margin:0.6rem 0;font-size:1rem;color:#1e293b;">{escape(p.strip())}</p>'
+        for p in (blueprint.executive_summary or "").split("\n\n") if p.strip()
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{escape(blueprint.report_title)}</title>
+  <style>{_HTML_CSS}</style>
+</head>
+<body>
+  <!-- COVER PAGE -->
+  <div class="page cover-page">
+    <div style="margin-bottom:1.25rem;">
+      <span style="display:inline-block;padding:0.35rem 0.9rem;border-radius:9999px;font-size:0.82rem;font-weight:700;background:{mode_bg};color:{mode_fg};border:1px solid {mode_brd};">{mode_badge}</span>
+    </div>
+    <div class="cover-title">{escape(blueprint.business_name)}</div>
+    <div class="cover-subtitle">{escape(blueprint.report_subtitle)}</div>
+    <div class="cover-branches">{escape(blueprint.domain.title())} &bull; Currency: {escape(blueprint.currency)} &bull; Focus: {escape(blueprint.report_focus.replace('_', ' ').title())}</div>
+    <div class="cover-period">Reporting Period: {escape(blueprint.reporting_period)}</div>
+    {f'<div class="callout callout-gold" style="max-width:760px;margin:0 auto 2.5rem;text-align:left;"><h4>Executive Headline</h4><p>{escape(blueprint.executive_headline)}</p></div>' if blueprint.executive_headline else ''}
+    <div class="cover-meta">
+      Prepared for: {escape(blueprint.business_name)}<br/>
+      Generated: {report_data.generated_at.strftime('%B %d, %Y %I:%M %p')}<br/>
+      <i>Source: {escape(blueprint.source_label)} ({report_data.executive_metrics.line_items_count:,} records)</i>
+    </div>
+  </div>
+
+  <!-- EXECUTIVE SUMMARY -->
+  <div class="page">
+    <div class="section-title">Executive Summary</div>
+    {warn_banner}
+    {f'<h3 style="font-size:1.1rem;color:var(--navy);margin:0.8rem 0 0.5rem;">{escape(blueprint.executive_headline)}</h3>' if blueprint.executive_headline else ''}
+    {exec_paras}
+    {bridge_html}
+    {kpi_cards_html}
+  </div>
+
+  {''.join(sections_blocks)}
+  {action_plan_html}
+  {anomalies_html}
+  {appendix_html}
+</body>
+</html>
+"""
+
+
 def _render_html_document(
     report_data: ReportData,
     narrative: str,
     verification: VerificationReport,
     charts: Dict[str, Path],
+    blueprint: Optional[Any] = None,
 ) -> str:
+    if blueprint is not None:
+        return _render_blueprint_html_document(blueprint, report_data, verification, charts)
     if report_data.domain == "pharmacy" and "weekly_report" in report_data.sections:
         return _render_weekly_html_document(report_data, narrative, verification, charts)
     return _render_source_driven_html_document(report_data, narrative, verification, charts)
@@ -1383,7 +1675,7 @@ def _render_legacy_standard_html_document(
     rev_str = f"PKR {em.total_revenue*1e-6:.2f}M" if em.total_revenue >= 1e6 else f"PKR {em.total_revenue:,.0f}"
     disc_str = f"PKR {em.discounts_total*1e-6:.2f}M ({em.discounts_pct:.1f}%)" if em.discounts_total >= 1e6 else f"PKR {em.discounts_total:,.0f}"
     bal_str = f"PKR {em.outstanding_balance*1e-6:.2f}M" if em.outstanding_balance >= 1e6 else f"PKR {em.outstanding_balance:,.0f}"
-    growth_str = f"{em.yoy_growth_pct:+.2f}%" if em.yoy_growth_pct is not None else "+0.65%"
+    growth_str = f"{em.yoy_growth_pct:+.2f}%" if em.yoy_growth_pct is not None else "N/A"
 
     # Chart URIs
     c_trend = _image_to_base64(charts["monthly_trend"]) if "monthly_trend" in charts else ""
@@ -1574,6 +1866,7 @@ def build_report(
     formats: Tuple[str, ...] = ("html", "pdf"),
     output_dir: Optional[Path] = None,
     progress_callback: Optional[Callable[[int, str], None]] = None,
+    blueprint: Optional[Any] = None,
 ) -> Dict[str, Path]:
     reports_path = output_dir or Path(settings.reports_dir)
     reports_path.mkdir(parents=True, exist_ok=True)
@@ -1587,7 +1880,7 @@ def build_report(
 
     if "html" in formats:
         html_file = reports_path / f"{base_name}.html"
-        html_content = _render_html_document(report_data, narrative, verification, charts)
+        html_content = _render_html_document(report_data, narrative, verification, charts, blueprint=blueprint)
         html_file.write_text(html_content, encoding="utf-8")
         out_paths["html"] = html_file.resolve()
         if progress_callback:
@@ -1595,7 +1888,7 @@ def build_report(
 
     if "pdf" in formats:
         pdf_file = reports_path / f"{base_name}.pdf"
-        build_pdf_report(report_data, narrative, verification, charts, pdf_file)
+        build_pdf_report(report_data, narrative, verification, charts, pdf_file, blueprint=blueprint)
         out_paths["pdf"] = pdf_file.resolve()
         if progress_callback:
             progress_callback(99, "PDF report written")
@@ -1616,13 +1909,29 @@ def generate_report(
     report_type: str = "standard",
     source_name: Optional[str] = None,
     progress_callback: Optional[Callable[[int, str], None]] = None,
+    report_focus: str = "auto",
+    range_preset: Optional[str] = None,
+    custom_instructions: Optional[str] = None,
 ) -> ReportResult:
-    """Master pipeline producing executive publication-ready reports."""
+    """Master pipeline producing executive publication-ready reports (Offline & Online Dynamic)."""
     from app.core.llm import llm as _report_llm
 
     warnings: List[str] = []
     regenerated = False
     request_model = getattr(_report_llm, "model", None)
+    is_online = bool(hasattr(_report_llm, "is_online_mode") and _report_llm.is_online_mode())
+    effective_focus = (report_focus or "auto").strip().lower()
+    effective_range_preset = (
+        range_preset
+        or ("7d" if report_type in ("weekly_pharmacy", "weekly_ecommerce") else "all")
+    )
+
+    use_dynamic_blueprint = bool(
+        is_online
+        or report_type in ("dynamic", "weekly_ecommerce")
+        or effective_focus != "auto"
+        or (custom_instructions and custom_instructions.strip())
+    )
 
     # 1. Gather ReportData
     if progress_callback:
@@ -1637,92 +1946,152 @@ def generate_report(
         kpi_results=kpi_results,
         report_type=report_type,
         source_name=source_name,
+        range_preset=range_preset,
     )
     if progress_callback:
-        progress_callback(50, "Metrics calculated; preparing charts")
+        progress_callback(46, "Metrics calculated; analyzing data capabilities")
     if report_data.source_data_warning:
         warnings.append(report_data.source_data_warning)
 
-    # 2. Render all charts
-    charts = render_charts(
-        report_data,
-        progress_callback=(lambda fraction, stage: progress_callback(50 + int(fraction * 25), stage)) if progress_callback else None,
-    )
-
-    # 3. LLM Narrative & Verification
+    active_blueprint: Optional[Any] = None
+    generation_mode = "offline_standard"
+    provider_used: Optional[str] = None
+    model_used: Optional[str] = None
+    executive_headline: Optional[str] = None
+    sections_included: List[str] = list(report_data.sections)
     narrative_text = ""
-    narrative_generation_succeeded = False
     vr = VerificationReport()
-    try:
-        if progress_callback:
-            progress_callback(76, "Writing grounded business insights")
-        try:
-            narrative_text = generate_narrative(
+
+    if use_dynamic_blueprint:
+        from app.reporting.planner import build_offline_dynamic_blueprint
+        from app.reporting.verifier import verify_report_blueprint
+
+        offline_bp = build_offline_dynamic_blueprint(
+            report_data,
+            source_df=source_df,
+            raw_df=raw_df,
+            report_focus=effective_focus,
+            range_preset=effective_range_preset,
+            generation_mode="offline_dynamic",
+        )
+
+        if is_online:
+            from app.reporting.online_report import build_online_dynamic_blueprint
+
+            active_blueprint, vr, regenerated, online_warnings = build_online_dynamic_blueprint(
                 report_data,
-                domain=domain,
-                business_name=business_name,
-                report_type=report_type,
-                model=request_model,
+                offline_bp,
+                source_path=source_name,
+                custom_instructions=custom_instructions,
+                max_regeneration_attempts=max_regeneration_attempts,
+                progress_callback=progress_callback,
             )
-        except TypeError:
-            narrative_text = generate_narrative(report_data, domain=domain, business_name=business_name, report_type=report_type)
-        narrative_generation_succeeded = True
+            warnings.extend(online_warnings)
+            generation_mode = active_blueprint.generation_mode
+            provider_used = active_blueprint.provider_used
+            model_used = active_blueprint.model_used
+        else:
+            active_blueprint = offline_bp
+            generation_mode = "offline_dynamic"
+            model_used = request_model
+            if progress_callback:
+                progress_callback(68, "Building verified dynamic offline intelligence report")
+            vr = verify_report_blueprint(active_blueprint, report_data)
+
+        # Render only the charts required by the dynamic blueprint
         if progress_callback:
-            progress_callback(84, "Checking every numeric claim against calculated metrics")
-        vr = verify(narrative_text, report_data)
+            progress_callback(88, "Rendering publication charts for active sections")
+        charts = render_charts(
+            report_data,
+            required_keys=active_blueprint.required_chart_keys() or None,
+            progress_callback=(lambda fraction, stage: progress_callback(88 + int(fraction * 6), stage)) if progress_callback else None,
+        )
 
-        if not vr.all_verified and max_regeneration_attempts > 0:
-            regenerated = True
-            mismatches = [
-                f"Claim '{c.matched_text}' extracted {c.extracted_value} expected {c.expected_value or 'N/A'}"
-                for c in vr.claims if c.status != STATUS_VERIFIED
-            ]
-            feedback = "\n".join(mismatches)
-            warnings.append("Initial narrative had mismatched claims &mdash; self-corrected on retry.")
+        narrative_text = active_blueprint.executive_summary
+        executive_headline = active_blueprint.executive_headline
+        sections_included = [s.section_id for s in active_blueprint.sections]
+        verification_passed = vr.all_verified and report_data.source_data_complete
 
+    else:
+        # Legacy offline standard & weekly_pharmacy pipeline (preserves all baseline test contracts)
+        if progress_callback:
+            progress_callback(50, "Metrics calculated; preparing charts")
+        charts = render_charts(
+            report_data,
+            progress_callback=(lambda fraction, stage: progress_callback(50 + int(fraction * 25), stage)) if progress_callback else None,
+        )
+
+        narrative_generation_succeeded = False
+        try:
+            if progress_callback:
+                progress_callback(76, "Writing grounded business insights")
             try:
                 narrative_text = generate_narrative(
                     report_data,
                     domain=domain,
                     business_name=business_name,
-                    correction_feedback=feedback,
                     report_type=report_type,
                     model=request_model,
                 )
             except TypeError:
-                narrative_text = generate_narrative(
-                    report_data,
-                    domain=domain,
-                    business_name=business_name,
-                    correction_feedback=feedback,
-                    report_type=report_type,
-                )
+                narrative_text = generate_narrative(report_data, domain=domain, business_name=business_name, report_type=report_type)
+            narrative_generation_succeeded = True
             if progress_callback:
-                progress_callback(89, "Rechecking corrected narrative claims")
+                progress_callback(84, "Checking every numeric claim against calculated metrics")
             vr = verify(narrative_text, report_data)
 
-    except Exception as exc:
-        warnings.append(f"AI narrative unavailable (Ollama offline/fallback): {exc}")
-        if str(report_data.domain).strip().lower() == "ecommerce":
-            from app.reporting.narrative import build_deterministic_verified_narrative
+            if not vr.all_verified and max_regeneration_attempts > 0:
+                regenerated = True
+                mismatches = [
+                    f"Claim '{c.matched_text}' extracted {c.extracted_value} expected {c.expected_value or 'N/A'}"
+                    for c in vr.claims if c.status != STATUS_VERIFIED
+                ]
+                feedback = "\n".join(mismatches)
+                warnings.append("Initial narrative had mismatched claims &mdash; self-corrected on retry.")
 
-            narrative_text = build_deterministic_verified_narrative(report_data)
-            vr = verify(narrative_text, report_data)
-            narrative_generation_succeeded = bool(vr.all_verified and vr.verified_count > 0)
-        else:
+                try:
+                    narrative_text = generate_narrative(
+                        report_data,
+                        domain=domain,
+                        business_name=business_name,
+                        correction_feedback=feedback,
+                        report_type=report_type,
+                        model=request_model,
+                    )
+                except TypeError:
+                    narrative_text = generate_narrative(
+                        report_data,
+                        domain=domain,
+                        business_name=business_name,
+                        correction_feedback=feedback,
+                        report_type=report_type,
+                    )
+                if progress_callback:
+                    progress_callback(89, "Rechecking corrected narrative claims")
+                vr = verify(narrative_text, report_data)
+
+        except Exception as exc:
+            warnings.append(f"AI narrative unavailable (Ollama offline/fallback): {exc}")
+            if str(report_data.domain).strip().lower() == "ecommerce":
+                from app.reporting.narrative import build_deterministic_verified_narrative
+
+                narrative_text = build_deterministic_verified_narrative(report_data)
+                vr = verify(narrative_text, report_data)
+                narrative_generation_succeeded = bool(vr.all_verified and vr.verified_count > 0)
+            else:
+                narrative_text = ""
+                narrative_generation_succeeded = False
+                vr = VerificationReport(claims=[])
+
+        verification_passed = narrative_generation_succeeded and vr.all_verified and report_data.source_data_complete
+        if vr.claims and not vr.all_verified:
+            warnings.append("UNVERIFIED: AI narrative contains numbers not verified against the ledger; narrative withheld.")
             narrative_text = ""
-            narrative_generation_succeeded = False
-            vr = VerificationReport(claims=[])
 
     if getattr(report_data, "coverage_notes", None):
         for c_note in report_data.coverage_notes:
             if c_note and c_note not in warnings:
                 warnings.append(str(c_note))
-
-    verification_passed = narrative_generation_succeeded and vr.all_verified and report_data.source_data_complete
-    if vr.claims and not vr.all_verified:
-        warnings.append("UNVERIFIED: AI narrative contains numbers not verified against the ledger; narrative withheld.")
-        narrative_text = ""
 
     # 4. Build HTML and PDF
     out_files = build_report(
@@ -1732,6 +2101,7 @@ def generate_report(
         verification=vr,
         formats=formats,
         progress_callback=progress_callback,
+        blueprint=active_blueprint,
     )
 
     html_path = str(out_files.get("html")) if "html" in out_files else None
@@ -1756,4 +2126,12 @@ def generate_report(
         source_revision=report_data.source_revision,
         period=report_data.period.to_dict() if hasattr(report_data.period, "to_dict") else (dict(report_data.period) if isinstance(report_data.period, dict) else None),
         filters=report_data.filters,
+        generation_mode=generation_mode,
+        model_used=model_used,
+        provider_used=provider_used,
+        executive_headline=executive_headline,
+        sections_included=sections_included,
+        report_focus=effective_focus,
+        range_preset=effective_range_preset,
+        blueprint=active_blueprint.to_dict() if active_blueprint is not None else None,
     )

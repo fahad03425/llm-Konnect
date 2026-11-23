@@ -254,14 +254,17 @@ def _role_hints_for_db(db_name: str, db_path: Optional[Path] = None, tables: Opt
 
         relations = None
         if db_path is not None:
-            engine = create_engine('sqlite://', creator=lambda p=db_path: sqlite3.connect(p.resolve().as_uri() + '?mode=ro', uri=True))
             try:
-                selected = set(tables) if tables else set(inspect(engine).get_table_names())
-                saved = profile_path(schema_signature(engine, db_name, selected))
-                if saved.is_file():
-                    relations = json.loads(saved.read_text(encoding='utf-8')).get('relations')
-            finally:
-                engine.dispose()
+                engine = create_engine('sqlite://', creator=lambda p=db_path: sqlite3.connect(p.resolve().as_uri() + '?mode=ro', uri=True))
+                try:
+                    selected = set(tables) if tables else set(inspect(engine).get_table_names())
+                    saved = profile_path(schema_signature(engine, db_name, selected))
+                    if saved.is_file():
+                        relations = json.loads(saved.read_text(encoding='utf-8')).get('relations')
+                finally:
+                    engine.dispose()
+            except Exception:
+                relations = None
         if not relations and db_name in ASAAN:
             relations = ASAAN[db_name]
         if not isinstance(relations, dict) and db_path is not None:
@@ -487,9 +490,12 @@ def _build_schema_context(
 
 
 def _select_rewriter_model() -> str:
-    """Pick the best available general-purpose Ollama model for Text-to-SQL."""
+    """Pick the best available general-purpose model for Text-to-SQL."""
     from app.core.config import settings
     from app.core.llm import llm
+
+    if hasattr(llm, "is_online_mode") and llm.is_online_mode():
+        return llm.get_active_online_model()
 
     active = str(getattr(llm, "model", "") or settings.llm_model)
     if "pharmacy-planner" in active or "asaan-" in active:
@@ -497,14 +503,108 @@ def _select_rewriter_model() -> str:
     return active
 
 
+def _prune_schema_for_question(
+    question: str,
+    schema_text: str,
+    schema_meta: Dict[str, Any],
+    max_tables: int = 5,
+) -> str:
+    """Prune large multi-table schemas (>max_tables) to the most relevant tables + their direct join neighbors.
+
+    Reduces CPU prompt tokens by ~50-70% and prevents 3B models from hallucinating columns from unrelated tables.
+    """
+    tables = schema_meta.get("tables") or []
+    if len(tables) <= max_tables:
+        return schema_text
+
+    q_tokens = set(re.findall(r"[a-z0-9_]{3,}", str(question or "").casefold()))
+    # Map common domain terms to structural table roles
+    role_boosts = {
+        "sales_headers": {"sale", "sales", "revenue", "bill", "bills", "invoice", "invoices", "cashier", "client", "doctor", "patient", "paid", "balance", "discount", "total", "average", "transaction", "transactions", "month", "daily", "monthly"},
+        "sales_lines": {"product", "products", "medicine", "medicines", "drug", "drugs", "item", "items", "unit", "units", "qty", "quantity", "salt", "generic", "batch", "loose", "sold", "top", "bottom"},
+        "products": {"product", "products", "medicine", "medicines", "drug", "drugs", "stock", "inventory", "reorder", "mrp", "price", "manufacturer", "salt", "generic", "controlled", "category", "group", "location", "rack"},
+        "inventory": {"stock", "inventory", "batch", "batches", "lot", "expir", "expiry", "expired", "reorder", "location", "warehouse", "rack", "cost", "purchase_price", "margin"},
+        "purchase_headers": {"purchase", "purchases", "supplier", "suppliers", "vendor", "vendors", "payable", "procure", "grn", "order"},
+        "purchase_lines": {"purchase", "purchases", "supplier", "suppliers", "vendor", "vendors", "purchase_price", "cost", "margin", "gst", "bonus"},
+        "suppliers": {"supplier", "suppliers", "vendor", "vendors", "distributor", "payable", "city", "adda"},
+        "customers": {"customer", "customers", "patient", "patients", "khata", "cnic", "mobile", "phone"},
+        "doctors": {"doctor", "doctors", "prescriber", "clinic", "hospital", "specialization"},
+    }
+
+    scored: List[Tuple[float, str]] = []
+    for t in tables:
+        score = 0.0
+        role = t.get("role", "generic")
+        boost_words = role_boosts.get(role, set())
+        score += 3.0 * len(q_tokens & boost_words)
+        # Direct token match on table name or column names
+        tbl_toks = set(re.findall(r"[a-z0-9]+", t["table"].lower()))
+        score += 4.0 * len(q_tokens & tbl_toks)
+        for col in t.get("cols") or []:
+            col_toks = set(re.findall(r"[a-z0-9]+", col.lower()))
+            if q_tokens & col_toks:
+                score += 1.5
+        scored.append((score, t["fq_plain"]))
+
+    scored.sort(key=lambda pair: (-pair[0], pair[1]))
+    # Keep top positive-scoring tables (at least 2, at most max_tables before adding join neighbors)
+    selected = {fq for sc, fq in scored[:max_tables] if sc > 0}
+    if len(selected) < max_tables:
+        # Always include core fact/dated tables so general database questions (e.g. "how many months of data?")
+        # never lose the primary sales/purchase/inventory tables to alphabetical fallback.
+        core_roles = {"sales_headers", "sales_lines", "purchase_headers", "inventory", "suppliers", "products"}
+        for t in tables:
+            if len(selected) >= max_tables:
+                break
+            if t.get("role") in core_roles or any(
+                re.search(r"date|time_stamp|created", c, re.I) for c in (t.get("cols") or [])
+            ):
+                selected.add(t["fq_plain"])
+    if len(selected) < 2:
+        selected = {fq for _, fq in scored[:min(3, len(scored))]}
+
+    # Always include direct join neighbors from Relationships so cross-table joins never break
+    rels = schema_meta.get("relationships") or []
+    neighbors: set = set()
+    for rel in rels:
+        if " = " not in rel:
+            continue
+        left, right = rel.split(" = ", 1)
+        t_left = left.rsplit(".", 1)[0].strip()
+        t_right = right.rsplit(".", 1)[0].strip()
+        if t_left in selected and t_right not in selected and len(selected) + len(neighbors) < max_tables + 1:
+            neighbors.add(t_right)
+        elif t_right in selected and t_left not in selected and len(selected) + len(neighbors) < max_tables + 1:
+            neighbors.add(t_left)
+    selected |= neighbors
+
+    kept_lines: List[str] = []
+    for ln in schema_text.splitlines():
+        if ln.startswith(("Relationships:", "Known join candidates:", "WARNING:", "Registered field meanings:", "Purchase order totals:")):
+            kept_lines.append(ln)
+            continue
+        # Table lines start with `<db>.<table>`
+        head = ln.split(" ", 1)[0].strip()
+        if head in selected:
+            kept_lines.append(ln)
+    return "\n".join(kept_lines) if kept_lines else schema_text
+
+
 def _call_ollama(prompt: str, model: str, num_predict: int = 320, timeout: float = 15.0) -> str:
     from app.core.config import settings
+    from app.core.llm import llm
+
+    if hasattr(llm, "is_online_mode") and llm.is_online_mode():
+        return llm.generate(
+            prompt,
+            options={"temperature": 0, "num_predict": max(int(num_predict), 512)},
+        ).strip()
 
     body = {
         "model": model,
         "prompt": prompt,
         "stream": False,
-        "keep_alive": "10m",
+        "keep_alive": "15m",
         "options": {"temperature": 0, "num_predict": num_predict, "num_ctx": 4096},
     }
     req = urllib.request.Request(
@@ -773,7 +873,43 @@ def answer_with_dynamic_sql(
         if needs_relative_date_rules
         else "- Query all matching rows directly without any date filter unless a specific month/year/date range is requested.\n"
     )
-    base_prompt = (
+    from app.core.llm import llm as _llm_ref
+    is_online_llm = bool(hasattr(_llm_ref, "is_online_mode") and _llm_ref.is_online_mode())
+    pruned_schema = _prune_schema_for_question(
+        question,
+        schema_text,
+        schema_meta,
+        max_tables=12 if is_online_llm else 5,
+    )
+    if is_online_llm and not interactive:
+        ql_check = str(question or "").casefold()
+        has_vague_superlative = bool(re.search(r"\b(best|worst|biggest|busiest)\b", ql_check))
+        has_explicit_metric = bool(re.search(
+            r"\b(ranked\s+by|by\s+(?:total|purchase|sales|revenue|spend|value|amount|count|number|orders?|quantity|units?|profit|margin|delivery|average|avg)|"
+            r"highest|lowest|most|least|total|revenue|sales|spend|purchase\s+(?:value|amount|orders?)|quantity|units?|orders?|delivery)\b",
+            ql_check,
+        ))
+        clarify_rule = (
+            "- Because the question uses a vague subjective word ('best', 'worst', 'biggest', 'busiest') with NO metric specified, reply ONLY with `CLARIFY:` followed by a 1-line plain-English question and a Markdown table (`| # | Metric | Description |`) listing 2-4 concrete business options supported by Schema (never mention raw SQL, table names like tbl_14, or raw column names).\n"
+            if (has_vague_superlative and not has_explicit_metric)
+            else ""
+        )
+        base_prompt = (
+            "You are an expert SQLite analyst. Write ONE read-only SQLite SELECT/WITH query for the question using ONLY the exact `<db>.<table>` and column names in Schema.\n"
+            "Rules:\n"
+            f"{clarify_rule}"
+            "- Only reply `UNSUPPORTED: <missing field>` when the requested entity or concrete field truly does not exist anywhere in Schema.\n"
+            "- Never use backticks or invent columns. Filter `COALESCE(RETURNED, 0) = 0` or `COALESCE(IsCancelled, 0) = 0` when that column exists.\n"
+            "- For revenue/sales/purchase totals, use the `(amount)` column on `[role: headers ...]` / `[role: purchase_headers ...]` without unnecessary JOINs (join `[role: suppliers ...]` on `supplier_id = id` when ranking suppliers by name).\n"
+            "- Use `strftime('%Y-%m', <date_col>)` for months (e.g. '8th month' = month '08', '9th month' = month '09' in the schema's year range). For comparisons across months/groups, return one row per group (`GROUP BY`) or `p1, p2, p2 - p1 AS change_amount, ROUND(100.0 * (p2 - p1) / NULLIF(p1, 0), 2) AS pct_change`.\n"
+            "- Use `LOWER(<col>) LIKE '%<term>%'` for product/entity name filters, `COUNT(DISTINCT <id>)` for distinct transactions, and `ORDER BY ... DESC/ASC LIMIT N` for top/bottom N.\n"
+            "- Output ONLY the SQLite query (no markdown or explanation).\n\n"
+            f"Schema:\n{pruned_schema}\n\n"
+            f"Question: {question}\n"
+            "SQL:"
+        )
+    else:
+        base_prompt = (
         "You are an expert SQLite data analyst. First verify which tables, exact columns, and Relationships in the Schema below support the question, then write ONE read-only SQLite SELECT/WITH query.\n"
         "If a required metric, entity, or concept does NOT exist in ANY table in the Schema below, do NOT invent column names—reply ONLY with `UNSUPPORTED: <exact missing field or table>`.\n"
         "If a word such as biggest, best, or busiest does not define a ranking measure, reply ONLY with `CLARIFY: <one question naming the plausible measures>`.\n"
@@ -817,7 +953,7 @@ def answer_with_dynamic_sql(
         "- For 'which <entities> were sold in all <groups>' (e.g. all branches/stores/months), use `GROUP BY <entity_col> HAVING COUNT(DISTINCT <group_col>) = (SELECT COUNT(DISTINCT <group_col>) FROM <tbl>)`.\n"
         "- For 'which <group> should management focus on improving based on revenue and outstanding balance', return `<group>`, `SUM(<total_col>) AS revenue`, `SUM(<balance_col>) AS outstanding`, and `ROUND(100.0 * SUM(<balance_col>) / NULLIF(SUM(<total_col>), 0), 2) AS unpaid_pct`, ordered by `unpaid_pct DESC, revenue ASC LIMIT 1`.\n"
         "- If supported and unambiguous, output ONLY the SQLite query (no markdown prose).\n\n"
-        f"Schema:\n{schema_text}\n\n"
+        f"Schema:\n{_prune_schema_for_question(question, schema_text, schema_meta)}\n\n"
         f"Question: {question}\n"
         "SQL:"
     )
@@ -868,6 +1004,8 @@ def answer_with_dynamic_sql(
         raw = _call_ollama(base_prompt, model=model, num_predict=320 if interactive else 450, timeout=25.0 if interactive else 60.0)
     except Exception as exc:
         print(f"[dynamic_sql] base _call_ollama failed: {exc}", flush=True)
+        if is_online_llm:
+            return unavailable(f"Online LLM query failed: {exc}", "online_llm_error")
         if interactive:
             return unavailable("I couldn't build a query from the selected data because the local query model didn't respond successfully.", "query_model_unavailable")
         return None

@@ -46,7 +46,7 @@ def profile_path(signature):
 
 def review(engine,database,tables,profile,grains,policies=None):
     from app.analytics.capability_data import load_relational
-    from app.analytics.relational_contract import validate_profile
+    from app.analytics.capability_data import validate_profile
     validate_profile(profile)
     if not tables or len(set(tables))!=len(tables):raise ValueError('Select distinct tables for analytics review')
     if not set(tables)<=set(inspect(engine).get_table_names()):raise ValueError('Selected tables no longer exist')
@@ -62,7 +62,7 @@ def review(engine,database,tables,profile,grains,policies=None):
         for field,(parent,parent_field) in spec.get('inherit',{}).items():
             if field!=parent_field or field not in INHERITABLE.get(role,{}).get(parent,[]):
                 raise ValueError('Only invariant parent context may be inherited; measures cannot cross record grains: '+role+'.'+field)
-    from app.analytics.relational_contract import REFERENCE_ROLES
+    from app.analytics.capability_data import REFERENCE_ROLES
     for (role,field),parent in REFERENCE_ROLES.items():
         if role in profile and parent in profile and field in profile[role]['fields']:
             column=profile[role]['fields'][field]

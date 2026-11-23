@@ -28,6 +28,39 @@ from app.analytics.filters import KPIFilters
 from app.analytics.models import STATUS_OK, STATUS_UNAVAILABLE
 from app.analytics.seam import AnalyticsRouter
 from app.api.analytics import _build_canonical_ecommerce
+
+
+def test_canonical_order_join_preserves_other_stores_and_unkeyed_lines():
+    headers = pd.DataFrame([
+        {"store_id": "a", "order_id": "001", "record_grain": "order_header", "sale_amount": 20},
+        {"store_id": "b", "order_id": "001", "record_grain": "order_header", "sale_amount": 30},
+    ])
+    lines = pd.DataFrame([
+        {"store_id": "a", "order_id": "001", "record_grain": "order_line", "product_sku": "SKU", "sale_amount": 10},
+        {"store_id": "a", "order_id": "001", "record_grain": "order_line", "product_sku": "SKU", "sale_amount": 10},
+    ])
+    products = pd.DataFrame([
+        {"store_id": "a", "record_grain": "product_variant", "product_sku": "SKU", "category": "A"},
+        {"store_id": "b", "record_grain": "product_variant", "product_sku": "SKU", "category": "B"},
+    ])
+    canonical = _build_canonical_ecommerce([headers, lines, products])
+    assert canonical.loc[canonical["record_grain"].eq("order_line"), "category"].tolist() == ["A", "A"]
+    assert canonical.loc[canonical["record_grain"].eq("order_header"), "store_id"].tolist() == ["b"]
+
+
+def test_cash_refund_event_and_linked_lines_count_once():
+    records = pd.DataFrame([
+        {"store_id": "a", "order_id": "001", "record_grain": "refund_event", "refund_id": "refund-1",
+         "refund_amount": 25.0, "merchandise_refund_amount": 20.0, "unallocated_order_refund_amount": 5.0, "currency": "USD"},
+        {"store_id": "a", "order_id": "001", "record_grain": "refund_line", "refund_id": "refund-1",
+         "line_id": "line-a", "refund_amount": 12.0, "merchandise_refund_amount": 12.0, "currency": "USD"},
+        {"store_id": "a", "order_id": "001", "record_grain": "refund_line", "refund_id": "refund-1",
+         "line_id": "line-b", "refund_amount": 8.0, "merchandise_refund_amount": 8.0, "currency": "USD"},
+    ])
+    canonical = _build_canonical_ecommerce([records])
+    result = total_refunds_ecom(canonical, KPIFilters())
+    assert len(canonical) == 3
+    assert result.is_available and result.value == 25.0
 from app.analytics.domains.ecommerce import (
     analyze_ecommerce_question,
     gmv,
@@ -69,7 +102,6 @@ from app.connectors.credentials import (
     has_shopify_token,
 )
 from app.rag.chat import RAGChat
-from app.reporting.report import generate_report
 
 
 # ---------------------------------------------------------------------------
@@ -553,9 +585,14 @@ def test_adversarial_prompt_injection_neutralized_in_chat_and_kpis():
 # 13. Offline operation after Shopify GraphQL snapshot import & token deletion
 # ---------------------------------------------------------------------------
 def test_shopify_graphql_snapshot_works_offline_after_token_deletion(tmp_path, monkeypatch):
+    from app.api.report import ReportRequest, generate, get_report_meta
+    from app.core.config import settings
+    from app.home.builder import HomeBuilder
+
     # Redirect Shopify snapshots and vault to tmp_path so we don't touch user files
     monkeypatch.setattr("app.connectors.shopify._snapshots_root", lambda: tmp_path / "shopify_snapshots")
     monkeypatch.setattr("app.connectors.credentials._directory", lambda: tmp_path / "vault")
+    monkeypatch.setattr(settings, "reports_dir", str(tmp_path / "reports"))
 
     # Validate host & version security checks
     assert _normalize_shop_subdomain("urban-stitch.myshopify.com") == "urban-stitch"
@@ -688,19 +725,24 @@ def test_shopify_graphql_snapshot_works_offline_after_token_deletion(tmp_path, m
         assert kpis["ecommerce_net_sales"].value == 140.0
         assert kpis["ecom_gross_profit"].value == 85.0 or kpis["ecom_gross_profit"].value == 95.0
 
+        dashboard, _, _ = HomeBuilder.load_canonical_data(shopify_uri, "ecommerce")
+        assert engine.compute("ecommerce_net_sales", dashboard, KPIFilters(), domain="ecommerce").value == 140.0
+
         # 3. Generate verified HTML & PDF report offline (even when Ollama LLM is also offline)
         with patch("app.core.llm.llm.generate", side_effect=RuntimeError("Ollama offline")):
-            rep = generate_report(
-                source_df=offline_df,
+            response = generate(ReportRequest(
+                file_path=shopify_uri,
                 domain="ecommerce",
                 business_name="Urban Stitch",
                 formats=["html", "pdf"],
-                source_name=shopify_uri,
-            )
-            assert rep.verification_passed is True
-            assert rep.html_path is not None and Path(rep.html_path).exists()
-            assert rep.pdf_path is not None and Path(rep.pdf_path).exists()
-            html_text = Path(rep.html_path).read_text(encoding="utf-8")
+            ))
+            report = response["report"]
+            assert report["verification_passed"] is True
+            html_path = Path(report["html_path"])
+            assert html_path.exists() and Path(report["pdf_path"]).exists()
+            html_text = html_path.read_text(encoding="utf-8")
+            report_meta = get_report_meta(html_path.stem, domain="ecommerce")
+            assert report_meta["kpi_snapshot"]["ecommerce_net_sales"] == {"value": 140.0, "unit": "USD", "status": "ok"}
             assert "USD" in html_text
             assert "150" in html_text
             assert secret_token not in html_text

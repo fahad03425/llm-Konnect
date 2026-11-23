@@ -3,12 +3,10 @@ import { useLocation, Link } from 'react-router-dom';
 import {
     Sun,
     Moon,
-    Lock,
-    Layers,
-    Clock
+    Clock,
+    Store
 } from 'lucide-react';
 import { useUser } from '../../context/UserContext';
-import { useAuth } from '../../context/AuthContext';
 import { useReport } from '../../context/ReportContext';
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -21,8 +19,7 @@ const ROUTE_TITLES: Record<string, string> = {
 
 export const LiteTopBar: React.FC = () => {
     const location = useLocation();
-    const { user, theme, toggleTheme, toggleAppMode } = useUser();
-    const { lockApp } = useAuth();
+    const { user, theme, toggleTheme, openSettings, activeDomainMeta } = useUser();
     const { weeklyIsGenerating } = useReport();
 
     const title = ROUTE_TITLES[location.pathname] || 'Home';
@@ -46,7 +43,7 @@ export const LiteTopBar: React.FC = () => {
                             borderRadius: '9999px',
                             background: 'var(--accent-container, #e6f4ea)',
                             color: 'var(--accent-text, #0d652d)',
-                            fontSize: '0.78rem',
+                            fontSize: 'var(--text-size-label)',
                             fontWeight: 600,
                             textDecoration: 'none'
                         }}
@@ -58,32 +55,26 @@ export const LiteTopBar: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span className="shop-badge" style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink-secondary)', background: 'var(--surface-subtle, #f1f4f9)', padding: '4px 12px', borderRadius: '9999px' }}>
-                    {shopName}
-                </span>
-
-                {/* Switch to Pro Toggle */}
                 <button
                     type="button"
-                    onClick={toggleAppMode}
-                    className="mode-switch-btn"
-                    title="Switch to LLM-Konnect Pro mode"
+                    onClick={openSettings}
+                    title="Switch between Pharmacy and Online Store"
                     style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '6px',
+                        fontSize: 'var(--text-size-label)',
+                        fontWeight: 600,
+                        color: 'var(--ink-primary)',
+                        background: 'var(--surface-subtle, #f1f4f9)',
                         padding: '4px 12px',
                         borderRadius: '9999px',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        background: 'var(--surface-subtle, #f1f4f9)',
-                        color: 'var(--ink-primary)',
-                        border: '1px solid var(--border-light, #e3e8ee)'
+                        border: '1px solid var(--border-light, #e3e8ee)',
+                        cursor: 'pointer'
                     }}
                 >
-                    <Layers size={14} color="var(--accent, #0f9d58)" />
-                    <span>Switch to Pro</span>
+                    <Store size={14} color="var(--accent, #0f9d58)" />
+                    <span>{shopName} · {activeDomainMeta?.name || (isPharmacy ? 'Pharmacy' : 'Online Store')}</span>
                 </button>
 
                 {/* Theme Toggle */}
@@ -105,27 +96,6 @@ export const LiteTopBar: React.FC = () => {
                     }}
                 >
                     {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-                </button>
-
-                {/* Lock Workspace */}
-                <button
-                    type="button"
-                    onClick={lockApp}
-                    className="icon-btn"
-                    title="Lock Workspace (Ctrl+L)"
-                    style={{
-                        background: 'transparent',
-                        border: 'none',
-                        cursor: 'pointer',
-                        color: 'var(--ink-secondary)',
-                        padding: '6px',
-                        borderRadius: '50%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                    }}
-                >
-                    <Lock size={17} />
                 </button>
             </div>
         </header>

@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from app.analytics.capability_data import Dataset,load_dataset
-from app.analytics.capability_files import apply_file_kind
+from app.analytics.capability_data import apply_file_kind
 from app.analytics.capability_engine import execute
 from app.analytics.capability_service import try_execute
 from app.analytics import fine_tuned_chat as f
@@ -209,7 +209,7 @@ def test_renamed_account_export_has_signed_balance_policy(tmp_path,monkeypatch,e
 
 
 def test_lossless_aliases_never_invent_missing_meaning():
-    from app.analytics.planner_conformance import conform_wire
+    from app.analytics.planner_contracts import conform_wire
     original=p(time='year_to_date:current_year')
     out,rules=conform_wire(original)
     assert out['time']=='year_to_date' and original['time']=='year_to_date:current_year'

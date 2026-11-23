@@ -5,6 +5,20 @@ from unittest.mock import patch, MagicMock
 from app.connectors.shopify import ShopifyConnector
 
 
+def test_shopify_analytics_read_requires_resource_snapshot(monkeypatch):
+    from app.connectors.shopify import get_shopify_snapshot_revision
+
+    monkeypatch.setattr("app.connectors.shopify.get_shopify_snapshot_manifest", lambda _: {
+        "active_revision": "orders-revision", "resources": {"orders": {"revision": "orders-revision"}},
+    })
+    assert get_shopify_snapshot_revision("shopify://store?resource=reviews") is None
+
+    connector = ShopifyConnector("store", "fixture-token", resource="reviews")
+    monkeypatch.setattr(connector, "_fetch_reviews", lambda **_: pytest.fail("Analytics read contacted Shopify"))
+    with pytest.raises(FileNotFoundError, match="published Shopify snapshot"):
+        connector.fetch(use_snapshot=True, allow_cached_snapshot=True)
+
+
 @patch('requests.get')
 def test_shopify_ecommerce_orders(mock_requests_get):
     mock_response = MagicMock()

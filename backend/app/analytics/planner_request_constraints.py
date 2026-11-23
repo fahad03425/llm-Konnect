@@ -110,9 +110,17 @@ def expiry_constraints(question,plan):
     return p,details,changes,None
 
 
+def is_all_records_reply(question):
+    q = " ".join(question.casefold().strip(" .!?").split())
+    return q in {"all", "all time", "entire history", "overall", "sari", "tamam", "sab", "pura record", "saray records"} or bool(
+        re.fullmatch(r"(?:(?:for|across) )?(?:all|tamam)(?: selected)? records?", q)
+    )
+
+
 def explicit_period(question):
     """Admit only unambiguous reporting periods; do not erase narrower windows."""
     q=' '.join(question.casefold().split())
+    if is_all_records_reply(q):return 'all'
     if re.search(r'\b(?:pehli|pahli|1)\s+tareekh\s+se\s+(?:aaj|ab)\s+tak\b',q):return 'current_month'
     days_ago=explicit_relative_days_ago(question)
     if days_ago is not None:return f'days_ago:{days_ago}'

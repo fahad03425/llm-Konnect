@@ -78,7 +78,7 @@
     border: 1px solid rgba(16, 185, 129, 0.25);
     padding: 0.25rem 0.8rem;
     border-radius: 9999px;
-    font-size: 0.73rem;
+    font-size: var(--text-size-meta);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -104,7 +104,7 @@
 }
 
 .auth-subtitle {
-    font-size: 0.9rem;
+    font-size: var(--text-size-body);
     color: #94a3b8;
     margin: 0;
     line-height: 1.5;
@@ -130,7 +130,7 @@
 }
 
 .auth-label {
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     font-weight: 600;
     color: #cbd5e1;
     display: flex;
@@ -155,7 +155,7 @@
     border: 1px solid #334155;
     border-radius: 10px;
     padding: 0.75rem 2.75rem 0.75rem 1rem;
-    font-size: 0.95rem;
+    font-size: var(--text-size-body);
     color: #f8fafc;
     font-family: inherit;
     transition: all 0.2s ease;
@@ -220,7 +220,7 @@
 }
 
 .auth-strength-text {
-    font-size: 0.76rem;
+    font-size: var(--text-size-label);
     color: #94a3b8;
     display: flex;
     justify-content: space-between;
@@ -246,7 +246,7 @@
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     color: #94a3b8;
 }
 
@@ -295,7 +295,7 @@
     color: #f1f5f9;
     padding: 0.6rem 1rem;
     border-radius: 8px;
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -320,7 +320,7 @@
 .auth-callout {
     border-radius: 10px;
     padding: 0.9rem 1.1rem;
-    font-size: 0.85rem;
+    font-size: var(--text-size-control);
     line-height: 1.45;
     display: flex;
     gap: 0.75rem;
@@ -362,7 +362,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     color: #cbd5e1;
     cursor: pointer;
     user-select: none;
@@ -389,7 +389,7 @@
     border: none;
     border-radius: 10px;
     padding: 0.85rem 1.25rem;
-    font-size: 0.95rem;
+    font-size: var(--text-size-body);
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -420,7 +420,7 @@
     color: #cbd5e1;
     border-radius: 10px;
     padding: 0.75rem 1.25rem;
-    font-size: 0.9rem;
+    font-size: var(--text-size-body);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -438,7 +438,7 @@
     border: none;
     border-radius: 10px;
     padding: 0.85rem 1.25rem;
-    font-size: 0.92rem;
+    font-size: var(--text-size-body);
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -459,7 +459,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     margin-top: 0.5rem;
 }
 
@@ -519,7 +519,7 @@
 }
 
 .auth-prelock-text {
-    font-size: 0.88rem;
+    font-size: var(--text-size-control);
     font-weight: 500;
 }
 
@@ -529,7 +529,7 @@
     border: none;
     padding: 0.45rem 0.95rem;
     border-radius: 7px;
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     font-weight: 700;
     cursor: pointer;
     transition: background 0.15s ease;

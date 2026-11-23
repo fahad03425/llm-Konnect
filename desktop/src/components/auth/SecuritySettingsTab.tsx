@@ -11,14 +11,15 @@ import {
     Copy,
     Download,
     LogOut,
-    CheckCircle2
+    CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
     validatePasswordInput,
     generateRecoveryKey,
-    normalizeRecoveryKey
+    normalizeRecoveryKey,
 } from '../../utils/crypto';
+import { AdvancedSection } from '../settings/AdvancedSection';
 import './AuthStyles.css';
 
 export const SecuritySettingsTab: React.FC = () => {
@@ -28,10 +29,10 @@ export const SecuritySettingsTab: React.FC = () => {
         lockApp,
         signOut,
         changeMasterPassword,
-        replaceRecoveryKey
+        replaceRecoveryKey,
     } = useAuth();
 
-    // Section 1: Change Password Modal / State
+    // Change Password state
     const [isChangingPassword, setIsChangingPassword] = useState(false);
     const [currPassword, setCurrPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -42,7 +43,7 @@ export const SecuritySettingsTab: React.FC = () => {
     const [pwdError, setPwdError] = useState<string | null>(null);
     const [isPwdSubmitting, setIsPwdSubmitting] = useState(false);
 
-    // Section 2: Rotate Recovery Key Modal / State
+    // Replace Recovery Key state
     const [isRotatingKey, setIsRotatingKey] = useState(false);
     const [rotateStep, setRotateStep] = useState<1 | 2>(1);
     const [rotateCurrPassword, setRotateCurrPassword] = useState('');
@@ -73,9 +74,11 @@ export const SecuritySettingsTab: React.FC = () => {
                 setIsChangingPassword(false);
             }, 1800);
         } catch (err: any) {
-            setPwdError(err?.message === 'INVALID_CREDENTIALS'
-                ? 'Current password is incorrect.'
-                : 'Failed to update master password.');
+            setPwdError(
+                err?.message === 'INVALID_CREDENTIALS'
+                    ? 'Current password is incorrect.'
+                    : 'Failed to update password.'
+            );
         } finally {
             setIsPwdSubmitting(false);
         }
@@ -91,9 +94,9 @@ export const SecuritySettingsTab: React.FC = () => {
     };
 
     const handleFinalizeKeyRotation = async () => {
-        const seg4 = normalizeRecoveryKey(newIssuedKey.split('-')[3]); // segment 4
+        const seg4 = normalizeRecoveryKey(newIssuedKey.split('-')[3]);
         if (normalizeRecoveryKey(inputSeg) !== seg4) {
-            setRotateError('Segment #4 does not match. Please verify.');
+            setRotateError('Segment #4 does not match. Please check and try again.');
             return;
         }
 
@@ -109,156 +112,145 @@ export const SecuritySettingsTab: React.FC = () => {
                 setInputSeg('');
             }, 1800);
         } catch (err: any) {
-            setRotateError(err?.message === 'INVALID_CREDENTIALS'
-                ? 'Current password is incorrect.'
-                : 'Failed to replace recovery key.');
+            setRotateError(
+                err?.message === 'INVALID_CREDENTIALS'
+                    ? 'Current password is incorrect.'
+                    : 'Failed to replace recovery key.'
+            );
         } finally {
             setIsRotateSubmitting(false);
         }
     };
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', marginTop: '1rem' }}>
-            {/* Inactivity Auto-Lock Settings */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {/* Auto-Lock */}
             <div className="settings-section">
                 <div className="settings-section-header">
-                    <span className="settings-section-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <Clock size={16} /> Auto-Lock On Inactivity
+                    <span className="settings-section-title">
+                        <Clock size={15} /> Auto-Lock Timer
                     </span>
                 </div>
-                <p style={{ fontSize: '0.84rem', color: '#94a3b8', margin: '0 0 0.85rem 0' }}>
-                    Automatically hides and suspends workspace access when no physical interaction is detected.
+                <p className="settings-section-desc">
+                    Automatically lock the app when you step away.
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: '0.5rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(72px, 1fr))', gap: '0.45rem' }}>
                     {[5, 10, 15, 30, 60, 0].map(mins => (
                         <button
                             key={mins}
                             type="button"
                             className={`settings-theme-btn ${idleTimeoutMinutes === mins ? 'active theme-dark' : ''}`}
                             onClick={() => setIdleTimeoutMinutes(mins)}
-                            style={{ padding: '0.55rem 0.25rem', fontSize: '0.82rem', textAlign: 'center' }}
+                            style={{ padding: '0.5rem 0.25rem', fontSize: 'var(--text-size-label)' }}
                         >
                             {mins === 0 ? 'Never' : `${mins} min`}
                         </button>
                     ))}
                 </div>
                 {idleTimeoutMinutes === 0 && (
-                    <div className="auth-callout auth-callout-warning" style={{ marginTop: '0.75rem' }}>
-                        <AlertTriangle size={16} style={{ flexShrink: 0 }} />
-                        <span style={{ fontSize: '0.8rem' }}>Warning: Disabling auto-lock leaves your workspace visible if your computer is unattended.</span>
+                    <div className="auth-callout auth-callout-warning" style={{ marginTop: '0.35rem' }}>
+                        <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+                        <span style={{ fontSize: 'var(--text-size-label)' }}>
+                            Auto-lock is off. Anyone at this computer can view your workspace.
+                        </span>
                     </div>
                 )}
             </div>
 
-            {/* Quick Actions (Manual Lock / Sign Out) */}
+            {/* Quick Session Actions */}
             <div className="settings-section">
                 <div className="settings-section-header">
-                    <span className="settings-section-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <Shield size={16} /> Session Access Controls
+                    <span className="settings-section-title">
+                        <Shield size={15} /> Session
                     </span>
                 </div>
-                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
                     <button
                         type="button"
-                        className="auth-action-btn-sm"
+                        className="settings-model-action"
                         onClick={lockApp}
-                        style={{ flex: 1, minWidth: 160 }}
+                        style={{ flex: 1, justifyContent: 'center', minWidth: 150 }}
                     >
-                        <Lock size={15} />
-                        <span>Lock App Now (Ctrl+L)</span>
+                        <Lock size={14} />
+                        <span>Lock Now (Ctrl+L)</span>
                     </button>
                     <button
                         type="button"
-                        className="auth-action-btn-sm"
+                        className="settings-model-action"
                         onClick={() => {
-                            if (window.confirm('Sign out of your local session?')) signOut();
+                            if (window.confirm('Sign out of your session?')) signOut();
                         }}
-                        style={{ flex: 1, minWidth: 160 }}
+                        style={{ flex: 1, justifyContent: 'center', minWidth: 150 }}
                     >
-                        <LogOut size={15} />
-                        <span>Sign Out Across Windows</span>
+                        <LogOut size={14} />
+                        <span>Sign Out</span>
                     </button>
                 </div>
             </div>
 
-            {/* Credential Management */}
+            {/* Password */}
             <div className="settings-section">
                 <div className="settings-section-header">
-                    <span className="settings-section-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <KeyRound size={16} /> Credential &amp; Key Maintenance
+                    <span className="settings-section-title">
+                        <Lock size={15} /> Password
                     </span>
                 </div>
-
-                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                <div>
                     <button
                         type="button"
-                        className="auth-action-btn-sm"
+                        className="settings-model-action"
                         onClick={() => {
                             setIsChangingPassword(p => !p);
                             setIsRotatingKey(false);
                         }}
                     >
-                        <Lock size={15} />
-                        <span>{isChangingPassword ? 'Cancel Change Password' : 'Change Master Password'}</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        className="auth-action-btn-sm"
-                        onClick={() => {
-                            if (isRotatingKey) setIsRotatingKey(false);
-                            else handleStartRotateKey();
-                            setIsChangingPassword(false);
-                        }}
-                    >
-                        <KeyRound size={15} />
-                        <span>{isRotatingKey ? 'Cancel Key Replacement' : 'Replace Recovery Key'}</span>
+                        <Lock size={14} />
+                        <span>{isChangingPassword ? 'Cancel' : 'Change Password'}</span>
                     </button>
                 </div>
 
-                {/* Sub-form: Change Password */}
                 {isChangingPassword && (
-                    <div style={{ background: '#0d131f', padding: '1.25rem', borderRadius: 12, border: '1px solid #334155', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        <h4 style={{ margin: 0, fontSize: '0.95rem', color: '#f8fafc' }}>Change Master Password</h4>
+                    <div className="settings-security-form">
+                        <h4>Change Master Password</h4>
 
-                        <div className="auth-form-group">
-                            <label className="auth-label">Current Password</label>
+                        <div className="settings-form-group">
+                            <label className="settings-label">Current Password</label>
                             <div className="auth-input-wrapper">
                                 <input
                                     type={showCurrPassword ? 'text' : 'password'}
-                                    className="auth-input"
-                                    placeholder="Enter current password..."
+                                    className="settings-input"
+                                    placeholder="Enter current password"
                                     value={currPassword}
                                     onChange={e => setCurrPassword(e.target.value)}
                                 />
                                 <button type="button" className="auth-toggle-btn" onClick={() => setShowCurrPassword(p => !p)}>
-                                    {showCurrPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                    {showCurrPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                                 </button>
                             </div>
                         </div>
 
-                        <div className="auth-form-group">
-                            <label className="auth-label">New Password (Min. 15 characters)</label>
+                        <div className="settings-form-group">
+                            <label className="settings-label">New Password (min. 15 characters)</label>
                             <div className="auth-input-wrapper">
                                 <input
                                     type={showNewPassword ? 'text' : 'password'}
-                                    className="auth-input"
-                                    placeholder="Enter new strong passphrase..."
+                                    className="settings-input"
+                                    placeholder="Enter new strong passphrase"
                                     value={newPassword}
                                     onChange={e => setNewPassword(e.target.value)}
                                 />
                                 <button type="button" className="auth-toggle-btn" onClick={() => setShowNewPassword(p => !p)}>
-                                    {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                    {showNewPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                                 </button>
                             </div>
                         </div>
 
-                        <div className="auth-form-group">
-                            <label className="auth-label">Confirm New Password</label>
+                        <div className="settings-form-group">
+                            <label className="settings-label">Confirm New Password</label>
                             <input
                                 type="password"
-                                className="auth-input"
-                                placeholder="Re-enter new password..."
+                                className="settings-input"
+                                placeholder="Re-enter new password"
                                 value={confirmNewPassword}
                                 onChange={e => setConfirmNewPassword(e.target.value)}
                             />
@@ -266,58 +258,80 @@ export const SecuritySettingsTab: React.FC = () => {
 
                         {pwdError && (
                             <div className="auth-callout auth-callout-error">
-                                <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                                <AlertTriangle size={15} style={{ flexShrink: 0 }} />
                                 <span>{pwdError}</span>
                             </div>
                         )}
 
                         {pwdSuccess && (
                             <div className="auth-callout auth-callout-info">
-                                <CheckCircle2 size={16} style={{ flexShrink: 0 }} color="#10b981" />
-                                <span>Master password successfully updated! Session rotated.</span>
+                                <CheckCircle2 size={15} style={{ flexShrink: 0 }} color="#10b981" />
+                                <span>Password updated successfully.</span>
                             </div>
                         )}
 
-                        <button
-                            type="button"
-                            className="auth-submit-btn"
-                            disabled={!passwordValidation.isValid || !currPassword || isPwdSubmitting}
-                            onClick={handleChangePasswordSubmit}
-                        >
-                            {isPwdSubmitting ? 'Updating Vault...' : 'Commit New Password'}
-                        </button>
+                        <div>
+                            <button
+                                type="button"
+                                className="settings-btn-save"
+                                disabled={!passwordValidation.isValid || !currPassword || isPwdSubmitting}
+                                onClick={handleChangePasswordSubmit}
+                            >
+                                {isPwdSubmitting ? 'Updating…' : 'Update Password'}
+                            </button>
+                        </div>
                     </div>
                 )}
+            </div>
 
-                {/* Sub-form: Replace Recovery Key */}
+            {/* Advanced: Recovery Key */}
+            <AdvancedSection label="Advanced security" badge="Backup recovery key">
+                <p className="settings-model-note">
+                    Generate a new backup recovery key if your old one was lost or shared.
+                </p>
+                <div>
+                    <button
+                        type="button"
+                        className="settings-model-action"
+                        onClick={() => {
+                            if (isRotatingKey) setIsRotatingKey(false);
+                            else handleStartRotateKey();
+                            setIsChangingPassword(false);
+                        }}
+                    >
+                        <KeyRound size={14} />
+                        <span>{isRotatingKey ? 'Cancel' : 'Replace Recovery Key'}</span>
+                    </button>
+                </div>
+
                 {isRotatingKey && (
-                    <div style={{ background: '#0d131f', padding: '1.25rem', borderRadius: 12, border: '1px solid #334155', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        <h4 style={{ margin: 0, fontSize: '0.95rem', color: '#f8fafc' }}>Replace 128-bit Recovery Key</h4>
+                    <div className="settings-security-form">
+                        <h4>Replace Recovery Key</h4>
 
                         {rotateStep === 1 && (
                             <>
-                                <p style={{ fontSize: '0.84rem', color: '#94a3b8', margin: 0 }}>
-                                    A newly generated 128-bit recovery key has been prepared below. Save it before confirming.
+                                <p className="settings-model-note">
+                                    Save this new recovery key somewhere safe before continuing.
                                 </p>
-                                <div className="auth-key-display" style={{ fontSize: '0.95rem' }}>
+                                <div className="auth-key-display" style={{ fontSize: 'var(--text-size-body)' }}>
                                     {newIssuedKey}
                                 </div>
                                 <div className="auth-key-actions">
                                     <button
                                         type="button"
-                                        className="auth-action-btn-sm"
+                                        className="settings-model-action"
                                         onClick={() => {
                                             navigator.clipboard.writeText(newIssuedKey);
                                             setIsKeyCopied(true);
                                             setTimeout(() => setIsKeyCopied(false), 2000);
                                         }}
                                     >
-                                        {isKeyCopied ? <Check size={15} color="#10b981" /> : <Copy size={15} />}
+                                        {isKeyCopied ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
                                         <span>{isKeyCopied ? 'Copied!' : 'Copy Key'}</span>
                                     </button>
                                     <button
                                         type="button"
-                                        className="auth-action-btn-sm"
+                                        className="settings-model-action"
                                         onClick={() => {
                                             const blob = new Blob([newIssuedKey], { type: 'text/plain' });
                                             const url = URL.createObjectURL(blob);
@@ -328,51 +342,53 @@ export const SecuritySettingsTab: React.FC = () => {
                                             URL.revokeObjectURL(url);
                                         }}
                                     >
-                                        <Download size={15} />
+                                        <Download size={14} />
                                         <span>Download .txt</span>
                                     </button>
                                 </div>
-                                <label className="auth-checkbox-row">
+                                <label className="settings-checkbox-label">
                                     <input
                                         type="checkbox"
                                         checked={hasConfirmedKeySaved}
                                         onChange={e => setHasConfirmedKeySaved(e.target.checked)}
                                     />
-                                    <span>I have saved this replacement key outside of this device.</span>
+                                    <span>I have saved this key safely outside this device.</span>
                                 </label>
-                                <button
-                                    type="button"
-                                    className="auth-submit-btn"
-                                    disabled={!hasConfirmedKeySaved}
-                                    onClick={() => setRotateStep(2)}
-                                >
-                                    Proceed to Authentication
-                                </button>
+                                <div>
+                                    <button
+                                        type="button"
+                                        className="settings-btn-save"
+                                        disabled={!hasConfirmedKeySaved}
+                                        onClick={() => setRotateStep(2)}
+                                    >
+                                        Continue
+                                    </button>
+                                </div>
                             </>
                         )}
 
                         {rotateStep === 2 && (
                             <>
-                                <div className="auth-form-group">
-                                    <label className="auth-label">Enter Current Password to Authorize</label>
+                                <div className="settings-form-group">
+                                    <label className="settings-label">Current Password</label>
                                     <input
                                         type="password"
-                                        className="auth-input"
-                                        placeholder="Current password..."
+                                        className="settings-input"
+                                        placeholder="Enter current password"
                                         value={rotateCurrPassword}
                                         onChange={e => setRotateCurrPassword(e.target.value)}
                                         autoFocus
                                     />
                                 </div>
 
-                                <div className="auth-form-group">
-                                    <label className="auth-label">Verify Segment #4 from New Key</label>
+                                <div className="settings-form-group">
+                                    <label className="settings-label">Confirm 4th Segment of New Key</label>
                                     <input
                                         type="text"
-                                        className="auth-input"
-                                        placeholder="4 chars"
+                                        className="settings-input"
+                                        placeholder="4 characters"
                                         maxLength={4}
-                                        style={{ fontFamily: 'Roboto Mono', textTransform: 'uppercase', textAlign: 'center' }}
+                                        style={{ fontFamily: 'monospace', textTransform: 'uppercase', textAlign: 'center' }}
                                         value={inputSeg}
                                         onChange={e => setInputSeg(e.target.value.toUpperCase())}
                                     />
@@ -380,42 +396,40 @@ export const SecuritySettingsTab: React.FC = () => {
 
                                 {rotateError && (
                                     <div className="auth-callout auth-callout-error">
-                                        <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                                        <AlertTriangle size={15} style={{ flexShrink: 0 }} />
                                         <span>{rotateError}</span>
                                     </div>
                                 )}
 
                                 {rotateSuccess && (
                                     <div className="auth-callout auth-callout-info">
-                                        <CheckCircle2 size={16} style={{ flexShrink: 0 }} color="#10b981" />
-                                        <span>Recovery key successfully replaced and old key revoked.</span>
+                                        <CheckCircle2 size={15} style={{ flexShrink: 0 }} color="#10b981" />
+                                        <span>Recovery key replaced.</span>
                                     </div>
                                 )}
 
-                                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                                <div style={{ display: 'flex', gap: '0.6rem' }}>
                                     <button
                                         type="button"
-                                        className="auth-secondary-btn"
+                                        className="settings-btn-cancel"
                                         onClick={() => setRotateStep(1)}
                                     >
                                         Back
                                     </button>
                                     <button
                                         type="button"
-                                        className="auth-submit-btn"
-                                        style={{ flex: 1 }}
+                                        className="settings-btn-save"
                                         disabled={!rotateCurrPassword || inputSeg.length < 4 || isRotateSubmitting}
                                         onClick={handleFinalizeKeyRotation}
                                     >
-                                        {isRotateSubmitting ? 'Rotating Key in Vault...' : 'Commit Replacement Key'}
+                                        {isRotateSubmitting ? 'Saving…' : 'Confirm Replacement'}
                                     </button>
                                 </div>
                             </>
                         )}
                     </div>
                 )}
-            </div>
+            </AdvancedSection>
         </div>
     );
 };
-

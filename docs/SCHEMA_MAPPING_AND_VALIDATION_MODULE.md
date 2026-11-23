@@ -108,3 +108,8 @@ without calling any import API or modifying user data.
 ![Verified editable mapping table](schema-mapping-editor.png)
 
 Verification on 3 October 2026: the combined backend suite passed all 568 tests, covering schema mapping, validation, connectors, SQL ingestion, RAG, reporting, KPI calculations and file APIs. TypeScript checking and the Vite production build passed. The actual mapping component was checked interactively through the isolated editor fixture.
+
+
+---
+
+> **AI Agent Navigation**: For the complete `backend/app/schema/` file map (including `relational_review.py`, `file_analytics_review.py`, `ecommerce.py`, and `pharmacy.py`), see [SCHEMA.md](SCHEMA.md), [VALIDATION.md](VALIDATION.md), and the master index [ARCHITECTURE_INDEX.md](ARCHITECTURE_INDEX.md).

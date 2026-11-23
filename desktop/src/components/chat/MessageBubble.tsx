@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Bot, AlertCircle, FileText, ChevronDown } from 'lucide-react';
+import { Bot, AlertCircle, FileText, ChevronDown, Volume2, Square, Loader2, RotateCcw } from 'lucide-react';
+import { useSpeech } from '../../context/SpeechContext';
 
 interface Message {
     id: string;
@@ -10,9 +11,15 @@ interface Message {
     timing?: number;
 }
 
-export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean }>(({ msg, isLatest }) => {
+export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean; isStreaming?: boolean }>(({ msg, isLatest, isStreaming = false }) => {
     const [isSourcesOpen, setIsSourcesOpen] = useState(false);
+    const { playback, readAloud, stopPlayback, retryPlayback } = useSpeech();
     const hasSources = Boolean(msg.sources && msg.sources.length > 0);
+    const canReadAloud = msg.role === 'assistant' && !isStreaming && Boolean(msg.content && msg.content.trim().length > 0);
+    const isThisMessage = playback.messageId === msg.id;
+    const isLoadingAudio = isThisMessage && playback.status === 'loading';
+    const isPlayingAudio = isThisMessage && playback.status === 'playing';
+    const isPlaybackError = isThisMessage && playback.status === 'error';
 
     const renderInline = (text: string): React.ReactNode => {
         if (!text) return null;
@@ -296,12 +303,41 @@ export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean }>(({ 
                     <div className="bubble">
                         {msg.role === 'user' ? msg.content : formatMessageText(msg.content)}
                     </div>
-                    {(msg.route || hasSources || msg.timing !== undefined) && (
+                    {(msg.route || hasSources || msg.timing !== undefined || canReadAloud) && (
                         <div className="reply-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', alignSelf: 'flex-start', marginTop: '8px', width: '100%' }}>
                             <div className="reply-meta-chips" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', alignSelf: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
                                 {msg.route && <span className="monospaced route-chip">{msg.route}</span>}
                                 {msg.timing !== undefined && (
                                     <span className="monospaced timing-chip">{msg.timing}s</span>
+                                )}
+                                {canReadAloud && (
+                                    isLoadingAudio || isPlayingAudio ? (
+                                        <button
+                                            type="button"
+                                            className="read-aloud-btn is-active"
+                                            onClick={stopPlayback}
+                                            title="Stop reading aloud"
+                                            aria-label="Stop reading aloud"
+                                        >
+                                            {isLoadingAudio ? (
+                                                <Loader2 size={12} className="animate-spin" />
+                                            ) : (
+                                                <Square size={11} fill="currentColor" />
+                                            )}
+                                            <span>Stop reading</span>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className="read-aloud-btn"
+                                            onClick={() => void readAloud(msg.id, msg.content)}
+                                            title="Read this response aloud offline"
+                                            aria-label="Read aloud"
+                                        >
+                                            <Volume2 size={13} />
+                                            <span>Read aloud</span>
+                                        </button>
+                                    )
                                 )}
                                 {hasSources && (
                                     <button 
@@ -317,6 +353,23 @@ export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean }>(({ 
                                     </button>
                                 )}
                             </div>
+
+                            {isPlaybackError && playback.error && (
+                                <div className="read-aloud-error" role="alert">
+                                    <AlertCircle size={13} />
+                                    <span>{playback.error}</span>
+                                    {playback.canRetry && (
+                                        <button
+                                            type="button"
+                                            className="read-aloud-retry-btn"
+                                            onClick={() => void retryPlayback()}
+                                        >
+                                            <RotateCcw size={11} />
+                                            <span>Retry</span>
+                                        </button>
+                                    )}
+                                </div>
+                            )}
 
                             {hasSources && isSourcesOpen && (
                                 <div className="sources-dropdown-list">

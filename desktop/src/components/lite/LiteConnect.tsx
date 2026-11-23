@@ -526,7 +526,7 @@ export const LiteConnect: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Link
                     to="/files"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.88rem', fontWeight: 600, color: 'var(--ink-secondary)', textDecoration: 'none' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--ink-secondary)', textDecoration: 'none' }}
                 >
                     <ArrowLeft size={16} />
                     Back to My Data
@@ -535,7 +535,7 @@ export const LiteConnect: React.FC = () => {
                 <button
                     type="button"
                     onClick={handleReset}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.84rem', fontWeight: 500, color: 'var(--ink-secondary)', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-size-control)', fontWeight: 500, color: 'var(--ink-secondary)', background: 'transparent', border: 'none', cursor: 'pointer' }}
                 >
                     <RotateCcw size={14} />
                     Reset page
@@ -545,10 +545,10 @@ export const LiteConnect: React.FC = () => {
             {/* Stepper Header */}
             <div className="card pad stepper-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '16px 28px', boxShadow: 'var(--shadow-sm)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: step >= 1 ? 'var(--accent, #0f9d58)' : 'var(--surface-subtle)', color: step >= 1 ? '#ffffff' : 'var(--ink-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.84rem' }}>
+                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: step >= 1 ? 'var(--accent, #0f9d58)' : 'var(--surface-subtle)', color: step >= 1 ? '#ffffff' : 'var(--ink-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 'var(--text-size-control)' }}>
                         1
                     </div>
-                    <span style={{ fontSize: '0.92rem', fontWeight: step === 1 ? 700 : 500, color: step === 1 ? 'var(--ink-primary)' : 'var(--ink-secondary)' }}>
+                    <span style={{ fontSize: 'var(--text-size-body)', fontWeight: step === 1 ? 700 : 500, color: step === 1 ? 'var(--ink-primary)' : 'var(--ink-secondary)' }}>
                         Choose data
                     </span>
                 </div>
@@ -556,10 +556,10 @@ export const LiteConnect: React.FC = () => {
                 <div style={{ width: 40, height: 1, background: 'var(--border-light)' }} />
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: step >= 2 ? 'var(--accent, #0f9d58)' : 'var(--surface-subtle)', color: step >= 2 ? '#ffffff' : 'var(--ink-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.84rem' }}>
+                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: step >= 2 ? 'var(--accent, #0f9d58)' : 'var(--surface-subtle)', color: step >= 2 ? '#ffffff' : 'var(--ink-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 'var(--text-size-control)' }}>
                         2
                     </div>
-                    <span style={{ fontSize: '0.92rem', fontWeight: step === 2 ? 700 : 500, color: step === 2 ? 'var(--ink-primary)' : 'var(--ink-secondary)' }}>
+                    <span style={{ fontSize: 'var(--text-size-body)', fontWeight: step === 2 ? 700 : 500, color: step === 2 ? 'var(--ink-primary)' : 'var(--ink-secondary)' }}>
                         Check records
                     </span>
                 </div>
@@ -567,17 +567,17 @@ export const LiteConnect: React.FC = () => {
                 <div style={{ width: 40, height: 1, background: 'var(--border-light)' }} />
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: step >= 3 ? 'var(--accent, #0f9d58)' : 'var(--surface-subtle)', color: step >= 3 ? '#ffffff' : 'var(--ink-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.84rem' }}>
+                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: step >= 3 ? 'var(--accent, #0f9d58)' : 'var(--surface-subtle)', color: step >= 3 ? '#ffffff' : 'var(--ink-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 'var(--text-size-control)' }}>
                         3
                     </div>
-                    <span style={{ fontSize: '0.92rem', fontWeight: step === 3 ? 700 : 500, color: step === 3 ? 'var(--ink-primary)' : 'var(--ink-secondary)' }}>
+                    <span style={{ fontSize: 'var(--text-size-body)', fontWeight: step === 3 ? 700 : 500, color: step === 3 ? 'var(--ink-primary)' : 'var(--ink-secondary)' }}>
                         Finish
                     </span>
                 </div>
             </div>
 
             {statusError && (
-                <div style={{ padding: '12px 16px', borderRadius: '12px', background: 'var(--google-red-bg)', border: '1px solid var(--google-red-border)', color: 'var(--google-red)', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ padding: '12px 16px', borderRadius: '12px', background: 'var(--google-red-bg)', border: '1px solid var(--google-red-border)', color: 'var(--google-red)', fontSize: 'var(--text-size-control)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <AlertCircle size={16} />
                     <span>{statusError}</span>
                 </div>
@@ -598,7 +598,7 @@ export const LiteConnect: React.FC = () => {
                                 background: connectType === 'upload' ? 'var(--accent-container)' : 'var(--surface)',
                                 color: connectType === 'upload' ? 'var(--accent-text)' : 'var(--ink-primary)',
                                 fontWeight: 600,
-                                fontSize: '0.95rem',
+                                fontSize: 'var(--text-size-body)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -621,7 +621,7 @@ export const LiteConnect: React.FC = () => {
                                 background: connectType === 'pos' ? 'var(--accent-container)' : 'var(--surface)',
                                 color: connectType === 'pos' ? 'var(--accent-text)' : 'var(--ink-primary)',
                                 fontWeight: 600,
-                                fontSize: '0.95rem',
+                                fontSize: 'var(--text-size-body)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -653,7 +653,7 @@ export const LiteConnect: React.FC = () => {
                                 <UploadCloud size={28} />
                             </div>
                             <strong style={{ fontSize: '1.1rem', color: 'var(--ink-primary)' }}>Drop your Excel or CSV file here</strong>
-                            <p className="subtle" style={{ fontSize: '0.88rem', margin: 0 }}>
+                            <p className="subtle" style={{ fontSize: 'var(--text-size-control)', margin: 0 }}>
                                 Supports .xlsx, .xls, and .csv files from your computer
                             </p>
 
@@ -669,7 +669,7 @@ export const LiteConnect: React.FC = () => {
                                         background: 'var(--accent, #0f9d58)',
                                         color: '#ffffff',
                                         fontWeight: 600,
-                                        fontSize: '0.9rem',
+                                        fontSize: 'var(--text-size-body)',
                                         cursor: isUploading ? 'default' : 'pointer'
                                     }}
                                 >
@@ -696,14 +696,14 @@ export const LiteConnect: React.FC = () => {
                                             <strong style={{ display: 'block', fontSize: '1rem', color: 'var(--ink-primary)' }}>
                                                 Guided TallyPrime Setup
                                             </strong>
-                                            <small className="subtle" style={{ fontSize: '0.82rem' }}>
+                                            <small className="subtle" style={{ fontSize: 'var(--text-size-label)' }}>
                                                 Import DayBook vouchers over Tally HTTP/XML or switch to Pro for Tally ODBC DSN &amp; custom queries.
                                             </small>
                                         </div>
                                         <button
                                             type="button"
                                             onClick={() => openInProWithState('tally')}
-                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}
+                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontWeight: 600, fontSize: 'var(--text-size-label)', cursor: 'pointer' }}
                                         >
                                             <Layers size={14} color="var(--accent)" />
                                             Open in Pro (HTTP / ODBC)
@@ -712,7 +712,7 @@ export const LiteConnect: React.FC = () => {
 
                                     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
                                         <div style={{ flex: '1 1 240px' }}>
-                                            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '4px' }}>
+                                            <label style={{ display: 'block', fontSize: 'var(--text-size-label)', fontWeight: 600, marginBottom: '4px' }}>
                                                 Tally HTTP/XML URL
                                             </label>
                                             <input
@@ -728,7 +728,7 @@ export const LiteConnect: React.FC = () => {
                                             onClick={handleConnectTally}
                                             disabled={isConnectingSource}
                                             className="button primary"
-                                            style={{ padding: '9px 18px', borderRadius: '8px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: '0.86rem', border: 'none', cursor: isConnectingSource ? 'default' : 'pointer' }}
+                                            style={{ padding: '9px 18px', borderRadius: '8px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: 'var(--text-size-control)', border: 'none', cursor: isConnectingSource ? 'default' : 'pointer' }}
                                         >
                                             {isConnectingSource ? 'Connecting to Tally...' : 'Connect Tally DayBook'}
                                         </button>
@@ -741,14 +741,14 @@ export const LiteConnect: React.FC = () => {
                                             <strong style={{ display: 'block', fontSize: '1rem', color: 'var(--ink-primary)' }}>
                                                 Guided Shopify Store Setup
                                             </strong>
-                                            <small className="subtle" style={{ fontSize: '0.82rem' }}>
+                                            <small className="subtle" style={{ fontSize: 'var(--text-size-label)' }}>
                                                 Pull orders, products, or product review metaobjects. Your token is encrypted locally and cleared from memory.
                                             </small>
                                         </div>
                                         <button
                                             type="button"
                                             onClick={() => openInProWithState('shopify')}
-                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}
+                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontWeight: 600, fontSize: 'var(--text-size-label)', cursor: 'pointer' }}
                                         >
                                             <Layers size={14} color="var(--accent)" />
                                             Open in Pro (Advanced Shopify)
@@ -757,7 +757,7 @@ export const LiteConnect: React.FC = () => {
 
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '4px' }}>Store Subdomain</label>
+                                            <label style={{ display: 'block', fontSize: 'var(--text-size-label)', fontWeight: 600, marginBottom: '4px' }}>Store Subdomain</label>
                                             <input
                                                 type="text"
                                                 value={shopifyStore}
@@ -767,7 +767,7 @@ export const LiteConnect: React.FC = () => {
                                             />
                                         </div>
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '4px' }}>Admin API Token</label>
+                                            <label style={{ display: 'block', fontSize: 'var(--text-size-label)', fontWeight: 600, marginBottom: '4px' }}>Admin API Token</label>
                                             <input
                                                 type="password"
                                                 value={shopifyToken}
@@ -777,7 +777,7 @@ export const LiteConnect: React.FC = () => {
                                             />
                                         </div>
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '4px' }}>Resource</label>
+                                            <label style={{ display: 'block', fontSize: 'var(--text-size-label)', fontWeight: 600, marginBottom: '4px' }}>Resource</label>
                                             <select
                                                 value={shopifyResource}
                                                 onChange={e => setShopifyResource(e.target.value as any)}
@@ -791,7 +791,7 @@ export const LiteConnect: React.FC = () => {
                                     </div>
 
                                     {shopifyResource === 'reviews' && (
-                                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--surface)', border: '1px solid var(--border-light)', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--surface)', border: '1px solid var(--border-light)', fontSize: 'var(--text-size-label)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                                             <span>Reviews require the <code>read_metaobjects</code> scope and a review metaobject type, or you can import a CSV/Excel export.</span>
                                             <button
                                                 type="button"
@@ -809,7 +809,7 @@ export const LiteConnect: React.FC = () => {
                                             onClick={handleConnectShopify}
                                             disabled={isConnectingSource || !shopifyStore.trim()}
                                             className="button primary"
-                                            style={{ padding: '9px 18px', borderRadius: '8px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: '0.86rem', border: 'none', cursor: isConnectingSource ? 'default' : 'pointer' }}
+                                            style={{ padding: '9px 18px', borderRadius: '8px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: 'var(--text-size-control)', border: 'none', cursor: isConnectingSource ? 'default' : 'pointer' }}
                                         >
                                             {isConnectingSource ? 'Connecting to Shopify...' : `Connect Shopify (${shopifyResource})`}
                                         </button>
@@ -823,13 +823,13 @@ export const LiteConnect: React.FC = () => {
                                 </strong>
                                 {detectedDbs.length === 0 ? (
                                     <div>
-                                        <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', margin: '0 0 12px 0' }}>
+                                        <p style={{ fontSize: 'var(--text-size-control)', color: 'var(--ink-secondary)', margin: '0 0 12px 0' }}>
                                             No local SQLite or POS connection found automatically. You can configure custom database connections or folder automation in Pro mode.
                                         </p>
                                         <button
                                             type="button"
                                             onClick={() => openInProWithState('sql')}
-                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontWeight: 600, fontSize: '0.86rem', cursor: 'pointer' }}
+                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontWeight: 600, fontSize: 'var(--text-size-control)', cursor: 'pointer' }}
                                         >
                                             <Layers size={15} color="var(--accent)" />
                                             Open in Pro to configure database
@@ -842,15 +842,15 @@ export const LiteConnect: React.FC = () => {
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                                     <Database size={18} color="var(--accent)" />
                                                     <div>
-                                                        <strong style={{ fontSize: '0.92rem', color: 'var(--ink-primary)' }}>{db.database_name}</strong>
-                                                        <small className="subtle" style={{ display: 'block', fontSize: '0.78rem' }}>{db.db_type || 'SQLite'} database · Ready</small>
+                                                        <strong style={{ fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)' }}>{db.database_name}</strong>
+                                                        <small className="subtle" style={{ display: 'block', fontSize: 'var(--text-size-label)' }}>{db.db_type || 'SQLite'} database · Ready</small>
                                                     </div>
                                                 </div>
                                                 <button
                                                     type="button"
                                                     onClick={() => handleSelectPosDb(db)}
                                                     className="button primary"
-                                                    style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: '0.82rem', border: 'none', cursor: 'pointer' }}
+                                                    style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: 'var(--text-size-label)', border: 'none', cursor: 'pointer' }}
                                                 >
                                                     Select
                                                 </button>
@@ -872,20 +872,20 @@ export const LiteConnect: React.FC = () => {
                             <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
                                 Check records · {fileName}
                             </h2>
-                            <small className="subtle" style={{ fontSize: '0.85rem' }}>
+                            <small className="subtle" style={{ fontSize: 'var(--text-size-control)' }}>
                                 Verified {totalRows.toLocaleString()} rows and {previewColumns.length} columns detected in file.
                             </small>
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                             {sheets.length > 1 && (
-                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-size-label)', fontWeight: 600, color: 'var(--ink-secondary)' }}>
                                     Worksheet:
                                     <select
                                         value={sheetName ?? ''}
                                         onChange={e => handleSheetChange(e.target.value)}
                                         disabled={isUploading}
-                                        style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', color: 'var(--ink-primary)', fontWeight: 600, fontSize: '0.82rem' }}
+                                        style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', color: 'var(--ink-primary)', fontWeight: 600, fontSize: 'var(--text-size-label)' }}
                                     >
                                         {sheets.map(s => <option key={s} value={s}>{s}</option>)}
                                     </select>
@@ -894,7 +894,7 @@ export const LiteConnect: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={() => openInProWithState()}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface-subtle)', fontSize: '0.8rem', fontWeight: 600, color: 'var(--ink-secondary)', cursor: 'pointer' }}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface-subtle)', fontSize: 'var(--text-size-label)', fontWeight: 600, color: 'var(--ink-secondary)', cursor: 'pointer' }}
                             >
                                 <Layers size={13} color="var(--accent)" />
                                 Open in Pro for custom mapping
@@ -906,17 +906,17 @@ export const LiteConnect: React.FC = () => {
                     {mappingSummary.length > 0 && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', padding: '12px 16px', background: 'var(--accent-container)', borderRadius: '12px', border: '1px solid var(--accent-border)' }}>
                             <Check size={16} color="var(--accent-text)" />
-                            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--accent-text)' }}>
+                            <span style={{ fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--accent-text)' }}>
                                 Auto-mapped {mappingSummary.length} fields:
                             </span>
                             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                                 {mappingSummary.slice(0, 6).map((m, idx) => (
-                                    <span key={idx} style={{ padding: '2px 8px', borderRadius: 9999, background: 'var(--surface)', fontSize: '0.78rem', color: 'var(--ink-primary)', fontWeight: 500, border: '1px solid var(--border-light)' }}>
+                                    <span key={idx} style={{ padding: '2px 8px', borderRadius: 9999, background: 'var(--surface)', fontSize: 'var(--text-size-label)', color: 'var(--ink-primary)', fontWeight: 500, border: '1px solid var(--border-light)' }}>
                                         {m.sourceCol} → {m.canonicalField}
                                     </span>
                                 ))}
                                 {mappingSummary.length > 6 && (
-                                    <span style={{ fontSize: '0.78rem', color: 'var(--accent-text)', fontWeight: 600, alignSelf: 'center' }}>
+                                    <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--accent-text)', fontWeight: 600, alignSelf: 'center' }}>
                                         +{mappingSummary.length - 6} more
                                     </span>
                                 )}
@@ -927,7 +927,7 @@ export const LiteConnect: React.FC = () => {
                     {/* Preview Table */}
                     {previewColumns.length > 0 && (
                         <div style={{ overflowX: 'auto', border: '1px solid var(--border-light)', borderRadius: '12px' }}>
-                            <table className="message-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                            <table className="message-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-size-control)' }}>
                                 <thead>
                                     <tr style={{ background: 'var(--surface-subtle)', borderBottom: '1px solid var(--border-light)' }}>
                                         {previewColumns.slice(0, 8).map((col, idx) => (
@@ -984,13 +984,13 @@ export const LiteConnect: React.FC = () => {
                             <h2 style={{ fontSize: '1.3rem', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
                                 Processing records...
                             </h2>
-                            <p style={{ color: 'var(--ink-secondary)', margin: 0, fontSize: '0.9rem', maxWidth: 440 }}>
+                            <p style={{ color: 'var(--ink-secondary)', margin: 0, fontSize: 'var(--text-size-body)', maxWidth: 440 }}>
                                 {processingStage || 'Performing schema confirmation, normalization, and Knowledge Base indexing...'}
                             </p>
                             <div style={{ width: '100%', maxWidth: 360, height: 8, borderRadius: 9999, background: 'var(--surface-subtle)', overflow: 'hidden', marginTop: '8px' }}>
                                 <div style={{ width: `${processingProgress}%`, height: '100%', background: 'var(--accent, #0f9d58)', transition: 'width 0.3s ease' }} />
                             </div>
-                            <span style={{ fontSize: '0.8rem', color: 'var(--ink-tertiary)', fontWeight: 600 }}>
+                            <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-tertiary)', fontWeight: 600 }}>
                                 {processingProgress}% complete
                             </span>
                         </div>
@@ -1002,7 +1002,7 @@ export const LiteConnect: React.FC = () => {
                             <h2 style={{ fontSize: '1.4rem', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
                                 Records ready!
                             </h2>
-                            <p style={{ color: 'var(--ink-secondary)', maxWidth: 480, margin: 0, fontSize: '0.92rem' }}>
+                            <p style={{ color: 'var(--ink-secondary)', maxWidth: 480, margin: 0, fontSize: 'var(--text-size-body)' }}>
                                 {ingestSuccessMsg || `Successfully added ${fileName} to your verified local business records.`}
                             </p>
 

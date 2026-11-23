@@ -178,6 +178,11 @@ def _build_weekly_pharmacy_pdf_story(
     story.append(Paragraph(f"Source-specific performance summary for {escape(em.reporting_period)}", section_sub_style))
 
     story.append(Paragraph("Figures and recommendations below are derived from this source's computed metrics.", body_style))
+    if narrative and str(narrative).strip():
+        for para in str(narrative).strip().split("\n\n"):
+            if para.strip():
+                story.append(Paragraph(escape(para.strip()), body_style))
+        story.append(Spacer(1, 4))
 
     # 8-Box KPI Stat Grid (4 rows x 2 cols)
     def kpi_box(val: str, lbl: str):
@@ -187,7 +192,7 @@ def _build_weekly_pharmacy_pdf_story(
     rev_str = f"PKR {em.total_revenue*1e-6:.2f}M" if em.total_revenue >= 1e6 else f"PKR {em.total_revenue:,.0f}"
     disc_str = f"PKR {em.discounts_total*1e-6:.2f}M ({em.discounts_pct:.1f}%)" if em.discounts_total >= 1e6 else f"PKR {em.discounts_total:,.0f}"
     bal_str = f"PKR {em.outstanding_balance*1e-6:.2f}M" if em.outstanding_balance >= 1e6 else f"PKR {em.outstanding_balance:,.0f}"
-    growth_str = f"{em.yoy_growth_pct:+.2f}%" if em.yoy_growth_pct is not None else "+0.65%"
+    growth_str = f"{em.yoy_growth_pct:+.2f}%" if em.yoy_growth_pct is not None else "N/A"
 
     display_kpis = report_data.get_display_kpis()
     kpi_cells = [kpi_box(escape(value), escape(label)) for label, value in display_kpis]
@@ -661,16 +666,270 @@ def _append_anomalies_pdf_section(
     story.append(Spacer(1, 8))
 
 
+def build_blueprint_pdf_report(
+    blueprint: Any,
+    report_data: ReportData,
+    verification: VerificationReport,
+    charts: Dict[str, Path],
+    output_path: Path,
+) -> Path:
+    """
+    Unified publication-grade ReportLab PDF renderer driven by a `ReportBlueprint`.
+    Works identically across Pharmacy & E-Commerce in both Offline and Online Dynamic modes.
+    """
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    doc = SimpleDocTemplate(
+        str(output_path),
+        pagesize=letter,
+        leftMargin=36,
+        rightMargin=36,
+        topMargin=42,
+        bottomMargin=36,
+    )
+    styles = getSampleStyleSheet()
+    PRIMARY_NAVY = colors.HexColor("#1e3a5f")
+    TEAL_ACCENT = colors.HexColor("#0d7377")
+    GOLD_ACCENT = colors.HexColor("#d97706")
+    TEXT_DARK = colors.HexColor("#0f172a")
+    TEXT_MUTED = colors.HexColor("#475569")
+    BG_BOX = colors.HexColor("#f8fafc")
+    BORDER_LIGHT = colors.HexColor("#cbd5e1")
+
+    cover_title_style = ParagraphStyle("BPCoverTitle", parent=styles["Normal"], fontSize=23, leading=28, textColor=PRIMARY_NAVY, fontName="Helvetica-Bold", alignment=1, spaceAfter=6)
+    cover_subtitle_style = ParagraphStyle("BPCoverSub", parent=styles["Normal"], fontSize=14, leading=19, textColor=GOLD_ACCENT, fontName="Helvetica-Bold", alignment=1, spaceAfter=14)
+    cover_meta_style = ParagraphStyle("BPCoverMeta", parent=styles["Normal"], fontSize=9.0, leading=13, textColor=TEXT_MUTED, alignment=1, spaceAfter=4)
+    section_title_style = ParagraphStyle("BPSecTitle", parent=styles["Heading2"], fontSize=14.5, leading=18, textColor=PRIMARY_NAVY, fontName="Helvetica-Bold", spaceBefore=14, spaceAfter=2)
+    section_sub_style = ParagraphStyle("BPSecSub", parent=styles["Normal"], fontSize=9.2, leading=12, textColor=TEXT_MUTED, fontName="Helvetica-Oblique", spaceAfter=6)
+    body_style = ParagraphStyle("BPBody", parent=styles["Normal"], fontSize=9.6, leading=13.6, textColor=TEXT_DARK, spaceAfter=5)
+    bullet_style = ParagraphStyle("BPBullet", parent=styles["Normal"], fontSize=9.2, leading=13, textColor=TEXT_DARK, leftIndent=12, firstLineIndent=-8, spaceAfter=4)
+    callout_style = ParagraphStyle("BPCallout", parent=styles["Normal"], fontSize=9.0, leading=12.6, textColor=TEXT_DARK)
+    th_style = ParagraphStyle("BPTH", parent=styles["Normal"], textColor=colors.white, fontSize=8.2, leading=10.5, fontName="Helvetica-Bold")
+    td_style = ParagraphStyle("BPTD", parent=styles["Normal"], textColor=TEXT_DARK, fontSize=8.0, leading=10.5)
+
+    def make_callout(header: str, msg: str, tone: str = "gold") -> Table:
+        palette = {
+            "red": ("#fef2f2", "#fecaca", "#dc2626"),
+            "orange": ("#fff7ed", "#fed7aa", "#ea580c"),
+            "green": ("#f0fdf4", "#bbf7d0", "#16a34a"),
+            "navy": ("#f1f5f9", "#cbd5e1", "#1e3a5f"),
+            "gold": ("#fffbeb", "#fde68a", "#d97706"),
+        }
+        bg, brd, acc = palette.get(tone, palette["gold"])
+        t = Table([[Paragraph(f"<b>{header}</b><br/>{msg}", callout_style)]], colWidths=[doc.width])
+        t.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(bg)),
+            ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor(brd)),
+            ("LINELEFT", (0, 0), (0, 0), 3.2, colors.HexColor(acc)),
+            ("PADDING", (0, 0), (-1, -1), 7),
+        ]))
+        return t
+
+    mode_label = (
+        f"Online AI Dynamic Report ({blueprint.provider_used or 'Cloud LLM'}"
+        + (f" · {blueprint.model_used}" if blueprint.model_used else "")
+        + ")"
+        if blueprint.generation_mode == "online_dynamic"
+        else ("Offline Dynamic Engine (Fallback)" if blueprint.generation_mode == "offline_fallback" else "Offline Verified Dynamic Report")
+    )
+
+    story: List[Any] = []
+
+    # ── PAGE 1: COVER ─────────────────────────────────────────────────────────
+    story.append(Spacer(1, 1.8 * inch))
+    story.append(Paragraph(escape(blueprint.business_name), cover_title_style))
+    story.append(Paragraph(escape(blueprint.report_subtitle), cover_subtitle_style))
+    story.append(Paragraph(f"<b>Mode:</b> {escape(mode_label)}", cover_meta_style))
+    story.append(Paragraph(f"Reporting Period: {escape(blueprint.reporting_period)}", cover_meta_style))
+    story.append(Paragraph(f"Domain: {escape(blueprint.domain.title())} &nbsp;|&nbsp; Currency: {escape(blueprint.currency)} &nbsp;|&nbsp; Focus: {escape(blueprint.report_focus.replace('_', ' ').title())}", cover_meta_style))
+    story.append(Spacer(1, 2.2 * inch))
+    if blueprint.executive_headline:
+        story.append(make_callout("Executive Headline", escape(blueprint.executive_headline), tone="navy"))
+        story.append(Spacer(1, 12))
+    story.append(Paragraph(f"Prepared: {report_data.generated_at.strftime('%B %d, %Y %I:%M %p')}", cover_meta_style))
+    story.append(Paragraph(f"<i>Source: {escape(blueprint.source_label)} ({report_data.executive_metrics.line_items_count:,} records)</i>", cover_meta_style))
+    story.append(PageBreak())
+
+    # ── PAGE 2: EXECUTIVE SUMMARY & KPI STAT GRID ─────────────────────────────
+    story.append(Paragraph("Executive Summary", section_title_style))
+    story.append(HRFlowable(width="100%", thickness=1.2, color=GOLD_ACCENT, spaceAfter=4))
+    if report_data.source_data_warning:
+        story.append(make_callout("Incomplete Source Data", escape(report_data.source_data_warning), tone="red"))
+        story.append(Spacer(1, 6))
+    if verification.claims and not verification.all_verified:
+        story.append(make_callout("Verification Notice", "One or more numeric claims required sanitization against deterministic ledger figures.", tone="orange"))
+        story.append(Spacer(1, 6))
+
+    if blueprint.executive_headline:
+        story.append(Paragraph(f"<b>{escape(blueprint.executive_headline)}</b>", body_style))
+    if blueprint.executive_summary:
+        for para in blueprint.executive_summary.split("\n\n"):
+            if para.strip():
+                story.append(Paragraph(escape(para.strip()), body_style))
+    if blueprint.revenue_bridge_note:
+        story.append(make_callout("Performance Driver Bridge", escape(blueprint.revenue_bridge_note), tone="green"))
+        story.append(Spacer(1, 6))
+
+    # KPI Grid (2 columns)
+    if blueprint.kpi_cards:
+        cells = []
+        for card in blueprint.kpi_cards:
+            delta_html = ""
+            if card.delta_label:
+                d_col = "#15803d" if card.status == "positive" else ("#b91c1c" if card.status == "negative" else "#b45309")
+                delta_html = f"<br/><font size='7.5' color='{d_col}'><b>{escape(card.delta_label)}</b></font>"
+            cells.append(Paragraph(
+                f"<font size='11.5' color='#0f172a'><b>{escape(card.value_formatted)}</b></font>"
+                f"<br/><font size='7.2' color='#64748b'>{escape(card.label.upper())}</font>{delta_html}",
+                styles["Normal"],
+            ))
+        grid_rows = [cells[i:i + 2] for i in range(0, len(cells), 2)]
+        if len(grid_rows[-1]) == 1:
+            grid_rows[-1].append(Paragraph("", styles["Normal"]))
+        col_w = doc.width / 2
+        kpi_tbl = Table(grid_rows, colWidths=[col_w, col_w])
+        kpi_tbl.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), BG_BOX),
+            ("BOX", (0, 0), (-1, -1), 0.5, BORDER_LIGHT),
+            ("INNERGRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT),
+            ("PADDING", (0, 0), (-1, -1), 7),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ]))
+        story.append(kpi_tbl)
+        story.append(Spacer(1, 10))
+
+    # ── DYNAMIC PRIORITIZED SECTIONS ──────────────────────────────────────────
+    for idx, sec in enumerate(blueprint.sections, start=1):
+        prio_tag = sec.priority.upper()
+        story.append(Paragraph(f"{idx}. {escape(sec.title)} &nbsp;<font size='8' color='#64748b'>[{prio_tag}]</font>", section_title_style))
+        story.append(HRFlowable(width="100%", thickness=0.9, color=TEAL_ACCENT if sec.priority in ("info", "healthy") else GOLD_ACCENT, spaceAfter=3))
+        if sec.subtitle:
+            story.append(Paragraph(escape(sec.subtitle), section_sub_style))
+        if sec.headline_insight:
+            story.append(make_callout("Key Insight", escape(sec.headline_insight), tone=sec.callout_tone))
+            story.append(Spacer(1, 6))
+        if sec.narrative:
+            for para in sec.narrative.split("\n\n"):
+                if para.strip():
+                    story.append(Paragraph(escape(para.strip()), body_style))
+
+        # Render first available chart(s) referenced by this section
+        rendered_paths: set[str] = set()
+        for ck in sec.chart_keys:
+            cpath = charts.get(ck)
+            if cpath and str(cpath) not in rendered_paths:
+                img = _make_chart_image(cpath, max_w=doc.width, max_h=2.7 * inch)
+                if img:
+                    story.append(img)
+                    story.append(Spacer(1, 6))
+                    rendered_paths.add(str(cpath))
+
+        # Render structured deterministic tables
+        for tbl_block in sec.tables:
+            if not tbl_block.rows:
+                continue
+            if tbl_block.title:
+                story.append(Paragraph(f"<b>{escape(tbl_block.title)}</b>", body_style))
+            ncols = max(1, len(tbl_block.headers))
+            col_widths = [doc.width / ncols] * ncols
+            if ncols >= 2:
+                col_widths[0] = doc.width * 0.34
+                rem = (doc.width * 0.66) / (ncols - 1)
+                for ci in range(1, ncols):
+                    col_widths[ci] = rem
+            t_rows = [[Paragraph(escape(str(h)), th_style) for h in tbl_block.headers]]
+            for r in tbl_block.rows[:12]:
+                t_rows.append([Paragraph(escape(str(cell)), td_style) for cell in r[:ncols]])
+            tbl = Table(t_rows, colWidths=col_widths, repeatRows=1)
+            tbl.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), PRIMARY_NAVY),
+                ("GRID", (0, 0), (-1, -1), 0.4, BORDER_LIGHT),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, BG_BOX]),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("PADDING", (0, 0), (-1, -1), 4.5),
+            ]))
+            story.append(tbl)
+            story.append(Spacer(1, 6))
+
+        if sec.recommended_actions:
+            act_html = "<br/>".join(f"&bull; {escape(a)}" for a in sec.recommended_actions)
+            story.append(make_callout("Recommended Owner Actions", act_html, tone="green"))
+            story.append(Spacer(1, 8))
+
+    # ── STRATEGIC ACTION PLAN MATRIX ──────────────────────────────────────────
+    if blueprint.action_plan:
+        story.append(Paragraph("Prioritized Strategic Action Plan", section_title_style))
+        story.append(HRFlowable(width="100%", thickness=1.0, color=GOLD_ACCENT, spaceAfter=4))
+        ap_rows = [[
+            Paragraph("Priority", th_style),
+            Paragraph("Horizon", th_style),
+            Paragraph("Action & Evidence", th_style),
+            Paragraph("Expected Impact", th_style),
+        ]]
+        for item in blueprint.action_plan:
+            ap_rows.append([
+                Paragraph(f"<b>{escape(item.priority)}</b><br/><font size='7' color='#64748b'>{escape(item.focus_area)}</font>", td_style),
+                Paragraph(escape(item.horizon), td_style),
+                Paragraph(f"<b>{escape(item.title)}</b><br/>{escape(item.recommended_action)}<br/><font size='7' color='#475569'><i>Evidence: {escape(item.evidence)}</i></font>", td_style),
+                Paragraph(escape(item.quantified_impact), td_style),
+            ])
+        ap_tbl = Table(ap_rows, colWidths=[doc.width * 0.14, doc.width * 0.16, doc.width * 0.48, doc.width * 0.22], repeatRows=1)
+        ap_tbl.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), PRIMARY_NAVY),
+            ("GRID", (0, 0), (-1, -1), 0.4, BORDER_LIGHT),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, BG_BOX]),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("PADDING", (0, 0), (-1, -1), 5),
+        ]))
+        story.append(ap_tbl)
+        story.append(Spacer(1, 8))
+
+    if blueprint.risks_and_watchouts:
+        risk_html = "<br/>".join(f"&bull; {escape(r)}" for r in blueprint.risks_and_watchouts)
+        story.append(make_callout("Risks & Watchouts", risk_html, tone="orange"))
+        story.append(Spacer(1, 8))
+
+    # ── FLAGGED ANOMALIES ─────────────────────────────────────────────────────
+    if report_data.anomalies:
+        _append_anomalies_pdf_section(
+            story,
+            report_data.anomalies,
+            heading_style=section_title_style,
+            sub_style=section_sub_style,
+            body_style=body_style,
+            doc_width=doc.width,
+            heading_text="Flagged Anomalies & Audit Evidence",
+            sub_text="Complete deterministic findings with observed vs. expected baselines and source provenance",
+        )
+
+    # ── METHODOLOGY & VERIFICATION FOOTER ─────────────────────────────────────
+    story.append(Paragraph("Verification & Methodology Notes", section_title_style))
+    story.append(HRFlowable(width="100%", thickness=0.8, color=BORDER_LIGHT, spaceAfter=4))
+    ver_line = (
+        f"Generation Mode: {mode_label} | Verified Claims: {verification.verified_count} | "
+        f"Mismatches: {verification.mismatch_count} | Data Completeness: {'Complete' if report_data.source_data_complete else 'Incomplete (Partial)'}"
+    )
+    story.append(Paragraph(escape(ver_line), body_style))
+    for note in blueprint.methodology_notes[:8]:
+        story.append(Paragraph(f"&bull; {escape(str(note))}", bullet_style))
+
+    doc.build(story, canvasmaker=lambda *args, **kwargs: NumberedCanvas(*args, report_title=blueprint.report_title, **kwargs))
+    return output_path
+
+
 def build_pdf_report(
     report_data: ReportData,
     narrative: str,
     verification: VerificationReport,
     charts: Dict[str, Path],
     output_path: Path,
+    blueprint: Optional[Any] = None,
 ) -> Path:
     """
     Assemble and render the publication-ready executive PDF report.
+    Uses the unified Blueprint PDF renderer whenever a `ReportBlueprint` is provided.
     """
+    if blueprint is not None:
+        return build_blueprint_pdf_report(blueprint, report_data, verification, charts, output_path)
     if report_data.domain == "pharmacy" and "weekly_report" in report_data.sections:
         return _legacy_build_pdf_report(report_data, narrative, verification, charts, output_path)
     return _build_source_driven_pdf(report_data, narrative, verification, charts, output_path)
@@ -974,7 +1233,7 @@ def _legacy_build_pdf_report(
     rev_str = f"PKR {em.total_revenue*1e-6:.2f}M" if em.total_revenue >= 1e6 else f"PKR {em.total_revenue:,.0f}"
     disc_str = f"PKR {em.discounts_total*1e-6:.2f}M ({em.discounts_pct:.1f}%)" if em.discounts_total >= 1e6 else f"PKR {em.discounts_total:,.0f}"
     bal_str = f"PKR {em.outstanding_balance*1e-6:.2f}M" if em.outstanding_balance >= 1e6 else f"PKR {em.outstanding_balance:,.0f}"
-    growth_str = f"{em.yoy_growth_pct:+.2f}%" if em.yoy_growth_pct is not None else "+0.65%"
+    growth_str = f"{em.yoy_growth_pct:+.2f}%" if em.yoy_growth_pct is not None else "N/A"
 
     kpi_grid_data = [
         [kpi_box(rev_str, f"Total Revenue [{em.reporting_period}]"), kpi_box(f"{em.total_invoices:,}", "Total Invoices")],

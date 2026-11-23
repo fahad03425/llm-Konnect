@@ -380,6 +380,7 @@ def render_daily_traffic_chart(report_data: ReportData, out_path: Path) -> Optio
 
 def render_cashier_performance_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 8: Cashier Performance — Revenue Processed (Horizontal Navy Bar)."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     cashiers = report_data.cashier_performance
     if not cashiers:
         return None
@@ -398,7 +399,7 @@ def render_cashier_performance_chart(report_data: ReportData, out_path: Path) ->
 
     bars = ax.barh(names, revenues, color="#1e3a5f", height=0.55, edgecolor="none")
     ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_xlabel("Revenue Processed (PKR)", fontsize=8.2, color="#475569")
+    ax.set_xlabel(f"Revenue Processed ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, axis="x", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -408,7 +409,8 @@ def render_cashier_performance_chart(report_data: ReportData, out_path: Path) ->
     for bar, rev, b_cnt in zip(bars, revenues, bills):
         w = bar.get_width()
         b_str = f" ({b_cnt} bills)" if b_cnt > 0 else ""
-        ax.text(w * 1.01, bar.get_y() + bar.get_height()/2, f" PKR {rev*1e-6:.2f}M{b_str}",
+        val_lbl = f"{curr} {rev*1e-6:.2f}M" if rev >= 1e6 else f"{curr} {rev:,.0f}"
+        ax.text(w * 1.01, bar.get_y() + bar.get_height()/2, f" {val_lbl}{b_str}",
                 va="center", ha="left", fontsize=7.6, color="#0f172a")
 
     if revenues:
@@ -423,6 +425,7 @@ def render_cashier_performance_chart(report_data: ReportData, out_path: Path) ->
 
 def render_top_debtors_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 9: Top 10 Customers by Outstanding Balance (Horizontal Orange Bar)."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     debtors = report_data.top_debtors[:10]
     if not debtors:
         return None
@@ -439,7 +442,7 @@ def render_top_debtors_chart(report_data: ReportData, out_path: Path) -> Optiona
 
     bars = ax.barh(names, balances, color="#ea580c", height=0.58, edgecolor="none")
     ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_xlabel("Outstanding Balance (PKR)", fontsize=8.2, color="#475569")
+    ax.set_xlabel(f"Outstanding Balance ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, axis="x", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -448,7 +451,7 @@ def render_top_debtors_chart(report_data: ReportData, out_path: Path) -> Optiona
 
     for bar in bars:
         w = bar.get_width()
-        ax.text(w * 1.01, bar.get_y() + bar.get_height()/2, f" PKR {w:,.0f}", va="center", ha="left", fontsize=7.5, color="#0f172a")
+        ax.text(w * 1.01, bar.get_y() + bar.get_height()/2, f" {curr} {w:,.0f}", va="center", ha="left", fontsize=7.5, color="#0f172a")
 
     if balances:
         ax.set_xlim(0, max(balances) * 1.25)
@@ -462,6 +465,7 @@ def render_top_debtors_chart(report_data: ReportData, out_path: Path) -> Optiona
 
 def render_expiry_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 10: Stock Expiry Risk."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     near_kpi = report_data.get_kpi("expiring_value_30d") or report_data.get_kpi("near_expiry_total")
     exp_kpi = report_data.get_kpi("expired_stock_value")
     if not near_kpi and not exp_kpi:
@@ -483,7 +487,7 @@ def render_expiry_chart(report_data: ReportData, out_path: Path) -> Optional[Pat
     colors = ["#f59e0b", "#ef4444"]
     bars = ax.bar(labels, values, color=colors[:len(labels)], width=0.4)
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_ylabel("Value (PKR)", fontsize=8.2, color="#475569")
+    ax.set_ylabel(f"Value ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, axis="y", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -500,6 +504,7 @@ def render_expiry_chart(report_data: ReportData, out_path: Path) -> Optional[Pat
 
 def render_supplier_payables_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 11: Top Suppliers by Amount Owed (Payables)."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     payables = report_data.supplier_payables
     if not payables:
         sp_kpi = report_data.get_kpi("supplier_payable_by_supplier")
@@ -534,7 +539,7 @@ def render_supplier_payables_chart(report_data: ReportData, out_path: Path) -> O
 
     bars = ax.barh(suppliers, amounts, color="#0284c7", height=0.55)
     ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_xlabel("Outstanding Balance (PKR)", fontsize=8.2, color="#475569")
+    ax.set_xlabel(f"Outstanding Balance ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, axis="x", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -560,6 +565,7 @@ def render_supplier_payables_chart(report_data: ReportData, out_path: Path) -> O
 
 def render_dead_stock_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
     """Figure 12: Top Items by Tied-Up Dead Stock Value."""
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
     dead_items = report_data.dead_stock_items
     if not dead_items:
         ds_kpi = report_data.get_kpi("dead_stock_value")
@@ -593,7 +599,7 @@ def render_dead_stock_chart(report_data: ReportData, out_path: Path) -> Optional
 
     bars = ax.barh(products, values, color="#e11d48", height=0.55)
     ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
-    ax.set_xlabel("Tied-Up Value (PKR)", fontsize=8.2, color="#475569")
+    ax.set_xlabel(f"Tied-Up Value ({curr})", fontsize=8.2, color="#475569")
     ax.grid(True, axis="x", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -722,9 +728,189 @@ def render_period_comparison_chart(report_data: ReportData, out_path: Path) -> O
     return out_path
 
 
-def render_charts(report_data: ReportData, output_dir: Optional[Path] = None, progress_callback=None) -> Dict[str, Path]:
+def render_revenue_waterfall_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
+    """E-Commerce Gross-to-Net Revenue & Margin Waterfall."""
+    wf = getattr(report_data, "ecommerce_waterfall", None) or {}
+    if not wf or not wf.get("gmv"):
+        return None
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "USD"
+    stages = ["GMV", "Discounts", "Refunds", "Net Sales"]
+    values = [float(wf["gmv"]), -float(wf.get("discounts") or 0.0), -float(wf.get("refunds") or 0.0), float(wf["net_sales"])]
+    bar_colors = ["#1e3a5f", "#f59e0b", "#ef4444", "#0d7377"]
+    if wf.get("gross_profit") is not None:
+        stages.append("Gross Profit")
+        values.append(float(wf["gross_profit"]))
+        bar_colors.append("#059669")
+
+    fig, ax = plt.subplots(figsize=(7.0, 2.8), dpi=250)
+    fig.patch.set_facecolor("#ffffff")
+    ax.set_facecolor("#ffffff")
+    bars = ax.bar(stages, [abs(v) for v in values], color=bar_colors, width=0.52)
+    ax.yaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
+    ax.set_ylabel(f"Amount ({curr})", fontsize=8.2, color="#475569")
+    ax.grid(True, axis="y", linestyle="--", alpha=0.45, color="#e2e8f0")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.set_title("Gross-to-Net Revenue & Profitability Bridge", fontsize=11.0, fontweight="bold", color="#0f172a", pad=12)
+    max_v = max([abs(v) for v in values] or [1.0])
+    ax.set_ylim(0, max_v * 1.24)
+    for bar, raw_v in zip(bars, values):
+        h = bar.get_height()
+        prefix = "-" if raw_v < 0 else ""
+        ax.text(bar.get_x() + bar.get_width() / 2, h + max_v * 0.02, f"{prefix}{curr} {_format_rupee_axis(h)}",
+                ha="center", va="bottom", fontsize=7.6, fontweight="bold", color="#0f172a")
+    plt.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(out_path, dpi=250, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def render_refund_offenders_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
+    """Top Refunded SKUs by Refund Value."""
+    offenders = getattr(report_data, "refund_offenders", None) or []
+    if not offenders:
+        return None
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "USD"
+    top = offenders[:8]
+    names = [str(r.get("product") or "SKU")[:26] for r in reversed(top)]
+    vals = [float(r.get("refund_amount") or 0.0) for r in reversed(top)]
+    rates = [float(r.get("refund_rate_pct") or 0.0) for r in reversed(top)]
+
+    fig, ax = plt.subplots(figsize=(7.0, max(2.6, len(names) * 0.38 + 0.8)), dpi=250)
+    fig.patch.set_facecolor("#ffffff")
+    ax.set_facecolor("#ffffff")
+    bars = ax.barh(names, vals, color="#dc2626", height=0.55)
+    ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
+    ax.set_xlabel(f"Refunded Value ({curr})", fontsize=8.2, color="#475569")
+    ax.grid(True, axis="x", linestyle="--", alpha=0.45, color="#e2e8f0")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.set_title("Top Refunded SKUs & Return Rates", fontsize=11.0, fontweight="bold", color="#0f172a", pad=10)
+    for bar, rate in zip(bars, rates):
+        w = bar.get_width()
+        ax.text(w * 1.01, bar.get_y() + bar.get_height() / 2, f" {curr} {_format_rupee_axis(w)} ({rate:.1f}%)",
+                va="center", ha="left", fontsize=7.5, color="#0f172a")
+    if vals:
+        ax.set_xlim(0, max(vals) * 1.35)
+    try:
+        plt.tight_layout()
+    except Exception:
+        pass
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(out_path, dpi=250, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def render_expiry_buckets_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
+    """Pharmacy 30/60/90-Day + Expired Stock Risk Buckets."""
+    eb = getattr(report_data, "expiry_buckets", None) or {}
+    if not eb:
+        return None
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
+    pairs = [
+        ("Expired", float(eb.get("expired") or 0.0), "#dc2626"),
+        ("0–30 Days", float(eb.get("days_0_30") or 0.0), "#ea580c"),
+        ("31–60 Days", float(eb.get("days_31_60") or 0.0), "#f59e0b"),
+        ("61–90 Days", float(eb.get("days_61_90") or 0.0), "#0284c7"),
+    ]
+    if sum(p[1] for p in pairs) <= 0:
+        return None
+
+    labels = [p[0] for p in pairs]
+    vals = [p[1] for p in pairs]
+    bar_colors = [p[2] for p in pairs]
+
+    fig, ax = plt.subplots(figsize=(6.8, 2.7), dpi=250)
+    fig.patch.set_facecolor("#ffffff")
+    ax.set_facecolor("#ffffff")
+    bars = ax.bar(labels, vals, color=bar_colors, width=0.5)
+    ax.yaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
+    ax.set_ylabel(f"Capital at Risk ({curr})", fontsize=8.2, color="#475569")
+    ax.grid(True, axis="y", linestyle="--", alpha=0.45, color="#e2e8f0")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.set_title("Pharmacy Stock Expiry Exposure by Maturity Bucket", fontsize=11.0, fontweight="bold", color="#0f172a", pad=10)
+    max_v = max(vals) or 1.0
+    ax.set_ylim(0, max_v * 1.24)
+    for bar in bars:
+        h = bar.get_height()
+        if h > 0:
+            ax.text(bar.get_x() + bar.get_width() / 2, h + max_v * 0.02, f"{curr} {_format_rupee_axis(h)}",
+                    ha="center", va="bottom", fontsize=7.6, fontweight="bold", color="#0f172a")
+    plt.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(out_path, dpi=250, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def render_category_margin_vs_revenue_chart(report_data: ReportData, out_path: Path) -> Optional[Path]:
+    """Dual-Panel Category Revenue vs. Gross Margin % Chart."""
+    margins = report_data.category_margins
+    if not margins:
+        return None
+    curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
+    rows = []
+    for cm in margins:
+        name = str(cm.get("category") or cm.get("name") or "Category")[:22]
+        rev = float(cm.get("revenue") or cm.get("amount") or 0.0)
+        mp = float(cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
+        rows.append((name, rev, mp))
+    if not rows:
+        return None
+    rows.sort(key=lambda r: r[1], reverse=True)
+    top = list(reversed(rows[:8]))
+    names = [r[0] for r in top]
+    revs = [r[1] for r in top]
+    pcts = [r[2] for r in top]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, max(2.8, len(names) * 0.36 + 0.9)), sharey=True, dpi=250)
+    fig.patch.set_facecolor("#ffffff")
+    ax1.set_facecolor("#ffffff")
+    ax2.set_facecolor("#ffffff")
+
+    ax1.barh(names, revs, color="#1e3a5f", height=0.55)
+    ax1.xaxis.set_major_formatter(ticker.FuncFormatter(_format_rupee_axis))
+    ax1.set_xlabel(f"Revenue ({curr})", fontsize=8.0, color="#475569")
+    ax1.set_title("Revenue by Category", fontsize=9.8, fontweight="bold", color="#0f172a")
+    ax1.grid(True, axis="x", linestyle="--", alpha=0.4, color="#e2e8f0")
+    ax1.spines["top"].set_visible(False)
+    ax1.spines["right"].set_visible(False)
+
+    bars2 = ax2.barh(names, pcts, color="#059669", height=0.55)
+    ax2.set_xlabel("Gross Margin (%)", fontsize=8.0, color="#475569")
+    ax2.set_title("Gross Margin %", fontsize=9.8, fontweight="bold", color="#0f172a")
+    ax2.grid(True, axis="x", linestyle="--", alpha=0.4, color="#e2e8f0")
+    ax2.spines["top"].set_visible(False)
+    ax2.spines["right"].set_visible(False)
+    for bar in bars2:
+        w = bar.get_width()
+        ax2.text(w + 0.6, bar.get_y() + bar.get_height() / 2, f"{w:.1f}%", va="center", ha="left", fontsize=7.4, color="#0f172a")
+    if pcts:
+        ax2.set_xlim(0, max(max(pcts) * 1.25, 20.0))
+
+    try:
+        fig.tight_layout()
+    except Exception:
+        pass
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=250, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def render_charts(
+    report_data: ReportData,
+    output_dir: Optional[Path] = None,
+    progress_callback=None,
+    required_keys: Optional[List[str]] = None,
+) -> Dict[str, Path]:
     """
     Generate all relevant static chart PNG images for the publication report.
+    When `required_keys` is provided, renders only the charts requested by the
+    active `ReportBlueprint` (plus standard aliases).
     """
     base_dir = output_dir or (Path(settings.reports_dir) / "charts" / report_data.generated_at.strftime("%Y%m%d_%H%M%S"))
     base_dir.mkdir(parents=True, exist_ok=True)
@@ -734,6 +920,10 @@ def render_charts(report_data: ReportData, output_dir: Optional[Path] = None, pr
     chart_tasks = [
         ("period_comparison", "period_comparison.png", render_period_comparison_chart),
         ("monthly_trend", "monthly_trend.png", render_monthly_revenue_chart),
+        ("revenue_waterfall", "revenue_waterfall.png", render_revenue_waterfall_chart),
+        ("refund_offenders", "refund_offenders.png", render_refund_offenders_chart),
+        ("expiry_buckets", "expiry_buckets.png", render_expiry_buckets_chart),
+        ("category_margin_vs_revenue", "category_margin_vs_revenue.png", render_category_margin_vs_revenue_chart),
         ("branch_performance", "branch_performance.png", render_branch_performance_chart),
         ("payment_mix", "payment_mix.png", render_payment_mix_donut),
         ("top_products", "top_products.png", render_top_products_chart),
@@ -748,13 +938,24 @@ def render_charts(report_data: ReportData, output_dir: Optional[Path] = None, pr
         ("category_margin", "category_margin.png", render_category_margin_chart),
     ]
     aliases = {"monthly_trend": "trend", "top_products": "breakdown", "expiry": "expiry_risk"}
-    for index, (key, filename, renderer) in enumerate(chart_tasks, start=1):
+    if required_keys is not None:
+        req_set = set(required_keys)
+        # Always include monthly_trend if trend is requested, etc.
+        for primary, alias in aliases.items():
+            if alias in req_set:
+                req_set.add(primary)
+        active_tasks = [t for t in chart_tasks if t[0] in req_set]
+    else:
+        active_tasks = chart_tasks
+
+    total = max(1, len(active_tasks))
+    for index, (key, filename, renderer) in enumerate(active_tasks, start=1):
         path = base_dir / filename
         if renderer(report_data, path):
             charts[key] = path
             if key in aliases:
                 charts[aliases[key]] = path
         if progress_callback:
-            progress_callback(index / len(chart_tasks), f"Rendering report charts ({index}/{len(chart_tasks)})")
+            progress_callback(index / total, f"Rendering report charts ({index}/{total})")
 
     return charts

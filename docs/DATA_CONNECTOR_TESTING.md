@@ -76,3 +76,8 @@ warning remain informational.
 Live Shopify permissions, real review-app storage and an installed Tally company
 and ODBC driver still need validation in the deployment environment. Dummy tests
 verify application behavior but do not establish universal live compatibility.
+
+
+---
+
+> **AI Agent Navigation**: For the full connector file map (`backend/app/connectors/*`), AES-256-GCM credential encryption, and ingestion API flow, see [CONNECTORS.md](CONNECTORS.md) and [ARCHITECTURE_INDEX.md](ARCHITECTURE_INDEX.md).

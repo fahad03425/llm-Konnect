@@ -522,3 +522,25 @@ pack (§6a) attached through the domain hook with no core edit.
 - Prophet, ARIMA auto-search, and ML forecasting frameworks — too heavy and too fragile
   for this data volume and this hardware. The tier ladder stops at exponential smoothing.
 - Any forecast on history that fails the two gates in §5a. Refusing is the feature.
+
+
+---
+
+## 10. Modern Analytics, Dynamic Text-to-SQL, Home v2 & Anomaly Architecture (2026)
+
+Beyond the core pandas `KPIEngine` documented above, the current codebase includes four major analytical subsystems that AI agents should know about:
+
+### 10.1 File Map (`backend/app/analytics/`, `backend/app/home/`, `backend/app/anomaly/`)
+
+| Subsystem | Files | Responsibility |
+|---|---|---|
+| **Dynamic Read-Only Text-to-SQL** | `analytics/dynamic_sql_analyst.py`, `analytics/sql_reasoning.py`, `analytics/tabular_formatter.py` | Materializes CSV/Excel files into cached read-only SQLite (`_tabular_cache/*.sqlite3`) and attaches `home_facts/*.sqlite3` DBs. Builds schema cards with roles (`_role_hints_for_db`), date ranges, distinct enum values, and sample rows. Prunes large schemas (`_prune_schema_for_question`) while retaining core fact & dated tables. Executes read-only `SELECT`/`WITH` under `sqlite3.SQLITE_READ` authorizer + custom `CORR(x, y)` aggregate + 5s progress timeout. Formats results as Markdown tables with citations. |
+| **Online Single-Pass SQL Orchestrator** | `core/online_router.py` | When Online Mode is active, replaces offline regex routing with 1 structured JSON call (`sql`/`clarify`/`chat`/`rag`/`unsupported`), runs `_execute_readonly_sql`, auto-repairs with full schema on error, and optionally calls `_synthesize_sql_insight()` for trend/strategy narration. See [ONLINE_LLM_MODE_ARCHITECTURE.md](ONLINE_LLM_MODE_ARCHITECTURE.md). |
+| **Asaan POS & Capability Engine (Offline)** | `analytics/asaan_pos.py`, `capability_data.py`, `capability_engine.py`, `capability_operations.py`, `capability_service.py`, `fine_tuned_chat.py`, `planner_contracts.py`, `planner_request_constraints.py`, `recorded_execution.py` | Verified relational execution and local LoRA planner (`pharmacy-planner-v11`/`v13`) for offline Roman Urdu & English pharmacy POS queries. |
+| **Domain Analytics** | `analytics/domains/pharmacy.py`, `pharmacy_pos.py`, `pharmacy_purchases.py`, `pharmacy_flat_ledger.py`, `pharmacy_intelligence.py`, `domains/ecommerce.py`, `commerce_queries.py` | Pharmacy expiry buckets (30/60/90d), flat-ledger fallbacks, and E-Commerce revenue/refund/order analytics. |
+| **Home / Executive Overview v2** | `home/builder.py`, `worker.py`, `store.py`, `revisions.py`, `service.py`, `routes.py`, `contention.py` | Background worker materializing SQLite facts (`data/storage/home_facts/*.sqlite3`) with revision tracking (`304 Not Modified` caching) and `foreground_tracker` so background materialization yields to active user chat. |
+| **Anomaly Detection (Module 6.7)** | `anomaly/detectors.py`, `explainer.py`, `service.py`, `models.py`, `api/anomaly.py` | Deterministic outlier, margin, variance, and expiry anomaly detectors + grounded explanations via `llm.chat()` (works in both Offline & Online modes). |
+
+### 10.2 Key Invariant Update
+- All numeric computations remain **100% local and deterministic** (Pandas or read-only SQLite).
+- In `dynamic_sql_analyst.py`, `_call_ollama()` delegates to `llm.generate()` when `llm.is_online_mode()` is `True` and calls local Ollama `/api/generate` when offline, ensuring clean dual-mode separation.

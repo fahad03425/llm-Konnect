@@ -178,3 +178,8 @@ The empirical findings conclusively validate Requirement R14 and the architectur
 ### 6.2 Recommendation for Production Deployment
 - **Standard POS Terminals (4GB VRAM):** Deploy **`qwen2.5:3b`** as the default primary model for rich Roman-Urdu and English conversational fluency, and **`gemma3:1b`** for ultra-fast (sub-2s) lookup environments.
 - **Verification Rule:** Maintain the `AnalyticsRouter` deterministic fast-path for all sum, total, profit, and expiry queries, preserving the 100% arithmetic accuracy verified in this benchmark.
+
+
+---
+
+> **2026 Architecture Update**: LLM-Konnect now supports both **Offline Local Ollama Mode** (default, 0% data egress) and an opt-in **Online Cloud LLM Mode** (Gemini, Groq, OpenRouter, OpenAI, Custom) that preserves 100% local deterministic SQLite/Pandas computation with PII redaction. See [ONLINE_LLM_MODE_ARCHITECTURE.md](ONLINE_LLM_MODE_ARCHITECTURE.md) for the live 15-question Online Mode benchmark (14/15 = 93.3%, avg 1.16s) and [ARCHITECTURE_INDEX.md](ARCHITECTURE_INDEX.md) for the complete system map.

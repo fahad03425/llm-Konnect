@@ -56,7 +56,7 @@
 
 .dashboard-title p {
     color: var(--text-secondary);
-    font-size: 0.88rem;
+    font-size: var(--text-size-control);
     font-weight: 400;
     margin: 0;
     display: flex;
@@ -68,7 +68,7 @@
 .dashboard-updated-time {
     display: inline-flex;
     align-items: center;
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
     background: var(--surface-bg);
     padding: 0.15rem 0.55rem;
@@ -79,7 +79,7 @@
 
 /* Status Badges */
 .status-pill-badge {
-    font-size: 0.72rem;
+    font-size: var(--text-size-meta);
     padding: 0.2rem 0.65rem;
     border-radius: 999px;
     font-weight: 600;
@@ -145,7 +145,7 @@
 }
 
 .kpi-filter-label {
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     font-weight: 600;
     color: var(--text-primary);
 }
@@ -162,7 +162,7 @@
 
 .range-pill {
     padding: 0.4rem 0.9rem;
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     font-weight: 500;
     color: var(--text-secondary);
     background: transparent;
@@ -226,7 +226,7 @@
 }
 
 .kpi-name {
-    font-size: 0.76rem;
+    font-size: var(--text-size-label);
     text-transform: uppercase;
     font-weight: 700;
     color: var(--text-secondary);
@@ -263,7 +263,7 @@
 }
 
 .kpi-footer {
-    font-size: 0.76rem;
+    font-size: var(--text-size-label);
     line-height: 1.4;
     color: var(--text-secondary);
     border-top: 1px solid var(--border-subtle);
@@ -272,7 +272,7 @@
 }
 
 .kpi-unavailable-text {
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
     color: var(--text-secondary);
     font-style: italic;
 }
@@ -309,7 +309,7 @@
 }
 
 .section-subtitle {
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
     margin: 0.25rem 0 0 0;
 }
@@ -356,7 +356,7 @@
 }
 
 .risk-card-label {
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
     font-weight: 700;
     text-transform: uppercase;
     color: var(--text-secondary);
@@ -364,7 +364,7 @@
 }
 
 .risk-badge {
-    font-size: 0.68rem;
+    font-size: var(--text-size-meta);
     font-weight: 700;
     text-transform: uppercase;
     padding: 0.15rem 0.5rem;
@@ -409,7 +409,7 @@
 }
 
 .risk-card-sub {
-    font-size: 0.75rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
     line-height: 1.35;
 }
@@ -454,7 +454,7 @@
     border: 1px solid var(--brand-green-border);
     padding: 0.2rem 0.65rem;
     border-radius: 999px;
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
     font-weight: 600;
     display: inline-flex;
     align-items: center;
@@ -467,7 +467,7 @@
 }
 
 .chart-subtitle {
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
     margin: 0;
 }
@@ -483,7 +483,7 @@
 
 .gran-toggle-btn {
     padding: 0.3rem 0.8rem;
-    font-size: 0.75rem;
+    font-size: var(--text-size-label);
     font-weight: 500;
     color: var(--text-secondary);
     background: transparent;
@@ -521,7 +521,7 @@
     border-radius: 14px;
     color: var(--text-secondary);
     gap: 0.75rem;
-    font-size: 0.85rem;
+    font-size: var(--text-size-control);
     padding: 1rem;
     text-align: center;
 }
@@ -551,14 +551,14 @@
     background: rgba(245, 158, 11, 0.12);
     color: var(--google-amber-text);
     border: 1px solid rgba(245, 158, 11, 0.28);
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
     font-weight: 700;
     padding: 0.18rem 0.6rem;
     border-radius: 999px;
 }
 
 .anomaly-toggle-btn {
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     color: var(--brand-green-text);
     background: var(--brand-green-container);
@@ -605,7 +605,7 @@
 }
 
 .anomaly-sev-tag {
-    font-size: 0.68rem;
+    font-size: var(--text-size-meta);
     font-weight: 700;
     text-transform: uppercase;
     padding: 0.12rem 0.5rem;
@@ -632,12 +632,12 @@
 
 .anomaly-type-title {
     font-weight: 600;
-    font-size: 0.86rem;
+    font-size: var(--text-size-control);
     color: var(--text-primary);
 }
 
 .anomaly-provenance-tag {
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
     color: var(--text-secondary);
     font-family: 'Roboto Mono', monospace;
     background: var(--surface-container);
@@ -647,7 +647,7 @@
 }
 
 .anomaly-explanation {
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
     line-height: 1.45;
 }
@@ -660,7 +660,7 @@
     background-color: var(--surface-bg);
     border: 1px solid var(--border-color);
     border-radius: 12px;
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
     font-weight: 500;
     margin-top: 0.5rem;
@@ -683,7 +683,7 @@
     border-radius: 10px;
     padding: 0.45rem 0.85rem;
     color: var(--text-primary);
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -750,7 +750,7 @@
     align-items: center;
     gap: 0.45rem;
     padding: 0.5rem 0.65rem 0.25rem;
-    font-size: 0.68rem;
+    font-size: var(--text-size-meta);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -775,7 +775,7 @@
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     font-weight: 500;
     text-align: left;
     cursor: pointer;
@@ -795,7 +795,7 @@
 
 .google-dataset-item.is-table {
     padding-left: 1.5rem;
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
 }
 
 .google-dataset-item-text {
@@ -820,7 +820,7 @@
     border-radius: 10px;
     padding: 0.45rem 0.85rem;
     color: var(--text-secondary);
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -879,7 +879,7 @@
     border: 1px solid var(--border-color);
     background: var(--surface-container-low);
     color: var(--text-primary);
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     text-decoration: none;
     transition: border-color 0.15s, background-color 0.15s;
@@ -926,7 +926,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.85rem;
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     color: var(--text-secondary);
 }
 
@@ -959,7 +959,7 @@
     border: 1px solid rgba(239, 68, 68, 0.4);
     background: var(--surface-bg);
     color: inherit;
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     cursor: pointer;
 }
@@ -970,6 +970,6 @@
     border-radius: 8px;
     border: 1px dashed rgba(217, 119, 6, 0.35);
     background: rgba(217, 119, 6, 0.06);
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     color: var(--google-amber-text);
 }

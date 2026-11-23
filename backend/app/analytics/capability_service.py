@@ -1,6 +1,101 @@
 """Bridge verified fine-tuned plans to role-based analytical capabilities."""
+import re
+
+from sqlalchemy.exc import SQLAlchemyError
+
 from app.analytics.capability_data import load_dataset
 from app.analytics.capability_engine import METRICS,execute,clarify
+
+
+def describe_calculation_capability(question, request):
+    """Answer a capability inquiry from source readiness without running a report."""
+    inquiry = re.fullmatch(
+        r"(?:(?:can|could)\s+you|are\s+you\s+able\s+to)\s+(?:please\s+)?"
+        r"(?:calculate|compute|determine|estimate|measure|count|sum|compare|work out)\s+(.+?)[?.!]*",
+        question.strip().casefold(),
+    )
+    if not inquiry:
+        return None
+
+    target = re.sub(r"^(?:(?:my|our|the|total|recorded|current)\s+)+", "", inquiry.group(1))
+    target = re.sub(r"\s+(?:from|using|in)\s+(?:the\s+|my\s+|our\s+)?(?:selected\s+)?(?:data(?:set)?|records|files|sources|database)$", "", target)
+    measures = (
+        (r"(?:sales |invoice )?revenue|sales(?: totals?)?|invoice (?:amount|total)", "invoice_amount", "sales revenue", "recorded invoice totals"),
+        (r"(?:number of |count of )?(?:sales )?(?:invoices?|bills?)", "invoice_count", "the number of sales invoices", "dated sales invoices"),
+        (r"(?:units|quantity) sold|sold (?:units|quantity)", "sold_quantity", "units sold", "dated sales lines with quantities and units"),
+        (r"(?:gross )?profit(?: margin)?", "profit", "gross profit" if "margin" not in target else "gross profit margin", "sales amounts and recorded historical costs"),
+        (r"purchases?(?: amounts?| totals?| spend)?", "purchase_amount", "purchase totals", "dated purchase totals"),
+        (r"stock(?: quantities| levels?)?|inventory(?: quantities)?|on.hand (?:stock|quantities)", "stock_quantity", "on-hand stock", "current inventory quantities and units"),
+        (r"(?:inventory|stock) value", "stock_value", "inventory value", "on-hand quantities and a verified purchase-price basis"),
+        (r"(?:number of )?customers?", "customer_count", "the number of sales customers", "dated invoices with customer identifiers"),
+    )
+    measure = next((item for item in measures if re.fullmatch(item[0], target)), None)
+    if measure is None:
+        return "I cannot confirm that calculation from this description. Specify the measure and any comparison or filters you need."
+
+    from app.analytics.generic_source import resolve_data_sources
+    from app.ingestion.registry import file_registry
+
+    _, metric, label, required = measure
+    try:
+        sources = resolve_data_sources(request.file_ids, request.source_files, file_registry)
+        if not sources:
+            return f"I can calculate {label} once you select data with {required}."
+        readiness = load_dataset(sources, request.domain).evidence.get("source_readiness", {})
+        status = readiness.get("metrics", {}).get(metric, {}).get("status")
+    except (ValueError, OSError, SQLAlchemyError):
+        status = None
+    if status == "prerequisites_present":
+        return f"Yes, I can calculate {label} from the selected data using {required}."
+    if status == "missing_prerequisites":
+        return f"I cannot calculate {label} from the selected data. It needs complete, verified {required}."
+    return f"I cannot verify {label} from the selected data. The calculation requires {required}."
+
+
+def rank_suppliers_by_spend(file_ids, source_files, domain, limit, direction):
+    from dataclasses import replace
+    from datetime import date
+    from app.analytics.capability_data import apply_file_kind, parse_file_dates
+    from app.analytics.generic_source import resolve_data_sources
+    from app.analytics.recorded_execution import render_result
+    from app.ingestion.registry import file_registry
+
+    plan = {
+        "metric": "purchase_amount", "operation": "rank", "group": ["supplier"],
+        "filters": {"limit": limit, "ranking": direction}, "time": "all", "scope": "own", "needs": [],
+    }
+    unmatched = 0
+    try:
+        sources = resolve_data_sources(file_ids, source_files, file_registry)
+        if not sources:
+            raise ValueError("No selected source")
+        dataset = load_dataset(sources, domain)
+        if dataset.evidence.get("adapter") == "approved_flat_profile_v1":
+            if dataset.policies.get("file_record_kind") != "purchases":
+                raise ValueError("Purchase records must be verified")
+            dataset = apply_file_kind(dataset, "purchases")
+            if parse_file_dates(dataset, {}):
+                raise ValueError("Purchase dates must be verified")
+        supplier_ids = {row["id"] for row in dataset.relations.get("suppliers", []) if str(row.get("name") or "").strip()}
+        purchases = dataset.relations.get("purchase_headers", [])
+        linked = [row for row in purchases if row.get("supplier_id") in supplier_ids]
+        if not linked:
+            raise ValueError("No verified supplier links")
+        unmatched = len(purchases) - len(linked)
+        dataset = replace(dataset, relations={**dataset.relations, "purchase_headers": linked})
+        outcome = execute(plan, dataset, date.today())
+    except (ValueError, OSError, SQLAlchemyError):
+        outcome = None
+    if outcome and outcome.get("status") == "answer":
+        text = render_result(outcome, plan, language="en")
+        if unmatched:
+            heading = "**Suppliers by recorded purchase spend among matched orders**"
+            note = f"\n\n{unmatched} of {len(purchases)} purchase orders have no verified supplier match and were excluded. This ranking covers the matched orders only."
+        else:
+            heading = "**Suppliers by recorded purchase spend across all selected records**"
+            note = ""
+        return f"{heading} ({direction} first)\n\n{text}{note}", outcome.get("sources", []), "answer"
+    return "I cannot rank suppliers by purchase spend from the selected data. This requires purchase totals linked to verified supplier records.", [], "unsupported"
 
 
 def handles(plan):
@@ -43,7 +138,7 @@ def try_execute(plan,sources,today,context=None,domain='pharmacy'):
             required=('purchases' if plan['metric'] in {'purchase_amount','supplier_products','product_price','order_status'} else 'inventory' if plan['metric'] in {'stock_quantity','stock_value','expiry_batches','price_difference','reorder_recommendation'} or plan['metric']=='margin' and plan['time']=='now' else 'customers' if plan['metric']=='customer_balance' else 'suppliers' if plan['metric']=='supplier_balance' else 'sales')
             if kind!=required:
                 return dict(status='unsupported',reasons=['selected_file_record_kind_conflicts_with_metric'])
-            from app.analytics.capability_files import apply_file_kind,parse_file_dates
+            from app.analytics.capability_data import apply_file_kind,parse_file_dates
             dataset=apply_file_kind(dataset,kind)
             date_issue=parse_file_dates(dataset,context or {})
             if date_issue:return dict(date_issue,capability_engine='semantic_capabilities_v1')

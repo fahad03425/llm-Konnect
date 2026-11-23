@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8760
     
-    # Ollama
+    # Ollama (Offline Mode)
     ollama_host: str = "http://127.0.0.1:11434"
     ollama_executable_path: Optional[str] = None
     ollama_models_dir: Optional[str] = None
@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     llm_num_predict: int = 256
     llm_chat_history_size: int = 3
     llm_temperature: float = 0.2
+
+    # Online Cloud LLM Mode (opt-in; defaults to offline)
+    llm_mode: str = "offline"
+    gemini_api_key: Optional[str] = None
+    groq_api_key: Optional[str] = None
+    openrouter_api_key: Optional[str] = None
+    openai_api_key: Optional[str] = None
+    online_api_key: Optional[str] = None
+    online_timeout_sec: float = 60.0
     
     # Embeddings/vector store
     embedding_model: str = "intfloat/multilingual-e5-small"
@@ -73,8 +82,6 @@ class Settings(BaseSettings):
 
     # Verified local Roman Urdu Asaan planner and read-only executor
     asaan_planner_enabled: bool = False
-    asaan_semantic_pilot_enabled: bool = False
-    asaan_semantic_pilot_session_ids: List[str] = []
 
     # Pharmacy expiry analytics (domain-pack KPIs on the 6.6 engine)
     expiry_buckets_days: List[int] = [30, 60, 90]  # banded: 0-30, 31-60, 61-90 days
@@ -85,6 +92,26 @@ class Settings(BaseSettings):
     home_redesign_enabled: bool = True
     home_worker_timeout_sec: float = 30.0
     home_worker_max_queue: int = 10
+
+    # Optional Offline Speech (CPU-only whisper.cpp STT + local Windows SAPI / optional eSpeak NG TTS)
+    speech_enabled: bool = True
+    speech_dir: str = str(PROJECT_ROOT / "data" / "speech")
+    speech_whisper_cli_path: Optional[str] = None
+    speech_whisper_server_path: Optional[str] = None
+    speech_models_dir: Optional[str] = None
+    speech_default_model: str = "small-q5_1"
+    speech_stt_threads: int = 4
+    speech_stt_max_duration_sec: float = 20.0
+    speech_stt_min_duration_sec: float = 0.25
+    speech_stt_max_upload_bytes: int = 1024 * 1024  # 1 MiB (~32s of 16kHz 16-bit mono PCM WAV)
+    speech_stt_timeout_sec: float = 60.0
+    speech_stt_idle_unload_sec: float = 180.0
+    speech_stt_use_persistent_worker: bool = True
+    speech_stt_silence_rms_threshold: float = 0.004
+    speech_tts_max_chars: int = 600
+    speech_tts_timeout_sec: float = 12.0
+    speech_tts_idle_unload_sec: float = 180.0
+    speech_espeak_path: Optional[str] = None
 
     # Paths
     storage_dir: str = str(BACKEND_ROOT / "data" / "storage")
@@ -97,7 +124,11 @@ class Settings(BaseSettings):
     # Security & Tokens
     api_token: str = "local-dev-api-token-2026"
 
-    model_config = SettingsConfigDict(env_prefix="KONNECT_", env_file=Path(__file__).resolve().parents[2] / "asaan-pilot.env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="KONNECT_",
+        env_file=(Path(__file__).resolve().parents[2] / "asaan-pilot.env", Path(__file__).resolve().parents[2] / ".env"),
+        extra="ignore",
+    )
 
 settings = Settings()
 

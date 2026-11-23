@@ -120,3 +120,127 @@ def test_reports_and_progress_are_scoped(monkeypatch, tmp_path):
         assert error.value.status_code == 404
     assert report.report_progress("job", "ecommerce")["progress"] == 40
     assert report.download_report("report_commerce.html", domain="ecommerce").status_code == 200
+
+
+def test_commerce_report_kpi_snapshot_is_only_exposed_for_commerce(monkeypatch, tmp_path):
+    monkeypatch.setattr(report.settings, "reports_dir", str(tmp_path))
+    snapshot = {"ecommerce_net_sales": {"value": 120, "unit": "USD", "status": "ok"}}
+    for domain in ("ecommerce", "pharmacy"):
+        (tmp_path / f"report_{domain}.meta.json").write_text(
+            json.dumps({"domain": domain, "kpi_snapshot": snapshot}), encoding="utf-8"
+        )
+
+    assert report.get_report_meta("report_ecommerce", "ecommerce")["kpi_snapshot"] == snapshot
+    assert "kpi_snapshot" not in report.get_report_meta("report_pharmacy", "pharmacy")
+    with pytest.raises(HTTPException) as error:
+        report.get_report_meta("report_ecommerce", "pharmacy")
+    assert error.value.status_code == 404
+
+
+def test_ecommerce_chat_scope_rejects_mixed_unknown_spoofed_and_legacy_sessions(registry, tmp_path, monkeypatch):
+    from app.rag.history import SessionManager
+
+    ecom_file = tmp_path / "orders.csv"
+    ecom_file.write_text("order_id,sale_amount,currency,date\n0001,100,USD,2026-03-01\n", encoding="utf-8")
+    pharm_file = tmp_path / "pharmacy.csv"
+    pharm_file.write_text("invoice_id,amount,date\nINV-1,50,2026-03-01\n", encoding="utf-8")
+
+    ecom_rec = registry.register_or_update(str(ecom_file), chunk_count=1, domain="ecommerce")
+    pharm_rec = registry.register_or_update(str(pharm_file), chunk_count=1, domain="pharmacy")
+
+    # Mixed-domain selection rejected as a whole
+    mixed_req = ChatRequest(question="Net sales", session_id="s-mixed", domain="ecommerce", file_ids=[ecom_rec.file_id, pharm_rec.file_id])
+    with pytest.raises(HTTPException) as exc:
+        chat.validate_chat_scope(mixed_req)
+    assert exc.value.status_code == 404
+
+    # Unknown file_id rejected
+    unknown_req = ChatRequest(question="Net sales", session_id="s-unk", domain="ecommerce", file_ids=["nonexistent_id"])
+    with pytest.raises(HTTPException) as exc:
+        chat.validate_chat_scope(unknown_req)
+    assert exc.value.status_code == 404
+
+    # Spoofed unregistered path rejected
+    spoof = tmp_path / "unregistered_secret.csv"
+    spoof.write_text("order_id,sale_amount\n1,999\n", encoding="utf-8")
+    spoof_req = ChatRequest(question="Net sales", session_id="s-spoof", domain="ecommerce", source_files=[str(spoof)])
+    with pytest.raises(HTTPException) as exc:
+        chat.validate_chat_scope(spoof_req)
+    assert exc.value.status_code == 404
+
+    # Legacy unverified session file on disk rejected from ecommerce
+    sm = SessionManager()
+    sm.storage_path = str(tmp_path / "sessions")
+    import os
+    os.makedirs(sm.storage_path, exist_ok=True)
+    legacy_path = os.path.join(sm.storage_path, "legacy-sess.json")
+    with open(legacy_path, "w", encoding="utf-8") as f:
+        json.dump([{"role": "user", "content": "old pharmacy turn"}], f)
+    monkeypatch.setattr(chat, "session_manager", sm)
+
+    with pytest.raises(HTTPException) as exc:
+        chat.require_session_domain("legacy-sess", "ecommerce")
+    assert exc.value.status_code == 404
+
+
+def test_ecommerce_vector_collection_partition_and_revision_isolation():
+    from app.ingestion.store import KnowledgeBase
+
+    kb = KnowledgeBase()
+    assert kb._collection_name_for_domain("ecommerce") != kb._collection_name_for_domain("pharmacy")
+    assert kb._collection_name_for_domain("ecommerce").endswith("_ecommerce")
+
+
+def test_ecommerce_shopify_snapshot_chat_works_offline_after_token_removal(registry, tmp_path, monkeypatch):
+    import pandas as pd
+    from app.connectors.credentials import delete_shopify_token, has_shopify_token, save_shopify_token
+    from app.connectors.shopify import stage_shopify_snapshot
+    from app.rag.chat import RAGChat
+
+    monkeypatch.setattr("app.core.config.settings.storage_dir", str(tmp_path / "storage"))
+    shop = "offline-chat-shop"
+    save_shopify_token(shop, "shpat_secret_token_12345")
+    assert has_shopify_token(shop=shop)
+
+    orders_df = pd.DataFrame([
+        {
+            "record_grain": "order_line",
+            "store_id": shop,
+            "order_id": "gid://shopify/Order/9001",
+            "display_number": "#1001",
+            "line_id": "gid://shopify/LineItem/1",
+            "order_date": "2026-03-12T10:00:00Z",
+            "date": "2026-03-12",
+            "payment_status": "paid",
+            "fulfillment_status": "fulfilled",
+            "currency": "USD",
+            "product_sku": "001",
+            "product_name": "Merino Tee",
+            "quantity": 2,
+            "unit_price": 40.0,
+            "gross_amount": 80.0,
+            "discount_amount": 10.0,
+            "sale_amount": 70.0,
+            "source_row": 1,
+        }
+    ])
+    stage_shopify_snapshot(shop, "orders", orders_df, publish=True)
+
+    # Remove token and block all network calls (offline mode)
+    delete_shopify_token(shop=shop)
+    assert not has_shopify_token(shop=shop)
+    monkeypatch.setattr("app.rag.chat.llm.is_online_mode", lambda: False, raising=False)
+    monkeypatch.setattr("requests.post", Mock(side_effect=AssertionError("Network must not be called during chat")))
+
+    uri = f"shopify://{shop}?resource=orders"
+    rec = registry.register_or_update(uri, chunk_count=1, domain="ecommerce", source_type="shopify")
+
+    chat_engine = RAGChat()
+    req = ChatRequest(question="What were total net sales in March 2026?", session_id="shopify-offline-1", domain="ecommerce", file_ids=[rec.file_id])
+    chat.validate_chat_scope(req)
+    res = chat_engine.ask(req)
+    assert res.route == "analytics"
+    assert res.computed_values["ecommerce_net_sales"]["value"] == 70.0
+    assert res.computed_values["ecommerce_net_sales"]["unit"] == "USD"
+    assert "shpat_" not in res.answer
+

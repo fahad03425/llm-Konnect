@@ -93,7 +93,7 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
                         <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                             Ingested Knowledge Base Sources
                         </h4>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--text-secondary)' }}>
                             {totalChunks === null ? 'Checking...' : `${totalChunks.toLocaleString()} embedded chunks · ${collectionName || 'llm_konnect_kb'}`}
                         </span>
                     </div>
@@ -101,7 +101,7 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
                 <button
                     onClick={fetchSources}
                     className="btn-secondary"
-                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                    style={{ padding: '0.35rem 0.75rem', fontSize: 'var(--text-size-label)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
                     disabled={loading}
                     title="Refresh sources list"
                 >
@@ -113,7 +113,7 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
                 <div style={{
                     padding: '0.6rem 0.85rem',
                     borderRadius: '8px',
-                    fontSize: '0.85rem',
+                    fontSize: 'var(--text-size-control)',
                     marginBottom: '1rem',
                     display: 'flex',
                     alignItems: 'center',
@@ -135,15 +135,15 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
                     borderRadius: '12px',
                     border: '1px dashed var(--border-color)',
                     color: 'var(--text-secondary)',
-                    fontSize: '0.875rem'
+                    fontSize: 'var(--text-size-control)'
                 }}>
                     <Database size={24} style={{ margin: '0 auto 0.5rem', opacity: 0.5 }} />
                     <p style={{ margin: 0 }}>No files currently embedded in the Knowledge Base.</p>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>Complete the wizard steps above to connect and ingest your dataset.</span>
+                    <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--text-tertiary)' }}>Complete the wizard steps above to connect and ingest your dataset.</span>
                 </div>
             ) : (
                 <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-size-control)' }}>
                         <thead>
                             <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)', textAlign: 'left' }}>
                                 <th style={{ padding: '0.6rem 0.75rem', fontWeight: 600 }}>File Name</th>
@@ -166,7 +166,7 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
                                         <span style={{
                                             padding: '0.15rem 0.55rem',
                                             borderRadius: '999px',
-                                            fontSize: '0.72rem',
+                                            fontSize: 'var(--text-size-meta)',
                                             fontWeight: 600,
                                             background: 'var(--brand-green-container)',
                                             color: 'var(--brand-green-text)',
@@ -178,7 +178,7 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
                                     <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
                                         {file.chunk_count.toLocaleString()}
                                     </td>
-                                    <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-tertiary)', fontSize: '0.78rem' }}>
+                                    <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-tertiary)', fontSize: 'var(--text-size-label)' }}>
                                         {new Date(file.ingested_at).toLocaleDateString()} {new Date(file.ingested_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                     </td>
                                     <td style={{ padding: '0.65rem 0.75rem', textAlign: 'right' }}>
@@ -190,7 +190,7 @@ export const KBStatus = ({ totalChunks: initialChunks, collectionName, onRefresh
                                                 borderRadius: '6px',
                                                 color: '#ef4444',
                                                 padding: '0.25rem 0.6rem',
-                                                fontSize: '0.75rem',
+                                                fontSize: 'var(--text-size-label)',
                                                 cursor: 'pointer',
                                                 display: 'inline-flex',
                                                 alignItems: 'center',

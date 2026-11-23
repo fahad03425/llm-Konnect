@@ -196,7 +196,7 @@ def test_review_does_not_mark_an_existing_ingestion_pending(pipeline):
 
 
 def test_legacy_calculator_dates_still_require_format_instead_of_guessing(tmp_path):
-    from app.analytics.capability_files import build_file_dataset,apply_file_kind,parse_file_dates
+    from app.analytics.capability_data import build_file_dataset,apply_file_kind,parse_file_dates
     path=tmp_path/'legacy.csv';path.write_text('legacy')
     frame=pd.DataFrame({'ID':['I1'],'Medicine':['Panadol'],'Date':['04/05/2026'],'Total':[10]})
     ds=build_file_dataset(frame,{'ID':'invoice_id','Medicine':'description','Date':'date','Total':'invoice_total'},SimpleNamespace(file_path=str(path),filename='legacy.csv'),'test')

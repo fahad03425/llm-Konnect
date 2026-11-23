@@ -404,7 +404,7 @@ export default function OnboardingModal() {
                             </div>
 
                             {error && (
-                                <div style={{ color: '#ef4444', fontSize: '0.85rem', fontWeight: 500 }}>
+                                <div style={{ color: '#ef4444', fontSize: 'var(--text-size-control)', fontWeight: 500 }}>
                                     {error}
                                 </div>
                             )}
@@ -457,11 +457,11 @@ export default function OnboardingModal() {
                                         background: ollamaReady ? 'rgba(16, 185, 129, 0.08)' : 'rgba(239, 68, 68, 0.08)',
                                     }}
                                 >
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', fontWeight: 600 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: 'var(--text-size-label)', fontWeight: 600 }}>
                                         {ollamaReady ? <CheckCircle2 size={14} color="#10b981" /> : <AlertCircle size={14} color="#ef4444" />}
                                         <span>Ollama Runtime</span>
                                     </div>
-                                    <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.2rem' }}>
+                                    <div style={{ fontSize: 'var(--text-size-meta)', opacity: 0.85, marginTop: '0.2rem' }}>
                                         {ollamaReady ? 'Available & Connected' : 'Offline / Not Running'}
                                     </div>
                                 </div>
@@ -474,11 +474,11 @@ export default function OnboardingModal() {
                                         background: chatModelReady ? 'rgba(16, 185, 129, 0.08)' : 'rgba(245, 158, 11, 0.08)',
                                     }}
                                 >
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', fontWeight: 600 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: 'var(--text-size-label)', fontWeight: 600 }}>
                                         {chatModelReady ? <CheckCircle2 size={14} color="#10b981" /> : <AlertCircle size={14} color="#f59e0b" />}
                                         <span>Chat Model</span>
                                     </div>
-                                    <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.2rem' }}>
+                                    <div style={{ fontSize: 'var(--text-size-meta)', opacity: 0.85, marginTop: '0.2rem' }}>
                                         {chatModelReady
                                             ? `Ready (${aiState?.ollama?.resolved_model || aiState?.active_model})`
                                             : 'Needs setup / download'}
@@ -493,7 +493,7 @@ export default function OnboardingModal() {
                                         background: embeddingReady ? 'rgba(16, 185, 129, 0.08)' : 'rgba(245, 158, 11, 0.08)',
                                     }}
                                 >
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 600 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 'var(--text-size-label)', fontWeight: 600 }}>
                                         <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                                             {embeddingReady ? <CheckCircle2 size={14} color="#10b981" /> : <AlertCircle size={14} color="#f59e0b" />}
                                             <span>Embeddings</span>
@@ -507,7 +507,7 @@ export default function OnboardingModal() {
                                                     background: 'transparent',
                                                     border: 'none',
                                                     color: '#60a5fa',
-                                                    fontSize: '0.7rem',
+                                                    fontSize: 'var(--text-size-meta)',
                                                     cursor: 'pointer',
                                                     padding: 0,
                                                 }}
@@ -516,7 +516,7 @@ export default function OnboardingModal() {
                                             </button>
                                         )}
                                     </div>
-                                    <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.2rem' }}>
+                                    <div style={{ fontSize: 'var(--text-size-meta)', opacity: 0.85, marginTop: '0.2rem' }}>
                                         {embeddingReady
                                             ? `Ready (${aiState?.embeddings?.model?.split('/').pop() || 'multilingual-e5-small'})`
                                             : `Status: ${aiState?.embeddings?.status || 'checking'}`}
@@ -534,7 +534,7 @@ export default function OnboardingModal() {
                                 }}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.4rem' }}>
-                                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600 }}>
+                                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-size-label)', fontWeight: 600 }}>
                                         <Cpu size={14} color="#10b981" /> Your Hardware & Recommended Model
                                     </span>
                                     <button
@@ -550,7 +550,7 @@ export default function OnboardingModal() {
                                             borderRadius: '6px',
                                             color: '#e2e8f0',
                                             padding: '0.25rem 0.55rem',
-                                            fontSize: '0.72rem',
+                                            fontSize: 'var(--text-size-meta)',
                                             cursor: 'pointer',
                                         }}
                                     >
@@ -564,7 +564,7 @@ export default function OnboardingModal() {
                                         display: 'grid',
                                         gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
                                         gap: '0.45rem',
-                                        fontSize: '0.75rem',
+                                        fontSize: 'var(--text-size-label)',
                                         marginBottom: '0.45rem',
                                     }}
                                 >
@@ -586,14 +586,14 @@ export default function OnboardingModal() {
                                     </div>
                                 </div>
 
-                                <p style={{ margin: '0 0 0.65rem 0', fontSize: '0.78rem', lineHeight: 1.45, color: '#d1d5db' }}>
+                                <p style={{ margin: '0 0 0.65rem 0', fontSize: 'var(--text-size-label)', lineHeight: 1.45, color: '#d1d5db' }}>
                                     {hw?.recommendation_reason ||
                                         `We recommend ${recommendedModel} for your computer so local chat and report narration run smoothly.`}
                                 </p>
 
                                 {/* One-click Recommended Model Action */}
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem' }}>
-                                    <div style={{ fontSize: '0.8rem' }}>
+                                    <div style={{ fontSize: 'var(--text-size-label)' }}>
                                         Recommended model: <strong>{recommendedModel}</strong>
                                     </div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -601,7 +601,7 @@ export default function OnboardingModal() {
                                             <button
                                                 type="button"
                                                 className="btn-onboarding-next"
-                                                style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }}
+                                                style={{ padding: '0.4rem 0.85rem', fontSize: 'var(--text-size-label)' }}
                                                 disabled={downloading || !ollamaReady}
                                                 onClick={() => handleDownloadRecommended(recommendedModel)}
                                             >
@@ -613,7 +613,7 @@ export default function OnboardingModal() {
                                                 </span>
                                             </button>
                                         ) : (
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#10b981', fontSize: '0.78rem', fontWeight: 600 }}>
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#10b981', fontSize: 'var(--text-size-label)', fontWeight: 600 }}>
                                                 <CheckCircle2 size={14} /> Installed & Ready
                                             </span>
                                         )}
@@ -621,7 +621,7 @@ export default function OnboardingModal() {
                                             <button
                                                 type="button"
                                                 className="btn-onboarding-back"
-                                                style={{ padding: '0.4rem 0.75rem', fontSize: '0.76rem' }}
+                                                style={{ padding: '0.4rem 0.75rem', fontSize: 'var(--text-size-label)' }}
                                                 onClick={() => handleDownloadRecommended(lastFailedModel)}
                                             >
                                                 <RotateCcw size={13} /> Retry Download
@@ -632,7 +632,7 @@ export default function OnboardingModal() {
 
                                 {downloadProgress && (
                                     <div style={{ marginTop: '0.65rem' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '0.25rem' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-size-meta)', marginBottom: '0.25rem' }}>
                                             <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                                                 <Loader2 size={12} className="spin" /> {downloadProgress.status}
                                             </span>
@@ -656,13 +656,13 @@ export default function OnboardingModal() {
                                 )}
 
                                 {downloadStatus && !downloadError && (
-                                    <div style={{ marginTop: '0.45rem', fontSize: '0.75rem', color: '#34d399' }}>
+                                    <div style={{ marginTop: '0.45rem', fontSize: 'var(--text-size-label)', color: '#34d399' }}>
                                         {downloadStatus}
                                     </div>
                                 )}
 
                                 {downloadError && (
-                                    <div style={{ marginTop: '0.45rem', fontSize: '0.75rem', color: '#f87171' }}>
+                                    <div style={{ marginTop: '0.45rem', fontSize: 'var(--text-size-label)', color: '#f87171' }}>
                                         {downloadError}
                                     </div>
                                 )}
@@ -678,7 +678,7 @@ export default function OnboardingModal() {
                                     borderRadius: '8px',
                                     background: 'rgba(255, 255, 255, 0.03)',
                                     border: '1px solid rgba(255, 255, 255, 0.08)',
-                                    fontSize: '0.74rem',
+                                    fontSize: 'var(--text-size-meta)',
                                 }}
                             >
                                 <div>
@@ -736,7 +736,7 @@ export default function OnboardingModal() {
                                 </div>
                             </div>
 
-                            <div style={{ background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '8px', padding: '1rem', fontSize: '0.85rem', color: '#d1d5db', lineHeight: 1.5 }}>
+                            <div style={{ background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '8px', padding: '1rem', fontSize: 'var(--text-size-control)', color: '#d1d5db', lineHeight: 1.5 }}>
                                 ✨ <strong>Tailored Workspace Ready:</strong> Connect Source, Knowledge Base indexing, Dashboard metrics, and AI queries will now operate automatically in <strong>{domainMeta.name}</strong> mode. You can switch domains or manage models anytime in Settings.
                             </div>
                         </div>

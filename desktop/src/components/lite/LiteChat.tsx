@@ -13,7 +13,9 @@ import {
     Layers,
     Table2,
     FileSpreadsheet,
-    Files
+    Files,
+    Square,
+    Trash2
 } from 'lucide-react';
 import { useUser } from '../../context/UserContext';
 import { useChat } from '../../context/ChatContext';
@@ -22,6 +24,10 @@ import { apiFetch } from '../../utils/api';
 import { MessageBubble } from '../chat/MessageBubble';
 import { TypingIndicator } from '../chat/TypingIndicator';
 import { getCustomDbGroups, type CustomDbGroup } from '../../utils/dbGroups';
+import { useSpeech } from '../../context/SpeechContext';
+import { insertTranscriptAtCaret } from '../../utils/speechText';
+import { VoiceRecordControls, VoiceStatusBanner } from '../chat/VoiceControls';
+import { VoiceModeDock } from '../chat/VoiceModeDock';
 
 export const LiteChat: React.FC = () => {
     const { user, openSettings } = useUser();
@@ -44,17 +50,61 @@ export const LiteChat: React.FC = () => {
         isLoadingSessions,
         fetchSessions,
         handleResumeSession,
+        handleDeleteSession,
+        handleClearAllSessions,
         handleSend,
+        handleStopGeneration,
         handleNewChat
     } = useChat();
 
     const [isSourceMenuOpen, setIsSourceMenuOpen] = useState(false);
     const [isPastChatsOpen, setIsPastChatsOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [confirmDeleteChatId, setConfirmDeleteChatId] = useState<string | null>(null);
+
+    const { startRecording, recordingStatus, cancelRecording, voiceModeState } = useSpeech();
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const sourceMenuRef = useRef<HTMLDivElement>(null);
+    const inputValueRef = useRef<string>(input);
+    const savedCaretRef = useRef<{ start: number | null; end: number | null }>({ start: null, end: null });
+
+    useEffect(() => {
+        inputValueRef.current = input;
+    }, [input]);
+
+    const captureCaret = () => {
+        const el = inputRef.current;
+        if (el && typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+            savedCaretRef.current = { start: el.selectionStart, end: el.selectionEnd };
+        }
+    };
+
+    const handleStartVoice = () => {
+        captureCaret();
+        void startRecording(transcript => {
+            const currentDraft = inputValueRef.current;
+            const { nextDraft, nextCaret } = insertTranscriptAtCaret(
+                currentDraft,
+                transcript,
+                savedCaretRef.current.start,
+                savedCaretRef.current.end
+            );
+            inputValueRef.current = nextDraft;
+            setInput(nextDraft);
+            savedCaretRef.current = { start: nextCaret, end: nextCaret };
+            requestAnimationFrame(() => {
+                const el = inputRef.current;
+                if (el) {
+                    el.focus();
+                    try {
+                        el.setSelectionRange(nextCaret, nextCaret);
+                    } catch {}
+                }
+            });
+        });
+    };
 
     // Auto-scroll to bottom as new messages stream in
     useEffect(() => {
@@ -140,7 +190,7 @@ export const LiteChat: React.FC = () => {
     // Compute friendly label for current source selection
     const activeSourceName = useMemo(() => {
         if (selectedFileIds.length === 0) {
-            return 'All Knowledge Base';
+            return user.domain === 'ecommerce' ? 'Select an e-commerce source' : 'All Knowledge Base';
         }
 
         // 1. Check if matches a custom DB group
@@ -183,15 +233,36 @@ export const LiteChat: React.FC = () => {
         return activePath || (isPharmacy ? 'Pharmacy POS' : 'Online Store Orders');
     }, [selectedFileIds, customDbGroups, availableFiles, wholeDbGroups, activePath, isPharmacy]);
 
+    const [commerceStarterPrompts, setCommerceStarterPrompts] = useState<string[]>([]);
+
+    useEffect(() => {
+        if (user.domain !== 'ecommerce' || selectedFileIds.length === 0) {
+            setCommerceStarterPrompts([]);
+            return;
+        }
+        let cancelled = false;
+        const params = new URLSearchParams({ domain: 'ecommerce' });
+        selectedFileIds.forEach(id => params.append('file_ids', id));
+        apiFetch(`/api/chat/suggestions?${params.toString()}`)
+            .then(res => (res.ok ? res.json() : null))
+            .then(data => {
+                if (!cancelled && data && Array.isArray(data.suggestions)) {
+                    setCommerceStarterPrompts(data.suggestions);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setCommerceStarterPrompts([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user.domain, selectedFileIds]);
+
     const starterPrompts = isPharmacy ? [
         'Which medicines expire in the next 30 days?',
         'How much did we sell last week?',
         'Kaunsi dawa ka stock kam hai?'
-    ] : [
-        'Which orders still need dispatch?',
-        'What were my best-selling products last week?',
-        'What is our return rate?'
-    ];
+    ] : commerceStarterPrompts;
 
     const handlePromptClick = (promptText: string) => {
         void handleSend(promptText);
@@ -207,7 +278,8 @@ export const LiteChat: React.FC = () => {
     const showTyping = (isLoading || isGenerating) && (!lastMessage || lastMessage.role === 'user');
 
     return (
-        <div className="lite-chat-layout" style={{ maxWidth: 960, margin: '0 auto', display: 'flex', flexDirection: 'column', width: '100%', minHeight: '100%', boxSizing: 'border-box' }}>
+        <div className="lite-chat-layout" style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: 0, flex: 1, boxSizing: 'border-box' }}>
+            <div style={{ width: '100%', maxWidth: 960, margin: '0 auto', padding: '18px 32px 0', boxSizing: 'border-box', flexShrink: 0 }}>
             {!chatModelReady && (
                 <div
                     style={{
@@ -221,7 +293,7 @@ export const LiteChat: React.FC = () => {
                         borderRadius: '12px',
                         border: '1px solid rgba(245, 158, 11, 0.35)',
                         background: 'rgba(245, 158, 11, 0.08)',
-                        fontSize: '0.84rem',
+                        fontSize: 'var(--text-size-control)',
                         color: 'var(--ink-primary)',
                     }}
                 >
@@ -240,7 +312,7 @@ export const LiteChat: React.FC = () => {
                             background: 'var(--surface)',
                             color: 'var(--ink-primary)',
                             fontWeight: 600,
-                            fontSize: '0.8rem',
+                            fontSize: 'var(--text-size-label)',
                             cursor: 'pointer',
                         }}
                     >
@@ -263,7 +335,7 @@ export const LiteChat: React.FC = () => {
                             borderRadius: '9999px',
                             border: '1px solid var(--border-light)',
                             background: 'var(--surface)',
-                            fontSize: '0.86rem',
+                            fontSize: 'var(--text-size-control)',
                             fontWeight: 600,
                             color: 'var(--ink-primary)',
                             cursor: 'pointer',
@@ -313,7 +385,7 @@ export const LiteChat: React.FC = () => {
                                     background: selectedFileIds.length === 0 ? 'var(--accent-container)' : 'transparent',
                                     color: selectedFileIds.length === 0 ? 'var(--accent-text)' : 'var(--ink-primary)',
                                     fontWeight: selectedFileIds.length === 0 ? 700 : 500,
-                                    fontSize: '0.86rem',
+                                    fontSize: 'var(--text-size-control)',
                                     cursor: 'pointer'
                                 }}
                             >
@@ -321,7 +393,7 @@ export const LiteChat: React.FC = () => {
                                     <Files size={16} color="var(--accent, #0f9d58)" />
                                     <div>
                                         <div>All Knowledge Base</div>
-                                        <small style={{ color: 'var(--ink-secondary)', fontSize: '0.74rem' }}>Query all connected sources</small>
+                                        <small style={{ color: 'var(--ink-secondary)', fontSize: 'var(--text-size-meta)' }}>Query all connected sources</small>
                                     </div>
                                 </div>
                                 {selectedFileIds.length === 0 && <Check size={15} color="var(--accent, #0f9d58)" />}
@@ -330,7 +402,7 @@ export const LiteChat: React.FC = () => {
                             {/* Section: Custom Database Groups */}
                             {customDbGroups.length > 0 && (
                                 <div style={{ borderTop: '1px solid var(--border-light)', marginTop: '6px', paddingTop: '6px' }}>
-                                    <div style={{ padding: '6px 18px 4px', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
+                                    <div style={{ padding: '6px 18px 4px', fontSize: 'var(--text-size-meta)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
                                         Database Groups
                                     </div>
                                     {customDbGroups.map(grp => {
@@ -359,7 +431,7 @@ export const LiteChat: React.FC = () => {
                                                     background: isSelected ? 'var(--accent-container)' : 'transparent',
                                                     color: isSelected ? 'var(--accent-text)' : 'var(--ink-primary)',
                                                     fontWeight: isSelected ? 700 : 500,
-                                                    fontSize: '0.86rem',
+                                                    fontSize: 'var(--text-size-control)',
                                                     cursor: 'pointer'
                                                 }}
                                             >
@@ -377,7 +449,7 @@ export const LiteChat: React.FC = () => {
                             {/* Section: Whole Databases */}
                             {Object.keys(wholeDbGroups).length > 0 && (
                                 <div style={{ borderTop: '1px solid var(--border-light)', marginTop: '6px', paddingTop: '6px' }}>
-                                    <div style={{ padding: '6px 18px 4px', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
+                                    <div style={{ padding: '6px 18px 4px', fontSize: 'var(--text-size-meta)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
                                         Databases (All Tables)
                                     </div>
                                     {Object.entries(wholeDbGroups).map(([dbName, files]) => {
@@ -403,7 +475,7 @@ export const LiteChat: React.FC = () => {
                                                     background: isSelected ? 'var(--accent-container)' : 'transparent',
                                                     color: isSelected ? 'var(--accent-text)' : 'var(--ink-primary)',
                                                     fontWeight: isSelected ? 700 : 500,
-                                                    fontSize: '0.86rem',
+                                                    fontSize: 'var(--text-size-control)',
                                                     cursor: 'pointer'
                                                 }}
                                             >
@@ -421,7 +493,7 @@ export const LiteChat: React.FC = () => {
                             {/* Section: Individual Database Tables */}
                             {dbTables.length > 0 && (
                                 <div style={{ borderTop: '1px solid var(--border-light)', marginTop: '6px', paddingTop: '6px' }}>
-                                    <div style={{ padding: '6px 18px 4px', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
+                                    <div style={{ padding: '6px 18px 4px', fontSize: 'var(--text-size-meta)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
                                         Database Tables
                                     </div>
                                     {dbTables.map(tbl => {
@@ -445,7 +517,7 @@ export const LiteChat: React.FC = () => {
                                                     background: isSelected ? 'var(--accent-container)' : 'transparent',
                                                     color: isSelected ? 'var(--accent-text)' : 'var(--ink-primary)',
                                                     fontWeight: isSelected ? 700 : 400,
-                                                    fontSize: '0.84rem',
+                                                    fontSize: 'var(--text-size-control)',
                                                     cursor: 'pointer'
                                                 }}
                                             >
@@ -463,7 +535,7 @@ export const LiteChat: React.FC = () => {
                             {/* Section: Standalone Uploaded Files (Excel / CSV) */}
                             {standaloneFiles.length > 0 && (
                                 <div style={{ borderTop: '1px solid var(--border-light)', marginTop: '6px', paddingTop: '6px' }}>
-                                    <div style={{ padding: '6px 18px 4px', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
+                                    <div style={{ padding: '6px 18px 4px', fontSize: 'var(--text-size-meta)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
                                         Spreadsheets &amp; CSV Files
                                     </div>
                                     {standaloneFiles.map(fl => {
@@ -487,7 +559,7 @@ export const LiteChat: React.FC = () => {
                                                     background: isSelected ? 'var(--accent-container)' : 'transparent',
                                                     color: isSelected ? 'var(--accent-text)' : 'var(--ink-primary)',
                                                     fontWeight: isSelected ? 700 : 500,
-                                                    fontSize: '0.85rem',
+                                                    fontSize: 'var(--text-size-control)',
                                                     cursor: 'pointer'
                                                 }}
                                             >
@@ -521,7 +593,7 @@ export const LiteChat: React.FC = () => {
                             borderRadius: '9999px',
                             background: 'transparent',
                             color: 'var(--ink-primary)',
-                            fontSize: '0.85rem',
+                            fontSize: 'var(--text-size-control)',
                             fontWeight: 500,
                             border: 'none',
                             cursor: 'pointer'
@@ -544,7 +616,7 @@ export const LiteChat: React.FC = () => {
                             borderRadius: '9999px',
                             background: 'var(--accent, #0f9d58)',
                             color: '#ffffff',
-                            fontSize: '0.85rem',
+                            fontSize: 'var(--text-size-control)',
                             fontWeight: 600,
                             border: 'none',
                             cursor: 'pointer'
@@ -555,9 +627,11 @@ export const LiteChat: React.FC = () => {
                     </button>
                 </div>
             </div>
+            </div>
 
-            {/* Conversation Messages Container */}
-            <div style={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', padding: '24px 0 32px 0' }}>
+            {/* Conversation Messages Container (full-width scrollport so scrollbar sits at the right edge) */}
+            <div className="lite-chat-messages">
+                <div style={{ maxWidth: 960, margin: '0 auto', width: '100%', minHeight: '100%', display: 'flex', flexDirection: 'column', padding: '20px 32px', boxSizing: 'border-box' }}>
                 {messages.length === 0 ? (
                     <div style={{ textAlign: 'center', margin: 'auto 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', padding: '48px 20px' }}>
                         <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--accent-container)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -566,7 +640,7 @@ export const LiteChat: React.FC = () => {
                         <h2 style={{ fontSize: '1.45rem', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
                             How can I help with {user.organization || (isPharmacy ? 'Rehman Pharmacy' : 'Gul Store')} today?
                         </h2>
-                        <p style={{ color: 'var(--ink-secondary)', maxWidth: 520, margin: 0, fontSize: '0.92rem' }}>
+                        <p style={{ color: 'var(--ink-secondary)', maxWidth: 520, margin: 0, fontSize: 'var(--text-size-body)' }}>
                             {isPharmacy
                                 ? 'Ask anything about medicine expiry dates, daily sales totals, low stock items, or supplier payments in plain English or Roman Urdu.'
                                 : 'Ask anything about orders, products, fulfillment, refunds, or customer metrics in plain English or Roman Urdu.'}
@@ -579,7 +653,7 @@ export const LiteChat: React.FC = () => {
                                     key={i}
                                     type="button"
                                     onClick={() => handlePromptClick(p)}
-                                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 18px', borderRadius: '12px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: '0.88rem', fontWeight: 500, color: 'var(--ink-primary)', textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s ease' }}
+                                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 18px', borderRadius: '12px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-control)', fontWeight: 500, color: 'var(--ink-primary)', textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s ease' }}
                                 >
                                     <span>{p}</span>
                                     <ArrowRight size={15} color="var(--accent)" />
@@ -594,6 +668,7 @@ export const LiteChat: React.FC = () => {
                                 key={msg.id || idx}
                                 msg={msg}
                                 isLatest={idx === messages.length - 1}
+                                isStreaming={idx === messages.length - 1 && (isLoading || isGenerating)}
                             />
                         ))}
 
@@ -605,71 +680,137 @@ export const LiteChat: React.FC = () => {
                     </div>
                 )}
                 <div ref={messagesEndRef} />
+                </div>
             </div>
 
-            {/* Pinned Floating Composer at bottom of page — Absolutely NO green shadow */}
+            {/* Pinned Composer at bottom outside the scroll region */}
             <div
-                className="lite-chat-composer"
                 style={{
-                    position: 'sticky',
-                    bottom: 16,
+                    flexShrink: 0,
                     width: '100%',
-                    background: 'var(--surface)',
-                    borderRadius: '9999px',
-                    border: '1px solid var(--border-light)',
-                    boxShadow: '0 4px 18px rgba(0, 0, 0, 0.05)',
-                    padding: '6px 10px 6px 20px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    zIndex: 10
+                    padding: '10px 32px 16px',
+                    boxSizing: 'border-box',
+                    background: 'var(--primary-bg)',
                 }}
             >
-                <input
-                    ref={inputRef}
-                    type="text"
-                    value={input}
-                    onChange={e => setInput(e.target.value)}
-                    onKeyDown={e => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleFormSubmit();
-                        }
-                    }}
-                    placeholder={isPharmacy ? "Ask about medicine expiry, sales, stock, or bills (English or Roman Urdu)..." : "Ask about orders, products, refunds, or dispatch..."}
-                    className="lite-chat-input"
+                <div style={{ maxWidth: 960, margin: '0 auto', width: '100%' }}>
+                {voiceModeState !== 'off' ? (
+                    <VoiceModeDock variant="lite" />
+                ) : (
+                <>
+                <VoiceStatusBanner variant="lite" />
+                <div
+                    className="lite-chat-composer"
                     style={{
-                        flex: 1,
-                        border: 'none',
-                        outline: 'none',
-                        boxShadow: 'none',
-                        background: 'transparent',
-                        fontSize: '0.94rem',
-                        color: 'var(--ink-primary)'
-                    }}
-                    disabled={isLoading || isGenerating}
-                />
-
-                <button
-                    type="button"
-                    onClick={() => handleFormSubmit()}
-                    disabled={!input.trim() || isLoading || isGenerating}
-                    style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: '50%',
-                        background: input.trim() && !isGenerating ? 'var(--accent, #0f9d58)' : 'var(--surface-subtle)',
-                        color: input.trim() && !isGenerating ? '#ffffff' : 'var(--ink-tertiary)',
-                        border: 'none',
-                        cursor: input.trim() && !isGenerating ? 'pointer' : 'default',
+                        width: '100%',
+                        background: 'var(--surface)',
+                        borderRadius: '9999px',
+                        border: '1px solid var(--border-light)',
+                        boxShadow: '0 4px 18px rgba(0, 0, 0, 0.05)',
+                        padding: '6px 10px 6px 20px',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        transition: 'all 0.15s ease'
+                        gap: '10px',
                     }}
                 >
-                    {isGenerating ? <RefreshCw size={17} className="animate-spin" /> : <Send size={17} />}
-                </button>
+                    <input
+                        ref={inputRef}
+                        type="text"
+                        value={input}
+                        onChange={e => {
+                            inputValueRef.current = e.target.value;
+                            setInput(e.target.value);
+                            captureCaret();
+                        }}
+                        onSelect={captureCaret}
+                        onClick={captureCaret}
+                        onKeyUp={captureCaret}
+                        onBlur={captureCaret}
+                        onKeyDown={e => {
+                            if (e.key === 'Escape' && recordingStatus !== 'idle') {
+                                e.preventDefault();
+                                cancelRecording();
+                                return;
+                            }
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault();
+                                handleFormSubmit();
+                            }
+                        }}
+                        placeholder={isPharmacy ? "Ask about medicine expiry, sales, stock, or bills (English or Roman Urdu)..." : "Ask about orders, products, refunds, or dispatch..."}
+                        className="lite-chat-input"
+                        style={{
+                            flex: 1,
+                            minWidth: 0,
+                            border: 'none',
+                            outline: 'none',
+                            boxShadow: 'none',
+                            background: 'transparent',
+                            fontSize: 'var(--text-size-conversation)',
+                            color: 'var(--ink-primary)'
+                        }}
+                        disabled={isLoading || isGenerating}
+                    />
+
+                    <VoiceRecordControls
+                        onStartRequest={handleStartVoice}
+                        disabled={isLoading || isGenerating}
+                        variant="lite"
+                    />
+
+                    {isGenerating || isLoading ? (
+                        <button
+                            type="button"
+                            onClick={() => handleStopGeneration()}
+                            title="Stop answering"
+                            aria-label="Stop answering"
+                            style={{
+                                height: 40,
+                                padding: '0 14px',
+                                borderRadius: '9999px',
+                                background: 'var(--google-red-bg, rgba(217, 48, 37, 0.1))',
+                                color: 'var(--google-red, #d93025)',
+                                border: '1px solid var(--google-red-border, rgba(217, 48, 37, 0.35))',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                fontWeight: 600,
+                                fontSize: 'var(--text-size-control)',
+                                transition: 'all 0.15s ease'
+                            }}
+                        >
+                            <Square size={13} fill="currentColor" />
+                            <span>Stop</span>
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => handleFormSubmit()}
+                            disabled={!input.trim()}
+                            title="Send question"
+                            aria-label="Send question"
+                            style={{
+                                width: 40,
+                                height: 40,
+                                borderRadius: '50%',
+                                background: input.trim() ? 'var(--accent, #0f9d58)' : 'var(--surface-subtle)',
+                                color: input.trim() ? '#ffffff' : 'var(--ink-tertiary)',
+                                border: 'none',
+                                cursor: input.trim() ? 'pointer' : 'default',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                transition: 'all 0.15s ease'
+                            }}
+                        >
+                            <Send size={17} />
+                        </button>
+                    )}
+                </div>
+                </>
+                )}
+                </div>
             </div>
 
             {/* Past Chats Modal Popup */}
@@ -733,7 +874,7 @@ export const LiteChat: React.FC = () => {
                                         borderRadius: '8px',
                                         border: '1px solid var(--border-light)',
                                         background: 'var(--surface-subtle)',
-                                        fontSize: '0.86rem',
+                                        fontSize: 'var(--text-size-control)',
                                         color: 'var(--ink-primary)'
                                     }}
                                 />
@@ -750,7 +891,7 @@ export const LiteChat: React.FC = () => {
                             ) : sessions.length === 0 ? (
                                 <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--ink-secondary)' }}>
                                     <p style={{ margin: 0, fontWeight: 500 }}>No past chats saved yet.</p>
-                                    <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-tertiary)' }}>Ask questions to save chats automatically.</p>
+                                    <p style={{ margin: '4px 0 0', fontSize: 'var(--text-size-control)', color: 'var(--ink-tertiary)' }}>Ask questions to save chats automatically.</p>
                                 </div>
                             ) : (
                                 sessions
@@ -770,45 +911,132 @@ export const LiteChat: React.FC = () => {
                                             }}
                                         >
                                             <div style={{ flex: 1, minWidth: 0, marginRight: '16px' }}>
-                                                <strong style={{ display: 'block', fontSize: '0.94rem', color: 'var(--ink-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                <strong style={{ display: 'block', fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                     {s.title || 'Untitled question'}
                                                 </strong>
-                                                <small style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', display: 'block', marginTop: '2px' }}>
+                                                <small style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)', display: 'block', marginTop: '2px' }}>
                                                     {s.last_message || s.created_at || 'Saved question'}
                                                 </small>
                                             </div>
 
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    void handleResumeSession(s.id);
-                                                    setIsPastChatsOpen(false);
-                                                }}
-                                                style={{
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    gap: '6px',
-                                                    padding: '6px 14px',
-                                                    borderRadius: '8px',
-                                                    border: 'none',
-                                                    background: 'var(--accent, #0f9d58)',
-                                                    color: '#ffffff',
-                                                    fontWeight: 600,
-                                                    fontSize: '0.82rem',
-                                                    cursor: 'pointer',
-                                                    flexShrink: 0
-                                                }}
-                                            >
-                                                <ArrowRight size={13} />
-                                                Open
-                                            </button>
+                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                                                {confirmDeleteChatId === s.id ? (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                void handleDeleteSession(s.id);
+                                                                setConfirmDeleteChatId(null);
+                                                            }}
+                                                            style={{
+                                                                padding: '6px 10px',
+                                                                borderRadius: '8px',
+                                                                border: 'none',
+                                                                background: 'var(--google-red, #d93025)',
+                                                                color: '#ffffff',
+                                                                fontWeight: 600,
+                                                                fontSize: 'var(--text-size-label)',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            Yes, delete
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setConfirmDeleteChatId(null)}
+                                                            style={{
+                                                                padding: '6px 10px',
+                                                                borderRadius: '8px',
+                                                                border: '1px solid var(--border-light)',
+                                                                background: 'var(--surface)',
+                                                                color: 'var(--ink-secondary)',
+                                                                fontWeight: 600,
+                                                                fontSize: 'var(--text-size-label)',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            Cancel
+                                                        </button>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setConfirmDeleteChatId(s.id)}
+                                                            title="Delete this chat"
+                                                            aria-label="Delete this chat"
+                                                            style={{
+                                                                padding: '6px 8px',
+                                                                borderRadius: '8px',
+                                                                border: '1px solid var(--border-light)',
+                                                                background: 'var(--surface)',
+                                                                color: 'var(--google-red, #d93025)',
+                                                                cursor: 'pointer',
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center'
+                                                            }}
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                void handleResumeSession(s.id);
+                                                                setIsPastChatsOpen(false);
+                                                            }}
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '6px',
+                                                                padding: '6px 14px',
+                                                                borderRadius: '8px',
+                                                                border: 'none',
+                                                                background: 'var(--accent, #0f9d58)',
+                                                                color: '#ffffff',
+                                                                fontWeight: 600,
+                                                                fontSize: 'var(--text-size-label)',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            <ArrowRight size={13} />
+                                                            Open
+                                                        </button>
+                                                    </>
+                                                )}
+                                            </div>
                                         </div>
                                     ))
                             )}
                         </div>
 
                         {/* Footer */}
-                        <div style={{ padding: '14px 24px', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end', background: 'var(--surface-subtle)' }}>
+                        <div style={{ padding: '14px 24px', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-subtle)' }}>
+                            {sessions.length > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (window.confirm('Delete all saved past chats? This cannot be undone.')) {
+                                            void handleClearAllSessions();
+                                        }
+                                    }}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                        padding: '7px 14px',
+                                        borderRadius: '10px',
+                                        border: '1px solid var(--border-light)',
+                                        background: 'var(--surface)',
+                                        color: 'var(--google-red, #d93025)',
+                                        fontWeight: 600,
+                                        fontSize: 'var(--text-size-label)',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    <Trash2 size={14} />
+                                    Clear all chats
+                                </button>
+                            ) : <span />}
                             <button
                                 type="button"
                                 onClick={() => setIsPastChatsOpen(false)}
@@ -822,7 +1050,7 @@ export const LiteChat: React.FC = () => {
                                     background: 'var(--surface)',
                                     color: 'var(--ink-secondary)',
                                     fontWeight: 600,
-                                    fontSize: '0.85rem',
+                                    fontSize: 'var(--text-size-control)',
                                     cursor: 'pointer'
                                 }}
                             >

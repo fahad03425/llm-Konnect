@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from sqlalchemy import create_engine
 from app.analytics.capability_data import Dataset,relation,load_relational,validate_dataset
-from app.analytics.product_identity import apply_approved_rules,audit_product_references
+from app.analytics.capability_data import apply_approved_rules,audit_product_references
 from app.analytics.capability_engine import execute
 
 def rule(**changes):

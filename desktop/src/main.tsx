@@ -12,6 +12,7 @@ import { FileProvider } from './context/FileContext'
 import { UserProvider, useUser } from './context/UserContext'
 import { ReportProvider } from './context/ReportContext'
 import { ChatProvider } from './context/ChatContext'
+import { SpeechProvider } from './context/SpeechContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { FirstRunSetup } from './components/auth/FirstRunSetup'
 import { SignInScreen } from './components/auth/SignInScreen'
@@ -54,7 +55,7 @@ class GlobalErrorBoundary extends React.Component<{ children: React.ReactNode },
             <h2 style={{ fontSize: '1.4rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: '#F1F5F9' }}>
               LLM-Konnect Application Notice
             </h2>
-            <p style={{ color: '#94A3B8', fontSize: '0.9rem', lineHeight: '1.5', margin: '0 0 1.25rem 0' }}>
+            <p style={{ color: '#94A3B8', fontSize: 'var(--text-size-body)', lineHeight: '1.5', margin: '0 0 1.25rem 0' }}>
               The application encountered an unexpected interface error. Your data and knowledge base remain safe.
             </p>
             <div style={{
@@ -63,7 +64,7 @@ class GlobalErrorBoundary extends React.Component<{ children: React.ReactNode },
               borderRadius: '8px',
               border: '1px solid #334155',
               fontFamily: 'monospace',
-              fontSize: '0.8rem',
+              fontSize: 'var(--text-size-label)',
               color: '#F87171',
               wordBreak: 'break-word',
               marginBottom: '1.75rem'
@@ -84,7 +85,7 @@ class GlobalErrorBoundary extends React.Component<{ children: React.ReactNode },
                   border: 'none',
                   borderRadius: '8px',
                   padding: '0.65rem 1.25rem',
-                  fontSize: '0.88rem',
+                  fontSize: 'var(--text-size-control)',
                   fontWeight: 600,
                   cursor: 'pointer'
                 }}
@@ -99,7 +100,7 @@ class GlobalErrorBoundary extends React.Component<{ children: React.ReactNode },
                   border: '1px solid #475569',
                   borderRadius: '8px',
                   padding: '0.65rem 1.25rem',
-                  fontSize: '0.88rem',
+                  fontSize: 'var(--text-size-control)',
                   fontWeight: 500,
                   cursor: 'pointer'
                 }}
@@ -120,20 +121,22 @@ function DomainWorkspace() {
   return (
     <FileProvider key={user.domain}>
       <ChatProvider>
-        <ReportProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<Shell />}>
-                <Route index element={<Dashboard />} />
-                <Route path="connect" element={<ConnectSource />} />
-                <Route path="files" element={<UploadedFiles />} />
-                <Route path="chat" element={<Chatbot />} />
-                <Route path="weekly-report" element={<WeeklyReport />} />
-                <Route path="anomalies" element={<Anomalies />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
-        </ReportProvider>
+        <SpeechProvider>
+          <ReportProvider>
+            <BrowserRouter>
+              <Routes>
+                <Route path="/" element={<Shell />}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="connect" element={<ConnectSource />} />
+                  <Route path="files" element={<UploadedFiles />} />
+                  <Route path="chat" element={<Chatbot />} />
+                  <Route path="weekly-report" element={<WeeklyReport />} />
+                  <Route path="anomalies" element={<Anomalies />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </ReportProvider>
+        </SpeechProvider>
       </ChatProvider>
     </FileProvider>
   );

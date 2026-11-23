@@ -129,9 +129,21 @@ class ReportData:
     store_timezone: Optional[str] = None
     coverage_notes: List[str] = field(default_factory=list)
 
+    # Dynamic BI enrichment fields (populated by planner / domain diagnostics)
+    revenue_bridge: Dict[str, Any] = field(default_factory=dict)
+    expiry_buckets: Dict[str, Any] = field(default_factory=dict)
+    abc_inventory: Dict[str, Any] = field(default_factory=dict)
+    ecommerce_waterfall: Dict[str, Any] = field(default_factory=dict)
+    refund_offenders: List[Dict[str, Any]] = field(default_factory=list)
+    fulfillment_metrics: Dict[str, Any] = field(default_factory=dict)
+    customer_retention_breakdown: Dict[str, Any] = field(default_factory=dict)
+    cashier_discount_audit: List[Dict[str, Any]] = field(default_factory=list)
+    drilldown_facts: Dict[str, Tuple[float, str, str]] = field(default_factory=dict)
+
     def get_currency(self) -> str:
         """Resolve active monetary currency code from computed KPIs or fallback."""
-        if self.currency and self.currency not in ("", "PKR"):
+        is_ecommerce = str(self.domain).strip().lower() == "ecommerce"
+        if self.currency and self.currency != "PKR":
             return self.currency
         for key in (
             "gmv",
@@ -142,6 +154,8 @@ class ReportData:
             "total_revenue",
             "gross_profit",
         ):
+            if is_ecommerce and key in ("total_revenue", "gross_profit"):
+                continue
             res = self.kpis.get(key)
             if res is None:
                 continue
@@ -149,7 +163,7 @@ class ReportData:
             status = getattr(res, "status", "ok") if not isinstance(res, dict) else res.get("status", "ok")
             if status == "ok" and unit and unit not in ("percent", "count", "stars", "days"):
                 return str(unit)
-        return self.currency or "PKR"
+        return self.currency if is_ecommerce else self.currency or "PKR"
 
     def get_kpi(self, key: str) -> Optional[Any]:
         """Fetch a KPI by key, returning None if missing."""
@@ -661,6 +675,13 @@ class ReportData:
             if isinstance(count, (int, float)):
                 ground_truth.append((f"hourly_traffic:{hour}:transactions", float(count), UNIT_COUNT))
 
+        # 5b. Observed revenue by day of week (only when populated)
+        for dtraffic in self.daily_traffic:
+            day = str(dtraffic.get("day") or "day")
+            rev = dtraffic.get("revenue")
+            if isinstance(rev, (int, float)) and not isinstance(rev, bool):
+                ground_truth.append((f"daily_traffic:{day}:revenue", float(rev), active_curr))
+
         # 6. Anomalies count
         if self.anomalies is not None:
             ground_truth.append(("anomaly_count", float(len(self.anomalies)), UNIT_COUNT))
@@ -705,6 +726,82 @@ class ReportData:
                     unit = UNIT_COUNT if any(w in col for w in ("days", "count", "qty", "stock", "units")) else (UNIT_PERCENT if "pct" in col else active_curr)
                     ground_truth.append((f"reorder_alert:{p_name}:{col}", float(v), unit))
 
+        # 12. Period comparison numbers (only when populated)
+        for comp_key, comp_val in (self.period_comparison or {}).items():
+            if isinstance(comp_val, dict):
+                is_pct_k = "pct" in comp_key or "margin" in comp_key
+                is_cnt_k = "count" in comp_key or "orders" in comp_key
+                c_unit = UNIT_PERCENT if is_pct_k else (UNIT_COUNT if is_cnt_k else active_curr)
+                for field_name in ("current", "previous", "change_pct"):
+                    fv = comp_val.get(field_name)
+                    if isinstance(fv, (int, float)) and not isinstance(fv, bool):
+                        fu = UNIT_PERCENT if field_name == "change_pct" else c_unit
+                        ground_truth.append((f"comparison:{comp_key}:{field_name}", float(fv), fu))
+
+        # 13. Dynamic BI enrichment numbers (only when populated)
+        if self.revenue_bridge:
+            for rk, rv in self.revenue_bridge.items():
+                if isinstance(rv, (int, float)) and not isinstance(rv, bool):
+                    ru = UNIT_PERCENT if "pct" in rk else active_curr
+                    ground_truth.append((f"revenue_bridge:{rk}", float(rv), ru))
+
+        if self.expiry_buckets:
+            for ek, ev in self.expiry_buckets.items():
+                if isinstance(ev, (int, float)) and not isinstance(ev, bool):
+                    ground_truth.append((f"expiry_bucket:{ek}", float(ev), active_curr))
+            for idx, b in enumerate(self.expiry_buckets.get("top_at_risk_batches") or []):
+                if isinstance(b, dict):
+                    bname = str(b.get("name") or f"batch_{idx}")
+                    if isinstance(b.get("value"), (int, float)):
+                        ground_truth.append((f"expiry_batch:{bname}:value", float(b["value"]), active_curr))
+                    if isinstance(b.get("days_to_expiry"), (int, float)):
+                        ground_truth.append((f"expiry_batch:{bname}:days", float(b["days_to_expiry"]), UNIT_COUNT))
+
+        if self.abc_inventory:
+            for ak, av in self.abc_inventory.items():
+                if isinstance(av, (int, float)) and not isinstance(av, bool):
+                    au = UNIT_PERCENT if ("share" in ak or "pct" in ak) else (active_curr if "total" in ak and "sku" not in ak else UNIT_COUNT)
+                    ground_truth.append((f"abc:{ak}", float(av), au))
+
+        if self.ecommerce_waterfall:
+            for wk, wv in self.ecommerce_waterfall.items():
+                if isinstance(wv, (int, float)) and not isinstance(wv, bool):
+                    wu = UNIT_PERCENT if "pct" in wk else active_curr
+                    ground_truth.append((f"waterfall:{wk}", float(wv), wu))
+
+        for ro in self.refund_offenders:
+            pname = str(ro.get("product") or "sku")
+            for col, v in ro.items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    unit = UNIT_PERCENT if "pct" in col else (UNIT_COUNT if col == "orders" else ("stars" if "rating" in col else active_curr))
+                    ground_truth.append((f"refund_offender:{pname}:{col}", float(v), unit))
+
+        if self.fulfillment_metrics:
+            for fk, fv in self.fulfillment_metrics.items():
+                if isinstance(fv, (int, float)) and not isinstance(fv, bool):
+                    fu = UNIT_PERCENT if "pct" in fk else UNIT_COUNT
+                    ground_truth.append((f"fulfillment:{fk}", float(fv), fu))
+
+        if self.customer_retention_breakdown:
+            for ck, cv in self.customer_retention_breakdown.items():
+                if isinstance(cv, (int, float)) and not isinstance(cv, bool):
+                    cu = UNIT_PERCENT if "pct" in ck else UNIT_COUNT
+                    ground_truth.append((f"retention:{ck}", float(cv), cu))
+
+        for ca in self.cashier_discount_audit:
+            cname = str(ca.get("cashier") or "staff")
+            for col, v in ca.items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    unit = UNIT_PERCENT if "pct" in col else (UNIT_COUNT if col == "invoices" else active_curr)
+                    ground_truth.append((f"cashier_audit:{cname}:{col}", float(v), unit))
+
+        for fid, entry in (self.drilldown_facts or {}).items():
+            if isinstance(entry, (tuple, list)) and len(entry) >= 2:
+                try:
+                    ground_truth.append((str(fid), float(entry[0]), str(entry[1] or active_curr)))
+                except (ValueError, TypeError):
+                    pass
+
         return ground_truth
 
     def to_dict(self) -> Dict[str, Any]:
@@ -748,4 +845,12 @@ class ReportData:
             "currency": self.get_currency(),
             "store_timezone": self.store_timezone,
             "coverage_notes": list(self.coverage_notes),
+            "revenue_bridge": self.revenue_bridge,
+            "expiry_buckets": self.expiry_buckets,
+            "abc_inventory": self.abc_inventory,
+            "ecommerce_waterfall": self.ecommerce_waterfall,
+            "refund_offenders": self.refund_offenders,
+            "fulfillment_metrics": self.fulfillment_metrics,
+            "customer_retention_breakdown": self.customer_retention_breakdown,
+            "cashier_discount_audit": self.cashier_discount_audit,
         }

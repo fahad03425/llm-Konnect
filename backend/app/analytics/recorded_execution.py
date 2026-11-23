@@ -277,24 +277,56 @@ def render_result(outcome, plan, language=None):
         if is_en:
             purchase_label = 'Total Purchases' if provenance.get('source_contract') else 'Purchase Orders Total'
             sold_label = 'Distinct Products Sold' if (plan.get('filters',{}).get('distinct')=='product' or provenance.get('calculation_kind')=='distinct_sold_products') else 'Total Sold Quantity'
-            label = {
-                'sales_line_amount': 'Total Sales Revenue',
-                'invoice_amount': 'Total Invoice Revenue',
-                'invoice_count': 'Invoice Count',
-                'sold_quantity': sold_label,
-                'purchase_amount': purchase_label,
-                'customer_count': 'Unique Customers',
-                'stock_value': 'Stock Valuation',
-                'profit': 'Gross Profit',
-                'margin': 'Gross Margin',
-                'cost_amount': 'Total Cost',
-                'customer_balance': 'Customer Balance',
-                'supplier_balance': 'Supplier Balance',
-                'discount_amount': 'Total Discount',
-                'tax_collected': 'Total Tax',
-                'stock_quantity': 'Total Stock Quantity',
-                'payment_amount': 'Total Payment Amount',
-            }.get(metric, 'Result')
+            operation = str(plan.get('operation') or 'sum').lower()
+            if operation in {'avg', 'average', 'mean'}:
+                label = {
+                    'sales_line_amount': 'Average Sales Line Amount',
+                    'invoice_amount': 'Average Invoice Amount',
+                    'purchase_amount': 'Average Purchase Amount',
+                    'profit': 'Average Profit',
+                    'cost_amount': 'Average Cost',
+                    'discount_amount': 'Average Discount',
+                    'tax_collected': 'Average Tax',
+                    'payment_amount': 'Average Payment Amount',
+                    'sold_quantity': 'Average Sold Quantity',
+                    'stock_quantity': 'Average Stock Quantity',
+                    'stock_value': 'Average Stock Value',
+                }.get(metric, f"Average {metric.replace('_', ' ').title()}")
+            elif operation in {'min', 'max'}:
+                prefix = 'Minimum' if operation == 'min' else 'Maximum'
+                base_name = {
+                    'sales_line_amount': 'Sales Line Amount',
+                    'invoice_amount': 'Invoice Amount',
+                    'purchase_amount': 'Purchase Amount',
+                    'profit': 'Profit',
+                    'cost_amount': 'Cost',
+                    'discount_amount': 'Discount',
+                    'tax_collected': 'Tax',
+                    'payment_amount': 'Payment Amount',
+                    'sold_quantity': 'Sold Quantity',
+                    'stock_quantity': 'Stock Quantity',
+                    'stock_value': 'Stock Value',
+                }.get(metric, metric.replace('_', ' ').title())
+                label = f"{prefix} {base_name}"
+            else:
+                label = {
+                    'sales_line_amount': 'Total Sales Revenue',
+                    'invoice_amount': 'Total Invoice Revenue',
+                    'invoice_count': 'Invoice Count',
+                    'sold_quantity': sold_label,
+                    'purchase_amount': purchase_label,
+                    'customer_count': 'Unique Customers',
+                    'stock_value': 'Stock Valuation',
+                    'profit': 'Gross Profit',
+                    'margin': 'Gross Margin',
+                    'cost_amount': 'Total Cost',
+                    'customer_balance': 'Customer Balance',
+                    'supplier_balance': 'Supplier Balance',
+                    'discount_amount': 'Total Discount',
+                    'tax_collected': 'Total Tax',
+                    'stock_quantity': 'Total Stock Quantity',
+                    'payment_amount': 'Total Payment Amount',
+                }.get(metric, 'Result')
             value = result['value']
             if value is None:
                 formatted = 'No matching records'
@@ -312,24 +344,56 @@ def render_result(outcome, plan, language=None):
         else:
             purchase_label = 'Total Purchase Raqam' if provenance.get('source_contract') else 'Purchase Orders ki Raqam'
             sold_label = 'Mukhtalif Biki Hui Dawaiyan' if (plan.get('filters',{}).get('distinct')=='product' or provenance.get('calculation_kind')=='distinct_sold_products') else 'Total Biki Hui Miqdar'
-            label = {
-                'sales_line_amount': 'Total Sales Raqam',
-                'invoice_amount': 'Total Invoice Raqam',
-                'invoice_count': 'Invoices ki Tadaad',
-                'sold_quantity': sold_label,
-                'purchase_amount': purchase_label,
-                'customer_count': 'Unique Customers',
-                'stock_value': 'Stock ki Value',
-                'profit': 'Gross Munafa',
-                'margin': 'Gross Margin',
-                'cost_amount': 'Total Laagat (Cost)',
-                'customer_balance': 'Customer Balance',
-                'supplier_balance': 'Supplier Balance',
-                'discount_amount': 'Total Discount',
-                'tax_collected': 'Total Tax',
-                'stock_quantity': 'Total Stock Miqdar',
-                'payment_amount': 'Total Payment Raqam',
-            }.get(metric, 'Natija')
+            operation = str(plan.get('operation') or 'sum').lower()
+            if operation in {'avg', 'average', 'mean'}:
+                label = {
+                    'sales_line_amount': 'Ausat Sales Line Raqam',
+                    'invoice_amount': 'Ausat Invoice Raqam',
+                    'purchase_amount': 'Ausat Purchase Raqam',
+                    'profit': 'Ausat Munafa',
+                    'cost_amount': 'Ausat Laagat (Cost)',
+                    'discount_amount': 'Ausat Discount',
+                    'tax_collected': 'Ausat Tax',
+                    'payment_amount': 'Ausat Payment Raqam',
+                    'sold_quantity': 'Ausat Biki Hui Miqdar',
+                    'stock_quantity': 'Ausat Stock Miqdar',
+                    'stock_value': 'Ausat Stock Value',
+                }.get(metric, 'Ausat Natija')
+            elif operation in {'min', 'max'}:
+                prefix = 'Kam Az Kam' if operation == 'min' else 'Zyada Se Zyada'
+                base_name = {
+                    'sales_line_amount': 'Sales Line Raqam',
+                    'invoice_amount': 'Invoice Raqam',
+                    'purchase_amount': 'Purchase Raqam',
+                    'profit': 'Munafa',
+                    'cost_amount': 'Laagat (Cost)',
+                    'discount_amount': 'Discount',
+                    'tax_collected': 'Tax',
+                    'payment_amount': 'Payment Raqam',
+                    'sold_quantity': 'Biki Hui Miqdar',
+                    'stock_quantity': 'Stock Miqdar',
+                    'stock_value': 'Stock Value',
+                }.get(metric, 'Natija')
+                label = f"{prefix} {base_name}"
+            else:
+                label = {
+                    'sales_line_amount': 'Total Sales Raqam',
+                    'invoice_amount': 'Total Invoice Raqam',
+                    'invoice_count': 'Invoices ki Tadaad',
+                    'sold_quantity': sold_label,
+                    'purchase_amount': purchase_label,
+                    'customer_count': 'Unique Customers',
+                    'stock_value': 'Stock ki Value',
+                    'profit': 'Gross Munafa',
+                    'margin': 'Gross Margin',
+                    'cost_amount': 'Total Laagat (Cost)',
+                    'customer_balance': 'Customer Balance',
+                    'supplier_balance': 'Supplier Balance',
+                    'discount_amount': 'Total Discount',
+                    'tax_collected': 'Total Tax',
+                    'stock_quantity': 'Total Stock Miqdar',
+                    'payment_amount': 'Total Payment Raqam',
+                }.get(metric, 'Natija')
             value = result['value']
             if value is None:
                 formatted = 'Koi matching record nahin mila'
@@ -389,7 +453,26 @@ def render_result(outcome, plan, language=None):
         }
         labels = labels_en if is_en else labels_ur
         escape = lambda x: str(x).replace('|', r'\|').replace('\n', ' ').replace('\r', ' ')
-        columns = result['columns']; rows = result['rows']
+        columns = result['columns']; rows = list(result['rows'])
+        q_lower = str(outcome.get('question') or '').casefold()
+        want_desc = bool(re.search(r'\b(highest|most|top|greatest|largest|best|maximum|zyada)\b', q_lower))
+        want_asc = bool(re.search(r'\b(lowest|least|bottom|smallest|minimum|kam)\b', q_lower))
+        if rows and (want_desc or want_asc) and not re.search(r'\btrend\b', q_lower):
+            num_idx = next((i for i, c in enumerate(columns) if c in {'value', 'quantity_native', 'recorded_quantity', 'recorded_amount'}), None)
+            if num_idx is not None:
+                def _sort_key(r):
+                    try:
+                        return float(r[num_idx]) if r[num_idx] is not None else float('-inf')
+                    except (TypeError, ValueError):
+                        return float('-inf')
+                rows.sort(key=_sort_key, reverse=want_desc)
+                limit_val = (plan.get('filters') or {}).get('limit') if isinstance(plan, dict) else None
+                try:
+                    limit_int = int(limit_val) if limit_val is not None else 0
+                except (TypeError, ValueError):
+                    limit_int = 0
+                if limit_int > 0 and len(rows) > limit_int:
+                    rows = rows[:limit_int]
         if not rows:
             text = 'No matching records found for the selected period and filters.' if is_en else 'Selected period aur filters ke mutabiq koi matching record nahin mila.'
         else:
@@ -415,3 +498,100 @@ def render_result(outcome, plan, language=None):
         else:
             text += f"\nAvailable data range: {avail[0]} se {avail[1]}"
     return text
+
+
+# ---------------------------------------------------------------------------
+# Per-product stock aggregation (merged from stock_products.py)
+# ---------------------------------------------------------------------------
+
+def execute_stock_products(p, tables, today):
+    """Per-product stock aggregation in recorded units, without cross-product totals."""
+    from decimal import Decimal, InvalidOperation
+    if p['time'] != 'now':
+        return stop('unsupported', 'inventory_snapshot_date_not_mapped')
+    if p['operation'] not in {'list', 'sum'}:
+        return stop('unsupported', 'inventory_operation_not_mapped')
+    if p['filters']:
+        return stop('unsupported', 'unmapped_inventory_group_filter')
+    if p['needs']:
+        return stop('clarify', *p['needs'])
+    products = tables['inventory.tbl_3']
+    if products and all('CURRENT_STOCK_UNITS' in r for r in products):
+        seen = set()
+        rows = []
+        sources = []
+        for r in products:
+            if r['ID'] is None or r['ID'] in seen:
+                return stop('blocked', 'duplicate_catalog_id')
+            seen.add(r['ID'])
+            if not r.get('UNIT_NAME'):
+                return stop('blocked', 'missing_stock_unit_metadata')
+            try:
+                value = aggregate([r['CURRENT_STOCK_UNITS']])
+            except ValueError:
+                return stop('blocked', 'invalid_stock_source_value')
+            rows.append([r['ID'], r['NAME'], r['UNIT_NAME'], value])
+            sources.append(dict(source_file=r['source_file'], source_row=r['source_row'], label='Product ' + str(r['ID'])))
+        return dict(
+            status='answer',
+            result=dict(columns=['product_id', 'name', 'unit', 'quantity_native'], rows=rows),
+            sources=sources[:100],
+            source_count=len(sources),
+            provenance=dict(
+                reference_date=str(today),
+                read_only=True,
+                measure='Recorded product CurrentStockUnits per product; not a batch-derived sum',
+                snapshot_asof='not independently verified',
+                calculator='KPIEngine.recorded_sum',
+                stock_basis='product_master_current_stock',
+                source_rows_capped=len(sources) > 100,
+            ),
+        )
+    catalog = {}
+    seen = set()
+    groups = {}
+    sources = []
+    for r in tables['inventory.tbl_3']:
+        if r['ID'] in catalog:
+            return stop('blocked', 'duplicate_catalog_id')
+        if not r.get('UNIT_NAME'):
+            return stop('blocked', 'missing_stock_unit_metadata')
+        catalog[r['ID']] = r
+    for row in tables['inventory.tbl_10']:
+        if row['ID'] is None or row['ID'] in seen:
+            return stop('blocked', 'duplicate_stock_record_id')
+        seen.add(row['ID'])
+        product = catalog.get(row['PRODUCT_ID'])
+        if product is None:
+            return stop('blocked', 'unresolved_stock_product')
+        try:
+            q = Decimal(str(row['QUANTITY']))
+            sub = Decimal(str(row['SUB_ITEMS']))
+            if not q.is_finite() or not sub.is_finite():
+                raise ValueError('nonfinite')
+        except (ValueError, InvalidOperation, KeyError):
+            return stop('blocked', 'invalid_stock_source_value')
+        groups.setdefault(product['ID'], ([], []))[0].append(q)
+        groups[product['ID']][1].append(sub)
+        sources.append(dict(source_file=row['source_file'], source_row=row['source_row'], label='Stock record ' + str(row['ID'])))
+    if set(catalog) - set(groups):
+        return stop('blocked', 'product_without_stock_records')
+    rows = []
+    for key in sorted(groups, key=lambda k: str(k)):
+        r = catalog[key]
+        rows.append([key, r['NAME'], r['UNIT_NAME'], aggregate(groups[key][0]), aggregate(groups[key][1])])
+    return dict(
+        status='answer',
+        result=dict(columns=['product_id', 'name', 'unit', 'quantity_native', 'sub_items_native'], rows=rows),
+        sources=sources[:100],
+        source_count=len(sources),
+        provenance=dict(
+            reference_date=str(today),
+            read_only=True,
+            measure='Per-product recorded stock quantities; native main and sub-items separate',
+            snapshot_asof='not independently verified',
+            calculator='KPIEngine.recorded_sum',
+            matched_stock_records=len(sources),
+            source_rows_capped=len(sources) > 100,
+        ),
+    )

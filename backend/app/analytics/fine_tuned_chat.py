@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 from jsonschema import Draft202012Validator
 from app.core.config import settings
-from app.analytics.planner_response import response
+from app.analytics.planner_contracts import response
 from app.analytics.planner_request_constraints import expiry_constraints,execution_constraints,explicit_period
 from sqlalchemy.exc import SQLAlchemyError
 from app.core.llm import llm
@@ -40,6 +40,67 @@ class PlannerValidationError(ValueError):
         self.response_text=response_text
 
 
+def has_pending_clarification(session_id: str) -> bool:
+    if not session_id:
+        return False
+    with PENDING_LOCK:
+        pending = PENDING.get(session_id)
+        return bool(pending and time.monotonic() - pending.get('created', 0) < 600)
+
+
+def clear_pending_clarification(session_id: str) -> None:
+    if not session_id:
+        return
+    with PENDING_LOCK:
+        PENDING.pop(session_id, None)
+
+
+def _merge_year_into_prediction(prediction, yr):
+    import calendar
+    pred = copy.deepcopy(prediction)
+    plan = pred.get('repaired_plan', {})
+    time_tok = str(plan.get('time', ''))
+    if time_tok.startswith('month:'):
+        m = int(time_tok.split(':', 1)[1])
+        last_day = calendar.monthrange(yr, m)[1]
+        plan['time'] = f'date_range:{yr:04d}-{m:02d}-01:{yr:04d}-{m:02d}-{last_day:02d}'
+        plan['needs'] = [n for n in plan.get('needs', []) if n != 'year']
+        return pred
+    if time_tok.startswith('month_day_range:'):
+        parts = time_tok.split(':')
+        if len(parts) == 3:
+            m1, d1 = map(int, parts[1].split('-'))
+            m2, d2 = map(int, parts[2].split('-'))
+            plan['time'] = f'date_range:{yr:04d}-{m1:02d}-{d1:02d}:{yr:04d}-{m2:02d}-{d2:02d}'
+            plan['needs'] = [n for n in plan.get('needs', []) if n != 'year']
+            return pred
+    return None
+
+def _merge_month_into_prediction(prediction, text):
+    clean = ' '.join(str(text or '').strip().casefold().strip(' .!?').split())
+    months = {'january':1,'jan':1,'february':2,'feb':2,'march':3,'mar':3,'april':4,'apr':4,'may':5,'june':6,'jun':6,'july':7,'jul':7,'august':8,'aug':8,'september':9,'sep':9,'sept':9,'october':10,'oct':10,'november':11,'nov':11,'december':12,'dec':12}
+    m_match = re.search(r'\b(' + '|'.join(months.keys()) + r')\b(?:\s*(?:,|\s)?\s*((?:19|20)\d{2}))?', clean)
+    yr_only = re.search(r'\b((?:19|20)\d{2})\b', clean)
+    if not m_match:
+        return None
+    import calendar
+    m = months[m_match.group(1)]
+    yr_str = m_match.group(2) or (yr_only.group(1) if yr_only else None)
+    pred = copy.deepcopy(prediction)
+    plan = pred.get('repaired_plan', {})
+    if yr_str:
+        yr = int(yr_str)
+        last_day = calendar.monthrange(yr, m)[1]
+        pred.setdefault('execution_context', {})['reporting_period'] = f'date_range:{yr:04d}-{m:02d}-01:{yr:04d}-{m:02d}-{last_day:02d}'
+        plan['needs'] = [n for n in plan.get('needs', []) if n not in {'time', 'year'}]
+    else:
+        plan['time'] = f'month:{m:02d}'
+        needs = [n for n in plan.get('needs', []) if n != 'time']
+        if 'year' not in needs:
+            needs.append('year')
+        plan['needs'] = needs
+    return pred
+
 def followup_request(question,request,*,with_prediction=False):
     binding=(tuple(sorted(request.file_ids or [])),tuple(sorted(request.source_files or [])),getattr(request, 'domain', 'pharmacy'))
     with PENDING_LOCK:
@@ -49,7 +110,7 @@ def followup_request(question,request,*,with_prediction=False):
             result=(pending['question'],binding)
             return result+(copy.deepcopy(pending['prediction']),) if with_prediction else result
         if pending.get('kind')=='rejected_plan':
-            from app.analytics.rejected_plan import confirmed_prediction
+            from app.analytics.planner_contracts import confirmed_prediction
             choice=question.strip().casefold();options=pending['outcome']['clarification']['options']
             match=re.fullmatch(r'(?:option\s+)?(\d{1,4})',choice)
             selected=options[int(match[1])-1] if match and 1<=int(match[1])<=len(options) else next((o for o in options if o['label'].casefold()==choice),None)
@@ -77,9 +138,20 @@ def followup_request(question,request,*,with_prediction=False):
                 return result+(prediction,) if with_prediction else result
             if item['slot']=='reporting_period':
                 value=explicit_period(question)
-                clean_choice=choice.strip(' .!?')
-                if clean_choice in {'all selected records','tamam selected records','all','all records','sari','tamam','sab','pura record','saray records'}:value='all'
                 valid=value is not None
+                if not valid:
+                    month_pred = _merge_month_into_prediction(pending['prediction'], question)
+                    if month_pred is not None:
+                        result = (f"{pending['question']} ({question.strip()})", binding)
+                        return result + (month_pred,) if with_prediction else result
+            elif item['slot']=='year':
+                year_match=re.search(r'\b(19\d{2}|20\d{2})\b',question.strip())
+                if year_match:
+                    yr=int(year_match[1])
+                    yr_pred=_merge_year_into_prediction(pending['prediction'], yr)
+                    if yr_pred is not None:
+                        result=(f"{pending['question']} ({yr})",binding)
+                        return result+(yr_pred,) if with_prediction else result
             elif item.get('numeric'):
                 match=re.fullmatch(r'(?:(?:agle|aglay|agly|next|in|within|for|ke\s+andar)\s+)?(\d{1,4})(?:\s*(?:din|days?))?(?:\s*(?:me|mein|main|ke\s+andar|tak|within|ahead))?\s*[.!?]*',choice)
                 if match and 1<=int(match[1])<=3660:value=int(match[1]);valid=True
@@ -101,15 +173,42 @@ def followup_request(question,request,*,with_prediction=False):
                 result=(pending['question'],binding)
                 prediction=copy.deepcopy(pending['prediction'])
                 return result+(prediction,) if with_prediction else result
+        if pending.get('kind')=='year':
+            year_match=re.search(r'\b(19\d{2}|20\d{2})\b',question.strip())
+            if year_match:
+                import calendar
+                yr=int(year_match[1])
+                prediction=copy.deepcopy(pending['prediction'])
+                plan=prediction.get('repaired_plan',{})
+                time_tok=str(plan.get('time',''))
+                if time_tok.startswith('month:'):
+                    m=int(time_tok.split(':',1)[1])
+                    last_day=calendar.monthrange(yr,m)[1]
+                    plan['time']=f"date_range:{yr:04d}-{m:02d}-01:{yr:04d}-{m:02d}-{last_day:02d}"
+                    plan['needs']=[n for n in plan.get('needs',[]) if n!='year']
+                    result=(f"{pending['question']} ({yr})",binding)
+                    return result+(prediction,) if with_prediction else result
+                if time_tok.startswith('month_day_range:'):
+                    parts=time_tok.split(':')
+                    if len(parts)==3:
+                        m1,d1=map(int,parts[1].split('-'));m2,d2=map(int,parts[2].split('-'))
+                        plan['time']=f"date_range:{yr:04d}-{m1:02d}-{d1:02d}:{yr:04d}-{m2:02d}-{d2:02d}"
+                        plan['needs']=[n for n in plan.get('needs',[]) if n!='year']
+                        result=(f"{pending['question']} ({yr})",binding)
+                        return result+(prediction,) if with_prediction else result
+                result=(f"{pending['question']} {yr}",binding)
+                return result+(None,) if with_prediction else result
         if pending.get('kind')=='reporting_period':
             chosen=explicit_period(question)
-            clean_q=' '.join(question.strip().casefold().strip(' .!?').split())
-            if clean_q in {'all selected records','tamam selected records','all','all records','sari','tamam','sab','pura record','saray records'}:chosen='all'
             if chosen:
                 prediction=copy.deepcopy(pending['prediction'])
                 prediction.setdefault('execution_context',{})['reporting_period']=chosen
                 result=(pending['question'],binding)
                 return result+(prediction,) if with_prediction else result
+            month_pred = _merge_month_into_prediction(pending['prediction'], question)
+            if month_pred is not None:
+                result = (f"{pending['question']} ({question.strip()})", binding)
+                return result + (month_pred,) if with_prediction else result
         if pending.get('kind')=='purchase_definition':
             # A bounded choice fills one trusted policy slot, never regenerates
             # the date, measure, filters or selected-source binding.
@@ -159,6 +258,16 @@ def followup_request(question,request,*,with_prediction=False):
             suffix = f" Next {match[1]} days." if use_en else f" Agle {match[1]} din mein."
             result=(pending['question']+suffix,binding)
             return result+(copy.deepcopy(pending.get('prediction')),) if with_prediction else result
+        if pending.get('kind') in {'generic_clarify','year','reporting_period','capability'} and len(question.strip().split())<=6:
+            from app.rag.chat import RAGChat
+            rewritten=RAGChat._llm_rewrite_with_context(
+                [{"role":"user","content":pending['question']},
+                 {"role":"assistant","content":pending.get('clarification_prompt') or 'Please clarify.'}],
+                question.strip()
+            )
+            merged=rewritten if rewritten and rewritten!=question.strip() else f"{pending['question']} {question.strip()}"
+            result=(merged,binding)
+            return result+(None,) if with_prediction else result
     result=(question,binding)
     return result+(None,) if with_prediction else result
 
@@ -183,6 +292,14 @@ def remember_expiry_window(question,request,binding,outcome,prediction=None):
         with PENDING_LOCK:
             if len(PENDING)>=128:PENDING.pop(next(iter(PENDING)))
             PENDING[request.session_id]=dict(question=question,binding=binding,created=time.monotonic(),prediction=copy.deepcopy(prediction),kind='reporting_period')
+    elif outcome['status']=='clarify' and 'year' in outcome.get('reasons',[]) and prediction:
+        with PENDING_LOCK:
+            if len(PENDING)>=128:PENDING.pop(next(iter(PENDING)))
+            PENDING[request.session_id]=dict(question=question,binding=binding,created=time.monotonic(),prediction=copy.deepcopy(prediction),kind='year')
+    elif outcome['status']=='clarify' and prediction:
+        with PENDING_LOCK:
+            if len(PENDING)>=128:PENDING.pop(next(iter(PENDING)))
+            PENDING[request.session_id]=dict(question=question,binding=binding,created=time.monotonic(),prediction=copy.deepcopy(prediction),kind='generic_clarify',reasons=list(outcome.get('reasons',[])))
 
 
 @lru_cache(maxsize=4)
@@ -228,7 +345,7 @@ def predict(question, model=None):
     if generated.get('done_reason')=='length':raise ValueError('Planner output reached token limit; no calculation executed')
     raw_valid=validate(raw);conformed=raw;wire_rules=[]
     if not raw_valid:
-        from app.analytics.planner_conformance import conform_wire
+        from app.analytics.planner_contracts import conform_wire
         conformed,wire_rules=conform_wire(raw)
         if not wire_rules or not validate(conformed):
             if version == 'v13':
@@ -346,7 +463,10 @@ def execute_plan(plan,tables,today,request_details=None):
     if p['metric'] in {'sold_quantity','sales_line_amount'} and 'product' in p['group']:
         if not (request_details or {}).get('product_sales_basis') and 'definition' in p['needs']:
             return stop('clarify','product_sales_definition')
-    if p['metric'] in {'invoice_amount','sales_line_amount'} and not p['group']:
+    if p['metric'] in {'invoice_amount','sales_line_amount'} and (p.get('filters') or {}).get('product'):
+        p['metric'] = 'sales_line_amount'
+        p['needs'] = [n for n in p.get('needs', []) if n != 'definition']
+    if p['metric'] in {'invoice_amount','sales_line_amount'} and not p['group'] and not (p.get('filters') or {}).get('product'):
         if not (request_details or {}).get('sales_basis') and 'definition' in p['needs']:
             return stop('clarify','sales_definition')
     if p['needs']:return stop('clarify',*p['needs'])
@@ -371,7 +491,7 @@ def execute_inventory(p,tables,today,request_details=None):
     if not {'inventory.tbl_3','inventory.tbl_10'}.issubset(tables):return stop('unsupported','select_inventory_catalog_and_stock_tables')
     if p['time']!='now':return stop('unsupported','inventory_snapshot_date_not_mapped')
     if p['group']==['product'] and p['metric']=='stock_quantity':
-        from app.analytics.stock_products import execute_stock_products
+        from app.analytics.recorded_execution import execute_stock_products
         return execute_stock_products(p,tables,today)
     if p['group']:return stop('unsupported','inventory_group_not_mapped')
     f=p['filters'];allowed={'product','expiry','positive_stock','expiry_within_days','stock','distinct','limit'}
@@ -485,7 +605,7 @@ def answer(question,request):
         execution_plan,details,changes,conflict=execution_constraints(effective_question,prediction['repaired_plan'])
         if retained is not None:
             details.update(prediction.get('execution_context',{}))
-            from app.analytics.request_contract import apply_choice
+            from app.analytics.planner_contracts import apply_choice
             execution_plan=apply_choice(execution_plan,details,reference()[1])
             if details.get('ranking_dimension'):
                 execution_plan['group']=[details['ranking_dimension']]
@@ -534,14 +654,14 @@ def answer(question,request):
             elif details.get('sales_basis')=='lines_total':
                 execution_plan['metric']='sales_line_amount'
                 execution_plan['needs']=[n for n in execution_plan['needs'] if n!='definition']
-        from app.analytics.request_contract import check as check_request
+        from app.analytics.planner_contracts import check as check_request
         if details.get('request_contract_choice'):
             execution_plan,checked_details,checked_rules,conflict=execution_constraints(effective_question,execution_plan)
             details.update(checked_details);changes.extend(checked_rules)
         request_issue=check_request(effective_question,execution_plan,details,reference()[1])
         prediction.setdefault('execution_context',{}).update(details)
         values.update(execution_plan=execution_plan,request_details=details,execution_constraint_rules=changes)
-        from app.analytics.aggregation_contract import apply_confirmed_grain,average_clarification
+        from app.analytics.planner_contracts import apply_confirmed_grain,average_clarification
         if apply_confirmed_grain(execution_plan,details):
             changes.append('user_confirmed_aggregation_grain')
         aggregation_issue=average_clarification(effective_question,execution_plan,details)
@@ -585,7 +705,7 @@ def answer(question,request):
             outcome=dict(status='clarify',reasons=['purchase_definition'])
         elif execution_plan['metric'] in {'sold_quantity','sales_line_amount'} and 'product' in execution_plan.get('group',[]) and 'definition' in execution_plan.get('needs',[]) and not details.get('product_sales_basis'):
             outcome=dict(status='clarify',reasons=['product_sales_definition'])
-        elif execution_plan['metric'] in {'invoice_amount','sales_line_amount'} and not execution_plan.get('group') and 'definition' in execution_plan.get('needs',[]) and not details.get('sales_basis'):
+        elif execution_plan['metric'] in {'invoice_amount','sales_line_amount'} and not execution_plan.get('group') and not (execution_plan.get('filters') or {}).get('product') and 'definition' in execution_plan.get('needs',[]) and not details.get('sales_basis'):
             outcome=dict(status='clarify',reasons=['sales_definition'])
         elif universal_sources is None:
             outcome=dict(status='unsupported',reasons=['select_registered_Asaan_sales_source'])
@@ -614,6 +734,8 @@ def answer(question,request):
         rendered=response(outcome, language=lang)
         if outcome['status']=='answer':
             from app.analytics.recorded_execution import render_result
+            if isinstance(outcome, dict) and effective_question:
+                outcome.setdefault('question', effective_question)
             text=render_result(outcome,execution_plan,language=lang)
             sources=outcome.get('sources',[])
             paging=outcome.get('result',{}).get('pagination')
@@ -656,7 +778,7 @@ def answer(question,request):
                         values.update(biz_res.get('values', {}))
                         values['status'] = 'answer'
                         return dict(answer=biz_res['answer'], values=values, sources=[])
-            from app.analytics.rejected_plan import clarification
+            from app.analytics.planner_contracts import clarification
             outcome=clarification(effective_question,exc.raw_plan,reference()[1])
             values.update(status='clarify',invalid_raw_plan=exc.raw_plan,raw_response_text=exc.response_text,
                 raw_plan_valid=False,recovery_confirmed=False,execution=outcome)

@@ -30,6 +30,29 @@ class PullModelRequest(BaseModel):
     stream: Optional[bool] = Field(True, description="Whether to stream download progress")
 
 
+class SetInferenceModeRequest(BaseModel):
+    mode: str = Field(..., description="Inference mode: 'offline' or 'online'")
+    privacy_acknowledged: Optional[bool] = Field(None, description="Explicit user consent when switching to online mode")
+
+
+class OnlineConfigRequest(BaseModel):
+    provider: Optional[str] = Field(None, description="Online provider preset: gemini, groq, openrouter, openai, custom")
+    model: Optional[str] = Field(None, description="Cloud model identifier")
+    base_url: Optional[str] = Field(None, description="Optional custom OpenAI-compatible base URL")
+    api_key: Optional[str] = Field(None, description="API key (encrypted at rest via AES-256-GCM vault)")
+    clear_api_key: bool = Field(False, description="Remove saved vault API key for the selected provider")
+    fallback_to_local: Optional[bool] = Field(None, description="Fallback to local Ollama if cloud API fails")
+    pii_redaction: Optional[bool] = Field(None, description="Redact CNIC, email, and phone numbers before cloud egress")
+    privacy_acknowledged: Optional[bool] = Field(None, description="Record user privacy acknowledgement")
+
+
+class OnlineTestRequest(BaseModel):
+    provider: Optional[str] = None
+    model: Optional[str] = None
+    base_url: Optional[str] = None
+    api_key: Optional[str] = None
+
+
 @router.get("")
 @router.get("/")
 def list_models(
@@ -53,8 +76,12 @@ def list_models(
         loaded_models = readiness.get("chat_model", {}).get("loaded_models", [])
         embeddings = readiness.get("embeddings", get_embedding_readiness(app_ref))
 
+        online_cfg = llm.get_online_config()
         return {
-            "active_model": llm.model,
+            "mode": online_cfg.get("mode", "offline"),
+            "online": online_cfg,
+            "active_model": online_cfg.get("model") if online_cfg.get("mode") == "online" else llm.model,
+            "local_active_model": llm.model,
             "models": models,
             "running_models": running_models,
             "loaded_models": loaded_models,
@@ -66,11 +93,17 @@ def list_models(
     except Exception as e:
         hw = llm.detect_hardware()
         emb = get_embedding_readiness(app_ref)
+        online_cfg = llm.get_online_config()
+        is_online = online_cfg.get("mode") == "online"
+        online_ready = bool(online_cfg.get("ready"))
         ollama_err = {"available": False, "resolved_model": None, "error": str(e)}
         rec_models = hw.get("recommended_models") if isinstance(hw, dict) else None
         primary_rec = (rec_models[0] if isinstance(rec_models, list) and rec_models else "phi4-mini")
         return {
-            "active_model": llm.model,
+            "mode": online_cfg.get("mode", "offline"),
+            "online": online_cfg,
+            "active_model": online_cfg.get("model") if is_online else llm.model,
+            "local_active_model": llm.model,
             "models": [],
             "running_models": [],
             "loaded_models": [],
@@ -78,7 +111,9 @@ def list_models(
             "ollama": ollama_err,
             "embeddings": emb,
             "readiness": {
-                "overall_ready": False,
+                "overall_ready": bool(online_ready and emb.get("ready")) if is_online else False,
+                "mode": "online" if is_online else "offline",
+                "online": online_cfg,
                 "domain": (domain or get_default_domain() or "pharmacy").strip().lower(),
                 "ollama": {
                     **ollama_err,
@@ -88,17 +123,17 @@ def list_models(
                     "models_dir": llm.resolve_ollama_models_dir(),
                 },
                 "chat_model": {
-                    "ready": False,
-                    "active_model": llm.model,
-                    "resolved_model": None,
+                    "ready": online_ready if is_online else False,
+                    "active_model": online_cfg.get("model") if is_online else llm.model,
+                    "resolved_model": online_cfg.get("model") if is_online else None,
                     "installed_models": [],
                     "compatible_models": [],
                     "running_models": [],
                     "loaded_models": [],
-                    "is_active_downloaded": False,
-                    "is_active_loaded": False,
+                    "is_active_downloaded": is_online,
+                    "is_active_loaded": online_ready if is_online else False,
                     "recommended_model": primary_rec,
-                    "error": str(e),
+                    "error": None if (is_online and online_ready) else str(e),
                 },
                 "embeddings": emb,
                 "hardware": hw,
@@ -115,6 +150,66 @@ def list_models(
                 ],
             },
         }
+
+
+@router.get("/online")
+def get_online_config():
+    """Return current inference mode, online provider presets, and masked key status."""
+    return llm.get_online_config()
+
+
+@router.post("/mode")
+def set_inference_mode(payload: SetInferenceModeRequest):
+    """Switch between 'offline' (local Ollama) and 'online' (cloud OpenAI-compatible API) mode."""
+    try:
+        cfg = llm.set_mode(payload.mode, privacy_acknowledged=payload.privacy_acknowledged)
+        return {"status": "ok", "mode": cfg["mode"], "online": cfg}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/online/config")
+def update_online_config(payload: OnlineConfigRequest):
+    """Save online provider settings (API keys are encrypted at rest via AES-256-GCM)."""
+    try:
+        cfg = llm.update_config(
+            provider=payload.provider,
+            model=payload.model,
+            base_url=payload.base_url,
+            api_key=payload.api_key,
+            clear_api_key=payload.clear_api_key,
+            fallback_to_local=payload.fallback_to_local,
+            pii_redaction=payload.pii_redaction,
+            privacy_acknowledged=payload.privacy_acknowledged,
+        ) if hasattr(llm, "update_config") else llm.update_online_config(
+            provider=payload.provider,
+            model=payload.model,
+            base_url=payload.base_url,
+            api_key=payload.api_key,
+            clear_api_key=payload.clear_api_key,
+            fallback_to_local=payload.fallback_to_local,
+            pii_redaction=payload.pii_redaction,
+            privacy_acknowledged=payload.privacy_acknowledged,
+        )
+        return {"status": "ok", "online": cfg}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/online/test")
+def test_online_connection(payload: OnlineTestRequest):
+    """Test connectivity and latency to the configured or supplied online LLM provider."""
+    result = llm.test_online_connection(
+        provider=payload.provider,
+        model=payload.model,
+        base_url=payload.base_url,
+        api_key=payload.api_key,
+    )
+    return result
 
 
 @router.get("/readiness")

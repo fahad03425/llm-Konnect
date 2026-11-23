@@ -34,7 +34,7 @@
     gap: 6px;
     padding: 0.35rem 0.85rem;
     border-radius: 9999px;
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     cursor: pointer;
     background: var(--surface-container-high, #f1f5f9);
@@ -100,7 +100,7 @@
 }
 
 .notif-title {
-    font-size: 0.95rem;
+    font-size: var(--text-size-body);
     font-weight: 600;
     color: var(--text-primary);
     margin: 0;
@@ -108,7 +108,7 @@
 }
 
 .notif-count-pill {
-    font-size: 0.72rem;
+    font-size: var(--text-size-meta);
     font-weight: 600;
     background: var(--surface-container-high);
     color: var(--text-secondary);
@@ -131,7 +131,7 @@
 .notif-action-btn {
     background: transparent;
     border: none;
-    font-size: 0.76rem;
+    font-size: var(--text-size-label);
     font-weight: 500;
     color: var(--text-secondary);
     cursor: pointer;
@@ -236,19 +236,19 @@
 }
 
 .notif-item-title {
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     font-weight: 600;
     color: var(--text-primary);
 }
 
 .notif-item-time {
-    font-size: 0.72rem;
+    font-size: var(--text-size-meta);
     color: var(--text-tertiary);
     white-space: nowrap;
 }
 
 .notif-item-msg {
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
     line-height: 1.4;
     margin: 0;
@@ -295,7 +295,7 @@
 }
 
 .notif-empty-title {
-    font-size: 0.95rem;
+    font-size: var(--text-size-body);
     font-weight: 600;
     color: var(--text-primary);
     margin: 0 0 0.35rem;
@@ -303,7 +303,7 @@
 }
 
 .notif-empty-desc {
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
     max-width: 250px;
     margin: 0 0 1rem;
@@ -314,7 +314,7 @@
     background: var(--surface-container);
     border: 1px solid var(--border-color);
     color: var(--text-primary);
-    font-size: 0.76rem;
+    font-size: var(--text-size-label);
     font-weight: 500;
     padding: 0.35rem 0.85rem;
     border-radius: 9999px;
@@ -335,7 +335,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
 }
 
 .notif-footer-status {

@@ -161,7 +161,7 @@ export const ForgotPasswordModal: React.FC = () => {
                                 style={{ fontFamily: 'Roboto Mono', letterSpacing: '0.04em' }}
                                 autoFocus
                             />
-                            <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                            <span style={{ fontSize: 'var(--text-size-label)', color: '#94a3b8' }}>
                                 Format: 8 groups of 4 characters. Spaces and hyphens are automatically handled.
                             </span>
                         </div>

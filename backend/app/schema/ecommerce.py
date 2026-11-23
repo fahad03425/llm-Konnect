@@ -44,7 +44,7 @@ class EcommerceDomainPack(DomainPack):
             "order_total_price", "order_subtotal_price", "order_total_discounts",
             "order_total_shipping", "order_total_tax", "order_shipping_amount",
             "order_refund_amount",
-            "refund_id", "refund_date", "refund_status",
+            "refund_id", "refund_line_id", "refund_date", "refund_status",
             "merchandise_refund_amount", "shipping_refund_amount",
             "tax_refund_amount", "unallocated_order_refund_amount",
             "refunded_qty", "refund_restock_type",
@@ -195,6 +195,9 @@ class EcommerceDomainPack(DomainPack):
             ],
             "refund_id": [
                 "refund_id", "refund_event_id", "return_id", "credit_note_id",
+            ],
+            "refund_line_id": [
+                "refund_line_id", "refund_line_item_id", "return_line_id",
             ],
             "refund_date": [
                 "refund_date", "refunded_at", "refund_timestamp", "return_date",

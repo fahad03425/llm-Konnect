@@ -43,7 +43,7 @@ export const CleanStartModal: React.FC<CleanStartModalProps> = ({ isOpen, onClos
 
                     <div className="auth-callout auth-callout-info">
                         <Archive size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-                        <span style={{ fontSize: '0.82rem' }}>
+                        <span style={{ fontSize: 'var(--text-size-label)' }}>
                             Your current vault will be safely archived to <code>archived_vault_&lt;timestamp&gt;</code> before the application returns to first-run setup.
                         </span>
                     </div>

@@ -14,8 +14,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import {
     generateRecoveryKey,
-    validatePasswordInput,
-    normalizeRecoveryKey
+    validatePasswordInput
 } from '../../utils/crypto';
 import './AuthStyles.css';
 
@@ -23,9 +22,8 @@ export const FirstRunSetup: React.FC = () => {
     const { setupAccount } = useAuth();
 
     // Step 1: Password Creation
-    // Step 2: Save Recovery Key
-    // Step 3: Verification Challenge
-    const [step, setStep] = useState<1 | 2 | 3>(1);
+    // Step 2: Save Recovery Key & Finish
+    const [step, setStep] = useState<1 | 2>(1);
 
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -36,13 +34,6 @@ export const FirstRunSetup: React.FC = () => {
     const [recoveryKey, setRecoveryKey] = useState<string>('');
     const [isCopied, setIsCopied] = useState(false);
     const [hasConfirmedSaved, setHasConfirmedSaved] = useState(false);
-
-    // Step 3: Segment challenge
-    // The key has 8 segments of 4 chars (e.g. XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX)
-    const [challengeSegments, setChallengeSegments] = useState<[number, number]>([2, 5]);
-    const [inputSeg1, setInputSeg1] = useState('');
-    const [inputSeg2, setInputSeg2] = useState('');
-    const [challengeError, setChallengeError] = useState<string | null>(null);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [setupError, setSetupError] = useState<string | null>(null);
@@ -56,10 +47,7 @@ export const FirstRunSetup: React.FC = () => {
         if (!validation.isValid) return;
         const key = generateRecoveryKey();
         setRecoveryKey(key);
-        // Select 2 random distinct segments between 1 and 8
-        const segA = Math.floor(Math.random() * 4) + 1; // 1-4
-        const segB = Math.floor(Math.random() * 4) + 5; // 5-8
-        setChallengeSegments([segA, segB]);
+        setSetupError(null);
         setStep(2);
     };
 
@@ -89,17 +77,8 @@ export const FirstRunSetup: React.FC = () => {
         URL.revokeObjectURL(url);
     };
 
-    const handleVerifyAndFinalize = async () => {
-        setChallengeError(null);
-        const segments = recoveryKey.split('-');
-        const expected1 = normalizeRecoveryKey(segments[challengeSegments[0] - 1]);
-        const expected2 = normalizeRecoveryKey(segments[challengeSegments[1] - 1]);
-
-        if (normalizeRecoveryKey(inputSeg1) !== expected1 || normalizeRecoveryKey(inputSeg2) !== expected2) {
-            setChallengeError(`Segments do not match. Check Segment #${challengeSegments[0]} and Segment #${challengeSegments[1]}.`);
-            return;
-        }
-
+    const handleFinalizeSetup = async () => {
+        if (!hasConfirmedSaved || isSubmitting) return;
         setIsSubmitting(true);
         setSetupError(null);
         try {
@@ -128,19 +107,16 @@ export const FirstRunSetup: React.FC = () => {
                 <div className="auth-header">
                     <div className="auth-badge">
                         <Sparkles size={13} />
-                        {step === 1 && 'FIRST-RUN SETUP • STEP 1 OF 3'}
-                        {step === 2 && 'CRITICAL SECURITY • STEP 2 OF 3'}
-                        {step === 3 && 'KEY CONFIRMATION • STEP 3 OF 3'}
+                        {step === 1 && 'FIRST-RUN SETUP • STEP 1 OF 2'}
+                        {step === 2 && 'CRITICAL SECURITY • STEP 2 OF 2'}
                     </div>
                     <h2 className="auth-title">
                         {step === 1 && 'Create Local Account'}
                         {step === 2 && 'Save Your Recovery Key'}
-                        {step === 3 && 'Confirm Recovery Access'}
                     </h2>
                     <p className="auth-subtitle">
                         {step === 1 && 'Your account and encrypted vault are stored entirely on this device. No cloud services or external servers are contacted.'}
                         {step === 2 && 'Because this application operates offline, there is no email reset. This key is the only way back in if you forget your password.'}
-                        {step === 3 && 'Confirm segments from your recovery key to verify you have preserved safe offline access.'}
                     </p>
                 </div>
 
@@ -238,7 +214,7 @@ export const FirstRunSetup: React.FC = () => {
                     </div>
                 )}
 
-                {/* Step 2: Save Recovery Key */}
+                {/* Step 2: Save Recovery Key & Complete Setup */}
                 {step === 2 && (
                     <div className="auth-body">
                         <div className="auth-key-display">
@@ -282,76 +258,6 @@ export const FirstRunSetup: React.FC = () => {
                             </span>
                         </label>
 
-                        <div style={{ display: 'flex', gap: '0.75rem' }}>
-                            <button
-                                type="button"
-                                className="auth-secondary-btn"
-                                onClick={() => setStep(1)}
-                            >
-                                <ArrowLeft size={16} />
-                                <span>Back</span>
-                            </button>
-                            <button
-                                type="button"
-                                className="auth-submit-btn"
-                                style={{ flex: 1 }}
-                                disabled={!hasConfirmedSaved}
-                                onClick={() => setStep(3)}
-                            >
-                                <span>Proceed to Verification</span>
-                                <ArrowRight size={18} />
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {/* Step 3: Segment Challenge */}
-                {step === 3 && (
-                    <div className="auth-body">
-                        <p style={{ fontSize: '0.88rem', color: '#94a3b8', margin: 0 }}>
-                            Enter the 4 characters from Segment #{challengeSegments[0]} and Segment #{challengeSegments[1]} of your recovery key to prove you saved it:
-                        </p>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                            <div className="auth-form-group">
-                                <label className="auth-label">Segment #{challengeSegments[0]}</label>
-                                <input
-                                    type="text"
-                                    className="auth-input"
-                                    placeholder="4 chars"
-                                    maxLength={4}
-                                    style={{ textTransform: 'uppercase', fontFamily: 'Roboto Mono', textAlign: 'center' }}
-                                    value={inputSeg1}
-                                    onChange={e => setInputSeg1(e.target.value.toUpperCase())}
-                                    autoFocus
-                                />
-                            </div>
-                            <div className="auth-form-group">
-                                <label className="auth-label">Segment #{challengeSegments[1]}</label>
-                                <input
-                                    type="text"
-                                    className="auth-input"
-                                    placeholder="4 chars"
-                                    maxLength={4}
-                                    style={{ textTransform: 'uppercase', fontFamily: 'Roboto Mono', textAlign: 'center' }}
-                                    value={inputSeg2}
-                                    onChange={e => setInputSeg2(e.target.value.toUpperCase())}
-                                    onKeyDown={e => {
-                                        if (e.key === 'Enter' && inputSeg1.length === 4 && inputSeg2.length === 4) {
-                                            handleVerifyAndFinalize();
-                                        }
-                                    }}
-                                />
-                            </div>
-                        </div>
-
-                        {challengeError && (
-                            <div className="auth-callout auth-callout-error">
-                                <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-                                <span>{challengeError}</span>
-                            </div>
-                        )}
-
                         {setupError && (
                             <div className="auth-callout auth-callout-error">
                                 <AlertTriangle size={18} style={{ flexShrink: 0 }} />
@@ -359,11 +265,11 @@ export const FirstRunSetup: React.FC = () => {
                             </div>
                         )}
 
-                        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
+                        <div style={{ display: 'flex', gap: '0.75rem' }}>
                             <button
                                 type="button"
                                 className="auth-secondary-btn"
-                                onClick={() => setStep(2)}
+                                onClick={() => setStep(1)}
                                 disabled={isSubmitting}
                             >
                                 <ArrowLeft size={16} />
@@ -373,8 +279,8 @@ export const FirstRunSetup: React.FC = () => {
                                 type="button"
                                 className="auth-submit-btn"
                                 style={{ flex: 1 }}
-                                disabled={inputSeg1.length < 4 || inputSeg2.length < 4 || isSubmitting}
-                                onClick={handleVerifyAndFinalize}
+                                disabled={!hasConfirmedSaved || isSubmitting}
+                                onClick={handleFinalizeSetup}
                             >
                                 {isSubmitting ? (
                                     <>

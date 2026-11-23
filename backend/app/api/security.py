@@ -52,6 +52,21 @@ def get_security_status():
     except Exception:
         key_present = False
 
+    from app.core.llm import llm
+
+    online_active = bool(hasattr(llm, "is_online_mode") and llm.is_online_mode())
+    never_leaves = not online_active
+    if online_active:
+        online_cfg = llm.get_online_config()
+        provider_label = online_cfg.get("provider_label") or online_cfg.get("provider") or "Cloud API"
+        pii_note = "PII redaction enabled. " if online_cfg.get("pii_redaction") else ""
+        summary = (
+            f"Online Cloud LLM mode active ({provider_label}): prompts & summarized results are sent to the configured cloud API. "
+            f"{pii_note}Local files, databases, and vector store remain AES-256-GCM encrypted at rest."
+        )
+    else:
+        summary = "Local AES-256-GCM encryption at rest active: vector database payloads and financial files are secured."
+
     return SecurityStatusResponse(
         enabled=getattr(settings, "encryption_enabled", True),
         algorithm="AES-256-GCM",
@@ -60,8 +75,8 @@ def get_security_status():
         unencrypted_files_count=unenc_count,
         vector_db_encrypted=getattr(settings, "encryption_enabled", True),
         sessions_encrypted=getattr(settings, "encryption_enabled", True),
-        never_leaves_machine=True,
-        status_summary="Local AES-256-GCM encryption at rest active: vector database payloads and financial files are secured."
+        never_leaves_machine=never_leaves,
+        status_summary=summary,
     )
 
 

@@ -41,7 +41,7 @@
 }
 
 .anomalies-domain-pill {
-    font-size: 0.76rem;
+    font-size: var(--text-size-label);
     font-weight: 700;
     padding: 0.2rem 0.65rem;
     border-radius: 999px;
@@ -51,7 +51,7 @@
 }
 
 .anomalies-status-pill {
-    font-size: 0.75rem;
+    font-size: var(--text-size-label);
     font-weight: 700;
     padding: 0.2rem 0.65rem;
     border-radius: 999px;
@@ -75,13 +75,13 @@
 
 .anomalies-scope-line {
     margin: 0;
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     color: var(--text-secondary);
 }
 
 .anomalies-rev-tag {
     font-family: 'Roboto Mono', monospace;
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
 }
 
 .anomalies-rescan-btn {
@@ -93,7 +93,7 @@
     border: 1px solid var(--border-color);
     background: var(--surface-bg);
     color: var(--text-primary);
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
     font-weight: 600;
     cursor: pointer;
     transition: border-color 0.15s, background-color 0.15s;
@@ -130,7 +130,7 @@
     border-radius: 10px;
     border: 1px solid rgba(59, 130, 246, 0.35);
     background: rgba(59, 130, 246, 0.08);
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
 }
 
 .anomalies-banner-btn {
@@ -139,7 +139,7 @@
     border: 1px solid var(--border-color);
     background: var(--surface-bg);
     color: var(--text-primary);
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     cursor: pointer;
 }
@@ -174,12 +174,12 @@
 
 .anomalies-filter-heading h2 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--text-size-body);
     font-weight: 700;
 }
 
 .anomalies-filter-hint {
-    font-size: 0.76rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
 }
 
@@ -197,7 +197,7 @@
 }
 
 .anomalies-field > span {
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
     font-weight: 600;
     color: var(--text-secondary);
 }
@@ -210,7 +210,7 @@
     border: 1px solid var(--border-color);
     background: var(--surface-bg);
     color: var(--text-primary);
-    font-size: 0.83rem;
+    font-size: var(--text-size-control);
     box-sizing: border-box;
 }
 
@@ -242,7 +242,7 @@
     border: 1px solid var(--border-color);
     background: var(--surface-bg);
     color: var(--text-primary);
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     cursor: pointer;
 }
@@ -252,7 +252,7 @@
     border-radius: 10px;
     border: 1px dashed rgba(217, 119, 6, 0.4);
     background: rgba(217, 119, 6, 0.08);
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
     color: #92400e;
 }
 
@@ -264,7 +264,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     color: var(--text-secondary);
 }
 
@@ -276,7 +276,7 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    font-size: 0.88rem;
+    font-size: var(--text-size-control);
     color: var(--text-secondary);
 }
 
@@ -309,13 +309,13 @@
 .anomalies-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.84rem;
+    font-size: var(--text-size-control);
 }
 
 .anomalies-table thead th {
     text-align: left;
     padding: 0.75rem 0.9rem;
-    font-size: 0.75rem;
+    font-size: var(--text-size-label);
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: var(--text-secondary);
@@ -340,7 +340,7 @@
 
 .anomalies-sev-badge {
     display: inline-block;
-    font-size: 0.72rem;
+    font-size: var(--text-size-meta);
     font-weight: 700;
     padding: 0.16rem 0.55rem;
     border-radius: 999px;
@@ -386,7 +386,7 @@
 }
 
 .anomalies-row-type-sub {
-    font-size: 0.74rem;
+    font-size: var(--text-size-meta);
     color: var(--text-secondary);
 }
 
@@ -397,13 +397,13 @@
 }
 
 .anomalies-affected-ref {
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     color: var(--text-primary);
 }
 
 .anomalies-grouped-badge {
     align-self: flex-start;
-    font-size: 0.71rem;
+    font-size: var(--text-size-meta);
     font-weight: 700;
     padding: 0.1rem 0.45rem;
     border-radius: 6px;
@@ -420,7 +420,7 @@
 
 .anomalies-ref-cell {
     color: var(--text-secondary);
-    font-size: 0.81rem;
+    font-size: var(--text-size-label);
 }
 
 .anomalies-source-cell {
@@ -428,7 +428,7 @@
     align-items: center;
     gap: 0.35rem;
     color: var(--text-secondary);
-    font-size: 0.8rem;
+    font-size: var(--text-size-label);
 }
 
 .anomalies-pagination {
@@ -436,7 +436,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.75rem;
-    font-size: 0.83rem;
+    font-size: var(--text-size-control);
 }
 
 .anomalies-pagination button {
@@ -448,7 +448,7 @@
     border: 1px solid var(--border-color);
     background: var(--surface-bg);
     color: var(--text-primary);
-    font-size: 0.82rem;
+    font-size: var(--text-size-label);
     font-weight: 600;
     cursor: pointer;
 }

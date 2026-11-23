@@ -740,7 +740,7 @@ class RAGChat:
                 return None
 
             turns_text = "\n".join(
-                f"{'User' if m.get('role') == 'user' else 'Assistant'}: {str(m.get('content', ''))[:240]}"
+                f"{'User' if m.get('role') == 'user' else 'Assistant'}: {str(m.get('content', ''))[:800]}"
                 for m in recent
             )
             active = str(getattr(llm, "model", "") or settings.llm_model)
@@ -752,28 +752,34 @@ class RAGChat:
                 "Rules:\n"
                 "- Preserve the language (English or Roman Urdu).\n"
                 "- Carry over the metric, subject, and active filters from the prior user question unless the latest message replaces them.\n"
-                "- If the latest message answers a clarification question (like a year, product, or filter), merge it into the original question.\n"
+                "- If the latest message answers a clarification question (like a number '1'/'2', a metric name, a year, product, or filter), merge the chosen option into the original question and replace any vague word ('best', 'biggest', 'worst', 'busiest') with the concrete chosen metric.\n"
                 "- If the latest message is already an unrelated standalone question, return it unchanged.\n"
                 "- Output ONLY the rewritten question, nothing else.\n\n"
                 f"History:\n{turns_text}\n\n"
                 f"Latest message: {question}\n"
                 "Rewritten standalone question:"
             )
-            body = {
-                "model": rewriter_model,
-                "prompt": prompt,
-                "stream": False,
-                "keep_alive": "5m",
-                "options": {"temperature": 0, "num_predict": 96, "num_ctx": 2048},
-            }
-            req = urllib.request.Request(
-                settings.ollama_host.rstrip("/") + "/api/generate",
-                data=_json.dumps(body).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-            )
-            with urllib.request.urlopen(req, timeout=35.0) as resp:
-                data = _json.load(resp)
-            rewritten = str(data.get("response", "")).strip().strip('"\'`')
+            if hasattr(llm, "is_online_mode") and llm.is_online_mode():
+                rewritten = llm.generate(
+                    prompt,
+                    options={"temperature": 0, "num_predict": 96},
+                ).strip().strip('"\'`')
+            else:
+                body = {
+                    "model": rewriter_model,
+                    "prompt": prompt,
+                    "stream": False,
+                    "keep_alive": "5m",
+                    "options": {"temperature": 0, "num_predict": 96, "num_ctx": 2048},
+                }
+                req = urllib.request.Request(
+                    settings.ollama_host.rstrip("/") + "/api/generate",
+                    data=_json.dumps(body).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(req, timeout=35.0) as resp:
+                    data = _json.load(resp)
+                rewritten = str(data.get("response", "")).strip().strip('"\'`')
             if rewritten and len(rewritten) <= 400 and "{" not in rewritten and "<|" not in rewritten:
                 return rewritten
         except Exception:
@@ -834,6 +840,28 @@ class RAGChat:
         if not history:
             return question
 
+        # 0ms deterministic clarification-table option resolver (e.g. user replies "1", "option 2", "first")
+        _ord_map = {"one": "1", "first": "1", "1st": "1", "two": "2", "second": "2", "2nd": "2", "three": "3", "third": "3", "3rd": "3", "four": "4", "fourth": "4", "4th": "4"}
+        _choice_m = re.fullmatch(r"(?:option\s+|number\s+|#\s*)?([1-9]|one|first|1st|two|second|2nd|three|third|3rd|four|fourth|4th)\s*[.!?]*", clean_q)
+        if _choice_m:
+            chosen_num = _ord_map.get(_choice_m.group(1), _choice_m.group(1))
+            last_asst = next((str(m.get("content", "")) for m in reversed(history) if m.get("role") == "assistant"), "")
+            row_m = re.search(rf"^\|\s*{re.escape(chosen_num)}\s*\|\s*([^|]+?)\s*\|", last_asst, re.MULTILINE)
+            if row_m:
+                chosen_metric = row_m.group(1).strip().strip("*`")
+                prev_users = [
+                    str(m.get("content", "")).strip()
+                    for m in history
+                    if m.get("role") == "user"
+                    and not re.fullmatch(r"(?:option\s+|number\s+|#\s*)?([1-9]|one|first|1st|two|second|2nd|three|third|3rd|four|fourth|4th)\s*[.!?]*", str(m.get("content", "")).strip().casefold())
+                ]
+                if prev_users and chosen_metric:
+                    orig_q = prev_users[-1].rstrip(" ?.")
+                    # Replace ambiguous subjective word so downstream SQL doesn't re-ask for clarification
+                    resolved_q = re.sub(r"\b(?:best|biggest|busiest)\b", "top", orig_q, flags=re.I)
+                    resolved_q = re.sub(r"\bworst\b", "bottom", resolved_q, flags=re.I)
+                    return f"{resolved_q} ranked by {chosen_metric}"
+
         if is_bare_time and history:
             user_questions = [
                 str(m.get("content", "")).strip() for m in history
@@ -847,6 +875,30 @@ class RAGChat:
                 base_q = re.sub(r"\s*(?:for\s+)?(?:this|last|past|next|current)\s*(?:day|week|month|year|quarter)\s*[.!?]*$", "", base_q, flags=re.I).strip(" ?.")
                 prefix = "" if clean_q.startswith(("for ", "in ", "during ", "over ")) else ("across " if "all" in clean_q else "for ")
                 return f"{base_q} {prefix}{question.strip()}"
+
+        # 0ms deterministic period-swap follow-up (e.g. "What about October 2026?" after "... in September 2026?")
+        # Avoids a 15-35s Ollama rewrite call and prevents anchoring on stale earlier turns.
+        _month_pat = r"(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)"
+        _swap_m = re.fullmatch(
+            rf"(?:what|how)\s+about\s+(?:in\s+|for\s+|during\s+)?({_month_pat}(?:\s+20\d{{2}})?|20\d{{2}}-(?:0[1-9]|1[0-2])|20\d{{2}})\s*[.!?]*|"
+            rf"(?:and|aur)\s+(?:in\s+|for\s+|during\s+)?({_month_pat}(?:\s+20\d{{2}})?|20\d{{2}}-(?:0[1-9]|1[0-2])|20\d{{2}})\s*[.!?]*",
+            clean_q,
+            re.IGNORECASE,
+        )
+        if _swap_m:
+            new_period = (_swap_m.group(1) or _swap_m.group(2) or "").strip()
+            prior_users = [str(m.get("content", "")).strip() for m in history if m.get("role") == "user" and str(m.get("content", "")).strip()]
+            if new_period and prior_users:
+                prev_q = prior_users[-1]
+                # Replace the last explicit month+year or YYYY-MM in the immediately preceding user question
+                replaced, n_subs = re.subn(
+                    rf"\b(?:{_month_pat}\s+20\d{{2}}|20\d{{2}}-(?:0[1-9]|1[0-2]))\b",
+                    new_period.title() if new_period[0].isalpha() else new_period,
+                    prev_q,
+                    flags=re.IGNORECASE,
+                )
+                if n_subs > 0 and replaced.casefold() != prev_q.casefold():
+                    return replaced
 
         # Dynamic RNN-style contextual rewriter for unseen follow-ups and fragments
         if RAGChat._is_followup_candidate(question):
@@ -1288,6 +1340,8 @@ class RAGChat:
         lang = self._detect_query_language(question)
         if lang in ("roman_urdu", "ur"):
             ans = f"Aap ke selected data mein **{min_date}** se **{max_date}** tak ka record mojood hai ({unique_days} active dates, total {total_rows:,} records)."
+        elif lang == "urdu_script":
+            ans = f"منتخب ڈیٹا میں **{min_date}** سے **{max_date}** تک کا ریکارڈ موجود ہے ({unique_days} فعال تاریخیں، کل {total_rows:,} ریکارڈز)۔"
         else:
             ans = f"The selected dataset covers the date range from **{min_date}** to **{max_date}** ({unique_days} active dates across {total_rows:,} records)."
         timing = round(time.time() - start_time, 3)
@@ -1802,7 +1856,7 @@ class RAGChat:
                         lines.append(f"- **{s}**")
                     return "\n".join(lines)
 
-    def _get_system_prompt(self, domain: str, route: str, selected_sources: Optional[List[str]] = None, lang: str = "english", question: str = "") -> str:
+    def _get_system_prompt(self, domain: str, route: str, selected_sources: Optional[List[str]] = None, lang: str = "english", question: str = "", voice_mode: bool = False) -> str:
         """
         Domain-agnostic core logic, but uses domain pack if available.
         For now, a generic prompt with strict grounding constraints.
@@ -1842,6 +1896,14 @@ class RAGChat:
                 "- You MUST reply strictly in natural, professional English.\n"
                 "- DO NOT reply in Roman-Urdu, Urdu, or Hindi, and do NOT use greetings like 'Namaste'. Reply naturally in standard English (e.g. 'Hello! How can I assist you today?').\n"
                 "- DIRECT ANSWER RULE: Answer directly, naturally, and concisely in 1 to 2 sentences. Never explain your translation process or output internal monologue.\n\n"
+            )
+
+        if voice_mode:
+            base_prompt += (
+                "VOICE CONVERSATION MODE (STRICT):\n"
+                "- Your answer will be read aloud immediately to a busy shop owner.\n"
+                "- Lead with a natural, conversational 2 to 3 sentence spoken summary containing the direct answer and key figures first.\n"
+                "- Avoid markdown headings, bullet lists, or long code blocks in the opening summary.\n\n"
             )
         
         # ── Guardrail 1: Active scope declaration & out-of-scope table refusal ──
@@ -3003,10 +3065,11 @@ class RAGChat:
                 details['status']='no_retrieved_evidence'
             else:
                 context=self._format_context_records(chunks,request.file_ids)
+                cp_model = None if (hasattr(llm, "is_online_mode") and llm.is_online_mode()) else settings.customer_purchase_rag_model
                 text=llm.chat(messages=evidence_messages(request.question,context,roman),
-                              model=settings.customer_purchase_rag_model,options={'temperature':0,'num_predict':384})
+                              model=cp_model,options={'temperature':0,'num_predict':384})
                 if roman:
-                    text,details['language_status']=ensure_roman_urdu(text,llm.chat,settings.customer_purchase_rag_model)
+                    text,details['language_status']=ensure_roman_urdu(text,llm.chat,cp_model)
                 footer='Yeh jawab sirf selected scope ke retrieved records par mabni hai; customer ki tamam purchases ka verified total nahin.' if roman else 'This answer covers only retrieved records from the selected scope; it is not a verified total of all customer purchases.'
                 text=text.strip()+'\n\n'+footer
                 sources=self._format_sources(chunks);details['status']='retrieved_evidence_answer'
@@ -3027,6 +3090,8 @@ class RAGChat:
 
     @classmethod
     def _resolve_request_chat_model(cls, lang: Optional[str], domain: Optional[str], active_model: Optional[str]) -> str:
+        if hasattr(llm, "is_online_mode") and llm.is_online_mode():
+            return llm.get_active_online_model()
         effective_active = active_model if active_model is not None else getattr(llm, "model", None)
         if effective_active in cls._PLANNER_ONLY_MODELS:
             # Planner LoRA adapters are trained for JSON planning, not RAG prose.
@@ -3073,13 +3138,14 @@ class RAGChat:
                 records, _ = self._get_records_for_analytics(request, {})
             except Exception:
                 records = None
-        drap_out = answer_drap_question(question, records=records)
+        drap_out = answer_drap_question(question, records=records, file_ids=request.file_ids, source_files=request.source_files)
         if not drap_out:
             return None
         ans_text, raw_sources, computed_vals = drap_out
+        route = RouteType.ANALYTICS if intent == "mrp_comparison" else RouteType.RAG
         sources = [
             SourceReference(
-                source_file=str(s.get("url") or "https://www.dra.gov.pk/"),
+                source_file=str(s.get("source_file") or s.get("url") or "https://www.dra.gov.pk/"),
                 source_row=None,
                 label=str(s.get("title") or "DRAP Notice") + (f" ({s['date']})" if s.get("date") else ""),
             )
@@ -3092,13 +3158,13 @@ class RAGChat:
             "assistant",
             ans_text,
             domain=request.domain,
-            route=RouteType.RAG,
+            route=route,
             sources=[s.model_dump() for s in sources],
             timing=timing,
         )
         return ChatResponse(
             answer=ans_text,
-            route=RouteType.RAG,
+            route=route,
             sources=sources,
             computed_values=jsonable_encoder(computed_vals),
             session_id=request.session_id,
@@ -3207,6 +3273,8 @@ class RAGChat:
         return False
 
     def _asaan_semantic_pilot(self, question, request, start_time, *, active_model: Optional[str] = None, effective_question: Optional[str] = None):
+        if hasattr(llm, "is_online_mode") and llm.is_online_mode():
+            return None
         if str(request.domain or "").casefold() != "pharmacy":
             return None
         current_model = active_model if active_model is not None else getattr(llm, "model", None)
@@ -3297,11 +3365,16 @@ class RAGChat:
                     and not business_intent
                     and route in (RouteType.RAG, RouteType.CHITCHAT)
                 )
-                # Give unfamiliar wording one schema-grounded attempt before
-                # a catch-all route can reduce it to a generic KPI.
+                # Pre-route out-of-contract English SQL queries straight to dynamic_sql (avoiding a wasted v13 call + 2GB model swap),
+                # while keeping pharmacy-planner-v13 active for Roman-Urdu/Urdu and standard Asaan POS 7-slot queries.
                 supplier_question = re.search(r"\b(suppliers?|vendors?|wholesalers?)\b", effective_q, re.I)
+                exact_id_lookup = bool(re.search(r"\b(?:bill|invoice|receipt|order|sale|pur|purchase|batch|lot)\s*(?:no\.?|number|#)?\s*[:#-]?\s*[a-z0-9-]*\d[a-z0-9-]*\b", effective_q, re.I))
+                is_english_q = self._detect_query_language(effective_q) == "english"
                 if (
-                    priority_sql or supplier_question or (complex_query and not business_intent)
+                    priority_sql
+                    or supplier_question
+                    or (is_english_q and exact_id_lookup)
+                    or (complex_query and not business_intent)
                     or (outside_analytics_route and route == RouteType.RAG)
                     or has_tabular_file_scope(request.file_ids, request.source_files)
                 ):
@@ -3377,7 +3450,9 @@ class RAGChat:
         return None
 
     def _try_pharmacy_priority_sql(self, intent_question: str, request: ChatRequest, start_time: float) -> Optional[ChatResponse]:
-        """Allow non-v13 models to use verified compound/comparison/multi-part SQL reasoning in pharmacy domain."""
+        """Allow non-v13 local models to use verified compound/comparison/multi-part SQL reasoning in pharmacy domain."""
+        if hasattr(llm, "is_online_mode") and llm.is_online_mode():
+            return None
         if str(request.domain or "").casefold() != "pharmacy":
             return None
         if not (request.file_ids or request.source_files):
@@ -3417,12 +3492,84 @@ class RAGChat:
         except Exception:
             return None
 
+    def _try_online_router(self, raw_question: str, request: ChatRequest, start_time: float) -> Optional[ChatResponse]:
+        """Single-pass LLM router & SQL orchestrator for Online Cloud Mode (zero regex routing)."""
+        if not (hasattr(llm, "is_online_mode") and llm.is_online_mode()):
+            return None
+        from app.core.online_router import route_and_answer_online
+
+        current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
+        try:
+            history = (
+                session_manager.get_history(request.session_id, scope=current_scope)
+                if current_scope is not None
+                else session_manager.get_history(request.session_id)
+            )
+        except TypeError:
+            history = session_manager.get_history(request.session_id)
+        except Exception:
+            history = []
+
+        res = route_and_answer_online(
+            raw_question,
+            domain=str(request.domain or "pharmacy"),
+            file_ids=request.file_ids,
+            source_files=request.source_files,
+            history=history,
+        )
+        if res is None:
+            return None
+
+        route_str = res.get("route") or "analytics"
+        route_val = RouteType.ANALYTICS if route_str == "analytics" else RouteType.RAG
+        refs = self._build_scope_source_refs(res.get("sources"), request) if res.get("sources") else []
+        ans_text = str(res.get("answer") or "")
+        timing = round(time.time() - start_time, 3)
+        ref_dicts = [r.model_dump() for r in refs]
+        session_manager.append_turn(request.session_id, "user", request.question, domain=request.domain, scope=current_scope)
+        session_manager.append_turn(
+            request.session_id,
+            "assistant",
+            ans_text,
+            domain=request.domain,
+            route=route_val,
+            sources=ref_dicts,
+            timing=timing,
+            scope=current_scope,
+        )
+        return ChatResponse(
+            answer=ans_text,
+            route=route_val,
+            sources=refs,
+            computed_values=jsonable_encoder(res.get("values", {})),
+            session_id=request.session_id,
+            timing=timing,
+        )
+
     def ask(self, request: ChatRequest) -> ChatResponse:
         """End-to-end non-streaming RAG pipeline."""
         start_time = time.time()
+        if str(request.domain or "").casefold() == "ecommerce":
+            from app.rag.ecommerce_chat import handle_ecommerce_chat
+            return handle_ecommerce_chat(self, request, start_time)
         request_model = getattr(llm, "model", None)
         
         question = self._normalize_question(request.question)
+        if hasattr(llm, "is_online_mode") and llm.is_online_mode():
+            lang = self._detect_query_language(question)
+            drap_res = self._try_drap_answer(question, request, start_time)
+            if drap_res is not None:
+                return drap_res
+            protected_answer = self._protected_question_answer(question, lang)
+            if protected_answer:
+                timing = round(time.time() - start_time, 2)
+                session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
+                session_manager.append_turn(request.session_id, "assistant", protected_answer, domain=request.domain, route=RouteType.RAG, timing=timing)
+                return ChatResponse(answer=protected_answer, route=RouteType.RAG, sources=[], computed_values=None, session_id=request.session_id, timing=timing)
+            online_res = self._try_online_router(request.question, request, start_time)
+            if online_res is not None:
+                return online_res
+
         supplier_ranking = self._supplier_ranking(question, request, start_time)
         if supplier_ranking is not None:
             return supplier_ranking
@@ -3786,7 +3933,7 @@ class RAGChat:
             )
 
         # Build prompt messages
-        system_prompt = self._get_system_prompt(request.domain, route, selected_sources=request.file_ids, lang=lang, question=question)
+        system_prompt = self._get_system_prompt(request.domain, route, selected_sources=request.file_ids, lang=lang, question=question, voice_mode=bool(getattr(request, "voice_mode", False)))
         current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
         try:
             history = session_manager.get_history(request.session_id, scope=current_scope) if current_scope is not None else session_manager.get_history(request.session_id)
@@ -3877,8 +4024,30 @@ class RAGChat:
     def ask_stream(self, request: ChatRequest) -> Generator[str, None, None]:
         """End-to-end streaming RAG pipeline."""
         start_time = time.time()
+        if str(request.domain or "").casefold() == "ecommerce":
+            from app.rag.ecommerce_chat import handle_ecommerce_chat_stream
+            yield from handle_ecommerce_chat_stream(self, request, start_time)
+            return
         request_model = getattr(llm, "model", None)
         question = self._normalize_question(request.question)
+        if hasattr(llm, "is_online_mode") and llm.is_online_mode():
+            lang = self._detect_query_language(question)
+            drap_res = self._try_drap_answer(question, request, start_time)
+            if drap_res is not None:
+                yield json.dumps(jsonable_encoder({"chunk": drap_res.answer, "route": drap_res.route, "sources": [s.model_dump() for s in drap_res.sources], "computed_values": drap_res.computed_values}), allow_nan=False) + "\n"
+                return
+            protected_answer = self._protected_question_answer(question, lang)
+            if protected_answer:
+                timing = round(time.time() - start_time, 2)
+                session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
+                session_manager.append_turn(request.session_id, "assistant", protected_answer, domain=request.domain, route=RouteType.RAG, timing=timing)
+                yield json.dumps({"chunk": protected_answer, "route": RouteType.RAG, "sources": [], "computed_values": None}) + "\n"
+                return
+            online_res = self._try_online_router(request.question, request, start_time)
+            if online_res is not None:
+                yield json.dumps(jsonable_encoder({"chunk": online_res.answer, "route": online_res.route, "sources": [s.model_dump() for s in online_res.sources], "computed_values": online_res.computed_values}), allow_nan=False) + "\n"
+                return
+
         supplier_ranking = self._supplier_ranking(question, request, start_time)
         if supplier_ranking is not None:
             yield json.dumps({
@@ -4205,7 +4374,7 @@ class RAGChat:
             )
             return
 
-        system_prompt = self._get_system_prompt(request.domain, route, selected_sources=request.file_ids, lang=lang, question=question)
+        system_prompt = self._get_system_prompt(request.domain, route, selected_sources=request.file_ids, lang=lang, question=question, voice_mode=bool(getattr(request, "voice_mode", False)))
         current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
         try:
             history = session_manager.get_history(request.session_id, scope=current_scope) if current_scope is not None else session_manager.get_history(request.session_id)

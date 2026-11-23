@@ -81,6 +81,8 @@ backend/data/storage/
 data/uploads/
 backend/data/uploads/
 uploads/
+data/speech/
+backend/data/speech/
 
 # Whitelist tracked fixture/sample databases & csv
 !data/samples/*.csv
@@ -89,6 +91,7 @@ uploads/
 !**/data/samples/*.csv
 !**/data/samples/*.db
 !**/data/samples/.gitkeep
+!backend/app/regulatory/seed/drap_seed.sqlite3
 
 # ==========================================
 # Machine Learning Weights & Checkpoints

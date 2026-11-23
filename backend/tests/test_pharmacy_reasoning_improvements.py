@@ -407,3 +407,80 @@ def test_sanitize_sqlite_syntax_and_date_normalization():
     df = pd.DataFrame({"Sale_Date": ["15/08/2026", "20/09/2026"], "Amount": [100, 200]})
     norm = _normalize_dataframe_dates(df)
     assert norm["Sale_Date"].tolist() == ["2026-08-15", "2026-09-20"]
+
+
+def test_schema_pruning_keeps_relevant_tables_and_join_neighbors():
+    """Verify _prune_schema_for_question trims large schemas while preserving join neighbors."""
+    from app.analytics.dynamic_sql_analyst import _prune_schema_for_question
+
+    schema_meta = {
+        "tables": [
+            {"fq_plain": "db.tbl_SalesHeader", "table": "tbl_SalesHeader", "role": "sales_headers", "cols": ["BillNo", "InvoiceDateTime", "NetTotalAmount"]},
+            {"fq_plain": "db.tbl_SalesDetails", "table": "tbl_SalesDetails", "role": "sales_lines", "cols": ["BillNo", "ProductCode", "ProductName", "Quantity", "Amount"]},
+            {"fq_plain": "db.tbl_Products", "table": "tbl_Products", "role": "products", "cols": ["Code", "Name", "CurrentStockUnits"]},
+            {"fq_plain": "db.tbl_Suppliers", "table": "tbl_Suppliers", "role": "suppliers", "cols": ["SupplierID", "Name", "City"]},
+            {"fq_plain": "db.tbl_Doctors", "table": "tbl_Doctors", "role": "doctors", "cols": ["DoctorID", "Name", "Hospital"]},
+            {"fq_plain": "db.tbl_Config", "table": "tbl_Config", "role": "generic", "cols": ["ConfigID", "TerminalID", "PrinterName"]},
+            {"fq_plain": "db.tbl_AuditLog", "table": "tbl_AuditLog", "role": "generic", "cols": ["LogID", "Event", "CreatedAt"]},
+        ],
+        "relationships": [
+            "db.tbl_SalesDetails.BillNo = db.tbl_SalesHeader.BillNo",
+            "db.tbl_SalesDetails.ProductCode = db.tbl_Products.Code",
+        ],
+    }
+    schema_text = "\n".join(
+        [f"{t['fq_plain']} (100 rows): {', '.join(t['cols'])}" for t in schema_meta["tables"]]
+        + ["Relationships: " + "; ".join(schema_meta["relationships"])]
+    )
+    pruned = _prune_schema_for_question("Top 3 products by sales revenue in September 2026", schema_text, schema_meta, max_tables=3)
+    assert "db.tbl_SalesHeader" in pruned
+    assert "db.tbl_SalesDetails" in pruned
+    assert "db.tbl_Products" in pruned
+    assert "db.tbl_Config" not in pruned
+    assert "db.tbl_AuditLog" not in pruned
+    assert "Relationships:" in pruned
+
+
+def test_deterministic_period_swap_followup_without_llm(tmp_path):
+    """Verify 'What about October 2026?' swaps the period deterministically in 0ms without calling Ollama."""
+    sm = SessionManager()
+    sm.storage_path = str(tmp_path / "sessions")
+    Path(sm.storage_path).mkdir(parents=True, exist_ok=True)
+    scope = sm.scope_signature(["ppos"], None)
+    sm.append_turn("swap-sess", "user", "What were the top 3 products by revenue in September 2026?", domain="pharmacy", scope=scope)
+    sm.append_turn("swap-sess", "assistant", "Januvia: 7,500", domain="pharmacy", scope=scope)
+
+    with patch("app.rag.chat.session_manager", sm), \
+         patch.object(RAGChat, "_llm_rewrite_with_context", side_effect=AssertionError("Should not call LLM rewriter")):
+        rewritten = RAGChat._rewrite_follow_up("What about October 2026?", "swap-sess", current_scope=scope)
+    assert rewritten == "What were the top 3 products by revenue in October 2026?"
+
+
+def test_chat_stream_emits_keepalive_while_computing():
+    """Verify /api/chat/stream emits keepalive frames when the backend is busy computing."""
+    import queue as _q
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api.chat import router
+
+    app = FastAPI()
+    app.include_router(router)
+
+    def _slow_stream(_req):
+        import time
+        time.sleep(0.15)
+        yield json.dumps({"chunk": "Verified answer", "route": "analytics", "sources": []}) + "\n"
+
+    orig_get = _q.Queue.get
+    def _fast_timeout_get(self, block=True, timeout=None):
+        return orig_get(self, block=block, timeout=0.05 if timeout == 5.0 else timeout)
+
+    with patch("app.api.chat.validate_chat_scope"), \
+         patch("app.api.chat.rag_chat.ask_stream", side_effect=_slow_stream), \
+         patch.object(_q.Queue, "get", _fast_timeout_get):
+        resp = TestClient(app).post("/api/chat/stream", json={"question": "test", "session_id": "ka-1", "domain": "pharmacy"})
+
+    assert resp.status_code == 200
+    frames = [json.loads(line) for line in resp.text.splitlines() if line.strip()]
+    assert any(f.get("type") == "keepalive" for f in frames)
+    assert any(f.get("chunk") == "Verified answer" for f in frames)

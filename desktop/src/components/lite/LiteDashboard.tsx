@@ -20,6 +20,7 @@ import {
     sortFindingsBySeverity,
 } from '../../types/anomaly';
 import { useUser } from '../../context/UserContext';
+import { DrapSafetyCard } from '../regulatory/DrapSafetyCard';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -114,6 +115,8 @@ export interface LiteDashboardProps {
     onRefresh: () => void;
     trendRange: '7d' | '28d' | '6m' | 'all';
     setTrendRange: (range: '7d' | '28d' | '6m' | 'all') => void;
+    trendGranularity?: 'daily' | 'monthly';
+    setTrendGranularity?: (gran: 'daily' | 'monthly') => void;
     loadingKpis?: boolean;
     lastVerifiedTime?: string | null;
     anomalies?: AnomalyFinding[];
@@ -135,6 +138,8 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
     onRefresh,
     trendRange,
     setTrendRange,
+    trendGranularity = 'daily',
+    setTrendGranularity,
     loadingKpis,
     lastVerifiedTime,
     anomalies = [],
@@ -145,11 +150,16 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
 }) => {
     const { user } = useUser();
     const isPharmacy = user.domain === 'pharmacy';
-    const currencyPrefix = isPharmacy ? 'Rs ' : '$';
-    const currencySuffix = isPharmacy ? '' : ' USD';
+    const normalizedCurr = (currency || '').trim().toUpperCase();
+    const currencyPrefix = normalizedCurr === 'PKR' || (isPharmacy && !normalizedCurr)
+        ? 'Rs '
+        : normalizedCurr === 'USD'
+            ? '$'
+            : normalizedCurr ? `${normalizedCurr} ` : '';
+    const currencySuffix = normalizedCurr === 'USD' ? ' USD' : '';
 
     const [isSourceDropdownOpen, setIsSourceDropdownOpen] = useState(false);
-    const [expandedAttention, setExpandedAttention] = useState<string | null>('expiry');
+    const [expandedAttention, setExpandedAttention] = useState<string | null>(isPharmacy ? 'expiry' : 'store_health');
     const [hoveredDay, setHoveredDay] = useState<number | null>(null);
     const [showAllAnomalies, setShowAllAnomalies] = useState(false);
 
@@ -175,17 +185,19 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
     // Real KPI Values
     const totalSalesNum = isPharmacy
         ? Number(kpis?.['total_revenue']?.value ?? kpis?.['rev']?.value ?? 0)
-        : Number(kpis?.['ecommerce_net_sales']?.value ?? kpis?.['total_revenue']?.value ?? 0);
-
-    const totalBillsNum = Number(
-        kpis?.['transaction_count']?.value ??
-        kpis?.['total_orders']?.value ??
-        kpis?.['tx']?.value ??
-        0
-    );
-
-    const grossProfitNum = Number(kpis?.['gross_profit']?.value ?? kpis?.['gp']?.value ?? 0);
-    const grossMarginNum = Number(kpis?.['gross_margin_pct']?.value ?? kpis?.['gm']?.value ?? 0);
+        : kpis?.['ecommerce_net_sales']?.value;
+    const totalBillsNum = isPharmacy
+        ? Number(kpis?.['transaction_count']?.value ?? kpis?.['total_orders']?.value ?? kpis?.['tx']?.value ?? 0)
+        : kpis?.['total_orders']?.value;
+    const grossProfitNum = isPharmacy
+        ? Number(kpis?.['gross_profit']?.value ?? kpis?.['gp']?.value ?? 0)
+        : kpis?.['ecom_gross_profit']?.value;
+    const grossMarginNum = isPharmacy
+        ? Number(kpis?.['gross_margin_pct']?.value ?? kpis?.['gm']?.value ?? 0)
+        : kpis?.['ecom_gross_margin_pct']?.value;
+    const refundRateNum = kpis?.['refund_rate_pct_ecom']?.value;
+    const repeatRateNum = kpis?.['repeat_customer_rate_pct']?.value;
+    const highRefundRate = refundRateNum != null && refundRateNum > 5;
 
     // Real Expiry Values
     const nearExpiryCount = Number(
@@ -205,15 +217,15 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
     );
 
     // Real Trend Series
-    const trendData = trend && trend.length > 0 ? trend : [
-        { period: 'Day 1', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.12) : 0, transaction_count: Math.round(totalBillsNum * 0.12) },
-        { period: 'Day 2', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.14) : 0, transaction_count: Math.round(totalBillsNum * 0.14) },
-        { period: 'Day 3', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.13) : 0, transaction_count: Math.round(totalBillsNum * 0.13) },
-        { period: 'Day 4', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.16) : 0, transaction_count: Math.round(totalBillsNum * 0.16) },
-        { period: 'Day 5', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.15) : 0, transaction_count: Math.round(totalBillsNum * 0.15) },
-        { period: 'Day 6', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.18) : 0, transaction_count: Math.round(totalBillsNum * 0.18) },
-        { period: 'Day 7', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.12) : 0, transaction_count: Math.round(totalBillsNum * 0.12) }
-    ];
+    const trendData = trend && trend.length > 0 ? trend : isPharmacy ? [
+        { period: 'Day 1', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.12) : 0, transaction_count: Math.round((totalBillsNum ?? 0) * 0.12) },
+        { period: 'Day 2', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.14) : 0, transaction_count: Math.round((totalBillsNum ?? 0) * 0.14) },
+        { period: 'Day 3', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.13) : 0, transaction_count: Math.round((totalBillsNum ?? 0) * 0.13) },
+        { period: 'Day 4', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.16) : 0, transaction_count: Math.round((totalBillsNum ?? 0) * 0.16) },
+        { period: 'Day 5', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.15) : 0, transaction_count: Math.round((totalBillsNum ?? 0) * 0.15) },
+        { period: 'Day 6', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.18) : 0, transaction_count: Math.round((totalBillsNum ?? 0) * 0.18) },
+        { period: 'Day 7', revenue: totalSalesNum ? Math.round(totalSalesNum * 0.12) : 0, transaction_count: Math.round((totalBillsNum ?? 0) * 0.12) }
+    ] : [];
 
     const maxTrend = Math.max(...trendData.map(t => t.revenue), 10);
     const minTrend = 0;
@@ -288,7 +300,7 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                                 {isSourceDropdownOpen && (
                                     <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: 8, background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-lg)', zIndex: 50, minWidth: 260, padding: '6px 0' }}>
                                         {allDatasets.length === 0 ? (
-                                            <div style={{ padding: '10px 16px', fontSize: '0.85rem', color: 'var(--ink-secondary)' }}>
+                                            <div style={{ padding: '10px 16px', fontSize: 'var(--text-size-control)', color: 'var(--ink-secondary)' }}>
                                                 No sources found
                                             </div>
                                         ) : (
@@ -300,7 +312,7 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                                                         setHomeSourcePath(ds.path);
                                                         setIsSourceDropdownOpen(false);
                                                     }}
-                                                    style={{ width: '100%', textAlign: 'left', padding: '8px 16px', border: 'none', background: ds.path === homeSourcePath ? 'var(--surface-subtle)' : 'transparent', color: 'var(--ink-primary)', fontSize: '0.88rem', fontWeight: ds.path === homeSourcePath ? 700 : 500, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                                                    style={{ width: '100%', textAlign: 'left', padding: '8px 16px', border: 'none', background: ds.path === homeSourcePath ? 'var(--surface-subtle)' : 'transparent', color: 'var(--ink-primary)', fontSize: 'var(--text-size-control)', fontWeight: ds.path === homeSourcePath ? 700 : 500, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
                                                 >
                                                     <span>{ds.name}</span>
                                                     {ds.path === homeSourcePath && <CheckCircle2 size={14} color="var(--accent)" />}
@@ -311,11 +323,11 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                                 )}
                             </div>
 
-                            <span style={{ fontSize: '0.74rem', fontWeight: 600, padding: '2px 8px', borderRadius: 9999, background: 'var(--google-green-bg)', color: 'var(--google-green)', border: '1px solid var(--google-green-border)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <span style={{ fontSize: 'var(--text-size-meta)', fontWeight: 600, padding: '2px 8px', borderRadius: 9999, background: 'var(--google-green-bg)', color: 'var(--google-green)', border: '1px solid var(--google-green-border)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                 <CheckCircle2 size={12} /> {loadingKpis ? 'Updating...' : 'Ready'}
                             </span>
                         </div>
-                        <small className="subtle" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
+                        <small className="subtle" style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)' }}>
                             Verified local ledger · {lastVerifiedTime ? `Last updated ${lastVerifiedTime}` : 'Up to date'}
                         </small>
                     </div>
@@ -327,7 +339,7 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                         onClick={onRefresh}
                         disabled={isRefreshing}
                         className="button quiet"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 500, border: '1px solid var(--border-light)', background: 'var(--surface)', cursor: 'pointer' }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '10px', fontSize: 'var(--text-size-control)', fontWeight: 500, border: '1px solid var(--border-light)', background: 'var(--surface)', cursor: 'pointer' }}
                     >
                         <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
                         Refresh
@@ -335,7 +347,7 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                     <Link
                         to="/connect"
                         className="button primary"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '10px', fontSize: '0.88rem', fontWeight: 600, background: 'var(--accent, #0f9d58)', color: '#ffffff', textDecoration: 'none' }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '10px', fontSize: 'var(--text-size-control)', fontWeight: 600, background: 'var(--accent, #0f9d58)', color: '#ffffff', textDecoration: 'none' }}
                     >
                         <Plus size={16} />
                         Add Data
@@ -352,11 +364,11 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>Sales period</span>
+                        <span style={{ fontSize: 'var(--text-size-control)', color: 'var(--ink-secondary)', fontWeight: 500 }}>Sales period</span>
                         <select
                             value={trendRange}
                             onChange={e => setTrendRange(e.target.value as any)}
-                            style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: '0.88rem', fontWeight: 600, color: 'var(--ink-primary)', cursor: 'pointer' }}
+                            style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--ink-primary)', cursor: 'pointer' }}
                         >
                             <option value="7d">Last 7 Days</option>
                             <option value="28d">Last 28 Days</option>
@@ -370,93 +382,138 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                 <div className="home-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
                     {/* Sales Card */}
                     <div className="card pad metric-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-secondary)' }}>
+                        <span style={{ fontSize: 'var(--text-size-label)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-secondary)' }}>
                             {isPharmacy ? 'Sales' : 'Net Sales'}
                         </span>
                         <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '8px', fontVariantNumeric: 'tabular-nums' }}>
-                            {loadingKpis ? '...' : `${currencyPrefix}${totalSalesNum.toLocaleString('en-PK')}${currencySuffix}`}
+                            {loadingKpis ? '...' : totalSalesNum == null ? 'Unavailable' : `${currencyPrefix}${totalSalesNum.toLocaleString('en-PK')}${currencySuffix}`}
                         </div>
-                        <small className="subtle" style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
+                        <small className="subtle" style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
                             {isPharmacy ? 'Total prescription & counter sales' : 'Verified net sales after returns'}
                         </small>
                     </div>
 
                     {/* Bills / Orders Card */}
                     <div className="card pad metric-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-secondary)' }}>
+                        <span style={{ fontSize: 'var(--text-size-label)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-secondary)' }}>
                             {isPharmacy ? 'Bills' : 'Orders'}
                         </span>
                         <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '8px', fontVariantNumeric: 'tabular-nums' }}>
-                            {loadingKpis ? '...' : totalBillsNum.toLocaleString('en-PK')}
+                            {loadingKpis ? '...' : (totalBillsNum?.toLocaleString('en-PK') ?? 'Unavailable')}
                         </div>
-                        <small className="subtle" style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
+                        <small className="subtle" style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
                             {isPharmacy ? 'Customer receipts printed' : 'Fulfilled customer checkouts'}
                         </small>
                     </div>
 
-                    {/* Gross Profit / Margin Card */}
+                    {/* Gross Profit Card */}
                     <div className="card pad metric-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-secondary)' }}>
-                            {isPharmacy ? 'Gross Profit' : 'Gross Margin'}
+                        <span style={{ fontSize: 'var(--text-size-label)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-secondary)' }}>
+                            Gross Profit
                         </span>
                         <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--accent, #0f9d58)', marginTop: '8px', fontVariantNumeric: 'tabular-nums' }}>
-                            {loadingKpis ? '...' : `${currencyPrefix}${grossProfitNum.toLocaleString('en-PK')}${currencySuffix}`}
+                            {loadingKpis ? '...' : grossProfitNum == null ? 'Unavailable' : `${currencyPrefix}${grossProfitNum.toLocaleString('en-PK')}${currencySuffix}`}
                         </div>
-                        <small className="subtle" style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
-                            {grossMarginNum ? `${grossMarginNum}% margin on sold stock` : 'Calculated on sold stock'}
+                        <small className="subtle" style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
+                            {(isPharmacy ? Boolean(grossMarginNum) : grossMarginNum != null) ? `${grossMarginNum}% margin on sold stock` : 'Calculated on sold stock'}
                         </small>
                     </div>
                 </div>
             </div>
 
-            {/* Needs Attention Panel */}
+            {/* Needs Attention Panel (Domain-aware) */}
             <div className="card pad home-attention-panel" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                     <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--ink-primary)', margin: 0 }}>
                         Needs attention
                     </h3>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>Stock &amp; Ledger Inspection</span>
+                    <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)' }}>
+                        {isPharmacy ? 'Stock & Expiry Check' : 'Returns & Order Health'}
+                    </span>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {/* Near Expiry Item */}
-                    <div className="attention-item" style={{ border: '1px solid var(--border-light)', borderRadius: '12px', overflow: 'hidden' }}>
-                        <div
-                            onClick={() => setExpandedAttention(expandedAttention === 'expiry' ? null : 'expiry')}
-                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', background: 'var(--surface-subtle)', cursor: 'pointer' }}
-                        >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <div style={{ width: 32, height: 32, borderRadius: 8, background: nearExpiryCount > 0 ? 'var(--google-amber-bg)' : 'var(--google-green-bg)', color: nearExpiryCount > 0 ? 'var(--google-amber)' : 'var(--google-green)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    <Clock size={16} />
-                                </div>
-                                <div>
-                                    <strong style={{ fontSize: '0.95rem', color: 'var(--ink-primary)' }}>
-                                        {nearExpiryCount > 0 ? 'Expiring soon' : 'Stock expiration healthy'}
-                                    </strong>
-                                    <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
-                                        {nearExpiryCount > 0
-                                            ? `${nearExpiryCount} items in the next 30 days (${currencyPrefix}${nearExpiryValue.toLocaleString('en-PK')})`
-                                            : 'No batches expiring in the next 30 days'}
+                    {isPharmacy ? (
+                        <>
+                        {/* Pharmacy: Near Expiry Item */}
+                        <div className="attention-item" style={{ border: '1px solid var(--border-light)', borderRadius: '12px', overflow: 'hidden' }}>
+                            <div
+                                onClick={() => setExpandedAttention(expandedAttention === 'expiry' ? null : 'expiry')}
+                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', background: 'var(--surface-subtle)', cursor: 'pointer' }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                    <div style={{ width: 32, height: 32, borderRadius: 8, background: nearExpiryCount > 0 ? 'var(--google-amber-bg)' : 'var(--google-green-bg)', color: nearExpiryCount > 0 ? 'var(--google-amber)' : 'var(--google-green)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        <Clock size={16} />
+                                    </div>
+                                    <div>
+                                        <strong style={{ fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)' }}>
+                                            {nearExpiryCount > 0 ? 'Expiring soon' : 'Stock expiration healthy'}
+                                        </strong>
+                                        <div style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)' }}>
+                                            {nearExpiryCount > 0
+                                                ? `${nearExpiryCount} items in the next 30 days (${currencyPrefix}${nearExpiryValue.toLocaleString('en-PK')})`
+                                                : 'No batches expiring in the next 30 days'}
+                                        </div>
                                     </div>
                                 </div>
+                                <ChevronDown size={18} style={{ transform: expandedAttention === 'expiry' ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease', color: 'var(--ink-secondary)' }} />
                             </div>
-                            <ChevronDown size={18} style={{ transform: expandedAttention === 'expiry' ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease', color: 'var(--ink-secondary)' }} />
-                        </div>
 
-                        {expandedAttention === 'expiry' && nearExpiryCount > 0 && (
-                            <div style={{ padding: '14px 18px', background: 'var(--surface)' }}>
-                                <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', margin: '0 0 10px 0' }}>
-                                    {nearExpiryCount} batches require immediate counter rotation before expiration.
-                                    {expiredCount > 0 && ` An additional ${expiredCount} expired items are flagged in the ledger.`}
-                                </p>
-                                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                                    <Link to="/chat" style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--accent, #0f9d58)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                        Ask about expiring medicines <ArrowRight size={13} />
-                                    </Link>
+                            {expandedAttention === 'expiry' && nearExpiryCount > 0 && (
+                                <div style={{ padding: '14px 18px', background: 'var(--surface)' }}>
+                                    <p style={{ fontSize: 'var(--text-size-control)', color: 'var(--ink-secondary)', margin: '0 0 10px 0' }}>
+                                        {nearExpiryCount} batches require immediate counter rotation before expiration.
+                                        {expiredCount > 0 && ` An additional ${expiredCount} expired items are flagged in the ledger.`}
+                                    </p>
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                        <Link to="/chat" style={{ fontSize: 'var(--text-size-label)', fontWeight: 600, color: 'var(--accent, #0f9d58)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                            Ask about expiring medicines <ArrowRight size={13} />
+                                        </Link>
+                                    </div>
                                 </div>
+                            )}
+                        </div>
+                        <DrapSafetyCard />
+                        </>
+                    ) : (
+                        /* E-Commerce: Store Health & Returns */
+                        <div className="attention-item" style={{ border: '1px solid var(--border-light)', borderRadius: '12px', overflow: 'hidden' }}>
+                            <div
+                                onClick={() => setExpandedAttention(expandedAttention === 'store_health' ? null : 'store_health')}
+                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', background: 'var(--surface-subtle)', cursor: 'pointer' }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                    <div style={{ width: 32, height: 32, borderRadius: 8, background: highRefundRate ? 'var(--google-amber-bg)' : 'var(--google-green-bg)', color: highRefundRate ? 'var(--google-amber)' : 'var(--google-green)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        {highRefundRate ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+                                    </div>
+                                    <div>
+                                        <strong style={{ fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)' }}>
+                                            {highRefundRate ? `High returns & refunds (${refundRateNum}%)` : refundRateNum == null ? 'Refund rate unavailable' : 'Refund rate at or below 5%'}
+                                        </strong>
+                                        <div style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)' }}>
+                                            {`${refundRateNum == null ? 'Refund rate unavailable' : `${refundRateNum}% refund rate`} · ${repeatRateNum == null ? 'Repeat rate unavailable' : `${repeatRateNum}% repeat customers`}`}
+                                        </div>
+                                    </div>
+                                </div>
+                                <ChevronDown size={18} style={{ transform: expandedAttention === 'store_health' ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease', color: 'var(--ink-secondary)' }} />
                             </div>
-                        )}
-                    </div>
+
+                            {expandedAttention === 'store_health' && (
+                                <div style={{ padding: '14px 18px', background: 'var(--surface)' }}>
+                                    <p style={{ fontSize: 'var(--text-size-control)', color: 'var(--ink-secondary)', margin: '0 0 10px 0' }}>
+                                        {highRefundRate
+                                            ? `Your refund rate is ${refundRateNum}%. Check which products or orders are being returned most often.`
+                                            : 'Store health metrics reflect the selected source and period.'}
+                                    </p>
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                        <Link to="/chat" style={{ fontSize: 'var(--text-size-label)', fontWeight: 600, color: 'var(--accent, #0f9d58)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                            {highRefundRate ? 'Ask which products are being returned' : 'Ask about top products & orders'} <ArrowRight size={13} />
+                                        </Link>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -558,7 +615,7 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                                 const obsVal = formatFindingValue(
                                     finding.observed_value ?? finding.metric_value,
                                     finding.unit,
-                                    currency || (isPharmacy ? 'PKR' : 'USD')
+                                    currency || (isPharmacy ? 'PKR' : '')
                                 );
                                 return (
                                     <li key={finding.id || `${finding.anomaly_type}-${idx}`} className="lite-anomaly-list-item">
@@ -602,27 +659,68 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
 
             {/* Sales Trend Chart */}
             <div className="card pad home-chart-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
                     <div>
                         <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--ink-primary)', margin: 0 }}>Sales trend</h3>
-                        <small className="subtle">{activeSourceName} · {trendRange} trajectory</small>
+                        <small className="subtle">{activeSourceName} · {trendRange} ({trendGranularity === 'monthly' ? 'by month' : 'by day'})</small>
                     </div>
 
-                    {hoveredDay !== null && trendData[hoveredDay] && (
-                        <div style={{ textAlign: 'right' }}>
-                            <strong style={{ fontSize: '1.05rem', color: 'var(--accent, #0f9d58)', display: 'block' }}>
-                                {currencyPrefix}{trendData[hoveredDay].revenue.toLocaleString('en-PK')}{currencySuffix}
-                            </strong>
-                            <span style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
-                                {formatFullDate(trendData[hoveredDay].period)} · {trendData[hoveredDay].transaction_count} {isPharmacy ? 'bills' : 'orders'}
-                            </span>
-                        </div>
-                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        {hoveredDay !== null && trendData[hoveredDay] && (
+                            <div style={{ textAlign: 'right' }}>
+                                <strong style={{ fontSize: '1.05rem', color: 'var(--accent, #0f9d58)', display: 'block' }}>
+                                    {currencyPrefix}{trendData[hoveredDay].revenue.toLocaleString('en-PK')}{currencySuffix}
+                                </strong>
+                                <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)' }}>
+                                    {formatFullDate(trendData[hoveredDay].period)} · {trendData[hoveredDay].transaction_count} {isPharmacy ? 'bills' : 'orders'}
+                                </span>
+                            </div>
+                        )}
+
+                        {setTrendGranularity && (
+                            <div style={{ display: 'inline-flex', background: 'var(--surface-subtle)', borderRadius: '8px', padding: '3px', border: '1px solid var(--border-light)' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setTrendGranularity('daily')}
+                                    style={{
+                                        padding: '4px 10px',
+                                        borderRadius: '6px',
+                                        border: 'none',
+                                        fontSize: 'var(--text-size-label)',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        background: trendGranularity === 'daily' ? 'var(--surface)' : 'transparent',
+                                        color: trendGranularity === 'daily' ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                                        boxShadow: trendGranularity === 'daily' ? 'var(--shadow-sm)' : 'none',
+                                    }}
+                                >
+                                    Daily
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setTrendGranularity('monthly')}
+                                    style={{
+                                        padding: '4px 10px',
+                                        borderRadius: '6px',
+                                        border: 'none',
+                                        fontSize: 'var(--text-size-label)',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        background: trendGranularity === 'monthly' ? 'var(--surface)' : 'transparent',
+                                        color: trendGranularity === 'monthly' ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                                        boxShadow: trendGranularity === 'monthly' ? 'var(--shadow-sm)' : 'none',
+                                    }}
+                                >
+                                    Monthly
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </div>
 
                 {/* SVG Area Chart */}
                 <div style={{ width: '100%', overflowX: 'auto' }}>
-                    <svg
+                    {trendData.length === 0 ? <p className="subtle">Sales trend unavailable for this selection.</p> : <svg
                         viewBox={`0 0 ${width} ${height}`}
                         style={{ width: '100%', height: 'auto', maxHeight: 220, overflow: 'visible' }}
                         onMouseLeave={() => setHoveredDay(null)}
@@ -720,7 +818,7 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                                 </g>
                             );
                         })}
-                    </svg>
+                    </svg>}
                 </div>
             </div>
         </div>

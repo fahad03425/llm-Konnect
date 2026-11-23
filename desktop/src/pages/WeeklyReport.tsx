@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import {
     CalendarDays,
     Download,
-    ShieldCheck,
     RefreshCw,
     Sparkles,
     FileCode,
@@ -21,10 +20,12 @@ import {
     RotateCcw,
     Clock,
     Eye,
-    Trash2
+    Trash2,
+    Cloud,
+    Cpu
 } from 'lucide-react';
 import { useFilePath } from '../context/FileContext';
-import { useReport } from '../context/ReportContext';
+import { useReport, type ReportFocusMode, type ReportRangePreset } from '../context/ReportContext';
 import { useUser } from '../context/UserContext';
 import { getCustomDbGroups } from '../utils/dbGroups';
 import LiteReport from '../components/lite/LiteReport';
@@ -76,6 +77,9 @@ interface ReportHistoryItem {
     hasPdf: boolean;
     pdfSize?: string;
     htmlSize?: string;
+    generationMode?: string;
+    executiveHeadline?: string;
+    sectionsIncluded?: string[];
 }
 
 
@@ -124,9 +128,41 @@ function ProWeeklyReport() {
         setWeeklyAllowRetry: setAllowRetry,
         weeklyPreviewMode: previewMode,
         setWeeklyPreviewMode: setPreviewMode,
+        weeklyRangePreset: rangePreset,
+        setWeeklyRangePreset: setRangePreset,
+        weeklyReportFocus: reportFocus,
+        setWeeklyReportFocus: setReportFocus,
+        weeklyCustomInstructions: customInstructions,
+        setWeeklyCustomInstructions: setCustomInstructions,
         generateWeeklyReport,
         clearWeeklyResult
     } = useReport();
+
+    const [inferenceMode, setInferenceMode] = useState<'offline' | 'online'>('offline');
+    const [onlineProviderLabel, setOnlineProviderLabel] = useState<string>('');
+    const [onlineModelName, setOnlineModelName] = useState<string>('');
+
+    useEffect(() => {
+        let cancelled = false;
+        const loadMode = async () => {
+            try {
+                const res = await apiFetch(`${API_BASE}/api/models?domain=${encodeURIComponent(user.domain)}`);
+                if (!res.ok || cancelled) return;
+                const data = await res.json();
+                const mode = (data.readiness?.mode || data.online?.mode || 'offline') === 'online' ? 'online' : 'offline';
+                setInferenceMode(mode);
+                setOnlineProviderLabel(data.readiness?.online?.provider_label || data.online?.provider_label || '');
+                setOnlineModelName(data.readiness?.online?.model || data.online?.model || '');
+            } catch { /* non-blocking */ }
+        };
+        void loadMode();
+        const handler = () => void loadMode();
+        window.addEventListener('models:updated', handler);
+        return () => {
+            cancelled = true;
+            window.removeEventListener('models:updated', handler);
+        };
+    }, [user.domain]);
 
     const weeklySections = user.domain === 'ecommerce' ? WEEKLY_SECTIONS_ECOMMERCE : WEEKLY_SECTIONS_PHARMACY;
 
@@ -182,7 +218,7 @@ function ProWeeklyReport() {
                     range_preset: meta.range_preset || null,
                 });
             })
-            .catch(() => {});
+            .catch(() => { });
         return () => {
             cancelled = true;
         };
@@ -216,7 +252,7 @@ function ProWeeklyReport() {
                     .then((d) => {
                         if (d?.finding) setDrawerFinding(d.finding);
                     })
-                    .catch(() => {});
+                    .catch(() => { });
             }
         };
         window.addEventListener('message', onIframeMessage);
@@ -250,6 +286,9 @@ function ProWeeklyReport() {
                     hasPdf: Boolean(r.download_url_pdf),
                     pdfSize: r.pdf_size,
                     htmlSize: r.html_size,
+                    generationMode: r.generation_mode || undefined,
+                    executiveHeadline: r.executive_headline || undefined,
+                    sectionsIncluded: Array.isArray(r.sections_included) ? r.sections_included : undefined,
                 }));
                 setHistory(historyList);
             }
@@ -340,7 +379,7 @@ function ProWeeklyReport() {
                 `/api/report/${encodeURIComponent(h.stem || h.id)}/meta?domain=${encodeURIComponent(h.domain || user.domain)}`
             );
             if (res.ok) meta = await res.json();
-        } catch {}
+        } catch { }
 
         setWeeklyResult({
             report: {
@@ -366,6 +405,12 @@ function ProWeeklyReport() {
                 period: meta?.period || null,
                 filters: meta?.filters || null,
                 range_preset: meta?.range_preset || null,
+                generation_mode: meta?.generation_mode || h.generationMode,
+                model_used: meta?.model_used || null,
+                provider_used: meta?.provider_used || null,
+                executive_headline: meta?.executive_headline || h.executiveHeadline || null,
+                sections_included: meta?.sections_included || h.sectionsIncluded || [],
+                report_focus: meta?.report_focus || 'auto',
             },
             download_url_html: htmlUrl,
             download_url_pdf: pdfUrl,
@@ -410,15 +455,23 @@ function ProWeeklyReport() {
                     </div>
                     <div>
                         <div className="re-title-row">
-                            <h1 className="re-title">{activeDomainMeta.name} Weekly Report</h1>
-                            <span className="re-badge-live">
-                                <ShieldCheck size={12} /> 7-Day Audit
+                            <h1 className="re-title">{activeDomainMeta.name} Dynamic Report</h1>
+                            <span
+                                className="re-badge-live"
+                                style={inferenceMode === 'online' ? { background: 'rgba(16, 185, 129, 0.14)', color: '#059669', borderColor: 'rgba(16, 185, 129, 0.35)' } : undefined}
+                            >
+                                {inferenceMode === 'online' ? <Cloud size={12} /> : <Cpu size={12} />}
+                                {inferenceMode === 'online'
+                                    ? `Online AI Dynamic${onlineProviderLabel ? ` · ${onlineProviderLabel}` : ''}`
+                                    : 'Offline Dynamic Engine'}
                             </span>
                         </div>
                         <p className="re-subtitle">
-                            {user.domain === 'ecommerce'
-                                ? 'Automated operational intelligence across GMV, order volume, refunds, customer retention, and merchandising.'
-                                : 'Automated operational intelligence across settlements, margins, expiry risks, and inventory.'}
+                            {inferenceMode === 'online'
+                                ? `Online AI (${onlineModelName || 'Cloud LLM'}) dynamically structures sections, cross-metric diagnostics, and strategic owner action plans from verified figures.`
+                                : user.domain === 'ecommerce'
+                                    ? 'Schema-adaptive local BI across gross-to-net waterfall, SKU refund offenders, retention, fulfillment, and merchandising.'
+                                    : 'Schema-adaptive local BI prioritizing expiry action queues, stockouts, ABC working capital, category margins, and receivables.'}
                         </p>
                     </div>
                 </div>
@@ -520,9 +573,59 @@ function ProWeeklyReport() {
 
                         <div className="re-period-badge">
                             <CalendarDays size={13} style={{ flexShrink: 0 }} />
-                            <span>Automatic 7-day interval vs. previous 7-day baseline</span>
+                            <span>Sections adapt automatically to available columns and business urgency</span>
                         </div>
                     </div>
+
+                    <div className="re-form-group">
+                        <label className="re-label">Reporting Horizon</label>
+                        <select
+                            className="re-select"
+                            value={rangePreset}
+                            onChange={(e) => setRangePreset(e.target.value as ReportRangePreset)}
+                            disabled={isGenerating}
+                        >
+                            <option value="7d">Last 7 Days (vs. prior 7 days)</option>
+                            <option value="30d">Last 30 Days (vs. prior 30 days)</option>
+                            <option value="90d">Last 90 Days (vs. prior 90 days)</option>
+                            <option value="all">Full Dataset (All-Time Analysis)</option>
+                        </select>
+                    </div>
+
+                    <div className="re-form-group">
+                        <label className="re-label">Report Focus</label>
+                        <select
+                            className="re-select"
+                            value={reportFocus}
+                            onChange={(e) => setReportFocus(e.target.value as ReportFocusMode)}
+                            disabled={isGenerating}
+                        >
+                            <option value="auto">Auto-Prioritized (Highest Urgency First)</option>
+                            <option value="executive_overview">Executive Performance Overview</option>
+                            <option value="inventory_working_capital">Inventory, Expiry &amp; Working Capital</option>
+                            <option value="profitability_margins">Profitability, Waterfall &amp; Margins</option>
+                            <option value="risk_audit">Risk, Refunds &amp; Integrity Audit</option>
+                        </select>
+                    </div>
+
+                    {inferenceMode === 'online' && (
+                        <div className="re-form-group">
+                            <label className="re-label">Online AI Focus Guidance (Optional)</label>
+                            <textarea
+                                className="re-input"
+                                rows={2}
+                                style={{ resize: 'vertical', minHeight: '58px', fontFamily: 'inherit' }}
+                                placeholder={
+                                    user.domain === 'ecommerce'
+                                        ? 'e.g. Investigate why refund rate rose and which SKUs to stop advertising'
+                                        : 'e.g. Focus on near-expiry cash recovery and which branches lost footfall'
+                                }
+                                value={customInstructions}
+                                onChange={(e) => setCustomInstructions(e.target.value)}
+                                disabled={isGenerating}
+                            />
+                        </div>
+                    )}
 
                     <div className="re-form-group">
                         <label className="re-label">{user.domain === 'ecommerce' ? 'Store / Brand Name' : 'Pharmacy Name'}</label>
@@ -618,13 +721,13 @@ function ProWeeklyReport() {
                     {history.length > 0 && (
                         <div style={{ marginTop: '2rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.25rem' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <div style={{ fontSize: 'var(--text-size-control)', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                                     <Clock size={15} /> Recent Reports ({history.length})
                                 </div>
                                 <button
                                     type="button"
                                     onClick={handleClearAllHistory}
-                                    style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', fontSize: '0.72rem', textDecoration: 'underline' }}
+                                    style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', fontSize: 'var(--text-size-meta)', textDecoration: 'underline' }}
                                     title="Clear all recent history"
                                 >
                                     Clear all
@@ -652,12 +755,12 @@ function ProWeeklyReport() {
                                                 <div style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                     <span>{h.businessName}</span>
                                                     {isCurrentActive && (
-                                                        <span style={{ fontSize: '0.68rem', background: 'var(--brand-green-container)', color: 'var(--brand-green-text)', padding: '0.1rem 0.4rem', borderRadius: '4px', fontWeight: 700 }}>
+                                                        <span style={{ fontSize: 'var(--text-size-meta)', background: 'var(--brand-green-container)', color: 'var(--brand-green-text)', padding: '0.1rem 0.4rem', borderRadius: '4px', fontWeight: 700 }}>
                                                             Active
                                                         </span>
                                                     )}
                                                 </div>
-                                                <div className="re-history-time" style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem', marginTop: '0.15rem' }}>
+                                                <div className="re-history-time" style={{ color: 'var(--text-tertiary)', fontSize: 'var(--text-size-label)', marginTop: '0.15rem' }}>
                                                     {h.timestamp} &bull; {h.sourceFile}
                                                 </div>
                                             </div>
@@ -667,7 +770,7 @@ function ProWeeklyReport() {
                                                     type="button"
                                                     onClick={() => handleSelectHistoryItem(h)}
                                                     className="re-btn-secondary"
-                                                    style={{ padding: '0.3rem 0.55rem', fontSize: '0.74rem', display: 'flex', alignItems: 'center', gap: '0.25rem', background: isCurrentActive ? 'var(--brand-teal)' : 'var(--surface-bg)', color: isCurrentActive ? '#fff' : 'var(--text-primary)' }}
+                                                    style={{ padding: '0.3rem 0.55rem', fontSize: 'var(--text-size-meta)', display: 'flex', alignItems: 'center', gap: '0.25rem', background: isCurrentActive ? 'var(--brand-teal)' : 'var(--surface-bg)', color: isCurrentActive ? '#fff' : 'var(--text-primary)' }}
                                                     title="Open in Document Viewer"
                                                 >
                                                     <Eye size={12} /> Open
@@ -679,7 +782,7 @@ function ProWeeklyReport() {
                                                         target="_blank"
                                                         rel="noreferrer"
                                                         className="re-btn-secondary"
-                                                        style={{ padding: '0.3rem 0.5rem', fontSize: '0.74rem', color: '#dc2626', fontWeight: 700 }}
+                                                        style={{ padding: '0.3rem 0.5rem', fontSize: 'var(--text-size-meta)', color: '#dc2626', fontWeight: 700 }}
                                                         title="Download PDF Document"
                                                     >
                                                         PDF
@@ -692,7 +795,7 @@ function ProWeeklyReport() {
                                                         target="_blank"
                                                         rel="noreferrer"
                                                         className="re-btn-secondary"
-                                                        style={{ padding: '0.3rem 0.5rem', fontSize: '0.74rem', color: '#2563eb', fontWeight: 700 }}
+                                                        style={{ padding: '0.3rem 0.5rem', fontSize: 'var(--text-size-meta)', color: '#2563eb', fontWeight: 700 }}
                                                         title="Download HTML Report"
                                                     >
                                                         HTML
@@ -729,18 +832,37 @@ function ProWeeklyReport() {
                                 <div className="re-verdict-content" style={{ flex: 1 }}>
                                     <h3>
                                         {result.report.verification_passed
-                                            ? 'Weekly Performance Report Ready'
+                                            ? (result.report.generation_mode === 'online_dynamic'
+                                                ? 'Online AI Dynamic Report Ready'
+                                                : 'Verified Dynamic Report Ready')
                                             : 'Verification Notice — Check Metrics'}
                                     </h3>
+                                    {result.report.executive_headline && (
+                                        <p style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                                            {result.report.executive_headline}
+                                        </p>
+                                    )}
                                     <p>
                                         {result.report.verification_passed
-                                            ? `All executive claims (${result.report.verification.verified_count} verified numbers) cross-checked against the deterministic sales ledger with 0 hallucinations.`
+                                            ? `All executive claims (${result.report.verification.verified_count} verified numbers) cross-checked against the deterministic ledger with 0 hallucinations.`
                                             : `Notice: ${result.report.verification.mismatch_count} claim mismatch detected.`}
                                     </p>
                                     <div className="re-verdict-stats">
                                         <span className="re-verdict-pill">
+                                            {result.report.generation_mode === 'online_dynamic'
+                                                ? `☁️ Online AI (${result.report.model_used || 'Cloud'})`
+                                                : result.report.generation_mode === 'offline_fallback'
+                                                    ? '⚡ Offline Fallback'
+                                                    : '🔒 Offline Dynamic'}
+                                        </span>
+                                        <span className="re-verdict-pill">
                                             ✓ {result.report.verification.verified_count} Verified Claims
                                         </span>
+                                        {Array.isArray(result.report.sections_included) && result.report.sections_included.length > 0 && (
+                                            <span className="re-verdict-pill">
+                                                ☰ {result.report.sections_included.length} Dynamic Sections
+                                            </span>
+                                        )}
                                         {result.report.verification.mismatch_count > 0 && (
                                             <span className="re-verdict-pill" style={{ color: '#b91c1c' }}>
                                                 ✕ {result.report.verification.mismatch_count} Mismatches
@@ -770,11 +892,11 @@ function ProWeeklyReport() {
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                         <AlertTriangle size={16} color="#d97706" aria-hidden="true" />
-                                        <strong style={{ fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                                        <strong style={{ fontSize: 'var(--text-size-body)', color: 'var(--text-primary)' }}>
                                             Flagged Anomalies in This Report ({reportAnomalies.length})
                                         </strong>
                                         {reportMeta?.source_revision && (
-                                            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                                            <span style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
                                                 Rev {String(reportMeta.source_revision).slice(0, 8)}
                                             </span>
                                         )}
@@ -782,7 +904,7 @@ function ProWeeklyReport() {
                                     {activeStem && (
                                         <Link
                                             to={`/anomalies?domain=${encodeURIComponent(result.domain || user.domain)}&report_id=${encodeURIComponent(activeStem)}${reportMeta?.source_path ? `&source=${encodeURIComponent(reportMeta.source_path)}` : ''}`}
-                                            style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--brand-teal)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                            style={{ fontSize: 'var(--text-size-label)', fontWeight: 600, color: 'var(--brand-teal)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                         >
                                             Open in Anomalies Review <ArrowRight size={13} aria-hidden="true" />
                                         </Link>
@@ -790,7 +912,7 @@ function ProWeeklyReport() {
                                 </div>
 
                                 {reportAnomalies.length === 0 ? (
-                                    <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                                    <div style={{ fontSize: 'var(--text-size-control)', color: 'var(--text-secondary)' }}>
                                         No anomalies were flagged for this report snapshot.
                                     </div>
                                 ) : (
@@ -821,17 +943,17 @@ function ProWeeklyReport() {
                                                     }}
                                                 >
                                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                                                        <span className={`anomaly-sev-tag ${sev}`} style={{ fontSize: '0.7rem' }}>
+                                                        <span className={`anomaly-sev-tag ${sev}`} style={{ fontSize: 'var(--text-size-meta)' }}>
                                                             {formatSeverityLabel(finding.severity)}
                                                         </span>
                                                         {obsVal !== 'N/A' && (
-                                                            <strong style={{ fontSize: '0.82rem' }}>{obsVal}</strong>
+                                                            <strong style={{ fontSize: 'var(--text-size-label)' }}>{obsVal}</strong>
                                                         )}
                                                     </div>
-                                                    <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                                                    <span style={{ fontWeight: 600, fontSize: 'var(--text-size-control)' }}>
                                                         {finding.title || formatAnomalyType(finding.anomaly_type)}
                                                     </span>
-                                                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                                                    <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--text-secondary)' }}>
                                                         {formatShortProvenance(finding)}
                                                     </span>
                                                 </button>
@@ -963,7 +1085,7 @@ function ProWeeklyReport() {
                                                     </tbody>
                                                 </table>
                                             ) : (
-                                                <div style={{ color: 'var(--text-tertiary)', fontSize: '0.88rem' }}>
+                                                <div style={{ color: 'var(--text-tertiary)', fontSize: 'var(--text-size-control)' }}>
                                                     All numbers are grounded directly in the deterministic database ledger.
                                                 </div>
                                             )}

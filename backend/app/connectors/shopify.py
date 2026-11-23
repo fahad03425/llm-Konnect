@@ -180,7 +180,7 @@ def get_shopify_snapshot_revision(path_or_url: str) -> Optional[str]:
     entry = manifest["resources"].get(resource)
     if isinstance(entry, dict):
         return entry.get("revision")
-    return manifest.get("active_revision")
+    return None
 
 
 def stage_shopify_snapshot(
@@ -2511,6 +2511,9 @@ class ShopifyConnector(Connector):
                     used_cached_snapshot=True,
                 )
                 return snap_df
+
+        if allow_cached_snapshot and use_snapshot:
+            raise FileNotFoundError("The published Shopify snapshot is unavailable. Import the resource again.")
 
         try:
             if resource_lower == "orders":

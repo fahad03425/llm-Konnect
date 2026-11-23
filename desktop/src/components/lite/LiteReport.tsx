@@ -11,11 +11,14 @@ import {
     ExternalLink,
     RefreshCw,
     ArrowRight,
-    Eye
+    Eye,
+    Trash2,
+    Cloud,
+    Cpu
 } from 'lucide-react';
 import { useUser } from '../../context/UserContext';
 import { useFilePath } from '../../context/FileContext';
-import { useReport } from '../../context/ReportContext';
+import { useReport, type ReportFocusMode, type ReportRangePreset } from '../../context/ReportContext';
 import { apiFetch, API_BASE } from '../../utils/api';
 import { getCustomDbGroups } from '../../utils/dbGroups';
 import AnomalyDetailDrawer from '../anomaly/AnomalyDetailDrawer';
@@ -58,6 +61,8 @@ interface ReportHistoryItem {
     downloadPdfUrl?: string;
     hasHtml: boolean;
     hasPdf: boolean;
+    generationMode?: string;
+    executiveHeadline?: string;
 }
 
 export const LiteReport: React.FC = () => {
@@ -65,6 +70,9 @@ export const LiteReport: React.FC = () => {
     const { activePath } = useFilePath();
     const [chatModelReady, setChatModelReady] = useState<boolean>(true);
     const [recommendedModel, setRecommendedModel] = useState<string>('phi4-mini');
+    const [inferenceMode, setInferenceMode] = useState<'offline' | 'online'>('offline');
+    const [onlineProviderLabel, setOnlineProviderLabel] = useState<string>('');
+    const [onlineModelName, setOnlineModelName] = useState<string>('');
     const {
         weeklyIsGenerating,
         weeklyGenerationStep,
@@ -76,11 +84,16 @@ export const LiteReport: React.FC = () => {
         setWeeklySelectedFile,
         weeklyBusinessName,
         setWeeklyBusinessName,
+        weeklyRangePreset,
+        setWeeklyRangePreset,
+        weeklyReportFocus,
+        setWeeklyReportFocus,
+        weeklyCustomInstructions,
+        setWeeklyCustomInstructions,
         generateWeeklyReport
     } = useReport();
 
     const isPharmacy = user.domain === 'pharmacy';
-    const currencyPrefix = isPharmacy ? 'Rs ' : '$';
     const defaultTitle = `${user.organization || (isPharmacy ? 'Rehman Pharmacy' : 'Gul Store')} · Weekly report`;
 
     const [sources, setSources] = useState<FileOption[]>([]);
@@ -97,6 +110,7 @@ export const LiteReport: React.FC = () => {
         range_preset?: string | null;
     } | null>(null);
     const [drawerFinding, setDrawerFinding] = useState<AnomalyFinding | null>(null);
+    const [confirmDeleteStem, setConfirmDeleteStem] = useState<string | null>(null);
 
     // Initialize business name
     useEffect(() => {
@@ -170,7 +184,9 @@ export const LiteReport: React.FC = () => {
                     downloadHtmlUrl: r.download_url_html || undefined,
                     downloadPdfUrl: r.download_url_pdf || undefined,
                     hasHtml: Boolean(r.download_url_html),
-                    hasPdf: Boolean(r.download_url_pdf)
+                    hasPdf: Boolean(r.download_url_pdf),
+                    generationMode: r.generation_mode || undefined,
+                    executiveHeadline: r.executive_headline || undefined,
                 }));
                 setHistory(items);
             }
@@ -198,10 +214,16 @@ export const LiteReport: React.FC = () => {
                 const res = await apiFetch(`/api/models?domain=${encodeURIComponent(user.domain)}`);
                 if (!res.ok || cancelled) return;
                 const data = await res.json();
-                const ready = Boolean(
-                    data.readiness?.chat_model?.ready ??
-                    (data.ollama?.available && Boolean(data.ollama?.resolved_model))
-                );
+                const mode = (data.readiness?.mode || data.online?.mode || 'offline') === 'online' ? 'online' : 'offline';
+                setInferenceMode(mode);
+                setOnlineProviderLabel(data.readiness?.online?.provider_label || data.online?.provider_label || '');
+                setOnlineModelName(data.readiness?.online?.model || data.online?.model || '');
+                const ready = mode === 'online'
+                    ? Boolean(data.readiness?.online?.ready ?? data.online?.ready ?? data.readiness?.chat_model?.ready)
+                    : Boolean(
+                        data.readiness?.chat_model?.ready ??
+                        (data.ollama?.available && Boolean(data.ollama?.resolved_model))
+                    );
                 setChatModelReady(ready);
                 const rec =
                     data.hardware?.primary_recommendation ||
@@ -236,11 +258,46 @@ export const LiteReport: React.FC = () => {
         }
     };
 
+    const handleDeleteReport = async (rep: ReportHistoryItem) => {
+        const stemToDelete = rep.stem || rep.id;
+        try {
+            await apiFetch(`/api/report/${encodeURIComponent(stemToDelete)}?domain=${encodeURIComponent(rep.domain || user.domain)}`, {
+                method: 'DELETE',
+            });
+            if (activeStem === stemToDelete) {
+                setWeeklyResult(null);
+            }
+            setConfirmDeleteStem(null);
+            await fetchHistory();
+        } catch (err) {
+            console.warn('Could not delete report:', err);
+        }
+    };
+
+    const handleClearAllReports = async () => {
+        if (!window.confirm('Delete all saved weekly reports? This cannot be undone.')) return;
+        for (const rep of history) {
+            const stemToDelete = rep.stem || rep.id;
+            try {
+                await apiFetch(`/api/report/${encodeURIComponent(stemToDelete)}?domain=${encodeURIComponent(rep.domain || user.domain)}`, {
+                    method: 'DELETE',
+                });
+            } catch { /* best-effort */ }
+        }
+        setWeeklyResult(null);
+        await fetchHistory();
+    };
+
     // Extract real KPI metrics from current result if available
     const kpiSnapshot = weeklyResult?.report?.kpi_snapshot || {};
-    const reportSales = Number(kpiSnapshot.total_revenue?.value ?? kpiSnapshot.rev?.value ?? kpiSnapshot.net_sales?.value ?? 0);
-    const reportBills = Number(kpiSnapshot.transaction_count?.value ?? kpiSnapshot.total_orders?.value ?? kpiSnapshot.tx?.value ?? 0);
-    const reportRisk = Number(kpiSnapshot.near_expiry_count?.value ?? kpiSnapshot.return_rate?.value ?? 0);
+    const isEcommerce = user.domain === 'ecommerce';
+    const reportSales = isEcommerce
+        ? kpiSnapshot.ecommerce_net_sales?.value
+        : Number(kpiSnapshot.total_revenue?.value ?? kpiSnapshot.rev?.value ?? kpiSnapshot.net_sales?.value ?? 0);
+    const reportCurrency = isEcommerce ? kpiSnapshot.ecommerce_net_sales?.unit || '' : isPharmacy ? 'PKR' : 'USD';
+    const currencyPrefix = reportCurrency === 'PKR' ? 'Rs ' : /^[A-Z]{3}$/.test(reportCurrency) ? `${reportCurrency} ` : '';
+    const reportBills = isEcommerce ? kpiSnapshot.total_orders?.value : Number(kpiSnapshot.transaction_count?.value ?? kpiSnapshot.total_orders?.value ?? kpiSnapshot.tx?.value ?? 0);
+    const reportRisk = isEcommerce ? kpiSnapshot.refund_rate_pct_ecom?.value : Number(kpiSnapshot.near_expiry_count?.value ?? 0);
 
     const activeStem = useMemo(() => extractReportStem(weeklyResult), [weeklyResult]);
 
@@ -352,6 +409,11 @@ export const LiteReport: React.FC = () => {
                 period: meta?.period || null,
                 filters: meta?.filters || null,
                 range_preset: meta?.range_preset || null,
+                generation_mode: meta?.generation_mode || rep.generationMode,
+                model_used: meta?.model_used || null,
+                provider_used: meta?.provider_used || null,
+                executive_headline: meta?.executive_headline || rep.executiveHeadline || null,
+                sections_included: meta?.sections_included || [],
             },
             download_url_html: rep.downloadHtmlUrl,
             download_url_pdf: rep.downloadPdfUrl,
@@ -366,20 +428,41 @@ export const LiteReport: React.FC = () => {
         <div className="lite-report-container" style={{ maxWidth: 1040, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
             {/* Create Weekly Report Card */}
             <div className="card pad report-config-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '24px 28px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <CalendarDays size={20} color="var(--accent, #0f9d58)" />
-                    <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
-                        Create a weekly report
-                    </h2>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <CalendarDays size={20} color="var(--accent, #0f9d58)" />
+                        <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
+                            Create a dynamic report
+                        </h2>
+                    </div>
+                    <span
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '4px 10px',
+                            borderRadius: 9999,
+                            fontSize: 'var(--text-size-meta)',
+                            fontWeight: 700,
+                            background: inferenceMode === 'online' ? 'rgba(16, 185, 129, 0.12)' : 'var(--surface-subtle)',
+                            color: inferenceMode === 'online' ? '#059669' : 'var(--ink-secondary)',
+                            border: `1px solid ${inferenceMode === 'online' ? 'rgba(16, 185, 129, 0.32)' : 'var(--border-light)'}`,
+                        }}
+                    >
+                        {inferenceMode === 'online' ? <Cloud size={13} /> : <Cpu size={13} />}
+                        {inferenceMode === 'online'
+                            ? `Online AI Dynamic${onlineModelName ? ` · ${onlineModelName}` : (onlineProviderLabel ? ` · ${onlineProviderLabel}` : '')}`
+                            : 'Offline Dynamic Engine'}
+                    </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>Report source</label>
+                        <label style={{ fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--ink-secondary)' }}>Report source</label>
                         <select
                             value={weeklySelectedFile || (sources[0]?.file_path || '')}
                             onChange={e => setWeeklySelectedFile(e.target.value)}
-                            style={{ padding: '9px 14px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: '0.9rem', color: 'var(--ink-primary)', cursor: 'pointer' }}
+                            style={{ padding: '9px 14px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)', cursor: 'pointer' }}
                         >
                             {sources.length === 0 ? (
                                 <option value="">No sources found — using default ledger</option>
@@ -394,19 +477,67 @@ export const LiteReport: React.FC = () => {
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>Report name</label>
+                        <label style={{ fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--ink-secondary)' }}>Report name</label>
                         <input
                             type="text"
                             value={weeklyBusinessName || defaultTitle}
                             onChange={e => setWeeklyBusinessName(e.target.value)}
-                            placeholder="Store Name · Weekly report"
-                            style={{ padding: '9px 14px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: '0.9rem', color: 'var(--ink-primary)' }}
+                            placeholder="Store Name · Dynamic report"
+                            style={{ padding: '9px 14px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)' }}
                         />
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--ink-secondary)' }}>Time horizon</label>
+                        <select
+                            value={weeklyRangePreset}
+                            onChange={e => setWeeklyRangePreset(e.target.value as ReportRangePreset)}
+                            style={{ padding: '9px 14px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)', cursor: 'pointer' }}
+                        >
+                            <option value="7d">Last 7 Days</option>
+                            <option value="30d">Last 30 Days</option>
+                            <option value="90d">Last 90 Days</option>
+                            <option value="all">Full Dataset</option>
+                        </select>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--ink-secondary)' }}>Report focus</label>
+                        <select
+                            value={weeklyReportFocus}
+                            onChange={e => setWeeklyReportFocus(e.target.value as ReportFocusMode)}
+                            style={{ padding: '9px 14px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)', cursor: 'pointer' }}
+                        >
+                            <option value="auto">Auto-Prioritized</option>
+                            <option value="executive_overview">Executive Overview</option>
+                            <option value="inventory_working_capital">Inventory &amp; Working Capital</option>
+                            <option value="profitability_margins">Profitability &amp; Margins</option>
+                            <option value="risk_audit">Risk &amp; Audit</option>
+                        </select>
                     </div>
                 </div>
 
+                {inferenceMode === 'online' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                            Online AI focus guidance (optional)
+                        </label>
+                        <input
+                            type="text"
+                            value={weeklyCustomInstructions}
+                            onChange={e => setWeeklyCustomInstructions(e.target.value)}
+                            placeholder={
+                                isPharmacy
+                                    ? 'e.g. Highlight near-expiry cash recovery and reorder priorities'
+                                    : 'e.g. Explain refund spikes and which products drive net profit'
+                            }
+                            style={{ padding: '9px 14px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)' }}
+                        />
+                    </div>
+                )}
+
                 {weeklyError && (
-                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'var(--google-red-bg)', border: '1px solid var(--google-red-border)', color: 'var(--google-red)', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ padding: '12px 16px', borderRadius: '10px', background: 'var(--google-red-bg)', border: '1px solid var(--google-red-border)', color: 'var(--google-red)', fontSize: 'var(--text-size-control)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <AlertCircle size={16} />
                         <span>{weeklyError}</span>
                     </div>
@@ -420,7 +551,7 @@ export const LiteReport: React.FC = () => {
                             background: 'rgba(245, 158, 11, 0.08)',
                             border: '1px solid rgba(245, 158, 11, 0.35)',
                             color: 'var(--ink-primary)',
-                            fontSize: '0.84rem',
+                            fontSize: 'var(--text-size-control)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
@@ -429,8 +560,17 @@ export const LiteReport: React.FC = () => {
                         }}
                     >
                         <div>
-                            <strong>Verified KPI tables, stock audits, and report charts work without a model.</strong>{' '}
-                            To include an AI-written executive narrative lead, set up recommended model <code>{recommendedModel}</code>.
+                            {inferenceMode === 'online' ? (
+                                <>
+                                    <strong>Online API key not configured yet.</strong>{' '}
+                                    Reports will automatically use the Offline Dynamic Engine until you add an API key in Settings.
+                                </>
+                            ) : (
+                                <>
+                                    <strong>Offline Dynamic Engine works without a model.</strong>{' '}
+                                    All prioritized KPIs, domain tables, action plans, and charts are computed deterministically; set up <code>{recommendedModel}</code> or enable Online Mode in Settings for AI strategic prose.
+                                </>
+                            )}
                         </div>
                         <button
                             type="button"
@@ -442,20 +582,24 @@ export const LiteReport: React.FC = () => {
                                 background: 'var(--surface)',
                                 color: 'var(--ink-primary)',
                                 fontWeight: 600,
-                                fontSize: '0.8rem',
+                                fontSize: 'var(--text-size-label)',
                                 cursor: 'pointer',
                             }}
                         >
-                            Set Up Model
+                            {inferenceMode === 'online' ? 'Configure Online AI' : 'Model Settings'}
                         </button>
                     </div>
                 )}
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', paddingTop: '8px' }}>
                     <div>
-                        <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>Reporting period</div>
-                        <strong style={{ fontSize: '1rem', color: 'var(--ink-primary)' }}>Last 7 Days (Verified)</strong>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>Includes week-over-week financial and stock audit</div>
+                        <div style={{ fontSize: 'var(--text-size-control)', color: 'var(--ink-secondary)' }}>Dynamic structure</div>
+                        <strong style={{ fontSize: '1rem', color: 'var(--ink-primary)' }}>
+                            {inferenceMode === 'online' ? 'Online AI Insights + Verified Ledger' : 'Offline Verified Dynamic BI'}
+                        </strong>
+                        <div style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-tertiary)' }}>
+                            Automatically adapts sections and owner recommendations to the selected dataset
+                        </div>
                     </div>
 
                     <button
@@ -472,7 +616,7 @@ export const LiteReport: React.FC = () => {
                             background: 'var(--accent, #0f9d58)',
                             color: '#ffffff',
                             fontWeight: 600,
-                            fontSize: '0.92rem',
+                            fontSize: 'var(--text-size-body)',
                             border: 'none',
                             cursor: weeklyIsGenerating ? 'default' : 'pointer'
                         }}
@@ -485,7 +629,7 @@ export const LiteReport: React.FC = () => {
                         ) : (
                             <>
                                 <CalendarDays size={16} />
-                                Create weekly report
+                                Create dynamic report
                             </>
                         )}
                     </button>
@@ -497,32 +641,49 @@ export const LiteReport: React.FC = () => {
                 <div className="card pad report-viewer-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '28px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', paddingBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
                         <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--accent, #0f9d58)', letterSpacing: '0.04em' }}>
-                                    Verified Report Ready
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: 'var(--text-size-label)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--accent, #0f9d58)', letterSpacing: '0.04em' }}>
+                                    {weeklyResult.report?.generation_mode === 'online_dynamic'
+                                        ? 'Online AI Dynamic Report Ready'
+                                        : 'Verified Dynamic Report Ready'}
                                 </span>
                                 {weeklyResult.report?.verification_passed && (
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem', background: 'var(--google-green-bg)', color: 'var(--google-green)', padding: '2px 8px', borderRadius: 9999, fontWeight: 600 }}>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-size-meta)', background: 'var(--google-green-bg)', color: 'var(--google-green)', padding: '2px 8px', borderRadius: 9999, fontWeight: 600 }}>
                                         <CheckCircle2 size={12} />
-                                        Audit passed ({weeklyResult.report.verification?.verified_count || 8} claims)
+                                        Audit passed ({weeklyResult.report.verification?.verified_count || 0} claims)
                                     </span>
                                 )}
                             </div>
                             <h3 style={{ fontSize: '1.35rem', fontWeight: 800, margin: '6px 0 0 0', color: 'var(--ink-primary)' }}>
                                 {weeklyBusinessName || defaultTitle}
                             </h3>
-                            <small className="subtle" style={{ color: 'var(--ink-secondary)', fontSize: '0.84rem' }}>
+                            {weeklyResult.report?.executive_headline && (
+                                <p style={{ margin: '6px 0 2px 0', fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--ink-primary)' }}>
+                                    {weeklyResult.report.executive_headline}
+                                </p>
+                            )}
+                            <small className="subtle" style={{ color: 'var(--ink-secondary)', fontSize: 'var(--text-size-control)' }}>
                                 Source: {weeklyResult.source || weeklySelectedFile}
                             </small>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                            {weeklyResult.download_url_html && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleDownloadPdf(weeklyResult.download_url_html)}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', color: 'var(--ink-primary)', fontWeight: 600, fontSize: 'var(--text-size-control)', cursor: 'pointer' }}
+                                >
+                                    <ExternalLink size={15} />
+                                    View Report
+                                </button>
+                            )}
                             {weeklyResult.download_url_pdf && (
                                 <button
                                     type="button"
                                     onClick={() => handleDownloadPdf()}
                                     className="button primary"
-                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '10px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: '0.88rem', border: 'none', cursor: 'pointer' }}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '10px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: 'var(--text-size-control)', border: 'none', cursor: 'pointer' }}
                                 >
                                     <Download size={16} />
                                     Download PDF
@@ -531,7 +692,7 @@ export const LiteReport: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={() => setWeeklyResult(null)}
-                                style={{ padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface-subtle)', color: 'var(--ink-secondary)', fontSize: '0.85rem', cursor: 'pointer' }}
+                                style={{ padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface-subtle)', color: 'var(--ink-secondary)', fontSize: 'var(--text-size-control)', cursor: 'pointer' }}
                             >
                                 Dismiss
                             </button>
@@ -541,27 +702,31 @@ export const LiteReport: React.FC = () => {
                     {/* Report KPI Metrics */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
                         <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px' }}>
-                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>Total Sales</small>
+                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isEcommerce ? 'Net Sales' : 'Total Sales'}</small>
                             <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '4px' }}>
-                                {reportSales ? `${currencyPrefix}${reportSales.toLocaleString('en-PK')}` : 'Verified'}
+                                {(isEcommerce ? reportSales == null : !reportSales)
+                                    ? (isEcommerce ? 'Unavailable' : 'Verified')
+                                    : `${currencyPrefix}${Number(reportSales).toLocaleString('en-PK')}`}
                             </div>
-                            <span style={{ fontSize: '0.78rem', color: 'var(--google-green)', fontWeight: 600 }}>Period aggregate</span>
+                            <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--google-green)', fontWeight: 600 }}>Period aggregate</span>
                         </div>
 
                         <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px' }}>
                             <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Completed Bills' : 'Total Orders'}</small>
                             <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '4px' }}>
-                                {reportBills ? reportBills.toLocaleString('en-PK') : 'Verified'}
+                                {(isEcommerce ? reportBills == null : !reportBills)
+                                    ? (isEcommerce ? 'Unavailable' : 'Verified')
+                                    : Number(reportBills).toLocaleString('en-PK')}
                             </div>
-                            <span style={{ fontSize: '0.78rem', color: 'var(--google-green)', fontWeight: 600 }}>Transaction volume</span>
+                            <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--google-green)', fontWeight: 600 }}>Transaction volume</span>
                         </div>
 
                         <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px' }}>
-                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Expiring Batches' : 'Return / Risk Rate'}</small>
-                            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: reportRisk > 0 ? 'var(--google-amber)' : 'var(--google-green)', marginTop: '4px' }}>
-                                {isPharmacy ? `${reportRisk} items` : `${reportRisk}%`}
+                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Expiring Batches' : 'Refund Rate'}</small>
+                            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: Number(reportRisk) > 0 ? 'var(--google-amber)' : isEcommerce ? 'var(--ink-primary)' : 'var(--google-green)', marginTop: '4px' }}>
+                                {reportRisk == null ? 'Unavailable' : isPharmacy ? `${reportRisk} items` : `${reportRisk}%`}
                             </div>
-                            <span style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>Verified stock ledger</span>
+                            <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Verified stock ledger' : 'Report period'}</span>
                         </div>
                     </div>
 
@@ -570,21 +735,21 @@ export const LiteReport: React.FC = () => {
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <AlertTriangle size={16} color="#b45309" aria-hidden="true" />
-                                <strong style={{ fontSize: '0.95rem', color: 'var(--ink-primary)' }}>
+                                <strong style={{ fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)' }}>
                                     Flagged anomalies in this report ({reportAnomalies.length})
                                 </strong>
                             </div>
                             {activeStem && (
                                 <Link
                                     to={`/anomalies?domain=${encodeURIComponent(weeklyResult.domain || user.domain)}&report_id=${encodeURIComponent(activeStem)}${reportMeta?.source_path ? `&source=${encodeURIComponent(reportMeta.source_path)}` : ''}`}
-                                    style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent, #0f9d58)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                    style={{ fontSize: 'var(--text-size-label)', fontWeight: 600, color: 'var(--accent, #0f9d58)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                 >
                                     Review in dashboard <ArrowRight size={13} aria-hidden="true" />
                                 </Link>
                             )}
                         </div>
                         {reportAnomalies.length === 0 ? (
-                            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
+                            <p style={{ margin: 0, fontSize: 'var(--text-size-control)', color: 'var(--ink-secondary)' }}>
                                 No anomalies were flagged for this report snapshot.
                             </p>
                         ) : (
@@ -629,36 +794,48 @@ export const LiteReport: React.FC = () => {
 
             {/* Past Reports Table */}
             <div className="card pad past-reports-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '24px 28px', boxShadow: 'var(--shadow-sm)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
                     <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--ink-primary)' }}>
                         Past reports
                     </h3>
-                    <button
-                        type="button"
-                        onClick={fetchHistory}
-                        disabled={loadingHistory}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: 'var(--ink-secondary)', background: 'transparent', border: 'none', cursor: 'pointer' }}
-                    >
-                        <RefreshCw size={13} className={loadingHistory ? 'animate-spin' : ''} />
-                        Refresh
-                    </button>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+                        {history.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => { void handleClearAllReports(); }}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: 'var(--text-size-label)', fontWeight: 600, color: 'var(--google-red, #d93025)', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                            >
+                                <Trash2 size={13} />
+                                Clear all
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={fetchHistory}
+                            disabled={loadingHistory}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                        >
+                            <RefreshCw size={13} className={loadingHistory ? 'animate-spin' : ''} />
+                            Refresh
+                        </button>
+                    </div>
                 </div>
 
                 {history.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '36px 20px', color: 'var(--ink-secondary)', fontSize: '0.9rem' }}>
+                    <div style={{ textAlign: 'center', padding: '36px 20px', color: 'var(--ink-secondary)', fontSize: 'var(--text-size-body)' }}>
                         <FileText size={32} style={{ margin: '0 auto 10px', opacity: 0.4 }} />
                         <p style={{ margin: 0 }}>No weekly reports created yet.</p>
-                        <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: 'var(--ink-tertiary)' }}>Click "Create weekly report" above to generate a verified PDF report.</p>
+                        <p style={{ margin: '4px 0 0 0', fontSize: 'var(--text-size-label)', color: 'var(--ink-tertiary)' }}>Click "Create weekly report" above to generate a verified PDF report.</p>
                     </div>
                 ) : (
-                    <table className="message-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+                    <table className="message-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-size-control)' }}>
                         <thead>
                             <tr style={{ background: 'var(--surface-subtle)', borderBottom: '1px solid var(--border-light)' }}>
-                                <th style={{ padding: '10px 14px', textAlign: 'left', color: 'var(--ink-secondary)', fontSize: '0.78rem', textTransform: 'uppercase' }}>Date</th>
-                                <th style={{ padding: '10px 14px', textAlign: 'left', color: 'var(--ink-secondary)', fontSize: '0.78rem', textTransform: 'uppercase' }}>Report</th>
-                                <th style={{ padding: '10px 14px', textAlign: 'left', color: 'var(--ink-secondary)', fontSize: '0.78rem', textTransform: 'uppercase' }}>Source</th>
-                                <th style={{ padding: '10px 14px', textAlign: 'left', color: 'var(--ink-secondary)', fontSize: '0.78rem', textTransform: 'uppercase' }}>Status</th>
-                                <th style={{ padding: '10px 14px', textAlign: 'right', color: 'var(--ink-secondary)', fontSize: '0.78rem', textTransform: 'uppercase' }}>Action</th>
+                                <th style={{ padding: '10px 14px', textAlign: 'left', color: 'var(--ink-secondary)', fontSize: 'var(--text-size-label)', textTransform: 'uppercase' }}>Date</th>
+                                <th style={{ padding: '10px 14px', textAlign: 'left', color: 'var(--ink-secondary)', fontSize: 'var(--text-size-label)', textTransform: 'uppercase' }}>Report</th>
+                                <th style={{ padding: '10px 14px', textAlign: 'left', color: 'var(--ink-secondary)', fontSize: 'var(--text-size-label)', textTransform: 'uppercase' }}>Source</th>
+                                <th style={{ padding: '10px 14px', textAlign: 'left', color: 'var(--ink-secondary)', fontSize: 'var(--text-size-label)', textTransform: 'uppercase' }}>Status</th>
+                                <th style={{ padding: '10px 14px', textAlign: 'right', color: 'var(--ink-secondary)', fontSize: 'var(--text-size-label)', textTransform: 'uppercase' }}>Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -668,7 +845,7 @@ export const LiteReport: React.FC = () => {
                                     <td style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--ink-primary)' }}>{rep.businessName}</td>
                                     <td style={{ padding: '12px 14px', color: 'var(--ink-secondary)' }}>{rep.sourceFile}</td>
                                     <td style={{ padding: '12px 14px' }}>
-                                        <span style={{ fontSize: '0.74rem', fontWeight: 600, padding: '2px 8px', borderRadius: 9999, background: 'var(--google-green-bg)', color: 'var(--google-green)' }}>
+                                        <span style={{ fontSize: 'var(--text-size-meta)', fontWeight: 600, padding: '2px 8px', borderRadius: 9999, background: 'var(--google-green-bg)', color: 'var(--google-green)' }}>
                                             Verified
                                         </span>
                                     </td>
@@ -677,7 +854,7 @@ export const LiteReport: React.FC = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => { void handleInspectPastReport(rep); }}
-                                                style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface-subtle)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
+                                                style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface-subtle)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
                                             >
                                                 <Eye size={13} aria-hidden="true" />
                                                 Inspect
@@ -686,7 +863,7 @@ export const LiteReport: React.FC = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDownloadPdf(rep.downloadPdfUrl)}
-                                                    style={{ padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
+                                                    style={{ padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
                                                 >
                                                     <Download size={13} />
                                                     PDF
@@ -695,13 +872,42 @@ export const LiteReport: React.FC = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDownloadPdf(rep.downloadHtmlUrl)}
-                                                    style={{ padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
+                                                    style={{ padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
                                                 >
                                                     <ExternalLink size={13} />
                                                     HTML
                                                 </button>
                                             ) : (
-                                                <span style={{ fontSize: '0.8rem', color: 'var(--ink-tertiary)' }}>Saved</span>
+                                                <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-tertiary)' }}>Saved</span>
+                                            )}
+                                            {confirmDeleteStem === (rep.stem || rep.id) ? (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { void handleDeleteReport(rep); }}
+                                                        style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', background: 'var(--google-red, #d93025)', color: '#ffffff', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer' }}
+                                                    >
+                                                        Yes, delete
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setConfirmDeleteStem(null)}
+                                                        style={{ padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', color: 'var(--ink-secondary)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer' }}
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfirmDeleteStem(rep.stem || rep.id)}
+                                                    title="Delete this report"
+                                                    aria-label="Delete this report"
+                                                    style={{ padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', color: 'var(--google-red, #d93025)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                                >
+                                                    <Trash2 size={13} />
+                                                    Delete
+                                                </button>
                                             )}
                                         </div>
                                     </td>
@@ -721,7 +927,7 @@ export const LiteReport: React.FC = () => {
                 rangePreset={reportMeta?.range_preset || '7d'}
                 filters={reportMeta?.filters || null}
                 reportId={activeStem}
-                currency={isPharmacy ? 'PKR' : 'USD'}
+                currency={reportCurrency}
                 onClose={() => setDrawerFinding(null)}
             />
         </div>

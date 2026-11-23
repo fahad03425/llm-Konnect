@@ -11,7 +11,7 @@ spec=importlib.util.spec_from_file_location('qualification_collect',ROOT/'qualif
 q=importlib.util.module_from_spec(spec);spec.loader.exec_module(q)
 spec=importlib.util.spec_from_file_location('review_workflow',ROOT/'review_observations.py')
 rev=importlib.util.module_from_spec(spec);spec.loader.exec_module(rev)
-from app.analytics.planner_response import response
+from app.analytics.planner_contracts import response
 
 
 class ReviewTests(unittest.TestCase):

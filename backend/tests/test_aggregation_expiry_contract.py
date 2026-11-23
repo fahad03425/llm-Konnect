@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 from app.analytics import fine_tuned_chat as f
-from app.analytics.aggregation_contract import requested_average,average_clarification,apply_confirmed_grain
+from app.analytics.planner_contracts import requested_average,average_clarification,apply_confirmed_grain
 from app.analytics.planner_request_constraints import expiry_constraints
 from app.analytics.capability_data import Dataset
 from app.rag.chat import llm

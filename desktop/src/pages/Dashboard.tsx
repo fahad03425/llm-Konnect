@@ -20,6 +20,7 @@ import { useUser } from '../context/UserContext';
 import { getCustomDbGroups, type CustomDbGroup } from '../utils/dbGroups';
 import { apiFetch } from '../utils/api';
 import LiteDashboard from '../components/lite/LiteDashboard';
+import { DrapSafetyCard } from '../components/regulatory/DrapSafetyCard';
 import './Dashboard.css';
 
 interface DatasetOption {
@@ -934,6 +935,8 @@ export default function Dashboard() {
                     onRefresh={handleManualRefresh}
                     trendRange={trendRange}
                     setTrendRange={handleRangeChange}
+                    trendGranularity={trendGranularity}
+                    setTrendGranularity={handleGranularityChange}
                     loadingKpis={loadingKpis}
                     lastVerifiedTime={lastVerifiedTime}
                     anomalies={sortedAnomalies}
@@ -1100,10 +1103,10 @@ export default function Dashboard() {
                     }}
                 >
                     <div>
-                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.98rem' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 'var(--text-size-body)' }}>
                             {errorKpis ? 'Notice loading dashboard figures' : `Connect your ${activeDomainMeta.name} data`}
                         </div>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', marginTop: '0.2rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-size-control)', marginTop: '0.2rem' }}>
                             {errorKpis ? errorKpis : `Upload a CSV/Excel file or connect a database to populate live analytics and KPIs for ${activeDomainMeta.name}.`}
                         </div>
                     </div>
@@ -1119,7 +1122,7 @@ export default function Dashboard() {
                             padding: '0.6rem 1.15rem',
                             borderRadius: '8px',
                             textDecoration: 'none',
-                            fontSize: '0.86rem',
+                            fontSize: 'var(--text-size-control)',
                             boxShadow: '0 4px 12px rgba(16, 185, 129, 0.25)'
                         }}
                     >
@@ -1166,15 +1169,15 @@ export default function Dashboard() {
             {/* Primary KPI Cards Grid */}
             {user.domain === 'ecommerce' ? (
                 <div className="kpi-grid">
-                    {renderKPICard("gmv", "Gross Merchandise Value", "PKR", kpis?.['gmv'] || kpis?.['total_revenue'])}
-                    {renderKPICard("ecom_rev", "Net Sales", "PKR", kpis?.['ecommerce_net_sales'] || kpis?.['total_revenue'])}
-                    {renderKPICard("gp", "Gross Profit", "PKR", kpis?.['gross_profit'])}
-                    {renderKPICard("gm", "Gross Margin", "%", kpis?.['ecom_gross_margin_pct'] || kpis?.['gross_margin_pct'] || kpis?.['gross_margin'])}
-                    {renderKPICard("tx", "Total Orders", "count", kpis?.['transaction_count'] || kpis?.['total_orders'])}
-                    {renderKPICard("atv", "Average Order Value", "PKR", kpis?.['average_order_value_ecom'] || kpis?.['average_transaction_value'] || kpis?.['avg_transaction_value'])}
-                    {renderKPICard("refund_rate", "Refund Rate", "%", kpis?.['refund_rate_pct_ecom'] || kpis?.['refund_rate_pct'])}
+                    {renderKPICard("gmv", "Gross Merchandise Value", "", kpis?.['gmv'])}
+                    {renderKPICard("ecom_rev", "Net Sales", "", kpis?.['ecommerce_net_sales'])}
+                    {renderKPICard("gp", "Gross Profit", "", kpis?.['ecom_gross_profit'])}
+                    {renderKPICard("gm", "Gross Margin", "%", kpis?.['ecom_gross_margin_pct'])}
+                    {renderKPICard("tx", "Total Orders", "count", kpis?.['total_orders'])}
+                    {renderKPICard("atv", "Average Order Value", "", kpis?.['average_order_value_ecom'])}
+                    {renderKPICard("refund_rate", "Refund Rate", "%", kpis?.['refund_rate_pct_ecom'])}
                     {renderKPICard("repeat_rate", "Repeat Customer Rate", "%", kpis?.['repeat_customer_rate_pct'])}
-                    {renderKPICard("skus", "Active SKUs / Units Sold", "count", kpis?.['active_skus'] || kpis?.['total_products'] || kpis?.['units_sold'])}
+                    {renderKPICard("skus", "Units Sold by SKU", "count", kpis?.['units_sold_by_sku'])}
                 </div>
             ) : (user.domain as string) === 'home_finance' ? (
                 <div className="kpi-grid">
@@ -1228,7 +1231,7 @@ export default function Dashboard() {
                                 )}
                             </div>
                             <span className="risk-card-sub">Immediate inventory loss requiring write-off</span>
-                            {errorExpiry && <span style={{ fontSize: '0.72rem', color: '#ef4444' }}>{errorExpiry}</span>}
+                            {errorExpiry && <span style={{ fontSize: 'var(--text-size-meta)', color: '#ef4444' }}>{errorExpiry}</span>}
                         </div>
 
                         <div className="risk-card critical">
@@ -1288,6 +1291,9 @@ export default function Dashboard() {
                             <span className="risk-card-sub">Batches requiring expedited liquidation</span>
                         </div>
                     </div>
+                    <div style={{ marginTop: '16px' }}>
+                        <DrapSafetyCard />
+                    </div>
                 </div>
             )}
 
@@ -1346,12 +1352,12 @@ export default function Dashboard() {
                                 <XAxis
                                     dataKey="period"
                                     stroke="#94a3b8"
-                                    tick={{ fill: '#94a3b8', fontSize: 11 }}
+                                    tick={{ fill: '#94a3b8', fontSize: 'var(--text-size-meta)' }}
                                     tickLine={{ stroke: '#e2e8f0' }}
                                 />
                                 <YAxis
                                     stroke="#94a3b8"
-                                    tick={{ fill: '#94a3b8', fontSize: 11 }}
+                                    tick={{ fill: '#94a3b8', fontSize: 'var(--text-size-meta)' }}
                                     tickLine={{ stroke: '#e2e8f0' }}
                                     tickFormatter={(val) => {
                                         if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
@@ -1467,7 +1473,7 @@ export default function Dashboard() {
                                 const obsFormatted = formatFindingValue(
                                     anom.observed_value ?? anom.metric_value,
                                     anom.unit,
-                                    currency || (user.domain === 'pharmacy' ? 'PKR' : 'USD')
+                                    currency || (user.domain === 'pharmacy' ? 'PKR' : user.domain === 'ecommerce' ? '' : 'USD')
                                 );
 
                                 return (
@@ -1539,7 +1545,7 @@ export default function Dashboard() {
                 rangePreset={drawerScopeOverride?.rangePreset ?? trendRange}
                 filters={drawerScopeOverride?.filters ?? null}
                 reportId={drawerReportId}
-                currency={currency || (user.domain === 'pharmacy' ? 'PKR' : 'USD')}
+                currency={currency || (user.domain === 'pharmacy' ? 'PKR' : user.domain === 'ecommerce' ? '' : 'USD')}
                 onClose={handleCloseDrawer}
                 onRescan={() => {
                     void fetchHomeOverview(homeSourcePath, trendRange, trendGranularity, true, false);

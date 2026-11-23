@@ -41,11 +41,14 @@ class SessionManager:
                         "id": session_id,
                         "title": (raw[0]["content"][:60] if raw and "content" in raw[0] else "Conversation"),
                         "domain": get_default_domain(),
+                        "legacy_unverified": True,
                         "created_at": self._now_iso(),
                         "updated_at": self._now_iso(),
                         "messages": raw
                     }
                 elif isinstance(raw, dict):
+                    if not raw.get("domain"):
+                        raw["legacy_unverified"] = True
                     return raw
             except Exception:
                 pass
@@ -53,10 +56,18 @@ class SessionManager:
             "id": session_id,
             "title": "New Conversation",
             "domain": get_default_domain(),
+            "is_new": True,
             "created_at": self._now_iso(),
             "updated_at": self._now_iso(),
             "messages": []
         }
+
+    def session_exists(self, session_id: str) -> bool:
+        """Return True if a session has persisted state on disk or non-new state in memory."""
+        if os.path.exists(self._get_file_path(session_id)):
+            return True
+        cached = self._sessions.get(session_id)
+        return bool(isinstance(cached, dict) and not cached.get("is_new") and (cached.get("messages") or cached.get("domain_verified")))
 
     def _save_session_data(self, session_data: Dict[str, Any]):
         session_id = session_data.get("id", "default")
@@ -173,8 +184,11 @@ class SessionManager:
         sources: Optional[List[Any]] = None,
         timing: Optional[float] = None,
         scope: Optional[str] = None,
+        intent_state: Optional[Dict[str, Any]] = None,
     ):
         curr = self.get_session(session_id)
+        curr.pop("is_new", None)
+        curr.pop("legacy_unverified", None)
         msg_obj: Dict[str, Any] = {
             "id": f"{int(time.time() * 1000)}-{role}",
             "role": role,
@@ -189,6 +203,8 @@ class SessionManager:
             msg_obj["timing"] = timing
         if scope is not None:
             msg_obj["scope"] = scope
+        if intent_state is not None:
+            msg_obj["intent_state"] = intent_state
 
         if "messages" not in curr:
             curr["messages"] = []
@@ -196,8 +212,11 @@ class SessionManager:
         curr["updated_at"] = self._now_iso()
         if domain:
             curr["domain"] = domain
+            curr["domain_verified"] = True
         if scope is not None:
             curr["last_scope"] = scope
+        if intent_state is not None:
+            curr["last_intent_state"] = {"scope": scope, "state": intent_state}
 
         # Auto-set title from first user message if needed
         if curr.get("title") in ("New Conversation", "Conversation", "", None) and role == "user":
@@ -205,6 +224,27 @@ class SessionManager:
 
         self._sessions[session_id] = curr
         self._save_session_data(curr)
+
+    def get_last_intent_state(self, session_id: str, scope: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Return the last persisted structured intent state if it matches the active scope."""
+        curr = self.get_session(session_id)
+        entry = curr.get("last_intent_state")
+        if isinstance(entry, dict):
+            if scope is None or entry.get("scope") == scope:
+                state = entry.get("state")
+                if isinstance(state, dict):
+                    return state
+            return None
+        for m in reversed(curr.get("messages", [])):
+            if not isinstance(m, dict):
+                continue
+            m_scope = m.get("scope")
+            if scope is not None and m_scope is not None and m_scope != scope:
+                return None
+            if isinstance(m.get("intent_state"), dict):
+                if scope is None or m_scope == scope:
+                    return m["intent_state"]
+        return None
 
     def get_last_scope(self, session_id: str) -> Optional[str]:
         """Return the scope signature recorded on the most recent turn in this session."""

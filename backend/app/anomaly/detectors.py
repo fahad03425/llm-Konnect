@@ -350,7 +350,8 @@ def _dedupe_ecommerce_rows(df: pd.DataFrame) -> pd.DataFrame:
         "record_grain", "order_id", "platform_order_id", "line_id",
         "shopify_line_item_id", "refund_id", "review_id", "product_sku",
         "product_id", "date", "quantity", "sale_amount", "amount",
-        "refund_amount", "rating",
+        "refund_amount", "rating", "variant_id", "refund_line_id", "location_id",
+        "observed_at", "quantity_type", "stock_qty",
     ]
     for c in candidate_keys:
         if c in work.columns:
@@ -1630,17 +1631,22 @@ def detect_ecommerce_review_rating_drops(df: pd.DataFrame) -> List[AnomalyRecord
         return anomalies
 
     attrs = getattr(df, "attrs", {}) or {}
-    sku_col = next((c for c in ("product_name", "product_sku", "product_id") if c in df.columns and df[c].notna().any()), None)
+    sku_col = next((c for c in ("variant_id", "product_id", "product_sku", "product_name") if c in df.columns and df[c].notna().any()), None)
     if not sku_col:
         return anomalies
 
     clean_df = _dedupe_ecommerce_rows(df)
+    clean_df["_ecom_store"] = [_row_store_id(row, attrs) for _, row in clean_df.iterrows()]
     clean_df["_rating"] = pd.to_numeric(clean_df["rating"], errors="coerce")
-    valid_reviews = clean_df[clean_df["_rating"].notna() & (clean_df["_rating"] > 0)].copy()
+    valid_reviews = clean_df[clean_df["_rating"].between(1, 5)].copy()
     if "review_id" in valid_reviews.columns and valid_reviews["review_id"].notna().any():
-        valid_reviews = valid_reviews.drop_duplicates(subset=["review_id"], keep="first")
+        review_keys = [c for c in ("_ecom_store", "review_provider", "review_id") if c in valid_reviews]
+        duplicate = valid_reviews["review_id"].notna() & valid_reviews.duplicated(
+            subset=review_keys, keep="first"
+        )
+        valid_reviews = valid_reviews.loc[~duplicate]
 
-    for sku, grp in valid_reviews.groupby(sku_col, sort=False):
+    for (_, sku), grp in valid_reviews.groupby(["_ecom_store", sku_col], sort=False):
         if len(grp) >= 2:
             avg_r = float(grp["_rating"].mean())
             if avg_r < 3.0:

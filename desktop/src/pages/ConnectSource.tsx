@@ -90,7 +90,7 @@ class ErrorBoundary extends Component<{ children: ReactNode; domain: string }, {
                     <AlertCircle size={20} />
                     <div>
                         <strong>Something went wrong in the Connect Source wizard.</strong>
-                        <div style={{ marginTop: '0.25rem', fontFamily: 'monospace', fontSize: '0.82rem' }}>
+                        <div style={{ marginTop: '0.25rem', fontFamily: 'monospace', fontSize: 'var(--text-size-label)' }}>
                             {this.state.message}
                         </div>
                         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
@@ -128,7 +128,7 @@ const ErrorCard = ({ msg, onRetry }: { msg: string; onRetry: () => void }) => (
         <button
             className="btn-secondary"
             onClick={onRetry}
-            style={{ padding: '0.4rem 0.875rem', fontSize: '0.82rem', flexShrink: 0 }}
+            style={{ padding: '0.4rem 0.875rem', fontSize: 'var(--text-size-label)', flexShrink: 0 }}
         >
             <RefreshCw size={13} /> Retry
         </button>
@@ -1531,7 +1531,7 @@ function ConnectSourceContent() {
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <label>Connection String or File Path:</label>
                                     {isScanningLocalSql && (
-                                        <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                                        <span style={{ fontSize: 'var(--text-size-label)', color: '#64748B' }}>
                                             <span className="spinner" style={{ width: 10, height: 10 }} /> Scanning local SQL instances…
                                         </span>
                                     )}
@@ -1539,7 +1539,7 @@ function ConnectSourceContent() {
 
                                 {localSqlInstances.length > 0 && (
                                     <div className="local-sql-suggestions">
-                                        <span style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 600 }}>⚡ Detected Local Databases:</span>
+                                        <span style={{ fontSize: 'var(--text-size-label)', color: '#64748B', fontWeight: 600 }}>⚡ Detected Local Databases:</span>
                                         {localSqlInstances.map(inst => (
                                             <button
                                                 key={`${inst.server}-${inst.database_name}`}
@@ -1618,10 +1618,10 @@ function ConnectSourceContent() {
                                                 <div className="db-title-group">
                                                     <Database size={20} color="var(--accent-teal, #0D7377)" />
                                                     <div>
-                                                        <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0F172A' }}>
+                                                        <div style={{ fontWeight: 700, fontSize: 'var(--text-size-body)', color: '#0F172A' }}>
                                                             Database: <span style={{ color: 'var(--accent-teal, #0D7377)' }}>{discoveredDb.database_name}</span>
                                                         </div>
-                                                        <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                                                        <div style={{ fontSize: 'var(--text-size-label)', color: '#64748B' }}>
                                                             Engine: {discoveredDb.db_type.toUpperCase()} · {discoveredDb.tables.length} tables found
                                                         </div>
                                                     </div>
@@ -1630,7 +1630,7 @@ function ConnectSourceContent() {
                                                     <button
                                                         type="button"
                                                         className="btn-secondary"
-                                                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+                                                        style={{ padding: '0.35rem 0.75rem', fontSize: 'var(--text-size-label)' }}
                                                         onClick={() => {
                                                             const all = discoveredDb.tables.filter(t => !t.error).map(t => t.table_name);
                                                             if (selectedTables.length === all.length) {
@@ -1647,7 +1647,7 @@ function ConnectSourceContent() {
                                                     <button
                                                         type="button"
                                                         className="btn-secondary"
-                                                        style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
+                                                        style={{ padding: '0.35rem 0.65rem', fontSize: 'var(--text-size-label)' }}
                                                         onClick={doDiscoverDatabase}
                                                         title="Re-scan database"
                                                     >
@@ -1805,7 +1805,7 @@ function ConnectSourceContent() {
                                         value={tallyUrl}
                                         onChange={e => setTallyUrl(e.target.value)}
                                     />
-                                    <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.25rem' }}>
+                                    <div style={{ fontSize: 'var(--text-size-label)', color: '#64748B', marginTop: '0.25rem' }}>
                                         Ensure TallyPrime / Tally.ERP 9 is open with HTTP/XML listening enabled on port 9000 (exports DayBook vouchers &amp; batches).
                                     </div>
                                 </div>
@@ -1815,7 +1815,7 @@ function ConnectSourceContent() {
                                         padding: '0.65rem 0.85rem',
                                         borderRadius: 6,
                                         marginBottom: '0.85rem',
-                                        fontSize: '0.82rem',
+                                        fontSize: 'var(--text-size-label)',
                                         backgroundColor: odbcInfo?.pyodbc_installed === false ? '#FEF2F2' : '#F8FAFC',
                                         color: odbcInfo?.pyodbc_installed === false ? '#991B1B' : '#334155',
                                         border: `1px solid ${odbcInfo?.pyodbc_installed === false ? '#FECACA' : '#E2E8F0'}`
@@ -1893,7 +1893,7 @@ function ConnectSourceContent() {
                                                 value={tallyCustomQuery}
                                                 onChange={e => setTallyCustomQuery(e.target.value)}
                                             />
-                                            <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '0.25rem' }}>
+                                            <div style={{ fontSize: 'var(--text-size-label)', color: '#64748B', marginTop: '0.25rem' }}>
                                                 Only single read-only <code>SELECT</code> statements are permitted (no semicolons or write keywords).
                                             </div>
                                         </div>
@@ -1919,7 +1919,7 @@ function ConnectSourceContent() {
                                     padding: '0.6rem 0.8rem',
                                     borderRadius: 6,
                                     marginBottom: '0.75rem',
-                                    fontSize: '0.85rem',
+                                    fontSize: 'var(--text-size-control)',
                                     backgroundColor: tallyTestMsg.status === 'success' ? '#ECFDF5' : '#FEF2F2',
                                     color: tallyTestMsg.status === 'success' ? '#065F46' : '#991B1B',
                                     border: `1px solid ${tallyTestMsg.status === 'success' ? '#A7F3D0' : '#FECACA'}`
@@ -1929,7 +1929,7 @@ function ConnectSourceContent() {
                                             display: 'inline-block',
                                             padding: '1px 6px',
                                             borderRadius: 4,
-                                            fontSize: '0.72rem',
+                                            fontSize: 'var(--text-size-meta)',
                                             fontWeight: 700,
                                             textTransform: 'uppercase',
                                             marginRight: '0.5rem',
@@ -2001,7 +2001,7 @@ function ConnectSourceContent() {
                                     value={shopifyToken}
                                     onChange={e => setShopifyToken(e.target.value)}
                                 />
-                                <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.25rem' }}>
+                                <div style={{ fontSize: 'var(--text-size-label)', color: '#64748B', marginTop: '0.25rem' }}>
                                     Generated from Shopify Admin &rarr; Settings &rarr; Apps and sales channels &rarr; Develop apps.
                                 </div>
                             </div>
@@ -2040,7 +2040,7 @@ function ConnectSourceContent() {
                                         padding: '0.75rem 0.9rem',
                                         borderRadius: 6,
                                         marginBottom: '0.75rem',
-                                        fontSize: '0.82rem',
+                                        fontSize: 'var(--text-size-label)',
                                         backgroundColor: '#EFF6FF',
                                         color: '#1E3A8A',
                                         border: '1px solid #BFDBFE',
@@ -2069,7 +2069,7 @@ function ConnectSourceContent() {
                                         value={shopifyMetaobjectType}
                                         onChange={e => setShopifyMetaobjectType(e.target.value)}
                                     />
-                                    <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.25rem' }}>
+                                    <div style={{ fontSize: 'var(--text-size-label)', color: '#64748B', marginTop: '0.25rem' }}>
                                         Metaobject definition type configured in Shopify Admin &rarr; Content &rarr; Metaobjects.
                                     </div>
                                     <details>
@@ -2103,7 +2103,7 @@ function ConnectSourceContent() {
                                     padding: '0.6rem 0.8rem',
                                     borderRadius: 6,
                                     marginBottom: '0.75rem',
-                                    fontSize: '0.85rem',
+                                    fontSize: 'var(--text-size-control)',
                                     backgroundColor: shopifyTestMsg.status === 'success' ? '#ECFDF5' : '#FEF2F2',
                                     color: shopifyTestMsg.status === 'success' ? '#065F46' : '#991B1B',
                                     border: `1px solid ${shopifyTestMsg.status === 'success' ? '#A7F3D0' : '#FECACA'}`
@@ -2206,7 +2206,7 @@ function ConnectSourceContent() {
                                     </div>
 
                                     <div className="sql-detected-body">
-                                        <div style={{ fontSize: '0.85rem', color: '#334155', marginBottom: '0.5rem' }}>
+                                        <div style={{ fontSize: 'var(--text-size-control)', color: '#334155', marginBottom: '0.5rem' }}>
                                             Found <strong>{detectedSqlDb.table_count} tables</strong> ready for auto-vectorization and schema mapping:
                                         </div>
                                         <div className="sql-detected-tables-preview">
@@ -2249,8 +2249,8 @@ function ConnectSourceContent() {
 
                             {pendingFiles.length > 0 && !detectedSqlDb && (
                                 <div style={{ marginTop: '1rem' }}>
-                                    <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>Detected Pending Files:</label>
-                                    <ul style={{ fontSize: '0.85rem', color: '#374151', margin: '0.5rem 0' }}>
+                                    <label style={{ fontSize: 'var(--text-size-label)', fontWeight: 600 }}>Detected Pending Files:</label>
+                                    <ul style={{ fontSize: 'var(--text-size-control)', color: '#374151', margin: '0.5rem 0' }}>
                                         {pendingFiles.map(f => <li key={f}>📄 {f}</li>)}
                                     </ul>
                                 </div>
@@ -2294,7 +2294,7 @@ function ConnectSourceContent() {
                         <div className="wizard-card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                             <span><Eye size={16} /> Step 2 — Preview Data</span>
                             {sourceType === 'file' && sheets.length > 1 && (
-                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.84rem', fontWeight: 500 }}>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: 'var(--text-size-control)', fontWeight: 500 }}>
                                     Worksheet:
                                     <select
                                         className="sheet-select"
@@ -2392,7 +2392,7 @@ function ConnectSourceContent() {
                         <div className="wizard-card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                             <span><GitMerge size={16} /> Step 3 — Column Mapping</span>
                             {sourceType === 'file' && sheets.length > 1 && (
-                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.84rem', fontWeight: 500 }}>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: 'var(--text-size-control)', fontWeight: 500 }}>
                                     Worksheet:
                                     <select
                                         className="sheet-select"
@@ -2416,7 +2416,7 @@ function ConnectSourceContent() {
 
                         {!mappingSt.loading && Boolean(previewData) && (
                             <>
-                                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                                <p style={{ fontSize: 'var(--text-size-control)', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
                                     Review detected column mapping before proceeding.
                                 </p>
                                 {domain === 'ecommerce' && previewData?.mapping_suggestions?.some(suggestion =>
@@ -2671,20 +2671,20 @@ function ConnectSourceContent() {
                                                     </li>
                                                 ))}
                                                 {validateResult.problems.length > 5 && (
-                                                    <li style={{ color: 'var(--text-tertiary)', fontStyle: 'italic', fontSize: '0.75rem' }}>
+                                                    <li style={{ color: 'var(--text-tertiary)', fontStyle: 'italic', fontSize: 'var(--text-size-label)' }}>
                                                         +{validateResult.problems.length - 5} more non-critical notice(s)
                                                     </li>
                                                 )}
                                             </ul>
                                         )}
-                                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', lineHeight: '1.4' }}>
+                                        <div style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-size-label)', lineHeight: '1.4' }}>
                                             Available rows can still be ingested. The assistant can answer only from fields present in this source and should say when a requested field is missing.
                                         </div>
                                     </>
                                 )}
 
                                 <div style={{ marginTop: '1.25rem', marginBottom: '1.25rem', background: 'var(--surface-container)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
-                                    <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', display: 'block', marginBottom: '0.6rem' }}>
+                                    <label style={{ fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--text-primary)', display: 'block', marginBottom: '0.6rem' }}>
                                         ⚡ Ingestion &amp; Chunking Strategy:
                                     </label>
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
@@ -2699,11 +2699,11 @@ function ConnectSourceContent() {
                                                 transition: 'all 0.15s ease'
                                             }}
                                         >
-                                            <div style={{ fontWeight: 600, fontSize: '0.88rem', color: strategy === 'merge' ? 'var(--brand-green-text)' : 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                            <div style={{ fontWeight: 600, fontSize: 'var(--text-size-control)', color: strategy === 'merge' ? 'var(--brand-green-text)' : 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                                                 <span>⚡ Merge / Grouping (advanced)</span>
-                                                <span style={{ fontSize: '0.7rem', background: 'var(--brand-green)', color: '#FFF', padding: '2px 6px', borderRadius: '10px', fontWeight: 700 }}>5x–10x FASTER</span>
+                                                <span style={{ fontSize: 'var(--text-size-meta)', background: 'var(--brand-green)', color: '#FFF', padding: '2px 6px', borderRadius: '10px', fontWeight: 700 }}>5x–10x FASTER</span>
                                             </div>
-                                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.3rem', lineHeight: '1.3' }}>
+                                            <div style={{ fontSize: 'var(--text-size-label)', color: 'var(--text-secondary)', marginTop: '0.3rem', lineHeight: '1.3' }}>
                                                 Groups adjacent rows that share a usable invoice/bill key. Faster for line-item invoices; row-level lookups can be less precise.
                                             </div>
                                         </div>
@@ -2719,10 +2719,10 @@ function ConnectSourceContent() {
                                                 transition: 'all 0.15s ease'
                                             }}
                                         >
-                                            <div style={{ fontWeight: 600, fontSize: '0.88rem', color: strategy === 'row' ? 'var(--brand-green-text)' : 'var(--text-primary)' }}>
+                                            <div style={{ fontWeight: 600, fontSize: 'var(--text-size-control)', color: strategy === 'row' ? 'var(--brand-green-text)' : 'var(--text-primary)' }}>
                                                 📄 Row-by-Row (recommended)
                                             </div>
-                                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.3rem', lineHeight: '1.3' }}>
+                                            <div style={{ fontSize: 'var(--text-size-label)', color: 'var(--text-secondary)', marginTop: '0.3rem', lineHeight: '1.3' }}>
                                                 Keeps each record and its identifiers separate for accurate lookups, filters, and citations. Recommended for pharmacy databases and mixed tables.
                                             </div>
                                         </div>
@@ -2784,7 +2784,7 @@ function ConnectSourceContent() {
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                                         <span className="spinner dark" />
-                                        <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.92rem' }}>
+                                        <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 'var(--text-size-body)' }}>
                                             Ingesting data into {domain.toUpperCase()} Knowledge Base...
                                         </span>
                                     </div>
@@ -2796,7 +2796,7 @@ function ConnectSourceContent() {
                                         color: '#FFFFFF',
                                         padding: '0.35rem 0.85rem',
                                         borderRadius: '9999px',
-                                        fontSize: '0.78rem',
+                                        fontSize: 'var(--text-size-label)',
                                         fontWeight: 600,
                                         boxShadow: '0 1px 3px rgba(16, 185, 129, 0.25)'
                                     }}>
@@ -2828,7 +2828,7 @@ function ConnectSourceContent() {
                                 </div>
 
                                 {/* Bottom Subtitle and Percentage */}
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 'var(--text-size-label)', color: 'var(--text-secondary)' }}>
                                     <span>
                                         {ingestProgress?.stepText || `Ingesting chunks: 0 / ${(previewData?.total_rows || 100).toLocaleString()} (15%)...`}
                                     </span>
@@ -2859,17 +2859,17 @@ function ConnectSourceContent() {
 
                                 {dbIngestSummary && dbIngestSummary.table_results && dbIngestSummary.table_results.length > 0 && (
                                     <div style={{ margin: '1rem 0 1.25rem 0', textAlign: 'left', background: 'var(--surface-container)', borderRadius: '10px', border: '1px solid var(--border-color)', padding: '0.85rem', maxHeight: '200px', overflowY: 'auto' }}>
-                                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                        <div style={{ fontSize: 'var(--text-size-label)', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                             Table Ingestion Breakdown:
                                         </div>
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                                             {dbIngestSummary.table_results.map((t, idx) => (
-                                                <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem', padding: '6px 10px', borderRadius: '6px', background: 'var(--surface-bg)', border: '1px solid var(--border-color)' }}>
+                                                <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 'var(--text-size-label)', padding: '6px 10px', borderRadius: '6px', background: 'var(--surface-bg)', border: '1px solid var(--border-color)' }}>
                                                     <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>📊 {t.table_name}</span>
                                                     <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                        <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>{t.rows} rows · {t.chunks} chunks</span>
+                                                        <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-size-label)' }}>{t.rows} rows · {t.chunks} chunks</span>
                                                         <span style={{
-                                                            fontSize: '0.72rem',
+                                                            fontSize: 'var(--text-size-meta)',
                                                             fontWeight: 600,
                                                             padding: '2px 7px',
                                                             borderRadius: '999px',

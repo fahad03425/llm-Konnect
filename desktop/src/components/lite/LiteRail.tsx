@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
     LayoutDashboard,
@@ -7,17 +7,23 @@ import {
     MessageSquare,
     CalendarDays,
     Settings,
-    Shield,
     Layers,
-    Lock
+    Lock,
+    PanelLeftClose,
+    PanelLeftOpen
 } from 'lucide-react';
 import AppLogo from '../common/AppLogo';
 import { useUser } from '../../context/UserContext';
 import { useAuth } from '../../context/AuthContext';
 
 export const LiteRail: React.FC = () => {
-    const { user, openSettings, toggleAppMode, activeDomainMeta } = useUser();
+    const [collapsed, setCollapsed] = useState(() => localStorage.getItem('llm-konnect-sidebar-collapsed') === 'true');
+    const { user, openSettings, toggleAppMode } = useUser();
     const { lockApp } = useAuth();
+
+    useEffect(() => {
+        localStorage.setItem('llm-konnect-sidebar-collapsed', String(collapsed));
+    }, [collapsed]);
 
     const isPharmacy = user.domain === 'pharmacy';
     const shopName = user.organization || (isPharmacy ? 'Rehman Pharmacy' : 'Gul Online Store');
@@ -25,24 +31,40 @@ export const LiteRail: React.FC = () => {
     const avatarLetter = shopName.charAt(0).toUpperCase() || 'K';
 
     return (
-        <aside className="lite-rail" aria-label="Main navigation">
+        <aside className={`lite-rail${collapsed ? ' lite-rail--collapsed' : ''}`} aria-label="Main navigation">
             <div className="rail-top">
-                {/* Brand Header */}
-                <div className="brand lite-brand" style={{ padding: '20px 20px 16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <AppLogo size={18} className="brand-logo-mark" />
-                    <strong style={{ fontSize: '1.12rem', fontWeight: 700, color: 'var(--ink-primary)', letterSpacing: '-0.01em' }}>
-                        LLM-Konnect
-                    </strong>
-                    <span className="titlebar-badge" style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: 9999, background: 'var(--accent-container, #e6f4ea)', color: 'var(--accent-text, #0d652d)', textTransform: 'uppercase' }}>
-                        Lite
-                    </span>
+                {/* Brand Header + Collapse Toggle */}
+                <div className="brand lite-brand">
+                    {!collapsed && (
+                        <>
+                            <AppLogo size={18} className="brand-logo-mark" />
+                            <strong className="lite-brand-title">
+                                LLM-Konnect
+                            </strong>
+                            <span className="titlebar-badge lite-brand-badge">
+                                Lite
+                            </span>
+                        </>
+                    )}
+                    <button
+                        type="button"
+                        className="sidebar-toggle"
+                        aria-expanded={!collapsed}
+                        aria-controls="lite-workspace-navigation"
+                        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        onClick={() => setCollapsed(prev => !prev)}
+                    >
+                        {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+                    </button>
                 </div>
 
                 {/* Navigation Items (Order: Home -> Add Data -> My Data -> Ask -> Weekly Report) */}
-                <nav className="nav-menu" style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <nav id="lite-workspace-navigation" className="nav-menu lite-nav-menu">
                     <NavLink
                         to="/"
                         end
+                        title="Home"
                         className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                     >
                         <LayoutDashboard size={20} />
@@ -51,6 +73,7 @@ export const LiteRail: React.FC = () => {
 
                     <NavLink
                         to="/connect"
+                        title="Add Data"
                         className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                     >
                         <UploadCloud size={20} />
@@ -59,6 +82,7 @@ export const LiteRail: React.FC = () => {
 
                     <NavLink
                         to="/files"
+                        title="My Data"
                         className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                     >
                         <FolderTree size={20} />
@@ -67,6 +91,7 @@ export const LiteRail: React.FC = () => {
 
                     <NavLink
                         to="/chat"
+                        title="Ask"
                         className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                     >
                         <MessageSquare size={20} />
@@ -75,6 +100,7 @@ export const LiteRail: React.FC = () => {
 
                     <NavLink
                         to="/weekly-report"
+                        title="Weekly Report"
                         className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                     >
                         <CalendarDays size={20} />
@@ -84,28 +110,25 @@ export const LiteRail: React.FC = () => {
             </div>
 
             {/* Rail Footer */}
-            <div className="rail-foot" style={{ padding: '16px 12px', borderTop: '1px solid var(--border-color, #d9e4de)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div className="rail-foot lite-rail-foot">
                 {/* Shop Info Card */}
-                <div className="rail-shop-info" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', background: 'var(--surface-container, #edf3ef)', borderRadius: '12px' }}>
-                    <div className="rail-shop-avatar" style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--accent, #0f9d58)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.92rem' }}>
+                <div className="rail-shop-info" title={`${shopName} · ${shopSubtitle}`}>
+                    <div className="rail-shop-avatar">
                         {avatarLetter}
                     </div>
-                    <div className="rail-shop-details" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                        <span className="rail-shop-name" style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--ink-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {shopName}
-                        </span>
-                        <span className="rail-shop-type" style={{ fontSize: '0.74rem', color: 'var(--ink-secondary)' }}>
-                            {shopSubtitle}
-                        </span>
-                    </div>
+                    {!collapsed && (
+                        <div className="rail-shop-details">
+                            <span className="rail-shop-name">{shopName}</span>
+                            <span className="rail-shop-type">{shopSubtitle}</span>
+                        </div>
+                    )}
                 </div>
 
                 {/* Pro Switch Button */}
                 <button
                     type="button"
-                    className="nav-item"
+                    className="nav-item lite-rail-action lite-rail-action--accent"
                     onClick={toggleAppMode}
-                    style={{ marginBottom: '0.25rem', color: 'var(--accent, #0f9d58)', fontWeight: 600, background: 'transparent', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer' }}
                     title="Switch to LLM-Konnect Pro mode"
                 >
                     <Layers size={18} />
@@ -115,23 +138,12 @@ export const LiteRail: React.FC = () => {
                 {/* Settings Button */}
                 <button
                     type="button"
-                    className="nav-item"
+                    className="nav-item lite-rail-action"
                     onClick={openSettings}
-                    style={{ background: 'transparent', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer' }}
+                    title="Settings"
                 >
                     <Settings size={18} />
                     <span>Settings</span>
-                </button>
-
-                {/* Domain Button */}
-                <button
-                    type="button"
-                    className="nav-item"
-                    onClick={openSettings}
-                    style={{ marginBottom: '0.25rem', background: 'transparent', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer' }}
-                >
-                    <Shield size={18} />
-                    <span>Domain: {activeDomainMeta?.name || (isPharmacy ? 'Pharmacy & Health' : 'E-Commerce & Retail')}</span>
                 </button>
 
                 {/* Lock App (Ctrl+L) Pill Button */}
@@ -150,4 +162,3 @@ export const LiteRail: React.FC = () => {
 };
 
 export default LiteRail;
-

@@ -1,4 +1,4 @@
-import { Bot, RefreshCw } from 'lucide-react';
+import { Bot, Square } from 'lucide-react';
 
 interface TypingIndicatorProps {
     onStop?: () => void;
@@ -6,24 +6,23 @@ interface TypingIndicatorProps {
 
 export const TypingIndicator = ({ onStop }: TypingIndicatorProps) => (
     <div className="message-wrapper assistant">
-        <div className="message-content">
+        <div className="message-content typing-message">
             <div className="avatar bot">
                 <Bot size={16} />
             </div>
-            <div className="bubble typing-bubble" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div className="typing-indicator">
-                    <div className="typing-dot"></div>
-                    <div className="typing-dot"></div>
-                    <div className="typing-dot"></div>
-                </div>
+            <div className="typing-bubble">
+                <span className="typing-status" role="status">
+                    <span className="typing-dot" aria-hidden="true" />
+                    Generating answer…
+                </span>
                 {onStop && (
                     <button
                         type="button"
                         className="btn-typing-stop"
                         onClick={onStop}
-                        title="Stop generation"
+                        aria-label="Stop generation"
                     >
-                        <RefreshCw size={11} className="animate-spin" />
+                        <Square size={9} fill="currentColor" aria-hidden="true" />
                         <span>Stop</span>
                     </button>
                 )}

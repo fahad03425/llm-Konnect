@@ -29,6 +29,32 @@ class LLMService:
         self.host = settings.ollama_host
         self._cached_hw: Optional[Dict[str, Any]] = None
         self._model_lock = threading.Lock()
+        from app.core.online_llm import OnlineLLMManager
+        self._online = OnlineLLMManager()
+
+    # =========================================================================
+    # Inference Mode (Offline Local Ollama vs. Online Cloud API)
+    # =========================================================================
+    def is_online_mode(self) -> bool:
+        return self._online.is_online()
+
+    def get_mode(self) -> str:
+        return self._online.mode
+
+    def get_active_online_model(self) -> str:
+        return self._online.get_active_model()
+
+    def get_online_config(self) -> Dict[str, Any]:
+        return self._online.get_public_config()
+
+    def set_mode(self, mode: str, privacy_acknowledged: Optional[bool] = None) -> Dict[str, Any]:
+        return self._online.set_mode(mode, privacy_acknowledged=privacy_acknowledged)
+
+    def update_online_config(self, **kwargs: Any) -> Dict[str, Any]:
+        return self._online.update_config(**kwargs)
+
+    def test_online_connection(self, **kwargs: Any) -> Dict[str, Any]:
+        return self._online.test_connection(**kwargs)
 
     @staticmethod
     def _model_settings_path() -> Path:
@@ -503,6 +529,8 @@ class LLMService:
         installed: Optional[List[str]] = None,
     ) -> str:
         """Keep language policy here and use the selected model when the preference is absent."""
+        if self.is_online_mode():
+            return active_model or self.get_active_online_model()
         client = self._get_client()
         if installed is None:
             installed = self._installed_names(client)
@@ -963,8 +991,17 @@ class LLMService:
                 "Semantic vector search across unstructured text notes and reviews (requires local embedding model)"
             )
 
+        online_cfg = self.get_online_config()
+        is_online = online_cfg.get("mode") == "online"
+        online_ready = bool(online_cfg.get("ready"))
+
+        effective_chat_ready = online_ready if is_online else chat_ready
+        effective_overall_ready = bool(online_ready and embedding_ready) if is_online else bool(ollama_available and chat_ready and embedding_ready)
+
         return {
-            "overall_ready": bool(ollama_available and chat_ready and embedding_ready),
+            "overall_ready": effective_overall_ready,
+            "mode": "online" if is_online else "offline",
+            "online": online_cfg,
             "domain": effective_domain,
             "ollama": {
                 "available": ollama_available,
@@ -976,17 +1013,25 @@ class LLMService:
                 "error": ollama_error,
             },
             "chat_model": {
-                "ready": chat_ready,
-                "active_model": self.model,
-                "resolved_model": resolved_model,
+                "ready": effective_chat_ready,
+                "active_model": online_cfg.get("model") if is_online else self.model,
+                "resolved_model": online_cfg.get("model") if is_online else resolved_model,
                 "installed_models": installed_names,
                 "compatible_models": compatible_models,
                 "running_models": running_models,
                 "loaded_models": loaded_names,
-                "is_active_downloaded": is_active_downloaded,
-                "is_active_loaded": is_active_loaded,
+                "is_active_downloaded": True if is_online else is_active_downloaded,
+                "is_active_loaded": online_ready if is_online else is_active_loaded,
                 "recommended_model": hw.get("primary_recommendation") or (hw.get("recommended_models") or ["phi4-mini"])[0],
-                "error": chat_error if not chat_ready else None,
+                "error": (
+                    None
+                    if effective_chat_ready
+                    else (
+                        "Configure an API key and model for your selected online provider."
+                        if is_online
+                        else chat_error
+                    )
+                ),
             },
             "embeddings": embedding_info,
             "hardware": hw,
@@ -1008,16 +1053,25 @@ class LLMService:
         domain: Optional[str] = None,
     ) -> str:
         """Non-streaming generation."""
-        client = self._get_client()
-        if domain is not None:
-            active_model = self.resolve_chat_model("english", domain=domain, active_model=model)
-        else:
-            active_model = self._resolve_model(client, override_model=model)
-
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
+
+        if self.is_online_mode():
+            try:
+                content = self._online.chat(messages=messages, options=options, model=None)
+                return self._clean_output(content)
+            except Exception as exc:
+                if not self._online.should_fallback_to_local():
+                    raise RuntimeError(str(exc)) from exc
+                logger.warning("Online LLM generate failed; falling back to local Ollama: %s", exc)
+
+        client = self._get_client()
+        if domain is not None:
+            active_model = self.resolve_chat_model("english", domain=domain, active_model=model) if not self.is_online_mode() else self._resolve_model(client, override_model=model)
+        else:
+            active_model = self._resolve_model(client, override_model=model)
 
         opts = self._get_default_options(options)
         kwargs = {
@@ -1044,6 +1098,15 @@ class LLMService:
         format: Optional[Any] = None,
     ) -> str:
         """Non-streaming fast chat."""
+        if self.is_online_mode():
+            try:
+                content = self._online.chat(messages=messages, options=options, model=None, format=format)
+                return self._clean_output(content)
+            except Exception as exc:
+                if not self._online.should_fallback_to_local():
+                    raise RuntimeError(str(exc)) from exc
+                logger.warning("Online LLM chat failed; falling back to local Ollama: %s", exc)
+
         client = self._get_client()
         active_model = self._resolve_model(client, override_model=model)
 
@@ -1072,6 +1135,18 @@ class LLMService:
         model: Optional[str] = None,
     ) -> Generator[str, None, None]:
         """Streaming chat completion for interactive use."""
+        if self.is_online_mode():
+            emitted_any = False
+            try:
+                for token in self._filter_stream(self._online.chat_stream(messages=messages, options=options, model=None)):
+                    emitted_any = True
+                    yield token
+                return
+            except Exception as exc:
+                if emitted_any or not self._online.should_fallback_to_local():
+                    raise RuntimeError(str(exc)) from exc
+                logger.warning("Online LLM chat_stream failed before first token; falling back to local Ollama: %s", exc)
+
         client = self._get_client()
         active_model = self._resolve_model(client, override_model=model)
 

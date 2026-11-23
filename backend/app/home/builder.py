@@ -21,7 +21,7 @@ from app.schema.domain import get_domain_pack
 from app.schema.mapper import map_headers, get_canonical_fields
 from app.schema.normalize import apply_mapping
 from app.schema.validate import validate
-from app.api.analytics import _build_canonical_database, _build_canonical_ecommerce, _sanitize_json
+from app.api.analytics import _build_canonical_database, _sanitize_json
 from app.home.store import home_facts_store
 from app.home.revisions import home_revision_tracker
 
@@ -62,6 +62,15 @@ class HomeBuilder:
         if current_rev and cache_key in cls._canonical_cache:
             cached_df, cached_m, cached_ts = cls._canonical_cache[cache_key]
             return cached_df.copy(), dict(cached_m), cached_ts
+
+        if dom == "ecommerce" and not clean_path.startswith("db://"):
+            from app.api.analytics import KPIRequest, _load_canonical
+
+            canonical, mapping = _load_canonical(KPIRequest(file_path=clean_path, domain=dom))
+            timestamp = canonical.attrs.get("snapshot_published_at")
+            if timestamp is None and os.path.isfile(clean_path):
+                timestamp = datetime.fromtimestamp(os.path.getmtime(clean_path)).isoformat()
+            return canonical, mapping, timestamp
 
         # 1. Whole Database (db://PharmacyPOS or db://all or db://db1,db2)
         if clean_path.startswith("db://"):
@@ -147,43 +156,7 @@ class HomeBuilder:
             cls._store_cached_canonical(cache_key, canonical, clean_m, None)
             return canonical, clean_m, None
 
-        # 3. Shopify Snapshot
-        if clean_path.startswith("shopify://"):
-            from app.connectors.shopify import load_published_shopify_snapshot, get_shopify_snapshot_manifest
-            from urllib.parse import urlparse
-            parsed = urlparse(clean_path)
-            shop_name = parsed.netloc or parsed.path.strip("/")
-            loaded = load_published_shopify_snapshot(shop_name, "orders")
-            if loaded is None:
-                raise ValueError(f"Shopify snapshot for store '{shop_name}' is not published or unavailable.")
-            snap_df, mapping = loaded
-            manifest = get_shopify_snapshot_manifest(shop_name)
-            pub_ts = manifest.get("published_at") if manifest else None
-            return snap_df, mapping or {}, pub_ts
-
-        # 4. Multi-File E-Commerce (ecom://all or comma-separated)
-        if dom == "ecommerce" and (clean_path.startswith("ecom://") or ("," in clean_path and not clean_path.startswith("db://"))):
-            from app.ingestion.registry import file_registry
-            if clean_path.startswith("ecom://"):
-                files = file_registry.list_files(domain="ecommerce")
-                sub_paths = [f.file_path for f in files if f.file_path]
-            else:
-                sub_paths = [p.strip() for p in clean_path.split(",") if p.strip()]
-
-            if not sub_paths:
-                raise ValueError("No e-commerce files found to combine.")
-
-            frames: List[pd.DataFrame] = []
-            combined_mapping: Dict[str, str] = {}
-            for sp in sub_paths:
-                sub_df, sub_map, _ = HomeBuilder.load_canonical_data(sp, dom)
-                frames.append(sub_df)
-                combined_mapping.update(sub_map)
-
-            canonical = _build_canonical_ecommerce(frames)
-            return canonical, combined_mapping, None
-
-        # 5. File Source (CSV, XLSX)
+        # Local file sources for the other domains.
         from app.ingestion.registry import FileRegistry, file_registry
         norm_path = FileRegistry.normalize_path(clean_path)
         if not os.path.isfile(norm_path):
@@ -280,9 +253,9 @@ class HomeBuilder:
             needed_keys.extend(["expired_stock_value", "near_expiry_total", "expired_stock_count", "near_expiry_count"])
         elif domain == "ecommerce":
             needed_keys.extend([
-                "gmv", "ecommerce_net_sales", "ecom_gross_margin_pct", "total_orders",
+                "gmv", "ecommerce_net_sales", "ecom_gross_profit", "ecom_gross_margin_pct", "total_orders",
                 "average_order_value_ecom", "refund_rate_pct_ecom", "repeat_customer_rate_pct",
-                "active_skus", "total_products", "units_sold"
+                "units_sold_by_sku"
             ])
         elif domain in ("finance", "home_finance"):
             needed_keys.extend(["total_income", "net_savings", "savings_rate", "operating_balance", "ebitda"])
@@ -317,10 +290,6 @@ class HomeBuilder:
 
         if domain == "ecommerce":
             range_total_rev = kpis_dict.get("ecommerce_net_sales", {}).get("value")
-            if range_total_rev is None:
-                range_total_rev = kpis_dict.get("gmv", {}).get("value")
-            if range_total_rev is None:
-                range_total_rev = sum(pt["revenue"] for pt in trend_series)
         else:
             range_total_rev = kpis_dict.get("total_revenue", {}).get("value")
             if range_total_rev is None:
@@ -425,17 +394,21 @@ class HomeBuilder:
             pass
 
         # 6. Currency Resolution
-        currency = "PKR" if domain != "ecommerce" else ""
-        candidate_units = [
-            kpis_dict.get("gmv", {}).get("unit"),
-            kpis_dict.get("ecommerce_net_sales", {}).get("unit"),
-            kpis_dict.get("total_revenue", {}).get("unit"),
-            kpis_dict.get("average_order_value_ecom", {}).get("unit"),
-        ]
-        for u in candidate_units:
-            if u and u not in ("count", "%", "score (1-5)", "percent"):
-                currency = u
-                break
+        if domain == "ecommerce":
+            currency = ""
+            for key in ("ecommerce_net_sales", "gmv", "average_order_value_ecom", "ecom_gross_profit"):
+                result = kpis_dict.get(key, {})
+                unit = result.get("unit") or ""
+                if result.get("status") == "ok" and len(unit) == 3 and unit.isalpha():
+                    currency = unit
+                    break
+        else:
+            currency = "PKR"
+            for key in ("gmv", "ecommerce_net_sales", "total_revenue", "average_order_value_ecom"):
+                unit = kpis_dict.get(key, {}).get("unit")
+                if unit and unit not in ("count", "%", "score (1-5)", "percent"):
+                    currency = unit
+                    break
 
         # 7. Section Status
         anom_status = anomaly_scan_dict.get("scan_status", "completed")

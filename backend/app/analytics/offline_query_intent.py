@@ -22,7 +22,12 @@ _ROLE_ALIASES = {
     "date": ("date", "purchasedate", "invoicedate", "transactiondate", "orderdate", "createdat"),
     "quantity": ("quantity", "qty", "units", "unitssold", "qtysold", "qtyordered", "receivedqty"),
     "unit_cost": ("cost", "unitcost", "costperunit", "costpertablet", "purchasecost", "purchasecostpertablet", "unitprice", "purchaseprice", "priceperunit"),
-    "amount": ("invoicetotal", "totalamount", "amount", "netpayable", "purchasevalue", "lineamount", "spend", "expenditure", "revenue", "salesvalue"),
+    "amount": (
+        "invoicetotal", "totalamount", "totalprice", "totalrevenue", "totalsales",
+        "netsales", "grosssales", "saleamount", "salesamount", "linetotal",
+        "amount", "netpayable", "purchasevalue", "lineamount", "spend", "expenditure",
+        "revenue", "salesvalue",
+    ),
 }
 
 _WORDS = {
@@ -87,9 +92,11 @@ def _aggregation(q: str, roles: dict[str, list[str]]) -> tuple[str, str | None, 
         if re.search(r"\baverage order size\b",q) and not re.search(r"\b(quantity|units?|amount|value|spend|money|cost)\b",q):
             return None
         if re.search(r"\b(unit\s+)?(cost|price)\b", q):
-            return ("mean", "unit_cost", "average unit cost")
+            label = "average unit price" if ("price" in q and "cost" not in q) else "average unit cost"
+            return ("mean", "unit_cost", label)
         if re.search(r"\b(invoice|purchase|order|transaction)\b", q) and re.search(r"\b(value|amount|total|size)\b", q):
-            return ("mean", "amount", "average invoice amount")
+            label = "average transaction value" if "transaction" in q else "average invoice amount"
+            return ("mean", "amount", label)
         if re.search(r"\b(quantity|qty|units?)\b", q):
             return ("mean", "quantity", "average quantity")
         return None
@@ -182,6 +189,7 @@ def _filter_mask(frame: pd.DataFrame, q: str, roles: dict[str, list[str]]) -> tu
     desc: dict[str, Any] = {}
     # Match explicit categorical values from the selected scope. A value only
     # becomes a filter if the question includes it verbatim and uniquely.
+    val_masks: dict[str, pd.Series] = {}
     for col in frame.columns:
         s = frame[col]
         if s.nunique(dropna=True) > 100 or pd.api.types.is_numeric_dtype(s):
@@ -189,11 +197,15 @@ def _filter_mask(frame: pd.DataFrame, q: str, roles: dict[str, list[str]]) -> tu
         vals = [str(v) for v in s.dropna().unique() if len(str(v).strip()) >= 3]
         matches = [v for v in vals if re.search(rf"(?<![a-z0-9]){re.escape(v.casefold())}(?![a-z0-9])", q)]
         if len(matches) == 1:
-            mask &= s.astype(str).str.casefold().eq(matches[0].casefold())
+            key = matches[0].casefold()
+            col_mask = s.astype(str).str.casefold().eq(key)
+            val_masks[key] = (val_masks[key] | col_mask) if key in val_masks else col_mask
             desc[str(col)] = matches[0]
         elif len(matches) > 1:
             # Multi-value comparisons are left for explicit paired-group plans.
             desc[str(col)] = matches
+    for vm in val_masks.values():
+        mask &= vm
     # State terms map to values actually present in the status column.
     status_col = (roles.get("status") or [None])[0]
     if status_col:
@@ -233,6 +245,13 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
     q = re.sub(r"\s+", " ", normalize_roman_urdu_intent(str(question or "")).casefold()).strip()
     if not q:
         return None
+    from app.analytics.sql_reasoning import stock_growth_horizon_days
+    if stock_growth_horizon_days(q) is not None:
+        return _decline(
+            "unsupported",
+            "This comparison requires dated product sales quantities and current on-hand stock linked by product. I couldn't verify both from the selected data.",
+            {"planner": "offline_schema_intent", "reason": "stock_growth_requires_linked_sales_and_inventory"},
+        )
     # Keep inventory batch, expiry and cost-composition requests in the
     # inventory planner; generic row/product counts ignore their batch grain,
     # horizon and valuation basis.
@@ -342,7 +361,8 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
     # POS frame. Count/average at the invoice grain using source provenance
     # where available, then fall back to an actual invoice identifier.
     has_explicit_record_id = bool(re.search(r"\b(?:invoice|receipt|bill|transaction|purchase|order|sale|sales|sku|batch|lot)\s*(?:number|no\.?|#|[-_/])?\s*[a-z0-9/-]*\d[a-z0-9/-]*\b", q) or re.search(r"\b(?:inv|rec|receipt|sale|sales|pur|purchase|po|batch)[-_/][a-z0-9/-]*\d[a-z0-9/-]*\b", q))
-    if not has_explicit_record_id and re.search(r"\b(how many|number of|count|total|average|avg|mean)\b", q) and re.search(r"\b(transactions?|invoices?|receipts?|bills?)\b", q) and sales_question and not cross_domain_question:
+    has_query_filter = bool(re.search(r"\b(jazzcash|easypaisa|credit|debit|cash|card|bank|cheque|paid\s+(?:using|via|by|with)|today|yesterday|last\s+\d+|this\s+(?:week|month|year)|january|february|march|april|may|june|july|august|september|october|november|december|202\d|by\s+\w+|for\s+\w+|above|below|over|under|greater|less|between)\b", q))
+    if not has_explicit_record_id and not has_query_filter and re.search(r"\b(how many|number of|count|total|average|avg|mean)\b", q) and re.search(r"\b(transactions?|invoices?|receipts?|bills?)\b", q) and sales_question and not cross_domain_question:
         header_keys = [column for column in ("_header_source_file", "_header_source_row") if column in frame.columns]
         id_col = next((column for column in ("transaction_id", "invoice_id", "receipt_id", "bill_no") if column in frame.columns and frame[column].notna().any()), None)
         headers = frame
@@ -441,14 +461,22 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
     if re.search(r"\bfrequently purchased\b",q) and re.search(r"\b(best price|cheapest|lowest cost)\b",q):
         return _decline("clarification","What purchase-frequency threshold should define a frequently purchased product?",{"planner":"offline_schema_intent","requested_roles":requested,"reason":"undefined_frequency_threshold"})
     # Phrases used only to identify the entity are not metric measures.
-    if re.search(r"\b(earliest|latest|most recent|oldest|newest)\b", q) and "date" in roles and not (re.search(r"\b(cost|price|expensive|cheaper)\b",q) and re.search(r"\b(change|increas|decreas|between)\b",q)):
+    date_lookup = re.fullmatch(
+        r"(?:please\s+)?(?:(?:what|which)\s+(?:(?:is|was)\s+)?|(?:show|find|give me|tell me)\s+)?"
+        r"(?:the\s+)?(earliest|latest|most recent|oldest|newest)\s+"
+        r"(?:(?:recorded|available|sales?|transaction|invoice|order|purchase)\s+)*dates?"
+        r"(?:\s+(?:in|for|from|across)\s+(?:the\s+|this\s+|my\s+|our\s+)?(?:selected\s+)?(?:data(?:set)?|records|files|source|database))?[?.!]*",
+        q,
+    )
+    if date_lookup and "date" in roles:
         date_col = roles["date"][0]
         dates = pd.to_datetime(frame[date_col], errors="coerce")
         valid = dates.dropna()
         if valid.empty: return _decline("unsupported", "The selected data has no valid dates to identify the requested record.", {"planner":"offline_schema_intent","date_field":date_col})
-        target = valid.max() if re.search(r"\b(latest|most recent|newest)\b", q) else valid.min()
+        latest = date_lookup.group(1) in {"latest", "most recent", "newest"}
+        target = valid.max() if latest else valid.min()
         hit = dates.eq(target)
-        return _result(frame.loc[hit], {"op":"date_extreme","field":date_col,"direction":"max" if hit.any() and target==valid.max() else "min"}, f"{target:%Y-%m-%d}", f"The {'latest' if target==valid.max() else 'earliest'} recorded date is {target:%Y-%m-%d}.", "date", hit)
+        return _result(frame.loc[hit], {"op":"date_extreme","field":date_col,"direction":"max" if latest else "min"}, f"{target:%Y-%m-%d}", f"The {'latest' if latest else 'earliest'} recorded date is {target:%Y-%m-%d}.", "date", hit)
     # Time comparisons aggregate observations by month before comparing entity
     # values; this prevents a single row on an endpoint date from defining the
     # trend. Amount trends use summed spend, while unit-price trends use means.
@@ -674,10 +702,17 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
     if op=="count":
         value=int(len(work)); detail={"op":"count_rows","filters":filters}
     elif op=="nunique":
-        target=metric_col or ((roles.get(metric_role) or [None])[0] if metric_role else None)
+        if metric_role == "transaction" and "table_name" in work.columns:
+            inv_rows = work.loc[work["table_name"].astype(str).str.casefold() == "sales_invoices"]
+            if not inv_rows.empty:
+                work = inv_rows
+        candidates = ([metric_col] if metric_col else []) + (roles.get(metric_role) or [] if metric_role else [])
+        if metric_role == "transaction":
+            candidates += ["ID", "id"]
+        target = next((c for c in candidates if c and c in work.columns and work[c].notna().any()), None)
         if target is None:
             # entity named in question, e.g. "how many products".
-            target=next(((roles.get(r) or [None])[0] for r in requested if roles.get(r)),None)
+            target=next((c for r in requested for c in (roles.get(r) or []) if c in work.columns and work[c].notna().any()),None)
         if target is None:return _decline("clarification","Which entity should I count distinctly?",{"planner":"offline_schema_intent","requested_roles":requested})
         value=int(work[target].nunique(dropna=True)); detail={"op":"count_distinct","field":target,"filters":filters}
     elif op=="share" and metric_role=="transaction":

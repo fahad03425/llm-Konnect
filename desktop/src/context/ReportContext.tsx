@@ -37,7 +37,22 @@ export interface GeneratedReportPayload {
     period?: string | null;
     filters?: Record<string, any> | null;
     range_preset?: string | null;
+    generation_mode?: string;
+    model_used?: string | null;
+    provider_used?: string | null;
+    executive_headline?: string | null;
+    sections_included?: string[];
+    report_focus?: string | null;
+    blueprint?: Record<string, any> | null;
 }
+
+export type ReportRangePreset = '7d' | '30d' | '90d' | 'all';
+export type ReportFocusMode =
+    | 'auto'
+    | 'executive_overview'
+    | 'inventory_working_capital'
+    | 'profitability_margins'
+    | 'risk_audit';
 
 export interface ReportApiResponse {
     report: GeneratedReportPayload;
@@ -70,6 +85,12 @@ interface ReportContextType {
     setWeeklyAllowRetry: (val: boolean) => void;
     weeklyPreviewMode: 'html' | 'pdf' | 'audit';
     setWeeklyPreviewMode: (mode: 'html' | 'pdf' | 'audit') => void;
+    weeklyRangePreset: ReportRangePreset;
+    setWeeklyRangePreset: (preset: ReportRangePreset) => void;
+    weeklyReportFocus: ReportFocusMode;
+    setWeeklyReportFocus: (focus: ReportFocusMode) => void;
+    weeklyCustomInstructions: string;
+    setWeeklyCustomInstructions: (text: string) => void;
     generateWeeklyReport: (overrideFilePath?: string) => Promise<void>;
     clearWeeklyResult: () => void;
 
@@ -155,6 +176,9 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     const [weeklyFormatHtml, setWeeklyFormatHtml] = useState<boolean>(true);
     const [weeklyAllowRetry, setWeeklyAllowRetry] = useState<boolean>(true);
     const [weeklyPreviewMode, setWeeklyPreviewMode] = useState<'html' | 'pdf' | 'audit'>('pdf');
+    const [weeklyRangePreset, setWeeklyRangePreset] = useState<ReportRangePreset>('7d');
+    const [weeklyReportFocus, setWeeklyReportFocus] = useState<ReportFocusMode>('auto');
+    const [weeklyCustomInstructions, setWeeklyCustomInstructions] = useState<string>('');
 
     // ── Standard Export Report States ─────────────────────────────────
     const [exportIsGenerating, setExportIsGenerating] = useState<boolean>(false);
@@ -250,7 +274,10 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 file_path: fileToUse,
                 domain: currentDomain,
                 business_name: weeklyBusinessName || defaultBiz,
-                report_type: currentDomain === 'pharmacy' ? 'weekly_pharmacy' : 'weekly_ecommerce',
+                report_type: 'dynamic',
+                report_focus: weeklyReportFocus,
+                range_preset: weeklyRangePreset,
+                custom_instructions: weeklyCustomInstructions.trim() || undefined,
                 max_regeneration_attempts: weeklyAllowRetry ? 1 : 0,
                 formats: formats
             };
@@ -266,13 +293,13 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 setWeeklyPreviewMode('html');
             }
         } catch (err: any) {
-            setWeeklyError(err.message || 'Failed to generate weekly report. Please check backend connection.');
+            setWeeklyError(err.message || 'Failed to generate report. Please check backend connection.');
         } finally {
             setWeeklyIsGenerating(false);
             setWeeklyGenerationStep('');
             setWeeklyGenerationProgress(0);
         }
-    }, [weeklySelectedFile, activePath, user?.domain, weeklyBusinessName, weeklyAllowRetry, weeklyFormatHtml, weeklyFormatPdf]);
+    }, [weeklySelectedFile, activePath, user?.domain, user?.organization, weeklyBusinessName, weeklyAllowRetry, weeklyFormatHtml, weeklyFormatPdf, weeklyReportFocus, weeklyRangePreset, weeklyCustomInstructions]);
 
     const clearWeeklyResult = useCallback(() => {
         setWeeklyResult(null);
@@ -357,6 +384,12 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 setWeeklyAllowRetry,
                 weeklyPreviewMode,
                 setWeeklyPreviewMode,
+                weeklyRangePreset,
+                setWeeklyRangePreset,
+                weeklyReportFocus,
+                setWeeklyReportFocus,
+                weeklyCustomInstructions,
+                setWeeklyCustomInstructions,
                 generateWeeklyReport,
                 clearWeeklyResult,
 

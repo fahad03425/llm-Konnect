@@ -15,6 +15,10 @@ import {
     Boxes
 } from 'lucide-react';
 import { getCustomDbGroups, type CustomDbGroup } from '../../utils/dbGroups';
+import { useSpeech } from '../../context/SpeechContext';
+import { insertTranscriptAtCaret } from '../../utils/speechText';
+import { VoiceRecordControls, VoiceStatusBanner } from './VoiceControls';
+import { VoiceModeDock } from './VoiceModeDock';
 
 export interface ScopeFile {
     file_id: string;
@@ -57,60 +61,138 @@ const ComposerInputBox = React.memo<{
     placeholder,
     inputRef
 }) => {
+    const { startRecording, recordingStatus, cancelRecording, voiceModeState } = useSpeech();
     const [localValue, setLocalValue] = useState(externalInput);
+    const localValueRef = useRef(localValue);
+    const internalInputRef = useRef<HTMLInputElement | null>(null);
+    const savedCaretRef = useRef<{ start: number | null; end: number | null }>({ start: null, end: null });
 
     useEffect(() => {
         setLocalValue(externalInput);
+        localValueRef.current = externalInput;
     }, [externalInput]);
+
+    const assignRefs = (el: HTMLInputElement | null) => {
+        internalInputRef.current = el;
+        if (!inputRef) return;
+        if (typeof inputRef === 'function') {
+            inputRef(el);
+        } else if ('current' in inputRef) {
+            (inputRef as React.MutableRefObject<HTMLInputElement | null>).current = el;
+        }
+    };
+
+    const captureCaret = () => {
+        const el = internalInputRef.current;
+        if (el && typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+            savedCaretRef.current = { start: el.selectionStart, end: el.selectionEnd };
+        }
+    };
+
+    const handleValueChange = (nextVal: string) => {
+        setLocalValue(nextVal);
+        localValueRef.current = nextVal;
+        setExternalInput(nextVal);
+    };
+
+    const handleStartVoice = () => {
+        captureCaret();
+        void startRecording(transcript => {
+            const currentDraft = localValueRef.current;
+            const { nextDraft, nextCaret } = insertTranscriptAtCaret(
+                currentDraft,
+                transcript,
+                savedCaretRef.current.start,
+                savedCaretRef.current.end
+            );
+            handleValueChange(nextDraft);
+            savedCaretRef.current = { start: nextCaret, end: nextCaret };
+            requestAnimationFrame(() => {
+                const el = internalInputRef.current;
+                if (el) {
+                    el.focus();
+                    try {
+                        el.setSelectionRange(nextCaret, nextCaret);
+                    } catch {}
+                }
+            });
+        });
+    };
 
     const submit = () => {
         const trimmed = localValue.trim();
         if (!trimmed || isLoading) return;
         setLocalValue('');
+        localValueRef.current = '';
         setExternalInput('');
+        savedCaretRef.current = { start: 0, end: 0 };
         handleSend(trimmed);
     };
 
     const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Escape' && recordingStatus !== 'idle') {
+            e.preventDefault();
+            cancelRecording();
+            return;
+        }
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             submit();
         }
     };
 
+    if (voiceModeState !== 'off') {
+        return <VoiceModeDock variant="pro" />;
+    }
+
     return (
-        <div className="input-box">
-            <input
-                ref={inputRef}
-                type="text"
-                className="chat-input"
-                value={localValue}
-                onChange={e => setLocalValue(e.target.value)}
-                onKeyDown={onKeyDown}
-                placeholder={placeholder}
-                disabled={isLoading}
-            />
-            {isLoading ? (
-                <button
-                    type="button"
-                    className="send-btn stop-btn"
-                    onClick={handleStopGeneration}
-                    title="Stop generation"
-                >
-                    <Square size={14} fill="currentColor" />
-                </button>
-            ) : (
-                <button
-                    type="button"
-                    className="send-btn"
-                    onClick={submit}
-                    disabled={!localValue.trim()}
-                    title="Send message"
-                >
-                    <Send size={16} />
-                </button>
-            )}
-        </div>
+        <>
+            <VoiceStatusBanner variant="pro" />
+            <div className="input-box">
+                <input
+                    ref={assignRefs}
+                    type="text"
+                    className="chat-input"
+                    value={localValue}
+                    onChange={e => {
+                        handleValueChange(e.target.value);
+                        captureCaret();
+                    }}
+                    onSelect={captureCaret}
+                    onClick={captureCaret}
+                    onKeyUp={captureCaret}
+                    onBlur={captureCaret}
+                    onKeyDown={onKeyDown}
+                    placeholder={placeholder}
+                    disabled={isLoading}
+                />
+                <VoiceRecordControls
+                    onStartRequest={handleStartVoice}
+                    disabled={isLoading}
+                    variant="pro"
+                />
+                {isLoading ? (
+                    <button
+                        type="button"
+                        className="send-btn stop-btn"
+                        onClick={handleStopGeneration}
+                        title="Stop generation"
+                    >
+                        <Square size={14} fill="currentColor" />
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        className="send-btn"
+                        onClick={submit}
+                        disabled={!localValue.trim()}
+                        title="Send message"
+                    >
+                        <Send size={16} />
+                    </button>
+                )}
+            </div>
+        </>
     );
 });
 

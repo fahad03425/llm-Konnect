@@ -210,20 +210,33 @@ class KnowledgeBase:
         # Lazy loaded
         self._chroma_client = None
         self._collection = None
+        self._collections: Dict[str, Any] = {}
         
         # Determine prefix for e5 models
         self.query_prefix = "query: " if "e5" in self.embedding_model_name.lower() else ""
         self.passage_prefix = "passage: " if "e5" in self.embedding_model_name.lower() else ""
 
-    def _get_chroma(self):
-        if self._collection is None:
-            client = _get_persistent_chroma_client(self.chroma_dir)
-            self._chroma_client = client
-            self._collection = client.get_or_create_collection(
-                name=self.collection_name,
-                metadata={"hnsw:space": "cosine"}
-            )
-        return self._collection
+    def _collection_name_for_domain(self, domain: Optional[str] = None) -> str:
+        if domain and str(domain).strip().casefold() == "ecommerce":
+            return f"{self.collection_name}_ecommerce"
+        return self.collection_name
+
+    def _get_chroma(self, domain: Optional[str] = None):
+        target_name = self._collection_name_for_domain(domain)
+        if target_name == self.collection_name and self._collection is not None:
+            return self._collection
+        if target_name in self._collections:
+            return self._collections[target_name]
+        client = self._chroma_client or _get_persistent_chroma_client(self.chroma_dir)
+        self._chroma_client = client
+        col = client.get_or_create_collection(
+            name=target_name,
+            metadata={"hnsw:space": "cosine"}
+        )
+        self._collections[target_name] = col
+        if target_name == self.collection_name:
+            self._collection = col
+        return col
 
     @locked
     def get_dataframe(self, file_ids: Optional[List[str]] = None, source_files: Optional[List[str]] = None,
@@ -235,10 +248,11 @@ class KnowledgeBase:
         at rest; older indexed rows fall back to their available metadata and
         should be re-ingested to enable complete structured analysis.
         """
-        collection = self._get_chroma()
+        collection = self._get_chroma(domain=domain)
+        is_commerce = str(domain or "").casefold() == "ecommerce"
         scope_chains = []
         registry_names = {}
-        if file_ids:
+        if file_ids and not is_commerce:
             try:
                 from app.ingestion.registry import file_registry
                 for file_id in dict.fromkeys(str(value) for value in file_ids if value):
@@ -249,8 +263,8 @@ class KnowledgeBase:
             except Exception:
                 pass
         for file_id in dict.fromkeys(str(value) for value in (file_ids or []) if value):
-            chain = [{"file_id": file_id}, {"group_name": file_id}]
-            if registry_names.get(file_id):
+            chain = [{"file_id": file_id}] if is_commerce else [{"file_id": file_id}, {"group_name": file_id}]
+            if not is_commerce and registry_names.get(file_id):
                 chain.append({"filename": registry_names[file_id]})
             scope_chains.append((chain, registry_names.get(file_id)))
         requested_names = dict.fromkeys(str(value) for value in (source_files or []) if value)
@@ -415,7 +429,7 @@ class KnowledgeBase:
             progress_callback(15.0, f"Ingesting chunks: 0 / {total_records} (15%)...")
 
         pack = get_domain_pack(domain)
-        collection = self._get_chroma()
+        collection = self._get_chroma(domain=domain)
         embedder = self._get_embedder(progress_callback)
         
         # Clean canonical_df NaNs
@@ -501,6 +515,15 @@ class KnowledgeBase:
                 base_meta["group_name"] = str(source_meta["group_name"])
             if "source_type" in source_meta:
                 base_meta["source_type"] = str(source_meta["source_type"])
+            source_rev = (
+                source_meta.get("source_revision")
+                or source_meta.get("snapshot_revision")
+                or source_meta.get("file_hash")
+            )
+            if source_rev:
+                base_meta["source_revision"] = str(source_rev)
+            if source_meta.get("store_id") and not row.get("store_id"):
+                base_meta["store_id"] = str(source_meta["store_id"])
 
             for f in pack.filter_metadata_fields:
                 if f in row and row[f] is not None and row[f] != "":
@@ -961,7 +984,7 @@ class KnowledgeBase:
         """
         start_time = time.time()
         
-        collection = self._get_chroma()
+        collection = self._get_chroma(domain=domain)
         embedder = self._get_embedder()
         
         chunk_size = settings.chunk_size
@@ -1039,14 +1062,17 @@ class KnowledgeBase:
         filters: Optional[Dict[str, Any]] = None,
         domain: Optional[str] = None,
         file_ids: Optional[List[str]] = None,
-        source_files: Optional[List[str]] = None
+        source_files: Optional[List[str]] = None,
+        revisions: Optional[Dict[str, str]] = None,
+        store_ids: Optional[List[str]] = None,
     ) -> List[RetrievedChunk]:
         """
         Filtered semantic search over the knowledge base with optional file scoping.
         """
         domain = domain or get_default_domain()
+        is_commerce = str(domain).casefold() == "ecommerce"
         top_k = top_k or settings.retrieval_top_k
-        collection = self._get_chroma()
+        collection = self._get_chroma(domain=domain)
         embedder = self._get_embedder()
 
         # Guard: Chroma crashes if n_results > collection count
@@ -1081,48 +1107,55 @@ class KnowledgeBase:
                         clauses.append({k: v})
             
         if file_ids and len(file_ids) > 0:
-            expanded_fids = set()
-            matched_groups = set()
-            try:
-                from app.ingestion.registry import file_registry
-                all_registered = file_registry.list_files(domain=domain)
-                for fid in file_ids:
-                    fid_clean = str(fid).strip()
-                    fid_lower = fid_clean.lower()
-                    expanded_fids.add(fid_clean)
-                    for rec in all_registered:
-                        rec_fid = getattr(rec, "file_id", "")
-                        rec_fname = str(getattr(rec, "filename", "") or "").lower()
-                        rec_gname = str(getattr(rec, "group_name", "") or "")
-                        rec_dname = str(getattr(rec, "database_name", "") or "")
-                        if (
-                            rec_fid == fid_clean
-                            or fid_lower == rec_gname.lower()
-                            or fid_lower == rec_dname.lower()
-                            or fid_lower in rec_fname
-                            or rec_fid.lower().startswith(f"db_{fid_lower}_")
-                            or rec_fid.lower().startswith(f"{fid_lower}_")
-                        ):
-                            expanded_fids.add(rec_fid)
-                            if rec_gname:
-                                matched_groups.add(rec_gname)
-                            if rec_dname:
-                                matched_groups.add(rec_dname)
-            except Exception:
-                expanded_fids = set(file_ids)
-
-            if matched_groups:
-                g_list = list(matched_groups)
-                if len(g_list) == 1:
-                    clauses.append({"group_name": g_list[0]})
-                else:
-                    clauses.append({"group_name": {"$in": g_list}})
-            else:
-                fids_list = list(expanded_fids) if expanded_fids else file_ids
+            if is_commerce:
+                fids_list = list(dict.fromkeys(str(fid).strip() for fid in file_ids if str(fid).strip()))
                 if len(fids_list) == 1:
                     clauses.append({"file_id": fids_list[0]})
-                else:
+                elif fids_list:
                     clauses.append({"file_id": {"$in": fids_list}})
+            else:
+                expanded_fids = set()
+                matched_groups = set()
+                try:
+                    from app.ingestion.registry import file_registry
+                    all_registered = file_registry.list_files(domain=domain)
+                    for fid in file_ids:
+                        fid_clean = str(fid).strip()
+                        fid_lower = fid_clean.lower()
+                        expanded_fids.add(fid_clean)
+                        for rec in all_registered:
+                            rec_fid = getattr(rec, "file_id", "")
+                            rec_fname = str(getattr(rec, "filename", "") or "").lower()
+                            rec_gname = str(getattr(rec, "group_name", "") or "")
+                            rec_dname = str(getattr(rec, "database_name", "") or "")
+                            if (
+                                rec_fid == fid_clean
+                                or fid_lower == rec_gname.lower()
+                                or fid_lower == rec_dname.lower()
+                                or fid_lower in rec_fname
+                                or rec_fid.lower().startswith(f"db_{fid_lower}_")
+                                or rec_fid.lower().startswith(f"{fid_lower}_")
+                            ):
+                                expanded_fids.add(rec_fid)
+                                if rec_gname:
+                                    matched_groups.add(rec_gname)
+                                if rec_dname:
+                                    matched_groups.add(rec_dname)
+                except Exception:
+                    expanded_fids = set(file_ids)
+
+                if matched_groups:
+                    g_list = list(matched_groups)
+                    if len(g_list) == 1:
+                        clauses.append({"group_name": g_list[0]})
+                    else:
+                        clauses.append({"group_name": {"$in": g_list}})
+                else:
+                    fids_list = list(expanded_fids) if expanded_fids else file_ids
+                    if len(fids_list) == 1:
+                        clauses.append({"file_id": fids_list[0]})
+                    else:
+                        clauses.append({"file_id": {"$in": fids_list}})
         elif source_files and len(source_files) > 0:
             sf_or = []
             for sf in source_files:
@@ -1136,6 +1169,13 @@ class KnowledgeBase:
                 clauses.append(sf_or[0])
             else:
                 clauses.append({"$or": sf_or})
+
+        if is_commerce and store_ids:
+            clean_stores = list(dict.fromkeys(str(s).strip() for s in store_ids if str(s).strip()))
+            if len(clean_stores) == 1:
+                clauses.append({"store_id": clean_stores[0]})
+            elif clean_stores:
+                clauses.append({"store_id": {"$in": clean_stores}})
                 
         if len(clauses) == 0:
             where_clause = None
@@ -1149,6 +1189,21 @@ class KnowledgeBase:
             # boundary for old indexes, multi-source queries and adapters.
             if str(meta.get("domain", "")).casefold() != str(domain).casefold():
                 return False
+            if is_commerce:
+                source_id = str(meta.get("file_id", "")).strip()
+                if file_ids and source_id not in {str(fid).strip() for fid in file_ids}:
+                    return False
+                if revisions and source_id in revisions:
+                    expected_rev = str(revisions[source_id] or "").strip()
+                    chunk_rev = str(meta.get("source_revision") or meta.get("snapshot_revision") or "").strip()
+                    if expected_rev and chunk_rev and chunk_rev != expected_rev:
+                        return False
+                if store_ids:
+                    chunk_store = str(meta.get("store_id", "")).strip().casefold()
+                    allowed_stores = {str(s).strip().casefold() for s in store_ids if str(s).strip()}
+                    if allowed_stores and chunk_store and chunk_store not in allowed_stores:
+                        return False
+                return True
             if file_ids:
                 source_id = str(meta.get("file_id", ""))
                 group = str(meta.get("group_name", ""))
@@ -1365,7 +1420,7 @@ class KnowledgeBase:
         where = {"$or": conditions}
         if domain:
             where = {"$and": [where, {"domain": domain}]}
-        self._get_chroma().delete(where=where)
+        self._get_chroma(domain=domain).delete(where=where)
 
     def reset(self):
         """Delete and recreate the collection."""

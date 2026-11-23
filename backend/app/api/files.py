@@ -562,10 +562,15 @@ def _run_ingest_background(file_path: str, domain: str, strategy: str, file_id: 
 
             source_meta = {
                 "source_file": file_path,
-                "source_connector": connector.__class__.__name__
+                "source_connector": connector.__class__.__name__,
             }
             if df.attrs.get("snapshot_revision"):
                 source_meta["snapshot_revision"] = str(df.attrs["snapshot_revision"])
+                source_meta["source_revision"] = str(df.attrs["snapshot_revision"])
+            else:
+                file_hash = file_registry.calculate_hash(file_path)
+                if file_hash:
+                    source_meta["source_revision"] = file_hash
 
             def on_kb_progress(pct: float, step: str):
                 if _is_task_cancelled(file_path):

@@ -846,7 +846,7 @@ const ProUploadedFiles: React.FC = () => {
                                 onClick={() => resetConnectSession('sql')}
                                 style={{
                                     padding: '0.35rem 0.75rem',
-                                    fontSize: '0.8rem',
+                                    fontSize: 'var(--text-size-label)',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '0.35rem',
@@ -866,7 +866,7 @@ const ProUploadedFiles: React.FC = () => {
                                 onClick={() => navigate('/connect')}
                                 style={{
                                     padding: '0.35rem 0.85rem',
-                                    fontSize: '0.8rem',
+                                    fontSize: 'var(--text-size-label)',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '0.4rem',
@@ -1229,7 +1229,7 @@ const ProUploadedFiles: React.FC = () => {
                             {editingGroup ? 'Edit Database Group' : 'Group Databases Together'}
                         </div>
                         <div className="modal-body">
-                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', marginBottom: '1rem', lineHeight: 1.5 }}>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-size-control)', marginBottom: '1rem', lineHeight: 1.5 }}>
                                 Group multiple connected databases into a single unified business source. The databases stay separate under the hood, but appear as a single option in <strong>RAG Chatbot</strong> and <strong>Executive Dashboard</strong> with your custom name.
                             </p>
 
@@ -1263,7 +1263,7 @@ const ProUploadedFiles: React.FC = () => {
                                 </label>
                                 <div className="db-selection-checkbox-list">
                                     {Object.keys(dbGroups).length === 0 ? (
-                                        <div style={{ padding: '1rem', textAlign: 'center', color: '#94a3b8', fontSize: '0.84rem' }}>
+                                        <div style={{ padding: '1rem', textAlign: 'center', color: '#94a3b8', fontSize: 'var(--text-size-control)' }}>
                                             No connected databases found to group.
                                         </div>
                                     ) : (
@@ -1329,7 +1329,7 @@ const ProUploadedFiles: React.FC = () => {
                         </div>
                         <div className="modal-body">
                             Are you sure you want to remove the database group <strong>{deleteModalGroup.name}</strong>?
-                            <p style={{ marginTop: '0.5rem', color: '#64748b', fontSize: '0.84rem' }}>
+                            <p style={{ marginTop: '0.5rem', color: '#64748b', fontSize: 'var(--text-size-control)' }}>
                                 This will only dissolve the group presentation. The underlying member databases (<strong>{deleteModalGroup.dbNames.join(', ')}</strong>) and their vector data will remain completely intact.
                             </p>
                         </div>

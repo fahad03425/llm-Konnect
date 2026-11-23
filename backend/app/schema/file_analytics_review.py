@@ -249,7 +249,7 @@ def review_frame(frame, mapping, path, domain: Optional[str] = None):
             return _review_ecommerce_frame(frame, mapping, path)
         except ValueError as exc:
             return dict(status="analytics_mapping_incomplete", domain="ecommerce", issues=[str(exc)])
-    from app.analytics.capability_files import build_file_dataset,apply_file_kind
+    from app.analytics.capability_data import build_file_dataset,apply_file_kind
     options=frame.attrs.get('source_options',{})
     kind=options.get('record_kind','unspecified')
     if kind=='unspecified':return dict(status='review_required',issues=['Choose a record type to review calculations'])

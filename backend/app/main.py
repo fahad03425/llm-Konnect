@@ -45,7 +45,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from app.core.config import settings
 import app.schema  # ensures all domain packs (pharmacy, etc.) register on startup
-from app.api import routes, kb, chat, analytics, report, files, anomaly, security, models
+from app.api import routes, kb, chat, analytics, report, files, anomaly, security, models, speech
 from app.home import router as home_router
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -89,6 +89,9 @@ async def lifespan(app: FastAPI):
     # Shutdown real-time sync worker
     sync_worker.stop()
 
+    # Release lazily-started offline speech workers if any were used
+    speech.shutdown_speech_services()
+
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
 
@@ -112,7 +115,10 @@ app.include_router(files.router)
 app.include_router(anomaly.router)
 app.include_router(security.router)
 app.include_router(models.router)
+app.include_router(speech.router)
 app.include_router(home_router)
+from app.api import regulatory
+app.include_router(regulatory.router)
 
 @app.get("/")
 def read_root():

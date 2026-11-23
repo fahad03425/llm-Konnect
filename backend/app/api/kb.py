@@ -167,6 +167,9 @@ def ingest_source(req: IngestRequest):
             source_meta["selected_query"] = selected_query
         if df.attrs.get("snapshot_revision"):
             source_meta["snapshot_revision"] = str(df.attrs["snapshot_revision"])
+            source_meta["source_revision"] = str(df.attrs["snapshot_revision"])
+        elif file_hash:
+            source_meta["source_revision"] = file_hash
 
         total_rows = len(canonical_df)
         with _tasks_lock:

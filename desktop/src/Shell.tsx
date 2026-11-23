@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet, useMatch } from 'react-router-dom';
 import WindowTitleBar from './components/WindowTitleBar';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
@@ -11,6 +11,7 @@ import './components/lite/Lite.css';
 
 const Shell = () => {
     const { appMode } = useUser();
+    const isChatPage = useMatch('/chat') !== null;
 
     if (appMode === 'lite') {
         return (
@@ -48,7 +49,7 @@ const Shell = () => {
                 <div className="main-wrapper">
                     <TopBar />
 
-                    <main className="page-content">
+                    <main className={isChatPage ? 'page-content page-content--chat' : 'page-content'}>
                         <Outlet />
                     </main>
                 </div>

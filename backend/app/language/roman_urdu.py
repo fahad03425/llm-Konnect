@@ -1,4 +1,4 @@
-"""Normalize common Roman Urdu spellings into stable analytics/RAG intent text.
+"""Normalize common Roman Urdu and Urdu-script spellings into stable analytics/RAG intent text.
 
 This is a lightweight intent bridge, not a translator. It keeps names, numbers,
 and the user's original wording intact while canonicalizing common function,
@@ -8,9 +8,70 @@ from __future__ import annotations
 
 import re
 
+_URDU_SCRIPT_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+_URDU_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
+
+
+def _normalize_urdu_script_intent(original: str) -> str:
+    """Minimal intent bridge for Urdu-script pharmacy/retail queries on offline routes.
+
+    Preserves Latin product names, SKUs, batch codes, ISO dates, and quantities verbatim.
+    """
+    text = original.translate(_URDU_DIGITS)
+    parts = re.split(r'("[^"]*")', text)
+    out = []
+    replacements = (
+        (r"السلام\s+علیکم", " assalamualaikum "),
+        (r"شکریہ", " shukriya "),
+        (r"اگلے\s+(\d{1,3})\s+دن(?:وں)?(?:\s+میں)?", r" next \1 days "),
+        (r"پچھلے\s+(\d{1,3})\s+دن(?:وں)?(?:\s+میں)?", r" last \1 days "),
+        (r"پچھلے\s+ہفتے", " last week "),
+        (r"اس\s+ہفتے", " this week "),
+        (r"پچھلے\s+مہینے|گزشتہ\s+ماہ", " last month "),
+        (r"اس\s+مہینے", " this month "),
+        (r"آج", " today "),
+        (r"کل\s+فروخت|مجموعی\s+فروخت|کل\s+سیلز", " total sales "),
+        (r"فروخت\s+ہوئی|فروخت\s+ہوئے|بکنے\s+والی|بکی", " sold "),
+        (r"فروخت|سیلز|بکری", " sales "),
+        (r"خریداری", " purchases "),
+        (r"سپلائرز?|وینڈرز?", " supplier "),
+        (r"اسٹاک\s+کم|کم\s+اسٹاک|سٹاک\s+کم", " low stock "),
+        (r"اسٹاک\s+ختم|سٹاک\s+ختم", " out of stock "),
+        (r"اسٹاک|سٹاک|انوینٹری", " stock "),
+        (r"ایکسپائر\s+ہو\s+رہی|ایکسپائر\s+ہونے\s+والی", " expiring "),
+        (r"ایکسپائر|میعاد", " expiry "),
+        (r"منافع|نفع", " profit "),
+        (r"نقصان", " loss "),
+        (r"خرچہ|اخراجات", " expenses "),
+        (r"قیمت|ریٹ", " price "),
+        (r"(?:کتنی|کتنا|کل)\s+(?:تعداد|مقدار|یونٹس?)", " total quantity "),
+        (r"تعداد|مقدار|یونٹس?", " quantity "),
+        (r"بل(?:ز)?|انوائس(?:ز)?", " invoice "),
+        (r"دوائیاں|دوائی|دوا", " medicines "),
+        (r"سب\s+سے\s+زیادہ", " highest "),
+        (r"سب\s+سے\s+کم", " lowest "),
+        (r"کون\s*سی|کون\s*سا|کون\s*سے|کس", " which "),
+        (r"کتنی|کتنا|کتنے", " how much "),
+        (r"بتائیں|بتاؤ|دکھائیں|دکھاؤ", " show "),
+        (r"کی\s+تفصیل|تفصیل", " details "),
+        (r"(?:^|\s)(?:کا|کی|کے|کو|میں|سے|پر|ہے|ہیں|تھا|تھی|تھے|ہو|رہی|رہا|رہے)(?=\s|[؟?.,!]|$)", " "),
+    )
+    for idx, part in enumerate(parts):
+        if idx % 2 == 1:
+            out.append(part)
+            continue
+        t = part
+        for pattern, repl in replacements:
+            t = re.sub(pattern, repl, t)
+        t = t.replace("؟", "?").replace("۔", ".")
+        out.append(re.sub(r"\s+", " ", t).strip())
+    return re.sub(r"\s+", " ", " ".join(p for p in out if p)).strip()
+
 
 def normalize_roman_urdu_intent(question: str) -> str:
     original = question or ""
+    if _URDU_SCRIPT_RE.search(original):
+        return _normalize_urdu_script_intent(original)
     q = original.casefold().strip()
     if not q:
         return q

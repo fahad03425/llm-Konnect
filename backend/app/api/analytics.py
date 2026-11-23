@@ -929,8 +929,8 @@ def _infer_ecommerce_grain(df: pd.DataFrame) -> str:
     has_order = any(c in cols and df[c].notna().any() for c in ("order_id", "platform_order_id", "display_number"))
     has_line = any(c in cols and df[c].notna().any() for c in ("line_id", "shopify_line_item_id", "product_sku", "product_name", "variant_id"))
     has_sale_amt = any(c in cols and df[c].notna().any() for c in ("sale_amount", "gross_amount", "order_total_price", "net_amount"))
-    has_refund = any(c in cols and df[c].notna().any() for c in ("refund_id", "refund_date")) or (
-        "refund_amount" in cols and df["refund_amount"].notna().any() and not has_sale_amt
+    has_refund = not has_sale_amt and any(
+        c in cols and df[c].notna().any() for c in ("refund_id", "refund_date", "refund_amount")
     )
     has_review = any(c in cols and df[c].notna().any() for c in ("rating", "review_text", "review_id")) and not has_sale_amt
     has_stock = any(c in cols and df[c].notna().any() for c in ("stock_qty", "location_id", "observed_at")) and not has_order
@@ -979,6 +979,14 @@ def _build_canonical_ecommerce(frames: List[pd.DataFrame]) -> pd.DataFrame:
         if f is None or f.empty:
             continue
         df_c = f.copy()
+        source_currency = f.attrs.get("source_currency") or f.attrs.get("store_currency")
+        if source_currency and str(source_currency).upper() != "MIXED":
+            for column in ("currency", "order_currency"):
+                if column in df_c:
+                    df_c[column] = df_c[column].fillna(source_currency)
+                    break
+            else:
+                df_c["currency"] = source_currency
         if "record_grain" in df_c.columns and df_c["record_grain"].dropna().astype(str).str.strip().nunique() > 1:
             sub_frames = [
                 grp.copy()
@@ -1002,45 +1010,54 @@ def _build_canonical_ecommerce(frames: List[pd.DataFrame]) -> pd.DataFrame:
                     sub_df["txn_type"] = "review"
             by_grain.setdefault(grain, []).append(sub_df)
 
-    def _dedup_grain(grain_frames: List[pd.DataFrame], key_candidates: List[str], value_cols: List[str]) -> Optional[pd.DataFrame]:
+    def _dedup_grain(grain_frames: List[pd.DataFrame], key_groups, value_cols: List[str]) -> Optional[pd.DataFrame]:
         if not grain_frames:
             return None
         combined = pd.concat(grain_frames, ignore_index=True)
-        id_col = next((c for c in key_candidates if c in combined.columns and combined[c].notna().any()), None)
-        if not id_col:
+        key_cols = []
+        for aliases in key_groups:
+            column = next((c for c in aliases if c in combined and combined[c].notna().any()), None)
+            if column is None:
+                return combined
+            key_cols.append(column)
+        if "store_id" in combined and combined["store_id"].notna().any():
+            key_cols.insert(0, "store_id")
+        valid_keys = combined[key_cols].notna().all(axis=1) & combined[key_cols].apply(
+            lambda column: column.astype(str).str.strip().ne("")
+        ).all(axis=1)
+        if not valid_keys.any():
             return combined
-        key_cols = ([c for c in ("store_id",) if c in combined.columns and combined[c].notna().any()] + [id_col])
-        for extra_k in ("line_id", "shopify_line_item_id", "variant_id", "product_sku"):
-            if extra_k not in key_cols and extra_k in key_candidates and extra_k in combined.columns and combined[extra_k].notna().any():
-                key_cols.append(extra_k)
-                break
-        compare_cols = [c for c in key_cols + value_cols if c in combined.columns]
-        combined = combined.drop_duplicates(subset=compare_cols, keep="first")
-        valid_keys = combined.dropna(subset=[id_col])
-        if valid_keys.duplicated(subset=key_cols).any():
-            # Check if duplicated keys have conflicting monetary amounts
-            for _, grp in valid_keys.groupby(key_cols, dropna=False):
-                if len(grp) <= 1:
-                    continue
-                for vcol in value_cols:
-                    if vcol in grp.columns and grp[vcol].dropna().nunique() > 1:
-                        raise ValueError(
-                            f"Conflicting duplicate records for {key_cols} on field '{vcol}'; "
-                            "disambiguate store_id or select non-overlapping exports"
-                        )
-        return combined.reset_index(drop=True)
+        keyed = combined.loc[valid_keys]
+        duplicates = keyed.loc[keyed.duplicated(subset=key_cols, keep=False)]
+        compare_cols = [c for c in value_cols if c in combined]
+        for _, group in duplicates.groupby(key_cols, sort=False):
+            for column in compare_cols:
+                if group[column].nunique(dropna=False) > 1:
+                    raise ValueError(f"Conflicting duplicate records for {key_cols} on field '{column}'")
+        return combined.drop(index=keyed.index[keyed.duplicated(subset=key_cols)]).reset_index(drop=True)
 
-    headers_df = _dedup_grain(by_grain["order_header"], ["platform_order_id", "order_id"], ["order_total_price", "sale_amount", "gross_amount"])
-    lines_df = _dedup_grain(by_grain["order_line"], ["platform_order_id", "order_id", "line_id", "shopify_line_item_id", "variant_id", "product_sku"], ["sale_amount", "gross_amount", "quantity"])
-    refunds_df = _dedup_grain(by_grain["refund_event"] + by_grain["refund_line"], ["refund_id", "platform_order_id", "order_id"], ["refund_amount", "merchandise_refund_amount"])
-    catalog_df = _dedup_grain(by_grain["product_variant"], ["variant_id", "product_sku", "platform_product_id"], ["unit_price"])
-    inventory_df = _dedup_grain(by_grain["inventory_observation"], ["variant_id", "product_sku", "location_id", "observed_at"], ["stock_qty"])
-    reviews_df = _dedup_grain(by_grain["review"], ["review_id"], ["rating"])
+    order_key = ("platform_order_id", "order_id")
+    variant_key = ("variant_id", "product_sku")
+    headers_df = _dedup_grain(by_grain["order_header"], [order_key], ["order_total_price", "sale_amount", "gross_amount", "order_total_discounts", "currency", "date"])
+    lines_df = _dedup_grain(by_grain["order_line"], [order_key, ("line_id", "shopify_line_item_id")], ["sale_amount", "gross_amount", "quantity", "variant_id", "product_sku", "currency", "date"])
+    refund_events_df = _dedup_grain(by_grain["refund_event"], [("refund_id",)], ["refund_amount", "merchandise_refund_amount", "refund_date", "currency"])
+    refund_lines_df = _dedup_grain(by_grain["refund_line"], [("refund_id",), ("refund_line_id", "line_id", "shopify_line_item_id")], ["refund_amount", "merchandise_refund_amount", "quantity", "currency"])
+    catalog_df = _dedup_grain(by_grain["product_variant"], [variant_key], ["unit_price", "category", "product_name"])
+    inventory_df = _dedup_grain(by_grain["inventory_observation"], [variant_key, ("location_id",), ("observed_at",), ("quantity_type",)], ["stock_qty"])
+    review_keys = [("review_id",)]
+    if any("review_provider" in frame and frame["review_provider"].notna().any() for frame in by_grain["review"]):
+        review_keys.append(("review_provider",))
+    reviews_df = _dedup_grain(by_grain["review"], review_keys, ["rating", "review_text", "variant_id", "review_date"])
 
     # Join order_header and order_line if both exist
     sales_df: Optional[pd.DataFrame] = None
     if headers_df is not None and lines_df is not None:
         join_id = next((c for c in ("platform_order_id", "order_id") if c in headers_df.columns and c in lines_df.columns and headers_df[c].notna().any() and lines_df[c].notna().any()), None)
+        store_scoped = "store_id" in headers_df or "store_id" in lines_df
+        if store_scoped and not all("store_id" in frame and frame["store_id"].notna().all()
+                                    for frame in (headers_df, lines_df)):
+            join_id = None
+            coverage_warnings.append("Order headers and lines could not be joined without complete store keys")
         if join_id:
             join_keys = ([c for c in ("store_id",) if c in headers_df.columns and c in lines_df.columns and headers_df[c].notna().any() and lines_df[c].notna().any()] + [join_id])
             header_meta_cols = [
@@ -1053,14 +1070,17 @@ def _build_canonical_ecommerce(frames: List[pd.DataFrame]) -> pd.DataFrame:
                 )
                 if c in headers_df.columns and headers_df[c].notna().any()
             ]
-            clean_h = headers_df[list(dict.fromkeys(join_keys + header_meta_cols))].drop_duplicates(subset=join_keys, keep="first").copy()
+            clean_h = headers_df[list(dict.fromkeys(join_keys + header_meta_cols))].dropna(subset=join_keys).copy()
+            for source_column in ("source_row", "source_file", "file_id"):
+                if source_column in headers_df:
+                    clean_h[f"_header_{source_column}"] = headers_df.loc[clean_h.index, source_column]
             # Map header shipping_amount / tax_amount / sale_amount to order_* so lines don't multiply them
             if "shipping_amount" in clean_h.columns and "order_total_shipping" not in clean_h.columns:
                 clean_h["order_total_shipping"] = clean_h["shipping_amount"]
             if "tax_amount" in clean_h.columns and "order_total_tax" not in clean_h.columns:
                 clean_h["order_total_tax"] = clean_h["tax_amount"]
             if "sale_amount" in headers_df.columns and "order_total_price" not in clean_h.columns:
-                clean_h["order_total_price"] = headers_df.drop_duplicates(subset=join_keys, keep="first")["sale_amount"].values
+                clean_h["order_total_price"] = headers_df.loc[clean_h.index, "sale_amount"]
 
             merge_cols = [c for c in clean_h.columns if c in join_keys or c not in lines_df.columns or lines_df[c].isna().all()]
             clean_l = lines_df.drop(columns=[c for c in merge_cols if c not in join_keys and c in lines_df.columns], errors="ignore")
@@ -1073,15 +1093,15 @@ def _build_canonical_ecommerce(frames: List[pd.DataFrame]) -> pd.DataFrame:
                     sales_df.loc[dup_order_mask, h_only_col] = 0.0
 
             # Check for unmatched lines or headers
-            l_keys = set(lines_df[join_id].dropna().astype(str))
-            h_keys = set(headers_df[join_id].dropna().astype(str))
-            unmatched_l = l_keys - h_keys
-            unmatched_h = h_keys - l_keys
-            if unmatched_l:
-                coverage_warnings.append(f"{len(unmatched_l)} order line(s) had no matching order header")
-            if unmatched_h:
-                coverage_warnings.append(f"{len(unmatched_h)} order header(s) had no matching order lines")
-                orphan_headers = headers_df[headers_df[join_id].astype(str).isin(unmatched_h)].copy()
+            line_keys = pd.MultiIndex.from_frame(lines_df[join_keys])
+            header_keys = pd.MultiIndex.from_frame(headers_df[join_keys])
+            unmatched_l = ~line_keys.isin(header_keys)
+            unmatched_h = ~header_keys.isin(line_keys) | headers_df[join_keys].isna().any(axis=1).to_numpy()
+            if unmatched_l.any():
+                coverage_warnings.append(f"{unmatched_l.sum()} order line(s) had no matching order header")
+            if unmatched_h.any():
+                coverage_warnings.append(f"{unmatched_h.sum()} order header(s) had no matching order lines")
+                orphan_headers = headers_df.loc[unmatched_h].copy()
                 sales_df = pd.concat([sales_df, orphan_headers], ignore_index=True)
         else:
             sales_df = pd.concat([headers_df, lines_df], ignore_index=True)
@@ -1090,50 +1110,39 @@ def _build_canonical_ecommerce(frames: List[pd.DataFrame]) -> pd.DataFrame:
     elif headers_df is not None:
         sales_df = headers_df
 
-    # Enrich sales_df from catalog_df (product_variant)
     if sales_df is not None and catalog_df is not None and not catalog_df.empty:
-        # 1. Unambiguous variant_id lookup
-        if "variant_id" in sales_df.columns and "variant_id" in catalog_df.columns:
-            cat_var = catalog_df[catalog_df["variant_id"].notna()].drop_duplicates(subset=["variant_id"], keep="first")
-            var_cat_map = dict(zip(cat_var["variant_id"].astype(str), cat_var["category"])) if "category" in cat_var.columns else {}
-            var_name_map = dict(zip(cat_var["variant_id"].astype(str), cat_var["product_name"])) if "product_name" in cat_var.columns else {}
-            if var_cat_map and ("category" not in sales_df.columns or sales_df["category"].isna().any()):
-                mapped_cat = sales_df["variant_id"].astype(str).map(var_cat_map)
-                sales_df["category"] = sales_df["category"].combine_first(mapped_cat) if "category" in sales_df.columns else mapped_cat
-            if var_name_map and ("product_name" not in sales_df.columns or sales_df["product_name"].isna().any()):
-                mapped_name = sales_df["variant_id"].astype(str).map(var_name_map)
-                sales_df["product_name"] = sales_df["product_name"].combine_first(mapped_name) if "product_name" in sales_df.columns else mapped_name
+        # Identity aliases are valid only within the same store.
+        for identifier in ("variant_id", "product_sku"):
+            keys = [identifier]
+            if "store_id" in sales_df or "store_id" in catalog_df:
+                keys.insert(0, "store_id")
+            if not all(key in sales_df and key in catalog_df for key in keys):
+                continue
+            catalog = catalog_df.dropna(subset=keys)
+            ambiguous = catalog.duplicated(subset=keys, keep=False)
+            if ambiguous.any():
+                coverage_warnings.append(f"Skipped ambiguous catalog matches on {identifier}")
+            catalog = catalog.loc[~ambiguous].set_index(keys)
+            sales_keys = (pd.MultiIndex.from_frame(sales_df[keys]) if len(keys) > 1 else sales_df[identifier])
+            for field in ("category", "product_name"):
+                if field not in catalog:
+                    continue
+                matched = pd.Series(catalog[field].reindex(sales_keys).to_numpy(), index=sales_df.index)
+                sales_df[field] = sales_df[field].combine_first(matched) if field in sales_df else matched
 
-        # 2. Unambiguous product_sku lookup (skip any SKU that maps to multiple variants/products!)
-        if "product_sku" in sales_df.columns and "product_sku" in catalog_df.columns:
-            sku_series = catalog_df["product_sku"].dropna().astype(str).str.strip()
-            sku_counts = sku_series.value_counts()
-            unambiguous_skus = set(sku_counts[sku_counts == 1].index)
-            ambiguous_skus = set(sku_counts[sku_counts > 1].index)
-            if ambiguous_skus:
-                coverage_warnings.append(
-                    f"Skipped catalog join on {len(ambiguous_skus)} ambiguous SKU(s) ({', '.join(sorted(ambiguous_skus)[:5])})"
-                )
-            cat_unambig = catalog_df[catalog_df["product_sku"].astype(str).str.strip().isin(unambiguous_skus)]
-            if "category" in cat_unambig.columns:
-                sku_cat_map = dict(zip(cat_unambig["product_sku"].astype(str).str.strip(), cat_unambig["category"]))
-                mapped_cat = sales_df["product_sku"].astype(str).str.strip().map(sku_cat_map)
-                sales_df["category"] = sales_df["category"].combine_first(mapped_cat) if "category" in sales_df.columns else mapped_cat
-            # Never overwrite historical cost with mutable catalog cost; tag if only catalog cost exists
-            has_hist_cost = any(c in sales_df.columns and sales_df[c].notna().any() for c in ("historical_unit_cost", "cost_per_item", "cost"))
-            if not has_hist_cost and "cost_per_item" in cat_unambig.columns and cat_unambig["cost_per_item"].notna().any():
-                sku_cost_map = dict(zip(cat_unambig["product_sku"].astype(str).str.strip(), cat_unambig["cost_per_item"]))
-                sales_df["_catalog_cost_per_item"] = sales_df["product_sku"].astype(str).str.strip().map(sku_cost_map)
-                sales_df["_cost_source"] = "mutable_catalog"
-                coverage_warnings.append("Catalog cost is mutable current cost; historical order-time cost is absent")
-
-    parts = [p for p in (sales_df, refunds_df, catalog_df, inventory_df, reviews_df) if p is not None and not p.empty]
+    parts = [p for p in (sales_df, refund_events_df, refund_lines_df, catalog_df, inventory_df, reviews_df) if p is not None and not p.empty]
     if not parts:
         return pd.DataFrame()
     combined_all = pd.concat(parts, ignore_index=True)
+    if len(frames) > 1:
+        combined_all.attrs["commerce_multisource"] = True
+        for key in ("source_currency", "store_currency"):
+            combined_all.attrs.pop(key, None)
     for f in frames:
         if hasattr(f, "attrs") and f.attrs:
             for k, v in f.attrs.items():
+                if len(frames) > 1 and k in ("source_currency", "store_currency"):
+                    continue
                 if k not in combined_all.attrs and v is not None:
                     combined_all.attrs[k] = v
     if coverage_warnings:
@@ -1283,15 +1292,20 @@ def _load_canonical(req: KPIRequest, include_raw: bool = False):
 
     require_source_domain(req.domain, path=actual_path)
 
+    if is_shopify:
+        from app.connectors.shopify import get_shopify_snapshot_revision
+        snapshot_revision = get_shopify_snapshot_revision(actual_path)
+        if not snapshot_revision:
+            raise HTTPException(status_code=409, detail="Import this Shopify resource before running analytics.")
+
     try:
         if is_shopify:
-            from app.connectors.shopify import get_shopify_snapshot_revision
-            rev = get_shopify_snapshot_revision(actual_path) or "live"
-            mtime = rev
+            mtime = snapshot_revision
         elif is_virtual:
             mtime = "virtual"
         else:
-            mtime = os.path.getmtime(actual_path)
+            stat = os.stat(actual_path)
+            mtime = f"{stat.st_mtime_ns}:{stat.st_size}"
         mapping_str = str(sorted(req.mapping.items())) if req.mapping else "auto"
         cache_key = f"{actual_path}:{mtime}:{req.domain}:{req.sheet_name}:{req.table_or_query}:{mapping_str}"
         
@@ -1348,10 +1362,19 @@ def _load_canonical(req: KPIRequest, include_raw: bool = False):
     else:
         mapping = req.mapping
     canonical = apply_mapping(raw, mapping, domain=req.domain, keep_extras=True)
+    if is_shopify and "refund_events_json" in raw:
+        canonical["refund_events_json"] = raw["refund_events_json"].to_numpy()
 
     # Keep the source currency with the canonical frame so deterministic
     # tabular answers can name the unit without guessing or hardcoding one.
-    currency_tokens = {"USD": r"(?:usd|\$|dollar)", "PKR": r"(?:pkr|rs\.?|₨|rupee)", "EUR": r"(?:eur|€|euro)", "GBP": r"(?:gbp|£|pound)"}
+    if req.domain == "ecommerce":
+        currency_tokens = {
+            code: rf"(?<![A-Za-z]){code}(?![A-Za-z])"
+            for code in ("USD", "PKR", "EUR", "GBP", "CAD", "AUD", "INR", "AED", "JPY")
+        }
+    else:
+        currency_tokens = {"USD": r"(?:usd|\$|dollar)", "PKR": r"(?:pkr|rs\.?|₨|rupee)",
+                           "EUR": r"(?:eur|€|euro)", "GBP": r"(?:gbp|£|pound)"}
     detected_currencies = [code for code, pattern in currency_tokens.items()
                            if any(re.search(pattern, str(col), re.I) for col in raw.columns)]
     if not canonical.attrs.get("source_currency"):

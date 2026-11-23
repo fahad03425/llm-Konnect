@@ -58,7 +58,7 @@
 }
 
 .titlebar-title {
-    font-size: 0.78rem;
+    font-size: var(--text-size-label);
     font-weight: 500;
     color: var(--text-secondary);
     letter-spacing: -0.01em;

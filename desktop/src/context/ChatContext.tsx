@@ -162,18 +162,24 @@ export function findMatchingFileIds(
 }
 
 const ORDERED_PRESETS = [
-    'qwen2.5:1.5b',  // Best speed + accuracy for low-end
-    'qwen2.5:0.5b',  // Ultra fast, lowest RAM (< 400MB)
-    'llama3.2:1b',   // Lightweight & fast (1.2B)
-    'gemma3:1b',     // Fast (1B)
-    'qwen2.5:3b',    // High accuracy & multilingual (3B)
-    'llama3.2:3b'    // Accurate & balanced (3B)
+    'pharmacy-planner-v13:latest',
+    'qwen2.5:3b',             // High accuracy & multilingual (3B)
+    'llama3.2:3b',            // Accurate & balanced (3B)
+    'qwen2.5:1.5b-instruct',  // Fast & lightweight (1.5B)
+    'gemma3:1b',              // Fast (1B)
 ];
 
 const isReasoningModel = (name: string): boolean => {
     const lower = name.toLowerCase();
     return lower.includes('qwen3') || lower.includes('deepseek-r1') || lower.includes('qwq') || lower.includes('r1:');
 };
+
+export interface SendMessageOptions {
+    voiceMode?: boolean;
+    onStreamDelta?: (delta: string, fullText: string, messageId: string) => void;
+    onStreamComplete?: (finalMessage: Message) => void;
+    onStreamError?: (errorMessage: string) => void;
+}
 
 interface ChatContextType {
     messages: Message[];
@@ -203,8 +209,7 @@ interface ChatContextType {
     handleResumeSession: (resumeId: string) => Promise<void>;
     handleDeleteSession: (delId: string) => Promise<void>;
     handleClearAllSessions: () => Promise<void>;
-    handleExportChat: () => void;
-    handleSend: (text?: string) => Promise<void>;
+    handleSend: (text?: string, options?: SendMessageOptions) => Promise<void>;
     handleStopGeneration: (targetSessionId?: string) => void;
     handleRefreshCurrentChat: () => Promise<void>;
 }
@@ -276,13 +281,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const fetchModels = async () => {
         try {
-            const res = await apiFetch('/api/chat/models');
+            const res = await apiFetch(`/api/chat/models?domain=${encodeURIComponent(user.domain)}`);
             if (res.ok) {
                 const data = await res.json();
                 const backendModels = (data.models || []).filter((m: string) => !isReasoningModel(m));
                 if (backendModels.length > 0) {
-                    const merged = Array.from(new Set<string>([...ORDERED_PRESETS, ...backendModels]));
-                    const sorted = merged.sort((a, b) => {
+                    const uniqueInstalled = Array.from(new Set<string>(backendModels));
+                    const sorted = uniqueInstalled.sort((a, b) => {
                         const idxA = ORDERED_PRESETS.indexOf(a);
                         const idxB = ORDERED_PRESETS.indexOf(b);
                         if (idxA !== -1 && idxB !== -1) return idxA - idxB;
@@ -427,25 +432,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const handleExportChat = () => {
-        if (messages.length === 0) return;
-        const exportData = {
-            session_id: sessionId,
-            domain: user.domain,
-            exported_at: new Date().toISOString(),
-            messages: messages
-        };
-        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `chat-${sessionId}-${user.domain}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    };
-
     const handleStopGeneration = (targetSessionId?: string) => {
         const sessIdToStop = targetSessionId || generatingSessionIdRef.current || sessionId;
 
@@ -531,7 +517,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const handleSend = async (text: string = input) => {
+    const handleSend = async (text: string = input, options?: SendMessageOptions) => {
         if (!text.trim() || isLoading) return;
 
         const userMsg = text.trim();
@@ -579,9 +565,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             const payload: any = {
                 question: userMsg,
                 session_id: currentSessionForRequest,
-                domain: user.domain
+                domain: user.domain,
+                ...(options?.voiceMode ? { voice_mode: true } : {})
             };
-            if (selectedFileIds.length > 0) {
+            if (user.domain === 'ecommerce') {
+                payload.file_ids = selectedFileIds;
+            } else if (selectedFileIds.length > 0) {
                 payload.file_ids = selectedFileIds;
             }
 
@@ -610,10 +599,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                     } catch {
                         throw new Error('The backend sent an invalid streaming response. Please retry.');
                     }
+                    if (parsed.type === 'keepalive') return;
                     if (parsed.error) {
                         throw new Error(String(parsed.error));
                     }
-                    if (parsed.chunk !== undefined) fullAnswer += String(parsed.chunk);
+                    if (parsed.chunk !== undefined) {
+                        const deltaStr = String(parsed.chunk);
+                        fullAnswer += deltaStr;
+                        if (deltaStr) {
+                            options?.onStreamDelta?.(deltaStr, fullAnswer, botMsgId);
+                        }
+                    }
                     if (parsed.route) route = parsed.route;
                     if (Array.isArray(parsed.sources)) sources = parsed.sources;
                     if (parsed.active_model) setActiveModel(prev => prev || parsed.active_model);
@@ -672,6 +668,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                     setMessages(allFinalMsgs);
                 }
                 saveCurrentSession(allFinalMsgs, currentSessionForRequest);
+                options?.onStreamComplete?.(finalAssistantMsg);
             } else if (!res.ok) {
                 const body = await res.json().catch(() => ({}));
                 throw new Error(body.detail || body.error || `Chat server returned ${res.status}.`);
@@ -702,6 +699,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                         setMessages(allFinalMsgs);
                     }
                     saveCurrentSession(allFinalMsgs, currentSessionForRequest);
+                    if (assistantMsg.content) {
+                        options?.onStreamDelta?.(assistantMsg.content, assistantMsg.content, botMsgId);
+                    }
+                    options?.onStreamComplete?.(assistantMsg);
                 } else {
                     const errData = await nonStreamRes.json().catch(() => ({ detail: `Error ${nonStreamRes.status}` }));
                     throw new Error(errData.detail || `Server returned ${nonStreamRes.status}`);
@@ -731,6 +732,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 setMessages(allFinalMsgs);
             }
             saveCurrentSession(allFinalMsgs, currentSessionForRequest);
+            options?.onStreamError?.(errorDetail);
         } finally {
             clearTimeout(chatTimeout!);
             if (generatingSessionIdRef.current === currentSessionForRequest) {
@@ -751,7 +753,27 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         return () => window.removeEventListener('models:updated', fetchModels);
     }, []);
 
+    const prevDomainRef = useRef<string>(user.domain);
+
     useEffect(() => {
+        if (prevDomainRef.current !== user.domain) {
+            prevDomainRef.current = user.domain;
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+                abortControllerRef.current = null;
+            }
+            setGeneratingSessionId(null);
+            generatingSessionIdRef.current = null;
+            setMessages([]);
+            setSelectedFileIds([]);
+            setAvailableFiles([]);
+            setInput('');
+            const freshId = `sess-${Math.random().toString(36).substring(2, 10)}`;
+            setSessionId(freshId);
+            activeSessionIdRef.current = freshId;
+        }
+
+        fetchModels();
         fetchSources();
         fetchSessions();
 
@@ -811,7 +833,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 handleResumeSession,
                 handleDeleteSession,
                 handleClearAllSessions,
-                handleExportChat,
                 handleSend,
                 handleStopGeneration,
                 handleRefreshCurrentChat
