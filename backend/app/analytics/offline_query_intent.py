@@ -11,6 +11,8 @@ from typing import Any
 
 import pandas as pd
 
+from app.analytics.tabular_formatter import format_money
+
 
 _ROLE_ALIASES = {
     "supplier": ("supplier", "vendor", "distributor", "provider"),
@@ -376,7 +378,7 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
                 values = pd.to_numeric(headers[amount_col], errors="coerce").dropna()
                 if not values.empty:
                     value = float(values.mean())
-                    return {"answer": f"Average transaction value: {value:,.2f} across {len(values):,} transactions.", "values": {"status": "ok", "average_transaction_value": value, "transaction_count": int(len(values)), "amount_field": amount_col, "grain": "distinct invoice header"}, "source_rows": headers.loc[values.index, "source_row"].dropna().tolist() if "source_row" in headers else []}
+                    return {"answer": f"Average transaction value: {format_money(value)} across {len(values):,} transactions.", "values": {"status": "ok", "average_transaction_value": value, "transaction_count": int(len(values)), "amount_field": amount_col, "grain": "distinct invoice header"}, "source_rows": headers.loc[values.index, "source_row"].dropna().tolist() if "source_row" in headers else []}
         else:
             count = int(len(headers))
             return {"answer": f"Transaction Count: {count:,}.", "values": {"status": "ok", "transaction_count": count, "grain": "distinct invoice header"}, "source_rows": headers["source_row"].dropna().tolist() if "source_row" in headers else []}

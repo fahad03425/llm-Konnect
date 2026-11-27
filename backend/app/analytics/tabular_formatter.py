@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+def format_money(value):
+    """Round display values from their decimal text, avoiding float tie drift."""
+    rounded = Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return f"{rounded:,.2f}"
+
 
 _MARKDOWN_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{3,}")
 

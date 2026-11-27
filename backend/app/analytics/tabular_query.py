@@ -7,16 +7,11 @@ from __future__ import annotations
 import re
 import difflib
 import logging
-from decimal import Decimal, ROUND_HALF_UP
 import pandas as pd
 
+from app.analytics.tabular_formatter import format_money
+
 logger = logging.getLogger(__name__)
-
-
-def _format_money(value):
-    """Round display values from their decimal text, avoiding float tie drift."""
-    rounded = Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    return f"{rounded:,.2f}"
 
 
 def _catalog_available_mask(series):
@@ -1150,14 +1145,8 @@ def _apply_explicit_date_filters(question: str, frame: pd.DataFrame, filters=Non
         return frame
     q = re.sub(r"\s+", " ", str(question or "").casefold())
     # Do not interpret durations such as supplier delivery lead time as a
-    # calendar filter; apply bounds only when the question names a time window.
+    # calendar filter. Otherwise honor the caller-resolved bounds.
     if re.search(r"\b(deliver(?:y)?|lead[- ]?time|turnaround|how long.*take)\b", q) and re.search(r"\b(days?|weeks?)\b", q):
-        return frame
-    asks_calendar_window = bool(
-        re.search(r"\b(today|tonight|yesterday|(?:this|current)\s+(?:week|month|quarter|year)|last\s+(?:week|month|quarter|year)|past\s+\d+\s+days?|last\s+\d+\s+days?|between\s+.{1,40}\s+and\s+.{1,40})\b", q)
-        or re.search(r"\b(?:on|from)\s+\d{4}-\d{1,2}-\d{1,2}\b", q)
-    )
-    if not asks_calendar_window:
         return frame
     start = pd.to_datetime(filters.get("date_from"), errors="coerce") if filters.get("date_from") else pd.NaT
     end = pd.to_datetime(filters.get("date_to"), errors="coerce") if filters.get("date_to") else pd.NaT
@@ -2191,7 +2180,7 @@ def answer_tabular_question(question: str, frame, filters=None):
                         work = work.drop_duplicates([invoice_col])
                     citations = row_ids.loc[work.index].tolist()
                 total = float(pd.to_numeric(work[amount_col], errors="coerce").fillna(0).sum())
-                return {"answer": f"Combined invoice total for {matched_name}: {_format_money(total)}.", "values": {"status": "ok", "customer": matched_name, "total_sales": total, "invoice_count": int(len(work)), "sales_total_field": amount_col}, "source_rows": citations}
+                return {"answer": f"Combined invoice total for {matched_name}: {format_money(total)}.", "values": {"status": "ok", "customer": matched_name, "total_sales": total, "invoice_count": int(len(work)), "sales_total_field": amount_col}, "source_rows": citations}
     # Count distinct sales headers by an explicitly requested POS terminal or
     # register. Preserve raw connector fields such as _extra.TERMINAL_ID.
     terminal_grouping = bool(
@@ -4826,7 +4815,7 @@ def _answer_sales_question(question: str, frame: pd.DataFrame, filters=None):
     if re.search(r"\b(average|avg)\b.{0,35}\b(transaction|sale|receipt|invoice)\b", q) and value_col:
         totals = pd.to_numeric(df[value_col], errors="coerce").groupby(df[id_col]).sum(min_count=1).dropna()
         avg = float(totals.mean()) if len(totals) else 0.0
-        return {"answer": f"Average transaction value: {_format_money(avg)} across {len(totals):,} transactions.", "values": {"status": "ok", "average_transaction_value": avg, "transaction_count": int(len(totals))}, "source_rows": row_ids.loc[df.index].tolist()}
+        return {"answer": f"Average transaction value: {format_money(avg)} across {len(totals):,} transactions.", "values": {"status": "ok", "average_transaction_value": avg, "transaction_count": int(len(totals))}, "source_rows": row_ids.loc[df.index].tolist()}
 
     entity_specs = (
         ("customer", ("customer_id", "customer_name", "customer_alias")),
