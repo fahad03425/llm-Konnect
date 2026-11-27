@@ -93,6 +93,7 @@ def inspect_schema_metadata(
 ) -> Dict[str, Any]:
     """Inspect selected SQLite databases and return structured table/column/relationship metadata."""
     from app.analytics.capability_data import ASAAN
+    from app.security.crypto import open_readonly_sqlite
 
     tables_info: List[Dict[str, Any]] = []
     skip_cols = {"source_connector", "source_row"}
@@ -100,7 +101,7 @@ def inspect_schema_metadata(
     for db_name, db_path in db_paths.items():
         tbls = db_tables.get(db_name) or []
         try:
-            conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2.0)
+            conn = open_readonly_sqlite(db_path, timeout=2.0)
         except Exception:
             continue
         try:
@@ -310,7 +311,8 @@ def detect_overlapping_product_ids(
         if not db_path:
             continue
         try:
-            conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=1.5)
+            from app.security.crypto import open_readonly_sqlite
+            conn = open_readonly_sqlite(db_path, timeout=1.5)
             try:
                 rows = conn.execute(
                     f'SELECT DISTINCT CAST("{t["prod_id_col"]}" AS TEXT), LOWER(TRIM(CAST("{t["prod_name_col"]}" AS TEXT))) '

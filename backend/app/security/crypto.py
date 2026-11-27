@@ -7,9 +7,15 @@ and is not left exposed on disk either.
 
 import os
 import io
+import re
+import hmac
+import hashlib
 import base64
+import sqlite3
 import threading
-from typing import Optional
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any, Optional, Tuple, Union
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -248,3 +254,100 @@ def decrypt_file_to_bytes(file_path: str) -> bytes:
 def decrypt_file_to_stream(file_path: str) -> io.BytesIO:
     """Returns an in-memory BytesIO stream containing decrypted file contents."""
     return io.BytesIO(decrypt_file_to_bytes(file_path))
+
+
+# ---------------------------------------------------------------------------
+# Keyed Blind Indexing (for exact-ID lookups in Chroma without plaintext IDs)
+# ---------------------------------------------------------------------------
+
+def blind_index(value: Any, namespace: str = "") -> str:
+    """
+    Compute a deterministic, vault-keyed HMAC-SHA256 blind index token (24 hex chars).
+    Allows exact O(1) metadata equality filtering without storing raw IDs or PII in plaintext.
+    """
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    normalized = re.sub(r"[^a-z0-9]", "", raw.casefold()) or raw.casefold()
+    msg = f"{namespace.casefold()}:{normalized}".encode("utf-8")
+    return hmac.new(get_vault_key(), msg, hashlib.sha256).hexdigest()[:24]
+
+
+# ---------------------------------------------------------------------------
+# Encrypted-at-Rest SQLite Read-Only Helpers (In-Memory Hydration Cache)
+# ---------------------------------------------------------------------------
+
+_SQLITE_CACHE_LOCK = threading.Lock()
+_SQLITE_BYTES_CACHE: "OrderedDict[Tuple[str, int, int], bytes]" = OrderedDict()
+_SQLITE_CACHE_MAX_ENTRIES = 16
+
+
+def invalidate_sqlite_cache(file_path: Optional[Union[str, Path]] = None) -> None:
+    """Evict one or all cached decrypted SQLite payloads from RAM."""
+    with _SQLITE_CACHE_LOCK:
+        if file_path is None:
+            _SQLITE_BYTES_CACHE.clear()
+            return
+        resolved = str(Path(file_path).resolve())
+        for key in [k for k in _SQLITE_BYTES_CACHE if k[0] == resolved]:
+            _SQLITE_BYTES_CACHE.pop(key, None)
+
+
+def _get_decrypted_sqlite_bytes(path: Path) -> bytes:
+    resolved = str(path.resolve())
+    st = path.stat()
+    cache_key = (resolved, st.st_mtime_ns, st.st_size)
+    with _SQLITE_CACHE_LOCK:
+        cached = _SQLITE_BYTES_CACHE.get(cache_key)
+        if cached is not None:
+            _SQLITE_BYTES_CACHE.move_to_end(cache_key)
+            return cached
+
+    raw = path.read_bytes()
+    plain = decrypt_bytes(raw, allow_passthrough=False)
+
+    with _SQLITE_CACHE_LOCK:
+        for old_key in [k for k in _SQLITE_BYTES_CACHE if k[0] == resolved and k != cache_key]:
+            _SQLITE_BYTES_CACHE.pop(old_key, None)
+        _SQLITE_BYTES_CACHE[cache_key] = plain
+        _SQLITE_BYTES_CACHE.move_to_end(cache_key)
+        while len(_SQLITE_BYTES_CACHE) > _SQLITE_CACHE_MAX_ENTRIES:
+            _SQLITE_BYTES_CACHE.popitem(last=False)
+    return plain
+
+
+def open_readonly_sqlite(file_path: Union[str, Path], timeout: float = 5.0) -> sqlite3.Connection:
+    """
+    Open a local SQLite database read-only, transparently supporting both
+    AES-256-GCM encrypted `.sqlite3.enc` files (hydrated into RAM via
+    `Connection.deserialize()`) and legacy plaintext `.sqlite3` files.
+    """
+    path = Path(file_path)
+    if is_encrypted_file(str(path)):
+        plain = _get_decrypted_sqlite_bytes(path)
+        conn = sqlite3.connect(":memory:", timeout=timeout)
+        conn.deserialize(plain)
+        conn.execute("PRAGMA query_only = ON")
+        return conn
+    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=timeout)
+
+
+def attach_readonly_sqlite(
+    conn: sqlite3.Connection,
+    alias: str,
+    file_path: Union[str, Path],
+) -> None:
+    """
+    Attach an encrypted or plaintext SQLite database under `alias` on `conn`.
+    Encrypted databases are hydrated into an in-memory attached schema without
+    ever writing plaintext to disk.
+    """
+    path = Path(file_path)
+    safe_alias = str(alias).replace('"', '""')
+    if is_encrypted_file(str(path)):
+        plain = _get_decrypted_sqlite_bytes(path)
+        conn.execute(f'ATTACH DATABASE ? AS "{safe_alias}"', (":memory:",))
+        conn.deserialize(plain, name=alias)
+    else:
+        uri = path.resolve().as_uri() + "?mode=ro"
+        conn.execute(f'ATTACH DATABASE ? AS "{safe_alias}"', (uri,))

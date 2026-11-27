@@ -20,10 +20,10 @@ try {
     $globalPython = (Get-Command python -ErrorAction SilentlyContinue).Source
     $candidates = @(
         $Python,
-        $globalPython,
+        (Join-Path $backend 'venv/Scripts/python.exe'),
         (Join-Path $managed 'Scripts/python.exe'),
         (Join-Path $project '.test-python313/python.exe'),
-        (Join-Path $backend 'venv/Scripts/python.exe')
+        $globalPython
     )
     $probe = 'import pytest, httpx, app.main'
     $runtime = $candidates | Where-Object { Test-Python $_ $probe } | Select-Object -First 1

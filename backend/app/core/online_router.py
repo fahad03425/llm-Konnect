@@ -145,7 +145,7 @@ def route_and_answer_online(
     if not (hasattr(llm, "is_online_mode") and llm.is_online_mode()):
         return None
 
-    from app.analytics.dynamic_sql_analyst import (
+    from app.rag.dynamic_sql_analyst import (
         _build_schema_context,
         _execute_readonly_sql,
         _extract_sql,

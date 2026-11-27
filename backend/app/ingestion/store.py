@@ -20,7 +20,52 @@ from pathlib import Path
 from app.core.config import settings, get_default_domain, PROJECT_ROOT, BACKEND_ROOT
 from app.schema.domain import get_domain_pack
 from app.ingestion.models import IngestSummary, RetrievedChunk
-from app.security.crypto import encrypt_string, decrypt_string
+from app.security.crypto import encrypt_string, decrypt_string, blind_index
+
+_BLIND_INDEX_ID_FIELDS = (
+    "invoice_id",
+    "transaction_id",
+    "product_code",
+    "sku",
+    "product_id",
+    "batch_no",
+    "order_id",
+    "product_sku",
+    "variant_id",
+    "review_id",
+    "refund_id",
+)
+
+
+def _attach_blind_indexes(meta: Dict[str, Any], row: Dict[str, Any]) -> None:
+    """Attach vault-keyed HMAC blind indexes for exact-ID lookups without plaintext IDs on disk."""
+    if not getattr(settings, "encryption_enabled", True):
+        return
+    for field in _BLIND_INDEX_ID_FIELDS:
+        val = row.get(field)
+        if val is not None and str(val).strip() != "":
+            tok = blind_index(val, field)
+            if tok:
+                meta[f"idx_{field}"] = tok
+
+
+def _hydrate_chunk_metadata(meta: Dict[str, Any]) -> Dict[str, Any]:
+    """Decrypt `record_json` into an in-memory copy of chunk metadata for filtering and callers."""
+    if not isinstance(meta, dict):
+        return {}
+    encoded = meta.get("record_json")
+    if not encoded or not isinstance(encoded, str):
+        return dict(meta)
+    try:
+        decoded = json.loads(decrypt_string(encoded))
+        row_obj = decoded[0] if (isinstance(decoded, list) and decoded and isinstance(decoded[0], dict)) else (decoded if isinstance(decoded, dict) else None)
+        if not row_obj:
+            return dict(meta)
+        hydrated = dict(row_obj)
+        hydrated.update(meta)
+        return hydrated
+    except Exception:
+        return dict(meta)
 from app.ingestion.safety import locked, token_windows, chunk_identity, replace_source, publish_delta
 
 _global_chroma_clients: Dict[str, Any] = {}
@@ -528,9 +573,10 @@ class KnowledgeBase:
             for f in pack.filter_metadata_fields:
                 if f in row and row[f] is not None and row[f] != "":
                     base_meta[f] = row[f]
+            _attach_blind_indexes(base_meta, row)
             # Preserve every canonical source field for exact row lookups and
             # full-table calculations. Encrypt the payload so patient/customer
-            # identifiers do not become clear-text Chroma metadata.
+            # identifiers and financial values do not become clear-text Chroma metadata.
             try:
                 record_json = json.dumps(row, ensure_ascii=False, default=lambda value: value.item() if hasattr(value, "item") else str(value))
                 base_meta["record_json"] = encrypt_string(record_json)
@@ -880,6 +926,7 @@ class KnowledgeBase:
             for f in pack.filter_metadata_fields:
                 if f in row and row[f] is not None and str(row[f]).strip() != "":
                     meta[f] = row[f]
+            _attach_blind_indexes(meta, row)
 
             try:
                 record_json = json.dumps(row, ensure_ascii=False, default=lambda value: value.item() if hasattr(value, "item") else str(value))
@@ -1299,7 +1346,8 @@ class KnowledgeBase:
             for doc, meta, dist in zip(docs, metas, distances):
                 if not matches_requested_scope(meta):
                     continue
-                if not _is_date_in_range(meta):
+                h_meta = _hydrate_chunk_metadata(meta)
+                if not _is_date_in_range(h_meta):
                     continue
 
                 clean_text = decrypt_string(doc)
@@ -1307,15 +1355,15 @@ class KnowledgeBase:
                     clean_text = clean_text[len(self.passage_prefix):]
                     
                 sim = max(0.0, 1.0 - dist)
-                source_row = meta.get("source_row")
-                c_id = chunk_identity(meta)
+                source_row = h_meta.get("source_row")
+                c_id = chunk_identity(h_meta)
                 if c_id in seen_chunk_ids:
                     continue
                 seen_chunk_ids.add(c_id)
                 
                 retrieved.append(RetrievedChunk(
                     text=clean_text,
-                    metadata=meta,
+                    metadata=h_meta,
                     score=sim,
                     source_row=int(source_row) if source_row is not None else None
                 ))
@@ -1328,10 +1376,11 @@ class KnowledgeBase:
                     for g_doc, g_meta in zip(get_results["documents"], get_results["metadatas"]):
                         if not matches_requested_scope(g_meta):
                             continue
-                        if not _is_date_in_range(g_meta):
+                        hg_meta = _hydrate_chunk_metadata(g_meta)
+                        if not _is_date_in_range(hg_meta):
                             continue
-                        g_row = g_meta.get("source_row")
-                        g_id = chunk_identity(g_meta)
+                        g_row = hg_meta.get("source_row")
+                        g_id = chunk_identity(hg_meta)
                         if g_id in seen_chunk_ids:
                             continue
                         seen_chunk_ids.add(g_id)
@@ -1342,7 +1391,7 @@ class KnowledgeBase:
 
                         retrieved.append(RetrievedChunk(
                             text=g_text,
-                            metadata=g_meta,
+                            metadata=hg_meta,
                             score=0.95,
                             source_row=int(g_row) if g_row is not None else None
                         ))
@@ -1350,9 +1399,8 @@ class KnowledgeBase:
                 pass
 
         # A vector query can miss a record whose identifier is new or rare.
-        # Resolve exact record codes directly against indexed metadata as well;
-        # this is generic across invoice, sale, purchase, product, SKU, and
-        # batch identifiers, and retains the selected-source scope.
+        # Resolve exact record codes via keyed blind indexes (idx_<field>) first,
+        # falling back to legacy plaintext metadata for unmigrated collections.
         if identifier_tokens:
             expanded_tokens = []
             for _t in identifier_tokens:
@@ -1364,30 +1412,44 @@ class KnowledgeBase:
             identifier_tokens = expanded_tokens
             exact_where_clauses = [c for c in clauses if isinstance(c, dict)]
             seen_exact = {chunk_identity(c.metadata) for c in retrieved}
+            use_blind = bool(getattr(settings, "encryption_enabled", True))
             for token in identifier_tokens:
-                for field in ("invoice_id", "transaction_id", "product_code", "sku", "product_id", "batch_no"):
-                    pass
-                for field in ("invoice_id", "transaction_id", "product_code", "sku", "product_id", "batch_no", "order_id", "product_sku", "variant_id", "review_id", "refund_id"):
-                    condition = {field: token}
-                    direct_clauses = exact_where_clauses + [condition]
-                    direct_where = direct_clauses[0] if len(direct_clauses) == 1 else {"$and": direct_clauses}
-                    try:
-                        exact = collection.get(where=direct_where, include=["documents", "metadatas"])
-                    except Exception:
-                        continue
-                    for doc, meta in zip(exact.get("documents") or [], exact.get("metadatas") or []):
-                        if not matches_requested_scope(meta):
+                for field in _BLIND_INDEX_ID_FIELDS:
+                    conditions = []
+                    if use_blind:
+                        b_tok = blind_index(token, field)
+                        if b_tok:
+                            conditions.append({f"idx_{field}": b_tok})
+                    conditions.append({field: token})
+
+                    matched_any_for_field = False
+                    for condition in conditions:
+                        direct_clauses = exact_where_clauses + [condition]
+                        direct_where = direct_clauses[0] if len(direct_clauses) == 1 else {"$and": direct_clauses}
+                        try:
+                            exact = collection.get(where=direct_where, include=["documents", "metadatas"])
+                        except Exception:
                             continue
-                        source_row = meta.get("source_row")
-                        chunk_key = chunk_identity(meta)
-                        if chunk_key in seen_exact:
-                            continue
-                        seen_exact.add(chunk_key)
-                        clean_text = decrypt_string(doc)
-                        if self.passage_prefix and clean_text.startswith(self.passage_prefix):
-                            clean_text = clean_text[len(self.passage_prefix):]
-                        retrieved.append(RetrievedChunk(text=clean_text, metadata=meta, score=1.0,
-                                                        source_row=int(source_row) if source_row is not None else None))
+                        docs_found = exact.get("documents") or []
+                        metas_found = exact.get("metadatas") or []
+                        if docs_found:
+                            matched_any_for_field = True
+                        for doc, meta in zip(docs_found, metas_found):
+                            if not matches_requested_scope(meta):
+                                continue
+                            h_meta = _hydrate_chunk_metadata(meta)
+                            source_row = h_meta.get("source_row")
+                            chunk_key = chunk_identity(h_meta)
+                            if chunk_key in seen_exact:
+                                continue
+                            seen_exact.add(chunk_key)
+                            clean_text = decrypt_string(doc)
+                            if self.passage_prefix and clean_text.startswith(self.passage_prefix):
+                                clean_text = clean_text[len(self.passage_prefix):]
+                            retrieved.append(RetrievedChunk(text=clean_text, metadata=h_meta, score=1.0,
+                                                            source_row=int(source_row) if source_row is not None else None))
+                        if matched_any_for_field:
+                            break
 
         if identifier_tokens and retrieved:
             id_fields = ("batch_no", "invoice_id", "transaction_id", "product_code", "sku", "product_id", "order_id", "product_sku", "variant_id", "review_id", "refund_id")

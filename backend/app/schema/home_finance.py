@@ -24,7 +24,7 @@ class HomeFinanceDomainPack(DomainPack):
     @property
     def filter_metadata_fields(self) -> List[str]:
         return [
-            "date", "amount", "income_or_expense", "category", "account"
+            "income_or_expense", "category"
         ]
 
     @property

@@ -189,7 +189,7 @@ class MockEmbedder:
 def fake_kb(monkeypatch):
     mock_col = MockCollection()
     kb = KnowledgeBase()
-    monkeypatch.setattr(kb, "_get_chroma", lambda: mock_col)
+    monkeypatch.setattr(kb, "_get_chroma", lambda *a, **kw: mock_col)
     monkeypatch.setattr(kb, "_get_embedder", lambda *a, **kw: MockEmbedder())
     return kb
 

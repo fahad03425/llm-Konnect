@@ -1,5 +1,24 @@
+param(
+    [switch]$UseTauri
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+$tauriBin = Join-Path $root 'desktop/src-tauri/target/release/app.exe'
+if ($UseTauri -or (Test-Path -LiteralPath $tauriBin)) {
+    if (Test-Path -LiteralPath $tauriBin) {
+        Write-Host 'Launching native LLM-Konnect Tauri desktop application (auto-manages backend).' -ForegroundColor Cyan
+        $env:LLM_KONNECT_ROOT = $root
+        Start-Process -FilePath $tauriBin -WorkingDirectory $root
+        exit 0
+    } elseif ($UseTauri) {
+        Write-Host 'Starting LLM-Konnect in Tauri dev shell (auto-manages backend).' -ForegroundColor Cyan
+        $env:LLM_KONNECT_ROOT = $root
+        Push-Location (Join-Path $root 'desktop')
+        try { npm run tauri dev } finally { Pop-Location }
+        exit 0
+    }
+}
+
 $backendUrl = 'http://127.0.0.1:8760/api/health'
 $frontendUrl = 'http://127.0.0.1:5173/'
 

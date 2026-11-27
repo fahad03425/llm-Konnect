@@ -203,9 +203,26 @@ class WhisperSTTService:
             reason = f"Offline speech model ({expected_file}) is missing."
             action = f"Run scripts/setup_speech.ps1 to provision {expected_file} into data/speech/models/."
 
+        allow_cloud_stt = bool(prefs.get("allow_cloud_stt", False))
+        online_mode_active = False
+        cloud_stt_provider: Optional[str] = None
+        try:
+            from app.core.llm import llm as _llm_ref
+
+            online_mode_active = bool(hasattr(_llm_ref, "is_online_mode") and _llm_ref.is_online_mode())
+            if online_mode_active:
+                online_mgr = getattr(_llm_ref, "_online", None)
+                if online_mgr is not None:
+                    prov = str(online_mgr.get_provider() or "").strip().lower()
+                    if prov in _CLOUD_STT_MODELS:
+                        cloud_stt_provider = prov
+        except Exception:
+            pass
+        cloud_stt_active = bool(allow_cloud_stt and online_mode_active and cloud_stt_provider)
+
         return {
             "enabled": bool(settings.speech_enabled),
-            "ready": ready,
+            "ready": ready or cloud_stt_active,
             "runtime_found": has_runtime,
             "cli_found": cli_path is not None,
             "server_found": server_path is not None,
@@ -221,6 +238,10 @@ class WhisperSTTService:
             "worker_mode": "persistent" if (settings.speech_stt_use_persistent_worker and server_path) else "cli",
             "worker_loaded": self._is_worker_alive(),
             "busy": self._job_lock.locked(),
+            "allow_cloud_stt": allow_cloud_stt,
+            "online_mode_active": online_mode_active,
+            "cloud_stt_provider": cloud_stt_provider,
+            "cloud_stt_active": cloud_stt_active,
             "reason": reason,
             "action": action,
         }
@@ -231,6 +252,7 @@ class WhisperSTTService:
         stt_model: Optional[str] = None,
         stt_language: Optional[str] = None,
         stt_threads: Optional[int] = None,
+        allow_cloud_stt: Optional[bool] = None,
     ) -> Dict[str, Any]:
         updates: Dict[str, object] = {}
         if stt_model is not None:
@@ -250,6 +272,8 @@ class WhisperSTTService:
             updates["stt_language"] = stt_language
         if stt_threads is not None:
             updates["stt_threads"] = max(1, min(8, int(stt_threads)))
+        if allow_cloud_stt is not None:
+            updates["allow_cloud_stt"] = bool(allow_cloud_stt)
 
         prefs = save_speech_prefs(updates)
 
@@ -596,6 +620,9 @@ class WhisperSTTService:
         language: str,
         cancel_event: threading.Event,
     ) -> Optional[tuple[str, str, str]]:
+        # Require explicit user opt-in before transmitting microphone audio to a cloud API.
+        if not bool(load_speech_prefs().get("allow_cloud_stt", False)):
+            return None
         try:
             from app.core.llm import llm
 

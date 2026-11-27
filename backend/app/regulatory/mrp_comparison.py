@@ -58,12 +58,13 @@ def _quote(name):
 
 
 def _selected_sales(file_ids, source_files):
-    from app.analytics.dynamic_sql_analyst import _execute_readonly_sql, _resolve_db_tables
+    from app.rag.dynamic_sql_analyst import _execute_readonly_sql, _resolve_db_tables
+    from app.security.crypto import open_readonly_sqlite
 
     db_paths, db_tables = _resolve_db_tables(file_ids, source_files)
     for database, path in db_paths.items():
         selected = db_tables[database]
-        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+        with closing(open_readonly_sqlite(path)) as conn:
             for table in selected:
                 fields = {_key(row[1]): row[1] for row in conn.execute(f"PRAGMA table_info({_quote(table)})")}
                 mapping = {

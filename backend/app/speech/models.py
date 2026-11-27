@@ -71,6 +71,7 @@ def load_speech_prefs() -> Dict[str, object]:
         "stt_model": settings.speech_default_model if settings.speech_default_model in STT_MODEL_CATALOG else "base-q5_1",
         "stt_language": "auto",
         "stt_threads": max(1, min(8, int(settings.speech_stt_threads))),
+        "allow_cloud_stt": False,
         "tts_voice": None,
         "tts_voice_ur": None,
     }
@@ -87,6 +88,8 @@ def load_speech_prefs() -> Dict[str, object]:
                     defaults["stt_language"] = data["stt_language"]
                 if isinstance(data.get("stt_threads"), int) and 1 <= data["stt_threads"] <= 8:
                     defaults["stt_threads"] = data["stt_threads"]
+                if isinstance(data.get("allow_cloud_stt"), bool):
+                    defaults["allow_cloud_stt"] = data["allow_cloud_stt"]
                 if isinstance(data.get("tts_voice"), str) and data["tts_voice"].strip():
                     defaults["tts_voice"] = data["tts_voice"].strip()
                 if isinstance(data.get("tts_voice_ur"), str) and data["tts_voice_ur"].strip():
@@ -104,6 +107,8 @@ def save_speech_prefs(updates: Dict[str, object]) -> Dict[str, object]:
         current["stt_language"] = updates["stt_language"]
     if "stt_threads" in updates and isinstance(updates["stt_threads"], int):
         current["stt_threads"] = max(1, min(8, updates["stt_threads"]))
+    if "allow_cloud_stt" in updates and isinstance(updates["allow_cloud_stt"], bool):
+        current["allow_cloud_stt"] = updates["allow_cloud_stt"]
     if "tts_voice" in updates:
         v = updates["tts_voice"]
         current["tts_voice"] = v.strip() if isinstance(v, str) and v.strip() else None
@@ -122,6 +127,7 @@ class SpeechConfigRequest(BaseModel):
     stt_model: Optional[Literal["large-v3-turbo-q5_0", "small-q5_1", "base-q5_1", "tiny-q5_1"]] = None
     stt_language: Optional[Literal["auto", "en", "ur"]] = None
     stt_threads: Optional[int] = Field(None, ge=1, le=8)
+    allow_cloud_stt: Optional[bool] = None
     tts_voice: Optional[str] = None
     tts_voice_ur: Optional[str] = None
 

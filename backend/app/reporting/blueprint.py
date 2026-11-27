@@ -229,6 +229,7 @@ class ReportBlueprint:
     reporting_period: str
     source_label: str
     generation_mode: str = "offline_dynamic"  # offline_dynamic | online_dynamic | offline_fallback
+    narrative_source: str = "deterministic"  # ollama | online_llm | deterministic
     report_focus: str = "auto"
     range_preset: str = "all"
     provider_used: Optional[str] = None
@@ -263,6 +264,7 @@ class ReportBlueprint:
             "reporting_period": self.reporting_period,
             "source_label": self.source_label,
             "generation_mode": self.generation_mode,
+            "narrative_source": self.narrative_source,
             "report_focus": self.report_focus,
             "range_preset": self.range_preset,
             "provider_used": self.provider_used,

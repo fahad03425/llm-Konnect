@@ -67,15 +67,13 @@ class EcommerceDomainPack(DomainPack):
 
     @property
     def filter_metadata_fields(self) -> List[str]:
+        # Keep only non-sensitive structural/status filters in plaintext Chroma
+        # metadata; financial figures and order/SKU/customer IDs live encrypted
+        # inside `record_json` (with keyed blind indexes for exact ID lookups).
         return [
-            "store_id", "order_date", "order_id", "platform_order_id", "line_id",
-            "product_sku", "variant_id", "sale_amount", "gross_amount",
-            "net_amount", "refund_amount", "merchandise_refund_amount",
-            "unallocated_order_refund_amount", "quantity", "cost_per_item",
-            "historical_unit_cost", "payment_status", "financial_status",
-            "fulfillment_status", "payment_gateway", "category",
-            "shipping_city", "currency", "order_currency", "rating",
-            "review_id", "refund_id", "refund_date", "location_id", "record_grain",
+            "store_id", "payment_status", "financial_status",
+            "fulfillment_status", "category", "currency",
+            "order_currency", "record_grain",
         ]
 
     @property

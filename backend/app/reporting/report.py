@@ -1994,8 +1994,89 @@ def generate_report(
             active_blueprint = offline_bp
             generation_mode = "offline_dynamic"
             model_used = request_model
+            active_blueprint.model_used = request_model
+            active_blueprint.narrative_source = "deterministic"
+
+            # Attempt local Ollama grounded executive narration (Module 6.8),
+            # strictly verified with metric-bound claim checking and 1 retry,
+            # falling back cleanly to the deterministic blueprint summary if
+            # Ollama is unavailable or fails verification.
+            ollama_ready = bool(
+                hasattr(_report_llm, "is_ollama_alive")
+                and _report_llm.is_ollama_alive(timeout=0.5)
+            )
+            if ollama_ready:
+                try:
+                    if progress_callback:
+                        progress_callback(64, "Writing grounded business narrative with local Ollama LLM")
+                    try:
+                        local_nar = generate_narrative(
+                            report_data,
+                            domain=domain,
+                            business_name=business_name,
+                            report_type="standard",
+                            model=request_model,
+                        )
+                    except TypeError:
+                        local_nar = generate_narrative(
+                            report_data,
+                            domain=domain,
+                            business_name=business_name,
+                            report_type="standard",
+                        )
+                    if progress_callback:
+                        progress_callback(74, "Verifying local LLM claims against deterministic ground truth")
+                    nar_vr = verify(local_nar, report_data)
+
+                    if (not nar_vr.all_verified or not str(local_nar).strip()) and max_regeneration_attempts > 0:
+                        regenerated = True
+                        mismatches = [
+                            f"Claim '{c.matched_text}': {c.reason or f'extracted {c.extracted_value}, expected {c.expected_value}'}"
+                            for c in nar_vr.claims if c.status != STATUS_VERIFIED
+                        ]
+                        feedback = "\n".join(mismatches) or "Return valid JSON with exact fact_ids and verified prose."
+                        try:
+                            local_nar = generate_narrative(
+                                report_data,
+                                domain=domain,
+                                business_name=business_name,
+                                correction_feedback=feedback,
+                                report_type="standard",
+                                model=request_model,
+                            )
+                        except TypeError:
+                            local_nar = generate_narrative(
+                                report_data,
+                                domain=domain,
+                                business_name=business_name,
+                                correction_feedback=feedback,
+                                report_type="standard",
+                            )
+                        nar_vr = verify(local_nar, report_data)
+
+                    if nar_vr.all_verified and nar_vr.verified_count > 0 and str(local_nar).strip():
+                        from app.reporting.grounding import strip_fact_tags
+
+                        active_blueprint.executive_summary = strip_fact_tags(str(local_nar))
+                        nar_fids = list(getattr(local_nar, "fact_ids", []) or [])
+                        active_blueprint.cited_fact_ids = list(
+                            dict.fromkeys(list(active_blueprint.cited_fact_ids or []) + nar_fids)
+                        )
+                        active_blueprint.narrative_source = "ollama"
+                        active_blueprint.methodology_notes.append(
+                            f"Executive narrative written locally by Ollama ({request_model or 'local model'}) and verified against deterministic ground truth."
+                        )
+                    else:
+                        warnings.append(
+                            "Local Ollama narrative failed strict metric verification; retained verified deterministic summary."
+                        )
+                except Exception as exc:
+                    warnings.append(
+                        f"Local Ollama narrative fallback (using verified deterministic summary): {exc}"
+                    )
+
             if progress_callback:
-                progress_callback(68, "Building verified dynamic offline intelligence report")
+                progress_callback(80, "Verifying all report claims against deterministic ground truth")
             vr = verify_report_blueprint(active_blueprint, report_data)
 
         # Render only the charts required by the dynamic blueprint

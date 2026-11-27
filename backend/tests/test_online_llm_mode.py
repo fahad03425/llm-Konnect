@@ -191,7 +191,7 @@ def test_resolve_endpoint_uses_target_provider_defaults_when_switching(tmp_path:
 
 
 def test_dynamic_sql_routes_to_online_llm_when_online_mode_enabled(tmp_path: Path):
-    from app.analytics import dynamic_sql_analyst
+    from app.rag import dynamic_sql_analyst
     from app.core.llm import llm as global_llm
 
     orig_online = global_llm._online

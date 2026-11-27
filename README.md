@@ -11,13 +11,13 @@ A **privacy-first, hybrid-AI Business Intelligence desktop application** (FastAP
 
 - **Strict Dual-Mode AI (Offline Local + Online Cloud)**:
   - **Offline Mode (default, 0% cloud egress)**: Runs 100% locally via Ollama (`qwen2.5:3b` / `qwen2.5:1.5b` / fine-tuned `pharmacy-planner-v13`), local `intfloat/multilingual-e5-small` embeddings, local ChromaDB, and local AES-256-GCM encryption at rest.
-  - **Online Cloud Mode (seamless toggle in Settings)**: Supports **Google Gemini**, **Groq**, **OpenRouter**, **OpenAI**, and **Custom OpenAI-Compatible** endpoints via a single-pass JSON router (`online_router.py` / `ecommerce_online_router.py`) with automatic PII redaction (CNIC, email, phone numbers) while keeping all raw databases, files, embeddings, STT audio, and SQLite execution 100% local.
+  - **Online Cloud Mode (seamless toggle in Settings)**: Supports **Google Gemini**, **Groq**, **OpenRouter**, **OpenAI**, and **Custom OpenAI-Compatible** endpoints via a single-pass JSON router (`online_router.py` / `ecommerce_online_router.py`) with automatic PII redaction (CNIC, email, phone numbers) while keeping all raw databases, files, embeddings, and SQLite execution 100% local (and STT audio local by default, with optional opt-in Cloud STT in Online Mode).
 - **Dual-Mode Dynamic Verified Reporting (HTML & PDF)**:
   - **Offline Dynamic Planner**: Profiles available dataset dimensions, ranks sections by business urgency (expiry risk, margin/profitability, dead stock, reorder alerts, supplier concentration, refunds, fulfillment, repeat customers), generates prioritized P1/P2/P3 action plans, and omits empty sections.
   - **Online AI Dynamic Report Engine**: Generates tailored, owner-steerable (`custom_instructions`) executive report blueprints from PII-redacted ground-truth fact bundles with automatic fallback to the Offline Dynamic Planner.
   - **Numeric Claim Verifier**: Cross-checks every numeric claim against computed ground truth and embeds verifiable status badges.
 - **Bilingual Voice Input, Neural Read-Aloud & Hands-Free Voice Mode (English + Urdu / Roman Urdu)**:
-  - **Speech-to-Text (always 100% offline CPU)**: `whisper.cpp` (`v1.9.2`) with multilingual Q5 models (`small-q5_1`, `base-q5_1`, `large-v3-turbo-q5_0`, `tiny-q5_1`).
+  - **Speech-to-Text (100% offline CPU by default; optional opt-in Cloud STT in Online Mode)**: `whisper.cpp` (`v1.9.2`) with multilingual Q5 models (`small-q5_1`, `base-q5_1`, `large-v3-turbo-q5_0`, `tiny-q5_1`).
   - **Dual-Mode Neural Text-to-Speech**:
     - *Online Mode*: Conversational neural voices via `edge-tts` — English (`en-US-AvaMultilingualNeural`, `en-US-AndrewMultilingualNeural`, `en-GB-SoniaNeural`) and Pakistani Urdu (`ur-PK-UzmaNeural`, `ur-PK-AsadNeural`) with Roman Urdu → Urdu script transliteration that preserves English medicine/brand names and numbers.
     - *Offline Mode*: Local neural English via `piper-tts` (`en_US-lessac-medium.onnx`, fallback Windows SAPI5) and local neural Roman Urdu via Meta MMS-TTS (`mms-tts-urd-latin`, fallback `eSpeak NG`).
@@ -39,7 +39,7 @@ A **privacy-first, hybrid-AI Business Intelligence desktop application** (FastAP
 4. Pre-cache the offline HuggingFace embedding model (`intfloat/multilingual-e5-small`) with `HF_HUB_OFFLINE=0`.
 5. Pull local Ollama model(s) (`qwen2.5:3b`, optionally `qwen2.5:1.5b`) and optionally set up `pharmacy-planner-v13`.
 6. Provision Speech & Voice Mode assets (`scripts/setup_speech.ps1` + Piper English ONNX + Meta MMS-TTS Roman Urdu).
-7. Run the verification commands in [Verification & Running Tests](#verification--running-tests) to confirm backend pytest, speech synthesis, and `desktop` production build all pass.
+7. Run the verification commands in [Verification & Running Tests](#verification--running-tests) to confirm backend pytest suites (including speech/TTS) and the `desktop` production build all pass.
 
 ---
 
@@ -50,7 +50,7 @@ Install these tools before running setup:
 | Tool | Required Version | Notes | Download |
 |---|---|---|---|
 | **Python** | `3.10` – `3.13` (recommended `3.12` / `3.13`) | Used to create `backend/venv` | [python.org](https://www.python.org/downloads/) |
-| **Node.js & npm** | Node `18+` (recommended `20+` / `22+`) | Builds and runs the React/Vite/Tauri UI | [nodejs.org](https://nodejs.org/) |
+| **Node.js & npm** | Node `20.19+` or `22.12+` | Required by Vite 8 (`^8.2.0`) to build and run the React/Vite/Tauri UI | [nodejs.org](https://nodejs.org/) |
 | **Ollama** | Latest | Required for Offline Local LLM Mode | [ollama.com](https://ollama.com/) |
 | **Git** | Latest | Cloning the repository | [git-scm.com](https://git-scm.com/) |
 | **Rust / Cargo** *(optional)* | Latest stable | Only needed if compiling native Tauri installers (`npm run tauri build`); not needed for `npm run dev` or `scripts/run_desktop.ps1` | [rustup.rs](https://rustup.rs/) |
@@ -169,18 +169,32 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup_speech.ps1 -Model small
 
 #### 6B. Download Offline Neural English Voice (`piper-tts` — `en_US-lessac-medium`, ~60 MB)
 
+**Windows (PowerShell):**
 ```powershell
 New-Item -ItemType Directory -Force -Path data\speech\tts-piper-en | Out-Null
 curl.exe -fL -o data\speech\tts-piper-en\en_US-lessac-medium.onnx "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
 curl.exe -fL -o data\speech\tts-piper-en\en_US-lessac-medium.onnx.json "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json"
 ```
 
+**macOS / Linux:**
+```bash
+mkdir -p data/speech/tts-piper-en
+curl -fL -o data/speech/tts-piper-en/en_US-lessac-medium.onnx "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+curl -fL -o data/speech/tts-piper-en/en_US-lessac-medium.onnx.json "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json"
+```
+
 #### 6C. Download Offline Neural Roman Urdu Voice (Meta MMS-TTS — `facebook/mms-tts-urd-latin`)
 
+**Windows (PowerShell):**
 ```powershell
 $env:HF_HUB_OFFLINE = "0"; $env:TRANSFORMERS_OFFLINE = "0"
 .\backend\venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('facebook/mms-tts-urd-latin', local_dir='data/speech/tts-mms-urd-latin'); print('MMS-TTS Urdu downloaded OK')"
 Remove-Item Env:HF_HUB_OFFLINE, Env:TRANSFORMERS_OFFLINE -ErrorAction SilentlyContinue
+```
+
+**macOS / Linux:**
+```bash
+HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 ./backend/venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('facebook/mms-tts-urd-latin', local_dir='data/speech/tts-mms-urd-latin'); print('MMS-TTS Urdu downloaded OK')"
 ```
 
 > **Online Mode Neural Voices (`edge-tts`)** require **zero** local model downloads — `edge-tts` is already installed via `backend/requirements.txt` and automatically activates (`en-US-AvaMultilingualNeural`, `ur-PK-UzmaNeural`, `ur-PK-AsadNeural`) whenever you switch to **Online AI Mode** in Settings.
@@ -215,10 +229,13 @@ KONNECT_OPENAI_API_KEY=
 
 ### Option 1: One-Click Desktop Launcher (Windows — Recommended)
 
-Starts the FastAPI backend (`127.0.0.1:8760`), Vite frontend (`127.0.0.1:5173`), and opens the app window automatically:
+Starts the FastAPI backend (`127.0.0.1:8760`), Vite frontend (`127.0.0.1:5173`), and opens the app window automatically (or launches the native Tauri binary automatically if `desktop/src-tauri/target/release/app.exe` has been built):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\run_desktop.ps1
+
+# Optional: launch directly in the native Tauri dev shell (requires Rust/Cargo)
+powershell -ExecutionPolicy Bypass -File .\scripts\run_desktop.ps1 -UseTauri
 ```
 
 Logs are written to `data/logs/backend.log` and `data/logs/backend-error.log`.
@@ -230,9 +247,17 @@ Logs are written to `data/logs/backend.log` and `data/logs/backend-error.log`.
 Open two terminal windows:
 
 #### Terminal 1 — Backend API (`http://127.0.0.1:8760`)
+
+**Windows (PowerShell):**
 ```powershell
 cd backend
 .\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8760 --reload
+```
+
+**macOS / Linux:**
+```bash
+cd backend
+./venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8760 --reload
 ```
 - Health Check: [http://127.0.0.1:8760/api/health](http://127.0.0.1:8760/api/health)
 - Interactive Swagger API Docs: [http://127.0.0.1:8760/docs](http://127.0.0.1:8760/docs)
@@ -312,15 +337,15 @@ Remove-Item Env:KONNECT_TEST_OLLAMA_LIVE, Env:KONNECT_TEST_MODEL
 llm-Konnect/
 ├── backend/                  # FastAPI backend
 │   ├── app/
-│   │   ├── analytics/        # Business logic, KPI engine, Dynamic Text-to-SQL, POS executors, forecasting
+│   │   ├── analytics/        # Business logic, KPI engine, SQL reasoning, POS executors, forecasting
 │   │   ├── anomaly/          # Outlier, duplicate, expiry, margin & refund anomaly detectors
 │   │   ├── api/              # FastAPI routers (chat, files, kb, analytics, anomaly, report, speech, regulatory, models, security)
 │   │   ├── connectors/       # CSV, Excel, JSON, SQLite/PG/MySQL/MSSQL, Shopify, Tally connectors + encrypted creds
-│   │   ├── core/             # Config (KONNECT_*), Offline Ollama client, Online Cloud LLM manager & single-pass router
+│   │   ├── core/             # Config (KONNECT_*), Offline Ollama client & router, Online Cloud LLM manager & single-pass router
 │   │   ├── home/             # Materialized Home v2 executive overview store, builder & background worker
 │   │   ├── ingestion/        # Process-isolated ChromaDB vector store, registry, domain isolation, live sync
 │   │   ├── language/         # Roman Urdu normalization & pharmacy vocabulary expansion
-│   │   ├── rag/              # Dual-mode chat orchestrator, isolated e-commerce chat, history, safety rails
+│   │   ├── rag/              # Dual-mode chat orchestrator, Dynamic Text-to-SQL analyst, isolated e-commerce chat, history, safety rails
 │   │   ├── regulatory/       # DRAP recall batch cross-check, MRP overpricing audit, SQLite/FTS5 cache & PDF OCR sync
 │   │   ├── reporting/        # Dual-mode dynamic planner & online report engine, HTML/PDF renderer, charts, verifier
 │   │   ├── schema/           # Canonical schemas, domain packs (pharmacy/ecommerce), mapper, normalizer, validator

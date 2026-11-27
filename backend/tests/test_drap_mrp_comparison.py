@@ -23,7 +23,7 @@ def test_compares_exact_pack_and_effective_date_with_coverage(tmp_path, monkeypa
                 ('Example', 'D-123', '10 tablets', '2026-08-05', 120, 'pack'),
                 ('Example', 'D-123', '10 tablets', '2026-10-05', 120, 'tablet');
         """)
-    monkeypatch.setattr("app.analytics.dynamic_sql_analyst._resolve_db_tables",
+    monkeypatch.setattr("app.rag.dynamic_sql_analyst._resolve_db_tables",
                         lambda *_: ({"pos": pos}, {"pos": ["sale_lines"]}))
     cache = tmp_path / "drap.sqlite3"
     upsert_mrp_rows([{
@@ -43,7 +43,7 @@ def test_missing_sales_schema_is_not_a_no_exceedance_result(tmp_path, monkeypatc
     pos = tmp_path / "pos.sqlite3"
     with sqlite3.connect(pos) as conn:
         conn.execute("CREATE TABLE sale_lines(ProductName, SaleDate, UnitPrice)")
-    monkeypatch.setattr("app.analytics.dynamic_sql_analyst._resolve_db_tables",
+    monkeypatch.setattr("app.rag.dynamic_sql_analyst._resolve_db_tables",
                         lambda *_: ({"pos": pos}, {"pos": ["sale_lines"]}))
     answer, _, values = compare_prices(["sales"], None, tmp_path / "drap.sqlite3")
     assert values["status"] == "unsupported"

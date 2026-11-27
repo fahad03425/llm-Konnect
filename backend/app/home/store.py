@@ -20,11 +20,17 @@ from datetime import datetime
 import pandas as pd
 
 from app.core.config import settings
-from app.security.crypto import encrypt_bytes, decrypt_bytes
+from app.security.crypto import (
+    encrypt_bytes,
+    decrypt_bytes,
+    is_encrypted_file,
+    open_readonly_sqlite,
+    invalidate_sqlite_cache,
+)
 from app.home.revisions import home_revision_tracker
 
 class StructuredFactsStore:
-    """Stores structured tables for SQL databases locally in SQLite files outside Chroma."""
+    """Stores structured tables for SQL databases locally in AES-256-GCM encrypted SQLite files outside Chroma."""
 
     def __init__(self, root_dir: Optional[str] = None):
         if root_dir is None:
@@ -35,45 +41,120 @@ class StructuredFactsStore:
         self.root_dir = base
         self._lock = threading.Lock()
 
+    def _safe_name(self, db_name: str) -> str:
+        return "".join(c for c in db_name if c.isalnum() or c in ("_", "-")).lower()
+
+    def _enc_db_file(self, db_name: str) -> Path:
+        return self.root_dir / f"{self._safe_name(db_name)}.sqlite3.enc"
+
+    def _plain_db_file(self, db_name: str) -> Path:
+        return self.root_dir / f"{self._safe_name(db_name)}.sqlite3"
+
     def _db_file(self, db_name: str) -> Path:
-        safe_name = "".join(c for c in db_name if c.isalnum() or c in ("_", "-")).lower()
-        return self.root_dir / f"{safe_name}.sqlite3"
+        """Return the active on-disk path for `db_name` (preferring encrypted `.sqlite3.enc`)."""
+        enc = self._enc_db_file(db_name)
+        if enc.is_file():
+            return enc
+        plain = self._plain_db_file(db_name)
+        if plain.is_file():
+            return plain
+        return enc if getattr(settings, "encryption_enabled", True) else plain
+
+    resolve_db_path = _db_file
+
+    def _remove_plaintext_sidecars(self, plain_path: Path) -> None:
+        for p in (plain_path, Path(f"{plain_path}-wal"), Path(f"{plain_path}-shm")):
+            if p.is_file():
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+
+    def _write_encrypted_conn(self, db_name: str, conn: sqlite3.Connection) -> Path:
+        """Serialize an in-memory SQLite DB, encrypt with AES-256-GCM, and atomically write `.sqlite3.enc`."""
+        raw_bytes = conn.serialize()
+        enc_bytes = encrypt_bytes(raw_bytes)
+        target = self._enc_db_file(db_name)
+        fd, tmp_path = tempfile.mkstemp(dir=str(self.root_dir), suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(enc_bytes)
+            os.replace(tmp_path, str(target))
+        finally:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+        invalidate_sqlite_cache(target)
+        plain = self._plain_db_file(db_name)
+        if plain.is_file():
+            invalidate_sqlite_cache(plain)
+            self._remove_plaintext_sidecars(plain)
+        return target
 
     def has_db_facts(self, db_name: str) -> bool:
-        return self._db_file(db_name).is_file()
+        return self._enc_db_file(db_name).is_file() or self._plain_db_file(db_name).is_file()
 
     def list_tables(self, db_name: str) -> List[str]:
         path = self._db_file(db_name)
         if not path.is_file():
             return []
         try:
-            with sqlite3.connect(str(path), timeout=10.0) as conn:
+            conn = open_readonly_sqlite(path, timeout=10.0)
+            try:
                 cursor = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
                 return [r[0] for r in cursor.fetchall()]
+            finally:
+                conn.close()
         except Exception:
             return []
 
     def save_table(self, db_name: str, table_name: str, df: pd.DataFrame):
-        """Save a single structured table into the local facts database."""
+        """Save a single structured table into the local encrypted facts database."""
         if df.empty:
             return
-        path = self._db_file(db_name)
+        use_enc = bool(getattr(settings, "encryption_enabled", True))
         with self._lock:
-            # Connect with WAL mode
-            conn = sqlite3.connect(str(path), timeout=30.0)
+            if not use_enc:
+                path = self._plain_db_file(db_name)
+                conn = sqlite3.connect(str(path), timeout=30.0)
+                try:
+                    conn.execute("PRAGMA journal_mode=WAL;")
+                    df.to_sql(table_name, conn, if_exists="replace", index=False)
+                    conn.commit()
+                finally:
+                    conn.close()
+                invalidate_sqlite_cache(path)
+                return
+
+            # Hydrate any existing encrypted or legacy plaintext DB into memory,
+            # update the table, and write an encrypted `.sqlite3.enc` atomically.
+            mem = sqlite3.connect(":memory:", timeout=30.0)
             try:
-                conn.execute("PRAGMA journal_mode=WAL;")
-                df.to_sql(table_name, conn, if_exists="replace", index=False)
-                conn.commit()
+                existing = self._db_file(db_name)
+                if existing.is_file():
+                    if is_encrypted_file(str(existing)):
+                        raw = decrypt_bytes(existing.read_bytes(), allow_passthrough=False)
+                        mem.deserialize(raw)
+                    else:
+                        disk_conn = sqlite3.connect(str(existing), timeout=15.0)
+                        try:
+                            disk_conn.backup(mem)
+                        finally:
+                            disk_conn.close()
+                df.to_sql(table_name, mem, if_exists="replace", index=False)
+                mem.commit()
+                self._write_encrypted_conn(db_name, mem)
             finally:
-                conn.close()
+                mem.close()
 
     def read_table(self, db_name: str, table_name: str) -> Optional[pd.DataFrame]:
         path = self._db_file(db_name)
         if not path.is_file():
             return None
         try:
-            conn = sqlite3.connect(str(path), timeout=15.0)
+            conn = open_readonly_sqlite(path, timeout=15.0)
             try:
                 return pd.read_sql(f'SELECT * FROM "{table_name}"', conn)
             finally:
@@ -90,7 +171,7 @@ class StructuredFactsStore:
         tables = self.list_tables(db_name)
         result: Dict[str, pd.DataFrame] = {}
         try:
-            conn = sqlite3.connect(str(path), timeout=30.0)
+            conn = open_readonly_sqlite(path, timeout=30.0)
             try:
                 for tbl in tables:
                     try:
@@ -102,6 +183,60 @@ class StructuredFactsStore:
         except Exception:
             pass
         return result
+
+    def migrate_plaintext_dbs(self) -> Dict[str, Any]:
+        """Encrypt any legacy plaintext `.sqlite3` files in `home_facts` and clean up plaintext caches."""
+        migrated: List[str] = []
+        errors: List[str] = []
+        with self._lock:
+            for p in sorted(self.root_dir.glob("*.sqlite3")):
+                if not p.is_file():
+                    continue
+                if is_encrypted_file(str(p)):
+                    continue
+                db_name = p.stem
+                try:
+                    mem = sqlite3.connect(":memory:", timeout=30.0)
+                    try:
+                        disk_conn = sqlite3.connect(str(p), timeout=15.0)
+                        try:
+                            disk_conn.backup(mem)
+                        finally:
+                            disk_conn.close()
+                        self._write_encrypted_conn(db_name, mem)
+                    finally:
+                        mem.close()
+                    migrated.append(p.name)
+                except Exception as exc:
+                    errors.append(f"{p.name}: {exc}")
+
+            # Remove any stale plaintext tabular SQLite caches (now written as .sqlite3.enc)
+            tab_cache = self.root_dir / "_tabular_cache"
+            if tab_cache.is_dir():
+                for p in sorted(tab_cache.glob("*.sqlite3")):
+                    if p.is_file() and not is_encrypted_file(str(p)):
+                        try:
+                            invalidate_sqlite_cache(p)
+                            p.unlink()
+                            migrated.append(f"_tabular_cache/{p.name}")
+                        except OSError as exc:
+                            errors.append(f"_tabular_cache/{p.name}: {exc}")
+        return {"migrated": migrated, "errors": errors}
+
+    def get_encryption_stats(self) -> Dict[str, int]:
+        """Inspect actual files on disk inside `home_facts` (including `_tabular_cache`)."""
+        enc = 0
+        unenc = 0
+        for p in self.root_dir.rglob("*.sqlite3*"):
+            if not p.is_file():
+                continue
+            if p.name.endswith(("-wal", "-shm", ".tmp")):
+                continue
+            if is_encrypted_file(str(p)):
+                enc += 1
+            else:
+                unenc += 1
+        return {"encrypted": enc, "unencrypted": unenc}
 
     def backfill_db_facts(self, db_name: str) -> bool:
         """

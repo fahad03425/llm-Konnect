@@ -199,8 +199,43 @@ export const SpeechSettings: React.FC = () => {
                         ))}
                     </select>
                 </div>
+                {stt?.online_mode_active && (
+                    <label
+                        style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: 8,
+                            fontSize: 12,
+                            marginTop: 8,
+                            marginBottom: 8,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        <input
+                            type="checkbox"
+                            checked={Boolean(stt?.allow_cloud_stt)}
+                            disabled={saving}
+                            onChange={async e => {
+                                setSaving(true);
+                                try {
+                                    await updateSpeechConfig({ allow_cloud_stt: e.target.checked });
+                                } finally {
+                                    setSaving(false);
+                                }
+                            }}
+                            style={{ marginTop: 2 }}
+                        />
+                        <span>
+                            <strong>Opt-in Cloud Whisper (Online Mode only):</strong> Allow short microphone audio clips
+                            to be transcribed via your configured cloud provider ({stt?.cloud_stt_provider || 'Groq / OpenAI'}).
+                            Leave unchecked to keep all voice transcription 100% offline on CPU.
+                        </span>
+                    </label>
+                )}
                 <p className="speech-settings-meta" style={{ margin: 0 }}>
-                    Runs offline on CPU ({stt?.threads || 4} threads) · Max {Math.round(stt?.max_duration_sec || 20)}s per clip · Audio stays local and is never saved.
+                    {stt?.cloud_stt_active
+                        ? `Opt-in cloud voice transcription active (${stt.cloud_stt_provider || 'Cloud API'}) · Audio clips are sent to the configured provider and automatically fall back to local whisper.cpp on error.`
+                        : `Runs offline on CPU (${stt?.threads || 4} threads) · Max ${Math.round(stt?.max_duration_sec || 20)}s per clip · Audio stays local and is never saved.`}
                 </p>
             </AdvancedSection>
         </div>

@@ -23,15 +23,15 @@ def is_advice_question(question: str) -> bool:
     """Recognize requests for a decision or recommendation, not a KPI value."""
     q = question.casefold().strip()
     action = r"(increase|improve|grow|boost|raise|expand|reduce|lower|cut|manage|attract|retain|promote|optimi[sz]e|fix|prevent|reorder|restock)"
-    business_goal = r"(sales?|revenue|profit|margin|cash\s*flow|stock|inventory|business|customers?|medicine|products?)"
+    business_goal = r"(sales?|revenue|profit|margin|cash\s*flow|stock|inventory|buss?iness|bezans|karobar|customers?|medicine|products?)"
     # Pure factual lookup/filter/ranking questions (without explicit recommendation language) are NOT advice.
     if (
         re.match(r"^(?:which|what|how\s+many|how\s+much|list|show|compare|count|calculate|find)\b", q)
-        and not re.search(r"\b(should\s+(?:i|we)|recommend|suggest|advice|strateg|improve|increase|reduce|optimi[sz]e|action|changes|problems|affect|karun|karein|chahiye)\b", q)
+        and not re.search(r"\b(should\s+(?:i|we)|recommend|suggest|advice|mashwar\w*|tajweez|strateg|improve|increase|reduce|optimi[sz]e|action|changes|problems|affect|karun|karein|chahiye)\b", q)
     ):
         return False
     return bool(
-        re.search(r"\b(recommend(?:ation|ations)?|suggest(?:ion|ions)?|advice|strategy|strategies|what should i|what should we|ways to)\b", q)
+        re.search(r"\b(recommend(?:ation|ations)?|suggest(?:ion|ions)?|advice|tips?|mashwar(?:a|ay|e)|tajweez|strategy|strategies|what should i|what should we|ways to)\b", q)
         or re.search(r"\b(which|what)\s+(?:medicines?|products?|items?)\b.{0,100}\b(?:should\s+(?:i|we)|karun|karein|chahiye)\b", q)
         or re.search(r"\bwhat\s+(?:changes|actions|steps|problems|are the biggest problems|biggest problems)\b.{0,140}\b(?:should\s+(?:i|we)|affecting|affect|doing|karun|karein|chahiye)\b", q)
         or re.search(r"\b(?:not keeping enough|too much stock|overstocked|slow[- ]moving|about to expire|high[- ]demand)\b", q)
@@ -42,9 +42,9 @@ def is_advice_question(question: str) -> bool:
         or (
             re.search(rf"\b{action}\b", q)
             and re.search(rf"\b{business_goal}\b", q)
-            and re.search(r"\b(my|our|store|business|pharmacy)\b", q)
+            and re.search(r"\b(my|our|apna|apne|apni|store|buss?iness|bezans|karobar|pharmacy)\b", q)
         )
-        or (re.search(r"\b(karun|karein|chahiye)\b", q) and re.search(rf"\b{business_goal}\b", q))
+        or (re.search(r"\b(karun|karein|chahiye|krne\s+k\s+liye|karne\s+ke\s+liye)\b", q) and re.search(rf"\b{business_goal}\b", q))
         or (re.search(r"\b(tabdeeli|tabdeelian)\b", q) and re.search(r"\b(inventory|stock|sales?|profit|karobar|pharmacy)\b", q))
         or (re.search(r"\b(affect|affecting)\b", q) and re.search(r"\b(sales?|profit|karobar|pharmacy|maslay|problems?)\b", q))
     )

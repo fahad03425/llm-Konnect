@@ -56,25 +56,14 @@ class PharmacyDomainPack(DomainPack):
 
     @property
     def filter_metadata_fields(self) -> List[str]:
+        # Keep only non-sensitive categorical/structural filter metadata in
+        # plaintext Chroma SQLite. Financial figures, customer/doctor PII, and
+        # invoice/order identifiers are encrypted inside `record_json` (and
+        # exact-ID lookups use keyed HMAC blind indexes `idx_*`).
         return [
-            "line_cost", "sub_items", "unit_name", "customer_due_date",
-            "date", "txn_type", "payment_method", "transaction_id", "amount", "net_payable", "unit_price", "quantity",
-            "product_id", "product_code", "supplier_id", "supplier_name", "customer_id", "invoice_id",
-            "purchase_order_no",
-            "generic_name", "manufacturer", "batch_no", "expiry_date",
-            "mrp", "drap_reg_no", "schedule_flag", "doctor_name", "discount", "cost",
-            "category", "reorder_level", "time_of_day", "status", "is_cancelled",
-            "tax", "tax_amount", "discount_amount", "discount_pct", "margin_pct",
-            "line_discount_amount", "line_tax_amount", "invoice_discount", "invoice_tax",
-            "invoice_total", "paid_amount", "customer_balance", "previous_balance",
-            "invoice_tax_pct", "invoice_discount_pct", "sales_subtotal",
-            "total_qty", "total_bonus", "pack_size", "rack_location", "stock_qty",
-            "branch", "cashier_name", "client_type",
-            "supplier_payable_amount", "supplier_payment_due_date", "last_sold_date",
-            "opening_stock_qty", "closing_stock_qty"
-            , "warehouse", "original_price", "discounted_price", "availability",
-            "pharmacist_name", "prescription_required"
-            , "purchase_order_no", "voucher_type", "source_ref", "opening_balance", "stock_value"
+            "txn_type", "category", "manufacturer", "status",
+            "is_cancelled", "schedule_flag", "availability",
+            "prescription_required", "voucher_type",
         ]
 
     @property

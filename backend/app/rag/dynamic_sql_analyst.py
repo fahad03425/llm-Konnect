@@ -102,10 +102,17 @@ def _normalize_dataframe_dates(df: Any) -> Any:
 
 
 def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, Path, List[str]]]:
-    """Materialize a CSV/Excel file (all non-empty sheets) into a cached read-only SQLite file."""
+    """Materialize a CSV/Excel file (all non-empty sheets) into an encrypted-at-rest cached SQLite file."""
     import io
     import pandas as pd
-    from app.security.crypto import decrypt_file_to_bytes, is_encrypted_file
+    from app.core.config import settings
+    from app.security.crypto import (
+        decrypt_file_to_bytes,
+        encrypt_bytes,
+        invalidate_sqlite_cache,
+        is_encrypted_file,
+        open_readonly_sqlite,
+    )
 
     fp = Path(str(getattr(rec, "file_path", "") or ""))
     ext = fp.suffix.lower()
@@ -117,9 +124,11 @@ def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, 
     db_name = f"tab_{fid}"
     default_tbl = _sanitize_sql_ident(fp.stem, fallback="records")
     cache_dir.mkdir(parents=True, exist_ok=True)
-    sqlite_path = cache_dir / f"{fid}_{stat.st_mtime_ns}_{stat.st_size}_ms2.sqlite3"
+    use_enc = bool(getattr(settings, "encryption_enabled", True))
+    suffix = ".sqlite3.enc" if use_enc else ".sqlite3"
+    sqlite_path = cache_dir / f"{fid}_{stat.st_mtime_ns}_{stat.st_size}_ms2{suffix}"
     if sqlite_path.exists():
-        conn = sqlite3.connect(sqlite_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2.0)
+        conn = open_readonly_sqlite(sqlite_path, timeout=2.0)
         try:
             tbls = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
         finally:
@@ -145,18 +154,30 @@ def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, 
         return None
 
     tmp_path = sqlite_path.with_suffix(".tmp")
-    conn = sqlite3.connect(str(tmp_path), timeout=5.0)
-    try:
-        for tname, df in sheets.items():
-            df.to_sql(tname, conn, if_exists="replace", index=False)
-        conn.commit()
-    finally:
-        conn.close()
+    if use_enc:
+        mem = sqlite3.connect(":memory:", timeout=5.0)
+        try:
+            for tname, df in sheets.items():
+                df.to_sql(tname, mem, if_exists="replace", index=False)
+            mem.commit()
+            enc_bytes = encrypt_bytes(mem.serialize())
+        finally:
+            mem.close()
+        tmp_path.write_bytes(enc_bytes)
+    else:
+        conn = sqlite3.connect(str(tmp_path), timeout=5.0)
+        try:
+            for tname, df in sheets.items():
+                df.to_sql(tname, conn, if_exists="replace", index=False)
+            conn.commit()
+        finally:
+            conn.close()
     try:
         tmp_path.replace(sqlite_path)
     except OSError:
         if not sqlite_path.exists():
             raise
+    invalidate_sqlite_cache(sqlite_path)
     return db_name, sqlite_path, list(sheets.keys())
 
 
@@ -237,9 +258,16 @@ def _resolve_db_tables(
     for db_name in list(db_tables.keys()):
         if db_name in db_paths:
             continue
-        p = facts_dir / f"{db_name}.sqlite3"
-        if p.exists():
-            db_paths[db_name] = p
+        safe_name = "".join(c for c in db_name if c.isalnum() or c in ("_", "-")).lower()
+        candidates = [
+            facts_dir / f"{safe_name}.sqlite3.enc",
+            facts_dir / f"{db_name}.sqlite3.enc",
+            facts_dir / f"{safe_name}.sqlite3",
+            facts_dir / f"{db_name}.sqlite3",
+        ]
+        found = next((p for p in candidates if p.is_file()), None)
+        if found is not None:
+            db_paths[db_name] = found
         else:
             db_tables.pop(db_name, None)
     return db_paths, db_tables
@@ -251,11 +279,12 @@ def _role_hints_for_db(db_name: str, db_path: Optional[Path] = None, tables: Opt
         from sqlalchemy import create_engine, inspect
         from app.schema.relational_review import schema_signature, profile_path
         from app.analytics.capability_data import ASAAN
+        from app.security.crypto import open_readonly_sqlite
 
         relations = None
         if db_path is not None:
             try:
-                engine = create_engine('sqlite://', creator=lambda p=db_path: sqlite3.connect(p.resolve().as_uri() + '?mode=ro', uri=True))
+                engine = create_engine('sqlite://', creator=lambda p=db_path: open_readonly_sqlite(p))
                 try:
                     selected = set(tables) if tables else set(inspect(engine).get_table_names())
                     saved = profile_path(schema_signature(engine, db_name, selected))
@@ -271,7 +300,7 @@ def _role_hints_for_db(db_name: str, db_path: Optional[Path] = None, tables: Opt
             # Generalized structural role inference for any SQLite schema without saved profile
             inferred: Dict[str, str] = {}
             try:
-                conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2.0)
+                conn = open_readonly_sqlite(db_path, timeout=2.0)
                 try:
                     tbl_list = list(tables) if tables else [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
                     for t in tbl_list:
@@ -378,7 +407,8 @@ def _build_schema_context(
                 return (5, t)
             ordered_tables = sorted(tables, key=_role_rank)
         try:
-            conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2.0)
+            from app.security.crypto import open_readonly_sqlite
+            conn = open_readonly_sqlite(db_path, timeout=2.0)
         except Exception:
             continue
         try:
@@ -690,14 +720,15 @@ def _execute_readonly_sql(
     if _FORBIDDEN_SQL_RE.search(cleaned):
         raise ValueError("Forbidden SQL keyword detected.")
 
+    from app.security.crypto import attach_readonly_sqlite
+
     conn = sqlite3.connect("file::memory:?cache=private", uri=True, timeout=5.0)
     conn.create_aggregate("CORR", 2, _SqliteCorr)
     t0 = time.monotonic()
     conn.set_progress_handler(lambda: 1 if (time.monotonic() - t0) > 5.0 else 0, 10000)
     try:
         for db_name, db_path in db_paths.items():
-            uri = db_path.resolve().as_uri() + "?mode=ro"
-            conn.execute(f'ATTACH DATABASE ? AS "{db_name}"', (uri,))
+            attach_readonly_sqlite(conn, db_name, db_path)
         reads = set()
         if selected_tables is not None:
             allowed = {(db.casefold(), table.casefold()) for db, tables in selected_tables.items() for table in tables}
@@ -1448,40 +1479,71 @@ def summarize_tabular_scope_for_advice(
     file_ids: Optional[Sequence[str]],
     source_files: Optional[Sequence[str]] = None,
 ) -> Optional[str]:
-    """Build a compact, verified SQLite statistical summary of the selected tabular scope for advice/recommendation queries."""
+    """Build a compact, verified SQLite statistical summary of the selected scope (SQL DBs or CSV/Excel) for advice/recommendation queries."""
     db_paths, db_tables = _resolve_db_tables(file_ids, source_files)
     if not db_paths:
         return None
 
+    def _q(ident: str) -> str:
+        return '"' + str(ident).replace('"', '""') + '"'
+
     lines: List[str] = []
     for db_name, db_path in db_paths.items():
         tbls = db_tables.get(db_name) or []
-        for tbl in tbls[:3]:
-            fq = f"{db_name}.{tbl}"
+        # Prioritize business-critical tables (sales headers/lines, purchases, products/inventory)
+        # so multi-table databases like Asaan POS (31 tables) summarize real KPIs, not config tables.
+        hints = _role_hints_for_db(db_name, db_path, tbls)
+
+        def _table_priority(t: str) -> Tuple[int, str]:
+            h = hints.get(t, "").lower()
+            if h.startswith("headers"):
+                return (0, t)
+            if h.startswith("lines"):
+                return (1, t)
+            if h.startswith("purchase_headers"):
+                return (2, t)
+            if h.startswith(("products", "inventory", "batches")):
+                return (3, t)
+            if h.startswith(("suppliers", "customers")):
+                return (4, t)
+            if h:
+                return (5, t)
+            return (6, t)
+
+        ordered_tbls = sorted(tbls, key=_table_priority)
+        summarized_for_db = 0
+        for tbl in ordered_tbls:
+            if summarized_for_db >= 4:
+                break
+            fq = f"{_q(db_name)}.{_q(tbl)}"
             try:
+                _, cnt_rows = _execute_readonly_sql(db_paths, f"SELECT COUNT(*) FROM {fq}")
+                total_rows = cnt_rows[0][0] if cnt_rows else 0
+                if not total_rows:
+                    continue
                 col_names, sample_rows = _execute_readonly_sql(db_paths, f"SELECT * FROM {fq} LIMIT 1")
                 if not col_names:
                     continue
+                summarized_for_db += 1
                 sample_row = sample_rows[0] if sample_rows else ()
                 cols = []
                 for idx, c in enumerate(col_names):
                     val = sample_row[idx] if idx < len(sample_row) else None
                     t = "NUM" if isinstance(val, (int, float)) else "TEXT"
                     cols.append((str(c), t))
-                _, cnt_rows = _execute_readonly_sql(db_paths, f"SELECT COUNT(*) FROM {fq}")
-                total_rows = cnt_rows[0][0] if cnt_rows else 0
-                lines.append(f"Table {tbl}: {total_rows} rows")
+                role_label = f" ({hints[tbl].split(':')[0]})" if tbl in hints else ""
+                lines.append(f"Table {db_name}.{tbl}{role_label}: {total_rows} rows")
 
                 # Identify date column, numeric columns, and categorical/entity columns generically
                 date_col = next((c for c, _ in cols if re.search(r"date|time", c, re.I) and not re.search(r"update|create", c, re.I)), None)
                 if date_col:
-                    _, dr = _execute_readonly_sql(db_paths, f"SELECT MIN(DATE({date_col})), MAX(DATE({date_col})) FROM {fq} WHERE {date_col} IS NOT NULL")
+                    _, dr = _execute_readonly_sql(db_paths, f"SELECT MIN(DATE({_q(date_col)})), MAX(DATE({_q(date_col)})) FROM {fq} WHERE {_q(date_col)} IS NOT NULL")
                     if dr and dr[0][0]:
                         lines.append(f"  Date range ({date_col}): {dr[0][0]} to {dr[0][1]}")
 
                 id_col = next((c for c, _ in cols if re.search(r"(?:bill|invoice|order|txn|transaction)_?(?:no|id)$", c, re.I)), None)
                 if id_col:
-                    _, ir = _execute_readonly_sql(db_paths, f"SELECT COUNT(DISTINCT {id_col}) FROM {fq}")
+                    _, ir = _execute_readonly_sql(db_paths, f"SELECT COUNT(DISTINCT {_q(id_col)}) FROM {fq}")
                     if ir and ir[0][0]:
                         lines.append(f"  Distinct {id_col}: {ir[0][0]}")
 
@@ -1496,7 +1558,7 @@ def summarize_tabular_scope_for_advice(
                 )
                 bal_col = next((c for c in num_cols if re.search(r"balance|due|unpaid|outstanding", c, re.I)), None)
                 if num_cols:
-                    agg_exprs = ", ".join(f"ROUND(SUM({c}), 2)" for c in num_cols[:6])
+                    agg_exprs = ", ".join(f"ROUND(SUM({_q(c)}), 2)" for c in num_cols[:6])
                     _, nr = _execute_readonly_sql(db_paths, f"SELECT {agg_exprs} FROM {fq}")
                     if nr and nr[0]:
                         sums_str = ", ".join(f"SUM({c})={v}" for c, v in zip(num_cols[:6], nr[0]) if v is not None)
@@ -1506,21 +1568,21 @@ def summarize_tabular_scope_for_advice(
                 if date_col and primary_amt:
                     _, mr = _execute_readonly_sql(
                         db_paths,
-                        f"SELECT strftime('%Y-%m', {date_col}) AS m, COUNT(*), ROUND(SUM({primary_amt}), 2) FROM {fq} WHERE {date_col} IS NOT NULL GROUP BY m ORDER BY m LIMIT 12",
+                        f"SELECT strftime('%Y-%m', {_q(date_col)}) AS m, COUNT(*), ROUND(SUM({_q(primary_amt)}), 2) FROM {fq} WHERE {_q(date_col)} IS NOT NULL GROUP BY m ORDER BY m LIMIT 12",
                     )
                     if mr and len(mr) > 1:
                         lines.append("  By month: " + "; ".join(f"{r[0]}: rows={r[1]}, {primary_amt}={r[2]}" for r in mr))
 
                 # Low-cardinality group columns (2..15 distinct values)
                 text_cols = [c for c, t in cols if ("CHAR" in t or "TEXT" in t or t == "") and c != date_col and c != id_col]
-                for tc in text_cols:
-                    _, dc = _execute_readonly_sql(db_paths, f"SELECT COUNT(DISTINCT {tc}) FROM {fq} WHERE {tc} IS NOT NULL AND TRIM({tc}) != ''")
+                for tc in text_cols[:6]:
+                    _, dc = _execute_readonly_sql(db_paths, f"SELECT COUNT(DISTINCT {_q(tc)}) FROM {fq} WHERE {_q(tc)} IS NOT NULL AND TRIM({_q(tc)}) != ''")
                     n_dist = dc[0][0] if dc and dc[0][0] else 0
                     if 2 <= n_dist <= 15 and primary_amt:
-                        extra = f", ROUND(SUM({bal_col}), 2)" if bal_col else ""
+                        extra = f", ROUND(SUM({_q(bal_col)}), 2)" if bal_col else ""
                         _, gr = _execute_readonly_sql(
                             db_paths,
-                            f"SELECT {tc}, ROUND(SUM({primary_amt}), 2){extra} FROM {fq} WHERE {tc} IS NOT NULL AND TRIM({tc}) != '' GROUP BY {tc} ORDER BY 2 DESC LIMIT 10",
+                            f"SELECT {_q(tc)}, ROUND(SUM({_q(primary_amt)}), 2){extra} FROM {fq} WHERE {_q(tc)} IS NOT NULL AND TRIM({_q(tc)}) != '' GROUP BY {_q(tc)} ORDER BY 2 DESC LIMIT 10",
                         )
                         if gr:
                             fmt = lambda r: f"{r[0]}({primary_amt}={r[1]}" + (f", {bal_col}={r[2]})" if bal_col else ")")
@@ -1528,11 +1590,11 @@ def summarize_tabular_scope_for_advice(
                     elif n_dist > 15 and primary_amt and re.search(r"name|product|item|medicine|category|customer|supplier", tc, re.I):
                         _, top_r = _execute_readonly_sql(
                             db_paths,
-                            f"SELECT {tc}, ROUND(SUM({primary_amt}), 2) FROM {fq} WHERE {tc} IS NOT NULL GROUP BY {tc} ORDER BY 2 DESC LIMIT 5",
+                            f"SELECT {_q(tc)}, ROUND(SUM({_q(primary_amt)}), 2) FROM {fq} WHERE {_q(tc)} IS NOT NULL GROUP BY {_q(tc)} ORDER BY 2 DESC LIMIT 5",
                         )
                         _, bot_r = _execute_readonly_sql(
                             db_paths,
-                            f"SELECT {tc}, ROUND(SUM({primary_amt}), 2) FROM {fq} WHERE {tc} IS NOT NULL GROUP BY {tc} ORDER BY 2 ASC LIMIT 3",
+                            f"SELECT {_q(tc)}, ROUND(SUM({_q(primary_amt)}), 2) FROM {fq} WHERE {_q(tc)} IS NOT NULL GROUP BY {_q(tc)} ORDER BY 2 ASC LIMIT 3",
                         )
                         if top_r:
                             lines.append(f"  Top {tc} by {primary_amt}: " + "; ".join(f"{r[0]}={r[1]}" for r in top_r))

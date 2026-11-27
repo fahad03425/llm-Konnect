@@ -298,7 +298,7 @@ def run_online_sql_drilldowns(
         return []
 
     try:
-        from app.analytics.dynamic_sql_analyst import (
+        from app.rag.dynamic_sql_analyst import (
             _build_schema_context,
             _execute_readonly_sql,
             _resolve_db_tables,

@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pandas as pd
 import pytest
 
-from app.analytics.dynamic_sql_analyst import (
+from app.rag.dynamic_sql_analyst import (
     _execute_readonly_sql,
     _materialize_tabular_file,
     _normalize_dataframe_dates,
@@ -144,8 +144,8 @@ def test_missing_compound_data_cannot_fall_through_to_date_or_model():
     assert "2026-10-02" in date_answer["answer"]
     assert plan_and_answer_offline(question, frame)["values"]["status"] == "unsupported"
 
-    with patch("app.analytics.dynamic_sql_analyst._resolve_db_tables", return_value=({}, {})), \
-         patch("app.analytics.dynamic_sql_analyst._call_ollama") as model:
+    with patch("app.rag.dynamic_sql_analyst._resolve_db_tables", return_value=({}, {})), \
+         patch("app.rag.dynamic_sql_analyst._call_ollama") as model:
         result = answer_with_dynamic_sql(question, [])
     model.assert_not_called()
     assert result["values"]["status"] == "unsupported"
@@ -166,8 +166,8 @@ def test_missing_compound_data_cannot_fall_through_to_date_or_model():
 def test_interactive_sql_uses_only_selected_tables_and_bounded_repairs(tmp_path, model_outputs, status, reason):
     db_path = _build_unseen_pharmacy_db(tmp_path / "unseen_rx.sqlite3")
     db_scope = ({"source": db_path}, {"source": ["dispensing_orders"]})
-    with patch("app.analytics.dynamic_sql_analyst._resolve_db_tables", return_value=db_scope), \
-         patch("app.analytics.dynamic_sql_analyst._call_ollama", side_effect=model_outputs) as model:
+    with patch("app.rag.dynamic_sql_analyst._resolve_db_tables", return_value=db_scope), \
+         patch("app.rag.dynamic_sql_analyst._call_ollama", side_effect=model_outputs) as model:
         result = answer_with_dynamic_sql("Inspect the recorded orders", ["orders"], interactive=True)
     assert result["values"]["status"] == status
     assert result["values"].get("reason") == reason
@@ -182,7 +182,7 @@ def test_scoped_unfamiliar_wording_reaches_dynamic_sql_in_both_chat_modes():
     with patch("app.rag.chat.llm.model", "pharmacy-planner-v13:latest"), \
          patch("app.rag.chat.session_manager") as history, \
          patch("app.analytics.fine_tuned_chat.answer", side_effect=AssertionError("Do not call a second planner")), \
-         patch("app.analytics.dynamic_sql_analyst.answer_with_dynamic_sql", return_value=result) as dynamic:
+         patch("app.rag.dynamic_sql_analyst.answer_with_dynamic_sql", return_value=result) as dynamic:
         history.scope_signature.return_value = "id:selected"
         history.get_last_scope.return_value = None
         history.get_history.return_value = []
@@ -196,8 +196,8 @@ def test_interactive_distinct_count_validates_field_and_result_grain(tmp_path):
     db_path = _build_unseen_pharmacy_db(tmp_path / "unseen_rx.sqlite3")
     db_scope = ({"source": db_path}, {"source": ["dispensing_lines"]})
     question = "How many different item names appear in the selected lines?"
-    with patch("app.analytics.dynamic_sql_analyst._resolve_db_tables", return_value=db_scope), \
-         patch("app.analytics.dynamic_sql_analyst._call_ollama") as model:
+    with patch("app.rag.dynamic_sql_analyst._resolve_db_tables", return_value=db_scope), \
+         patch("app.rag.dynamic_sql_analyst._call_ollama") as model:
         model.return_value = "DISTINCT_COUNT: source.dispensing_lines.item_name"
         result = answer_with_dynamic_sql(question, ["lines"], interactive=True)
         assert result["values"]["status"] == "ok"
@@ -350,10 +350,11 @@ def test_streaming_and_non_streaming_parity_on_priority_sql(tmp_path):
         "values": {"status": "ok", "engine": "dynamic_sql_comparison", "p1": 3000.0, "p2": 4200.0, "pct_change": 40.0},
         "sources": [{"source_file": "unseen_rx", "source_row": None, "label": "dispensing_orders (2026-08 vs 2026-09)"}],
     }
-    with patch("app.analytics.dynamic_sql_analyst.answer_with_dynamic_sql", return_value=fake_res), \
+    with patch("app.rag.dynamic_sql_analyst.answer_with_dynamic_sql", return_value=fake_res), \
          patch("app.rag.chat.llm") as mock_llm, \
          patch("app.rag.chat.session_manager") as mock_sm:
         mock_llm.model = "qwen2.5:3b"
+        mock_llm.is_online_mode.return_value = False
         mock_sm.scope_signature.return_value = "id:unseen_orders"
         mock_sm.get_last_scope.return_value = None
         mock_sm.get_history.return_value = []
@@ -411,7 +412,7 @@ def test_sanitize_sqlite_syntax_and_date_normalization():
 
 def test_schema_pruning_keeps_relevant_tables_and_join_neighbors():
     """Verify _prune_schema_for_question trims large schemas while preserving join neighbors."""
-    from app.analytics.dynamic_sql_analyst import _prune_schema_for_question
+    from app.rag.dynamic_sql_analyst import _prune_schema_for_question
 
     schema_meta = {
         "tables": [

@@ -26,8 +26,7 @@ class FinanceDomainPack(DomainPack):
     @property
     def filter_metadata_fields(self) -> List[str]:
         return [
-            "transaction_date", "amount", "transaction_type", "category",
-            "account_name", "status"
+            "transaction_type", "category", "status"
         ]
 
     @property

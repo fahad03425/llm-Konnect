@@ -193,25 +193,55 @@ def verify(
                         continue
                     exp_val, exp_unit, _ = catalog[key]
                     meta = meta_by_id.get(key)
-                    if meta and meta.get("value") is not None:
-                        claimed_val = float(meta["value"])
-                        if abs(claimed_val - exp_val) > max(0.01, abs(exp_val) * 0.005):
+                    if meta:
+                        if meta.get("value") is not None:
+                            claimed_val = float(meta["value"])
+                            if abs(claimed_val - exp_val) > max(0.01, abs(exp_val) * 0.005):
+                                claims_list.append(
+                                    VerifiedClaim(
+                                        key,
+                                        claimed_val,
+                                        key,
+                                        STATUS_MISMATCH,
+                                        exp_val,
+                                        reason=f"Claimed value {claimed_val} for '{key}' does not match ground truth {exp_val}",
+                                    )
+                                )
+                                continue
+                        claimed_unit = str(meta.get("unit") or meta.get("currency") or "").strip()
+                        if claimed_unit and exp_unit and claimed_unit.upper() != str(exp_unit).upper():
                             claims_list.append(
                                 VerifiedClaim(
                                     key,
-                                    claimed_val,
+                                    exp_val,
                                     key,
                                     STATUS_MISMATCH,
                                     exp_val,
-                                    reason=f"Claimed value {claimed_val} for '{key}' does not match ground truth {exp_val}",
+                                    reason=f"Claimed currency/unit '{claimed_unit}' for '{key}' does not match ground truth '{exp_unit}'",
+                                )
+                            )
+                            continue
+                        claimed_period = str(meta.get("period") or "").strip()
+                        if claimed_period and report_period_str and claimed_period not in report_period_str:
+                            claims_list.append(
+                                VerifiedClaim(
+                                    key,
+                                    exp_val,
+                                    key,
+                                    STATUS_MISMATCH,
+                                    exp_val,
+                                    reason=f"Claimed period '{claimed_period}' for '{key}' does not match report period '{report_period_str}'",
                                 )
                             )
                             continue
                     claims_list.append(VerifiedClaim(key, exp_val, key, STATUS_VERIFIED, exp_val))
 
-                # Also verify EVERY numeric token written inside the prose
+                # Also verify EVERY numeric token written inside the prose (with metric + period binding)
                 verified_prose, failed_prose = verify_grounded_prose(
-                    str(narrative), narrative.fact_ids, catalog
+                    str(narrative),
+                    narrative.fact_ids,
+                    catalog,
+                    report_period=report_period_str or None,
                 )
                 seen_verified_keys = {c.matched_kpi_key for c in claims_list if c.status == STATUS_VERIFIED}
                 for item in verified_prose:
@@ -326,13 +356,21 @@ def verify_report_blueprint(
     from app.reporting.grounding import fact_catalog, verify_grounded_prose
 
     catalog = fact_catalog(report_data)
+    report_period_str = ""
+    if hasattr(report_data, "period") and getattr(report_data, "period") is not None:
+        p_obj = getattr(report_data, "period")
+        report_period_str = f"{getattr(p_obj, 'start', '')}..{getattr(p_obj, 'end', '')}"
+    elif getattr(blueprint, "reporting_period", None):
+        report_period_str = str(blueprint.reporting_period)
     claims: List[VerifiedClaim] = []
     seen_verified: set[Tuple[str, Optional[str]]] = set()
 
     def _check_block(text: str, cited_ids: List[str], scope_label: str) -> None:
         if not text or not text.strip():
             return
-        ver, fail = verify_grounded_prose(text, cited_ids, catalog)
+        ver, fail = verify_grounded_prose(
+            text, cited_ids, catalog, report_period=report_period_str or None
+        )
         for v in ver:
             sig = (str(v["matched_text"]), v["matched_kpi_key"])
             if sig not in seen_verified:

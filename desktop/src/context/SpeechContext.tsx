@@ -66,6 +66,10 @@ export interface SpeechCapabilities {
         worker_mode: 'cli' | 'persistent';
         worker_loaded: boolean;
         busy: boolean;
+        allow_cloud_stt?: boolean;
+        cloud_stt_active?: boolean;
+        cloud_stt_provider?: string | null;
+        online_mode_active?: boolean;
         reason: string | null;
         action: string | null;
     };
@@ -102,6 +106,7 @@ interface SpeechContextType {
         stt_model?: SpeechModelId;
         stt_language?: SpeechLanguage;
         stt_threads?: number;
+        allow_cloud_stt?: boolean;
         tts_voice?: string;
         tts_voice_ur?: string;
     }) => Promise<boolean>;

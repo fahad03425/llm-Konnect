@@ -20,9 +20,7 @@ import {
     RotateCcw,
     Clock,
     Eye,
-    Trash2,
-    Cloud,
-    Cpu
+    Trash2
 } from 'lucide-react';
 import { useFilePath } from '../context/FileContext';
 import { useReport, type ReportFocusMode, type ReportRangePreset } from '../context/ReportContext';
@@ -139,7 +137,6 @@ function ProWeeklyReport() {
     } = useReport();
 
     const [inferenceMode, setInferenceMode] = useState<'offline' | 'online'>('offline');
-    const [onlineProviderLabel, setOnlineProviderLabel] = useState<string>('');
     const [onlineModelName, setOnlineModelName] = useState<string>('');
 
     useEffect(() => {
@@ -151,7 +148,6 @@ function ProWeeklyReport() {
                 const data = await res.json();
                 const mode = (data.readiness?.mode || data.online?.mode || 'offline') === 'online' ? 'online' : 'offline';
                 setInferenceMode(mode);
-                setOnlineProviderLabel(data.readiness?.online?.provider_label || data.online?.provider_label || '');
                 setOnlineModelName(data.readiness?.online?.model || data.online?.model || '');
             } catch { /* non-blocking */ }
         };
@@ -278,8 +274,8 @@ function ProWeeklyReport() {
                     businessName: r.business_name || businessName || (user.domain === 'ecommerce' ? 'E-Commerce Weekly Store Performance' : 'Pharmacy Weekly Executive Report'),
                     domain: r.domain || user.domain,
                     sourceFile: r.source_file || 'Uploaded Dataset',
-                    verificationPassed: r.verification_passed ?? true,
-                    verifiedCount: r.verified_count || 8,
+                    verificationPassed: Boolean(r.verification_passed),
+                    verifiedCount: typeof r.verified_count === 'number' ? r.verified_count : 0,
                     downloadHtmlUrl: r.download_url_html || undefined,
                     downloadPdfUrl: r.download_url_pdf || undefined,
                     hasHtml: Boolean(r.download_url_html),
@@ -456,15 +452,6 @@ function ProWeeklyReport() {
                     <div>
                         <div className="re-title-row">
                             <h1 className="re-title">{activeDomainMeta.name} Dynamic Report</h1>
-                            <span
-                                className="re-badge-live"
-                                style={inferenceMode === 'online' ? { background: 'rgba(16, 185, 129, 0.14)', color: '#059669', borderColor: 'rgba(16, 185, 129, 0.35)' } : undefined}
-                            >
-                                {inferenceMode === 'online' ? <Cloud size={12} /> : <Cpu size={12} />}
-                                {inferenceMode === 'online'
-                                    ? `Online AI Dynamic${onlineProviderLabel ? ` · ${onlineProviderLabel}` : ''}`
-                                    : 'Offline Dynamic Engine'}
-                            </span>
                         </div>
                         <p className="re-subtitle">
                             {inferenceMode === 'online'

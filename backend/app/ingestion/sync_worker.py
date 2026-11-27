@@ -16,7 +16,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 import pandas as pd
 
-from app.ingestion.store import KnowledgeBase
+from app.ingestion.store import KnowledgeBase, _attach_blind_indexes
 from app.ingestion.registry import file_registry
 from app.schema.domain import get_domain_pack
 from app.core.config import get_default_domain, settings
@@ -525,6 +525,7 @@ class SyncWorker:
                         for f in domain_pack.filter_metadata_fields:
                             if f in canonical_row and canonical_row[f] is not None and canonical_row[f] != "":
                                 meta[f] = canonical_row[f]
+                        _attach_blind_indexes(meta, canonical_row)
 
 
                         meta["record_json"] = encrypt_string(json.dumps(canonical_row, ensure_ascii=False,

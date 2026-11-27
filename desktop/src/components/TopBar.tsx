@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useUser } from '../context/UserContext';
 import { useReport } from '../context/ReportContext';
-import InferenceModeBadge from './common/InferenceModeBadge';
 import './TopBar.css';
 
 interface NotificationItem {
@@ -157,9 +156,6 @@ const TopBar = () => {
                     <span className="domain-name">{activeDomainMeta.name}</span>
                     <SlidersHorizontal size={12} className="domain-chip-icon" />
                 </button>
-
-                {/* Offline / Online Inference Mode Badge */}
-                <InferenceModeBadge />
 
                 {/* Active Background Generation Indicator */}
                 {isAnyReportGenerating && (

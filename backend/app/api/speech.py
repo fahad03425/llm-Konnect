@@ -62,7 +62,7 @@ async def get_speech_capabilities(
     stt_caps = await run_in_threadpool(stt_service.get_capabilities)
     tts_caps = await run_in_threadpool(tts_service.get_capabilities, probe_voices=probe_voices)
     return {
-        "offline": True,
+        "offline": not bool(stt_caps.get("cloud_stt_active", False)),
         "stt": stt_caps,
         "tts": tts_caps,
     }
@@ -77,6 +77,7 @@ async def update_speech_config(payload: SpeechConfigRequest):
             stt_model=payload.stt_model,
             stt_language=payload.stt_language,
             stt_threads=payload.stt_threads,
+            allow_cloud_stt=payload.allow_cloud_stt,
         )
         tts_caps = (
             await run_in_threadpool(

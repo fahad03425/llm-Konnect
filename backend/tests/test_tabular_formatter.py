@@ -1,6 +1,6 @@
 """Tests for dynamic Markdown table formatting of analytics responses."""
 
-from app.analytics.dynamic_sql_analyst import _format_sql_result
+from app.rag.dynamic_sql_analyst import _format_sql_result
 from app.analytics.tabular_formatter import ensure_tabular_markdown, has_markdown_table
 
 

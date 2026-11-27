@@ -3295,7 +3295,7 @@ class RAGChat:
                     return date_res
             effective_q = effective_question or question
             from app.analytics.fine_tuned_chat import has_pending_clarification
-            from app.analytics.dynamic_sql_analyst import (
+            from app.rag.dynamic_sql_analyst import (
                 is_complex_or_relational_query,
                 answer_with_dynamic_sql,
                 has_tabular_file_scope,
@@ -3325,27 +3325,31 @@ class RAGChat:
                     )
                 if is_dataset_overview_question(effective_q) or is_dataset_overview_question(request.question):
                     return None
-                if is_advice_question(effective_q) and has_tabular_file_scope(request.file_ids, request.source_files):
-                    summary_txt = summarize_tabular_scope_for_advice(request.file_ids, request.source_files)
-                    if summary_txt:
-                        advice_prompt = (
-                            "You are a business data analyst. Using ONLY the verified SQL summary statistics below, "
-                            "answer the user's request with concrete, practical recommendations that cite the exact figures.\n\n"
-                            f"Verified Data Summary:\n{summary_txt}\n\n"
-                            f"User Request: {request.question}\n"
-                            "Answer:"
+                if is_advice_question(effective_q):
+                    from app.core.offline_router import build_offline_grounded_advice
+                    advice_res = build_offline_grounded_advice(
+                        request.question,
+                        domain=str(request.domain or "pharmacy"),
+                        lang=self._detect_query_language(request.question),
+                        file_ids=request.file_ids,
+                        source_files=request.source_files,
+                    )
+                    if advice_res and advice_res.get("answer"):
+                        refs = self._build_scope_source_refs(advice_res.get("sources"), request) if advice_res.get("sources") else []
+                        timing = round(time.time() - start_time, 3)
+                        ref_dicts = [r.model_dump() for r in refs]
+                        session_manager.append_turn(request.session_id, 'user', request.question, domain=request.domain, scope=current_scope)
+                        session_manager.append_turn(request.session_id, 'assistant', advice_res["answer"], domain=request.domain,
+                                                    route=RouteType.RAG, sources=ref_dicts, timing=timing, scope=current_scope)
+                        return ChatResponse(
+                            answer=advice_res["answer"],
+                            route=RouteType.RAG,
+                            sources=refs,
+                            computed_values=jsonable_encoder(advice_res.get("values", {})),
+                            session_id=request.session_id,
+                            timing=timing,
                         )
-                        advice_ans = llm.generate(
-                            advice_prompt,
-                            options={"num_predict": 700, "temperature": 0.2},
-                            domain=request.domain,
-                        )
-                        if advice_ans and advice_ans.strip():
-                            return _emit_pilot_response(
-                                advice_ans.strip(),
-                                None,
-                                {"status": "ok", "engine": "tabular_advice_summary"},
-                            )
+                    return None
                 priority_sql = self._is_direct_sql_priority_query(effective_q)
                 route = classify_route(effective_q)
                 complex_query = is_complex_or_relational_query(effective_q)
@@ -3461,6 +3465,7 @@ class RAGChat:
             if (
                 "pharmacy-planner" in str(getattr(llm, "model", "")).casefold()
                 or classify_route(intent_question) != RouteType.RAG
+                or is_advice_question(intent_question)
                 or is_knowledge_question(intent_question)
                 or is_procedural_how_to_question(intent_question)
                 or is_dataset_overview_question(intent_question)
@@ -3470,7 +3475,7 @@ class RAGChat:
             ):
                 return None
         try:
-            from app.analytics.dynamic_sql_analyst import answer_with_dynamic_sql
+            from app.rag.dynamic_sql_analyst import answer_with_dynamic_sql
             sql_res = answer_with_dynamic_sql(intent_question, request.file_ids, request.source_files, interactive=True)
             if not sql_res or not sql_res.get("answer"):
                 return None
@@ -3491,6 +3496,105 @@ class RAGChat:
             )
         except Exception:
             return None
+
+    def _try_offline_dynamic_router(
+        self,
+        raw_question: str,
+        intent_question: str,
+        request: ChatRequest,
+        lang: str,
+        start_time: float,
+    ) -> tuple[Optional[ChatResponse], bool]:
+        """Dynamic intent router for Offline Mode.
+
+        Returns `(response, skip_sql_analytics)`:
+        - If `response` is not None, return it immediately (e.g. grounded business advice or chat).
+        - If `skip_sql_analytics` is True, bypass SQL/analytics hijacking and let vector RAG answer.
+        - Otherwise `(None, False)` lets deterministic analytics / SQL execute normally.
+        """
+        if hasattr(llm, "is_online_mode") and llm.is_online_mode():
+            return None, False
+        if str(request.domain or "").casefold() == "ecommerce":
+            return None, False
+
+        from app.analytics.fine_tuned_chat import has_pending_clarification
+        from app.analytics.planner_request_constraints import is_pure_greeting
+        if has_pending_clarification(request.session_id) or is_pure_greeting(raw_question):
+            return None, False
+
+        # Keep unambiguous quantitative / SQL priority queries on the zero-overhead deterministic path.
+        if (
+            self._is_direct_sql_priority_query(intent_question)
+            or analytics_request_guard(intent_question) is not None
+            or classify_route(intent_question) == RouteType.ANALYTICS
+            or bool(re.search(r"\b(suppliers?|vendors?|wholesalers?)\b", intent_question, re.I))
+            or bool(re.search(r"\b(?:bill|invoice|receipt|order|sale|pur|purchase|batch|lot)\s*(?:no\.?|number|#)?\s*[:#-]?\s*[a-z0-9-]*\d[a-z0-9-]*\b", intent_question, re.I))
+            or is_dataset_overview_question(intent_question)
+            or is_dataset_question_suggestion_request(intent_question)
+            or is_procedural_how_to_question(intent_question)
+            or self._is_data_source_inquiry(intent_question)
+            or self._is_table_field_inquiry(intent_question)
+        ):
+            return None, False
+
+        from app.core.offline_router import route_offline_dynamically
+
+        current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
+        try:
+            history = (
+                session_manager.get_history(request.session_id, scope=current_scope)
+                if current_scope is not None
+                else session_manager.get_history(request.session_id)
+            )
+        except TypeError:
+            history = session_manager.get_history(request.session_id)
+        except Exception:
+            history = []
+
+        res = route_offline_dynamically(
+            raw_question,
+            domain=str(request.domain or "pharmacy"),
+            lang=lang,
+            file_ids=request.file_ids,
+            source_files=request.source_files,
+            history=history,
+        )
+        if not res:
+            return None, False
+
+        if res.get("passthrough_to_rag"):
+            return None, True
+
+        ans_text = str(res.get("answer") or "").strip()
+        if not ans_text:
+            return None, False
+
+        route_val = res.get("route") or RouteType.RAG
+        refs = self._build_scope_source_refs(res.get("sources"), request) if res.get("sources") else []
+        timing = round(time.time() - start_time, 3)
+        ref_dicts = [r.model_dump() for r in refs]
+        session_manager.append_turn(request.session_id, "user", request.question, domain=request.domain, scope=current_scope)
+        session_manager.append_turn(
+            request.session_id,
+            "assistant",
+            ans_text,
+            domain=request.domain,
+            route=route_val,
+            sources=ref_dicts,
+            timing=timing,
+            scope=current_scope,
+        )
+        return (
+            ChatResponse(
+                answer=ans_text,
+                route=route_val,
+                sources=refs,
+                computed_values=jsonable_encoder(res.get("values", {})),
+                session_id=request.session_id,
+                timing=timing,
+            ),
+            True,
+        )
 
     def _try_online_router(self, raw_question: str, request: ChatRequest, start_time: float) -> Optional[ChatResponse]:
         """Single-pass LLM router & SQL orchestrator for Online Cloud Mode (zero regex routing)."""
@@ -3597,13 +3701,20 @@ class RAGChat:
             session_manager.append_turn(request.session_id, "assistant", protected_answer, domain=request.domain, route=RouteType.RAG, timing=timing)
             return ChatResponse(answer=protected_answer, route=RouteType.RAG, sources=[], computed_values=None, session_id=request.session_id, timing=timing)
 
-        pilot = self._asaan_semantic_pilot(question, request, start_time, active_model=request_model, effective_question=intent_question)
-        if pilot is not None:
-            return pilot
+        offline_dynamic_res, skip_sql_analytics = self._try_offline_dynamic_router(
+            request.question, intent_question, request, lang, start_time
+        )
+        if offline_dynamic_res is not None:
+            return offline_dynamic_res
 
-        priority_sql = self._try_pharmacy_priority_sql(intent_question, request, start_time)
-        if priority_sql is not None:
-            return priority_sql
+        if not skip_sql_analytics:
+            pilot = self._asaan_semantic_pilot(question, request, start_time, active_model=request_model, effective_question=intent_question)
+            if pilot is not None:
+                return pilot
+
+            priority_sql = self._try_pharmacy_priority_sql(intent_question, request, start_time)
+            if priority_sql is not None:
+                return priority_sql
 
         commerce = self._commerce_analysis(question, intent_question, request, start_time)
         if commerce is not None:
@@ -4087,15 +4198,28 @@ class RAGChat:
             yield json.dumps({"chunk": protected_answer, "route": RouteType.RAG, "sources": [], "computed_values": None}) + "\n"
             return
 
-        pilot = self._asaan_semantic_pilot(question, request, start_time, active_model=request_model, effective_question=intent_question)
-        if pilot is not None:
-            yield json.dumps(jsonable_encoder({"chunk": pilot.answer, "route": pilot.route, "sources": [s.model_dump() for s in pilot.sources], "computed_values": pilot.computed_values}), allow_nan=False) + "\n"
+        offline_dynamic_res, skip_sql_analytics = self._try_offline_dynamic_router(
+            request.question, intent_question, request, lang, start_time
+        )
+        if offline_dynamic_res is not None:
+            yield json.dumps(jsonable_encoder({
+                "chunk": offline_dynamic_res.answer,
+                "route": offline_dynamic_res.route,
+                "sources": [s.model_dump() for s in offline_dynamic_res.sources],
+                "computed_values": offline_dynamic_res.computed_values,
+            }), allow_nan=False) + "\n"
             return
 
-        priority_sql = self._try_pharmacy_priority_sql(intent_question, request, start_time)
-        if priority_sql is not None:
-            yield json.dumps(jsonable_encoder({"chunk": priority_sql.answer, "route": priority_sql.route, "sources": [s.model_dump() for s in priority_sql.sources], "computed_values": priority_sql.computed_values}), allow_nan=False) + "\n"
-            return
+        if not skip_sql_analytics:
+            pilot = self._asaan_semantic_pilot(question, request, start_time, active_model=request_model, effective_question=intent_question)
+            if pilot is not None:
+                yield json.dumps(jsonable_encoder({"chunk": pilot.answer, "route": pilot.route, "sources": [s.model_dump() for s in pilot.sources], "computed_values": pilot.computed_values}), allow_nan=False) + "\n"
+                return
+
+            priority_sql = self._try_pharmacy_priority_sql(intent_question, request, start_time)
+            if priority_sql is not None:
+                yield json.dumps(jsonable_encoder({"chunk": priority_sql.answer, "route": priority_sql.route, "sources": [s.model_dump() for s in priority_sql.sources], "computed_values": priority_sql.computed_values}), allow_nan=False) + "\n"
+                return
 
         commerce = self._commerce_analysis(question, intent_question, request, start_time)
         if commerce is not None:

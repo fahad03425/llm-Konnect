@@ -182,4 +182,11 @@ The empirical findings conclusively validate Requirement R14 and the architectur
 
 ---
 
-> **2026 Architecture Update**: LLM-Konnect now supports both **Offline Local Ollama Mode** (default, 0% data egress) and an opt-in **Online Cloud LLM Mode** (Gemini, Groq, OpenRouter, OpenAI, Custom) that preserves 100% local deterministic SQLite/Pandas computation with PII redaction. See [ONLINE_LLM_MODE_ARCHITECTURE.md](ONLINE_LLM_MODE_ARCHITECTURE.md) for the live 15-question Online Mode benchmark (14/15 = 93.3%, avg 1.16s) and [ARCHITECTURE_INDEX.md](ARCHITECTURE_INDEX.md) for the complete system map.
+> **2026 Architecture & Reproducible Paired Benchmark Update**:
+> - LLM-Konnect defaults to **Offline Local Ollama Mode** (0% data egress) and supports an opt-in **Online Cloud LLM Mode** (Gemini, Groq, OpenRouter, OpenAI, Custom) that preserves 100% local deterministic SQLite/Pandas computation with PII redaction.
+> - The earlier comparison table in Section 3 contrasted LLM-Konnect's deterministic local seam against unassisted cloud baselines. For a **strictly paired, apples-to-apples reproduction** of Objective 4.1 (identical retrieval and deterministic calculation tools across Local Ollama vs. Online Cloud), run:
+>   ```powershell
+>   python scripts/run_paired_benchmark.py --mode both
+>   ```
+>   using the repo-contained 30-case held-out suite at [`evals/paired_cloud_vs_local_cases.json`](../evals/paired_cloud_vs_local_cases.json), which writes per-question answers, scores, latencies, token usage, and estimated costs to `evals/paired_benchmark_results.json` and `evals/paired_benchmark_report.md`.
+> - See also [ONLINE_LLM_MODE_ARCHITECTURE.md](ONLINE_LLM_MODE_ARCHITECTURE.md) and [ARCHITECTURE_INDEX.md](ARCHITECTURE_INDEX.md).
