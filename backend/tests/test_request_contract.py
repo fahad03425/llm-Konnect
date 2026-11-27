@@ -21,8 +21,11 @@ def test_explicit_measure_unaffected(q):
 @pytest.mark.parametrize('path',['/api/chat','/api/chat/stream'])
 def test_measure_then_period_retains_choices_and_blocks_reads(monkeypatch,path):
     original=p();calls=[];reads=[]
-    monkeypatch.setattr(llm,'model',f.MODEL);monkeypatch.setattr('app.rag.chat.session_manager',Mock())
-    def predict(q):calls.append(q);return dict(raw_plan=copy.deepcopy(original),repaired_plan=copy.deepcopy(original),repair_rules=[])
+    monkeypatch.setattr(llm,'model',f.MODEL);monkeypatch.setattr('app.rag.chat.session_manager',Mock(scope_signature=Mock(return_value='test-scope'), get_last_scope=Mock(return_value='test-scope')))
+    def predict(q, *, model):
+        assert model == f.MODEL
+        calls.append(q)
+        return dict(raw_plan=copy.deepcopy(original),repaired_plan=copy.deepcopy(original),repair_rules=[])
     monkeypatch.setattr(f,'predict',predict)
     monkeypatch.setattr('app.analytics.generic_source.resolve_data_sources',lambda *a:reads.append(a) or ('test',None))
     monkeypatch.setattr('app.analytics.capability_service.load_dataset',lambda *a:Dataset({'headers':[dict(id=1,date='2026-10-01',amount=10,cashier='A'),dict(id=2,date='2026-10-02',amount=90,cashier='A')]}))
