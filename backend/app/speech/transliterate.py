@@ -259,6 +259,19 @@ def _phonemize_words_with_espeak(words: List[str], voice: str) -> Optional[List[
 
 
 # Pure-Python phonetic fallback used ONLY if eSpeak NG is not installed on the machine
+_FALLBACK_COMMON_URDU_WORDS: Dict[str, str] = {
+    "تمہیں": "tumhein", "میری": "meri", "میرا": "mera", "میرے": "mere",
+    "ہے": "hai", "ہیں": "hain", "ہوں": "hoon", "تھا": "tha", "تھی": "thi", "تھے": "the",
+    "کیا": "kya", "کس": "kis", "کون": "kaun", "کیسے": "kaise", "کیوں": "kyun", "کب": "kab", "کہاں": "kahan",
+    "کتنا": "kitna", "کتنی": "kitni", "کتنے": "kitne",
+    "میں": "mein", "آپ": "aap", "ہم": "hum", "تم": "tum", "وہ": "woh", "یہ": "yeh",
+    "مجھے": "mujhe", "اپنے": "apne", "اپنی": "apni", "اپنا": "apna",
+    "اور": "aur", "تک": "tak", "سب": "sab", "سے": "se", "کو": "ko", "کا": "ka", "کی": "ki", "کے": "ke",
+    "کم": "kam", "زیادہ": "zyada", "دوا": "dawa", "دوائی": "dawai", "دوائیاں": "dawaiyan",
+    "سمجھ": "samajh", "رہا": "raha", "رہی": "rahi", "رہے": "rahe",
+    "پچھلے": "pichhle", "ہفتے": "hafte", "مہینے": "mahine", "فروخت": "farokht",
+    "ہاں": "haan", "نہیں": "nahin", "ایک": "ek", "کر": "kar", "سکتا": "sakta", "سکتی": "sakti",
+}
 _FALLBACK_URDU_DIGRAPHS: Dict[str, str] = {
     "بھ": "bh", "پھ": "ph", "تھ": "th", "ٹھ": "th", "جھ": "jh", "چھ": "chh",
     "دھ": "dh", "ڈھ": "dh", "ڑھ": "rh", "کھ": "kh", "گھ": "gh", "نھ": "nh", "مھ": "mh", "لھ": "lh",
@@ -275,6 +288,8 @@ _VOWELS = set("aeiou")
 
 
 def _fallback_urdu_word(word: str) -> str:
+    if word in _FALLBACK_COMMON_URDU_WORDS:
+        return _FALLBACK_COMMON_URDU_WORDS[word]
     tokens = []
     i = 0
     n = len(word)
@@ -357,7 +372,10 @@ def _fallback_devanagari_word(word: str) -> str:
             i += 1
             continue
         elif word[i] in ("ं", "ँ"):
-            out.append("n")
+            if out and out[-1].endswith("e"):
+                out.append("in")
+            else:
+                out.append("n")
             i += 1
             continue
         else:
