@@ -43,7 +43,7 @@ export const UploadZone = ({ file, onFileChange }: Props) => {
             <input
                 ref={inputRef}
                 type="file"
-                accept=".csv,.xlsx,.xls,.xlx,.json,.db,.sqlite,.sqlite3,.stardb"
+                accept=".csv,.xlsx,.xls,.xlx,.txt,.pdf,.docx,.json,.db,.sqlite,.sqlite3,.stardb"
                 className="file-hidden"
                 onChange={e => handle(e.target.files?.[0] ?? null)}
                 onClick={e => e.stopPropagation()}

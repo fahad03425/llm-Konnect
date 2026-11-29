@@ -79,15 +79,24 @@ def token_windows(text, embedder, prefix, size, overlap=0.0):
     return windows
 
 
-def pages(collection, where=None):
+def pages(collection, where=None, *, include_vectors=True):
     offset = 0
+    page_size = 256
     while True:
-        page = collection.get(where=where, include=["documents", "metadatas", "embeddings"],
-                              limit=256, offset=offset)
-        if not page["ids"]:
-            break
+        ids = collection.get(where=where, include=[], limit=page_size, offset=offset)["ids"]
+        if not ids:
+            return
+        # Chroma can fail to open an HNSW reader for an empty result page.
+        if include_vectors:
+            page = collection.get(ids=ids, include=["documents", "metadatas", "embeddings"])
+            if set(page["ids"]) != set(ids):
+                raise RuntimeError("Collection changed during publication")
+        else:
+            page = {"ids": ids}
         yield page
-        offset += len(page["ids"])
+        if len(ids) < page_size:
+            return
+        offset += len(ids)
 
 
 def copy_page(target, page):
@@ -102,7 +111,11 @@ def replace_source(kb, method_name, args, kwargs):
     memory bounded, and the collection lock hides publication from app readers.
     """
     from app.ingestion.store import KnowledgeBase
-    collection = kb._get_chroma()
+    domain = kwargs.get("domain")
+    if not domain:
+        from app.core.config import get_default_domain
+        domain = get_default_domain()
+    collection = kb._get_chroma(domain=domain)
     client = kb._chroma_client
     name = "stage_" + uuid.uuid4().hex
     backup_name = "backup_" + uuid.uuid4().hex
@@ -117,10 +130,6 @@ def replace_source(kb, method_name, args, kwargs):
     source_meta = kwargs["source_meta"]
     source = source_meta.get("source_file", "unknown")
     file_id = kwargs.get("file_id")
-    domain = kwargs.get("domain")
-    if not domain:
-        from app.core.config import get_default_domain
-        domain = get_default_domain()
     source_conditions = [{"source_file": source}]
     normalized = source.replace("\\", "/")
     if normalized != source:
@@ -138,7 +147,7 @@ def replace_source(kb, method_name, args, kwargs):
             for page in pages(collection, where):
                 copy_page(backup, page)
             try:
-                for page in pages(stage._get_chroma()):
+                for page in pages(stage._get_chroma(domain=domain)):
                     if cancel and cancel():
                         raise InterruptedError("Ingestion cancelled during publication")
                     copy_page(collection, page)
@@ -146,23 +155,26 @@ def replace_source(kb, method_name, args, kwargs):
                     raise InterruptedError("Ingestion cancelled during publication")
                 # Prune stale IDs only after every replacement vector is stored.
                 for page in pages(backup):
-                    present = stage._get_chroma().get(ids=page["ids"], include=[])["ids"]
+                    present = stage._get_chroma(domain=domain).get(ids=page["ids"], include=[])["ids"]
                     stale = list(set(page["ids"]) - set(present))
                     if stale:
                         collection.delete(ids=stale)
             except BaseException:
                 try:
-                    for page in pages(stage._get_chroma()):
-                        collection.delete(ids=page["ids"])
                     for page in pages(backup):
                         copy_page(collection, page)
+                    for page in pages(stage._get_chroma(domain=domain), include_vectors=False):
+                        original_ids = backup.get(ids=page["ids"], include=[])["ids"]
+                        new_ids = list(set(page["ids"]) - set(original_ids))
+                        if new_ids:
+                            collection.delete(ids=new_ids)
                 except Exception as restore_error:
                     preserve_backup = True
                     raise RuntimeError(f"Replacement rollback failed; recovery data retained in {backup_name}") from restore_error
                 raise
         return summary
     finally:
-        for cleanup_name in (name, None if preserve_backup else backup_name):
+        for cleanup_name in (stage._collection_name_for_domain(domain), None if preserve_backup else backup_name):
             if cleanup_name:
                 try:
                     client.delete_collection(cleanup_name)

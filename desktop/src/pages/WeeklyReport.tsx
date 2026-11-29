@@ -127,6 +127,7 @@ function ProWeeklyReport() {
         weeklyPreviewMode: previewMode,
         setWeeklyPreviewMode: setPreviewMode,
         weeklyRangePreset: rangePreset,
+        weeklyStartDate, setWeeklyStartDate, weeklyEndDate, setWeeklyEndDate,
         setWeeklyRangePreset: setRangePreset,
         weeklyReportFocus: reportFocus,
         setWeeklyReportFocus: setReportFocus,
@@ -576,7 +577,14 @@ function ProWeeklyReport() {
                             <option value="30d">Last 30 Days (vs. prior 30 days)</option>
                             <option value="90d">Last 90 Days (vs. prior 90 days)</option>
                             <option value="all">Full Dataset (All-Time Analysis)</option>
+                            <option value="custom">Custom Date Range</option>
                         </select>
+                        {rangePreset === 'custom' && (
+                            <>
+                                <label>Start date <input type="date" className="re-select" value={weeklyStartDate} onChange={e => setWeeklyStartDate(e.target.value)} disabled={isGenerating} /></label>
+                                <label>End date <input type="date" className="re-select" value={weeklyEndDate} onChange={e => setWeeklyEndDate(e.target.value)} disabled={isGenerating} /></label>
+                            </>
+                        )}
                     </div>
 
                     <div className="re-form-group">
@@ -983,7 +991,7 @@ function ProWeeklyReport() {
                                     <div className="re-doc-actions">
                                         {result.download_url_pdf && (
                                             <a
-                                                href={`${API_BASE}${result.download_url_pdf}`}
+                                                href={`${API_BASE}${result.download_url_pdf}${result.download_url_pdf.includes('?') ? '&' : '?'}download=true`}
                                                 download
                                                 target="_blank"
                                                 rel="noreferrer"
@@ -995,7 +1003,7 @@ function ProWeeklyReport() {
                                         )}
                                         {result.download_url_html && (
                                             <a
-                                                href={`${API_BASE}${result.download_url_html}`}
+                                                href={`${API_BASE}${result.download_url_html}${result.download_url_html.includes('?') ? '&' : '?'}download=true`}
                                                 download
                                                 target="_blank"
                                                 rel="noreferrer"

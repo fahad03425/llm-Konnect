@@ -113,16 +113,16 @@ export default function OnboardingModal() {
             try {
                 if (autostart) {
                     await apiFetch(
-                        `/api/models/readiness?domain=${encodeURIComponent(selectedDomain)}&autostart=true&refresh=true`
+                        `/api/models/readiness?domain=${encodeURIComponent(selectedDomain)}&refresh=true`
                     ).catch(() => null);
                 }
                 const response = await apiFetch(`/api/models?domain=${encodeURIComponent(selectedDomain)}`);
-                if (response.ok) {
-                    const data: OnboardingReadinessState = await response.json();
-                    setAiState(data);
-                    window.dispatchEvent(new Event('models:updated'));
-                }
+                if (!response.ok) throw new Error('The local backend could not report model readiness.');
+                const data: OnboardingReadinessState = await response.json();
+                setAiState(data);
+                window.dispatchEvent(new Event('models:updated'));
             } catch (err) {
+                setAiState(null);
                 setDownloadError(err instanceof Error ? err.message : String(err));
             } finally {
                 setCheckingReadiness(false);

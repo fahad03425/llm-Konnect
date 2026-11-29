@@ -1176,7 +1176,13 @@ def _apply_explicit_date_filters(question: str, frame: pd.DataFrame, filters=Non
             if pd.notna(end) and end.normalize() > latest_observed:
                 end = latest_observed
     if pd.isna(start) and pd.isna(end):
-        return frame
+        if filters.get("month") is None or filters.get("year") is None:
+            return frame
+        try:
+            start = pd.Timestamp(year=int(filters["year"]), month=int(filters["month"]), day=int(filters.get("day") or 1))
+        except (TypeError, ValueError, OverflowError):
+            return frame.iloc[:0].copy()
+        end = start if filters.get("day") else start + pd.offsets.MonthEnd(0)
     start = start.normalize() if pd.notna(start) else dates.min()
     end = end.normalize() if pd.notna(end) else dates.max()
     in_window = dates.between(start, end, inclusive="both")
@@ -1760,6 +1766,143 @@ def _answer_dynamic_inventory_aggregate(question: str, frame: pd.DataFrame):
     return result
 
 
+def _sales_period_question(question, frame):
+    """Evaluate explicit two-month comparisons before single-window filtering."""
+    q = question.casefold()
+    if not re.search(r"\b(sales|revenue)\b", q):
+        return None
+    months = dict(zip(
+        "january february march april may june july august september october november december".split(),
+        range(1, 13),
+    ))
+    tokens = re.findall(rf"\b({'|'.join(months)})\s+(\d{{4}})\b", q)
+    if len(tokens) != 2 or len(set(tokens)) != 2:
+        return None
+    if re.search(r"\bbetter\b", q) and not re.search(r"\b(by|based on)\b", q):
+        return {"answer": "What should determine which period was better: sales revenue, units sold, or another measure?",
+                "values": {"status": "clarification"}, "source_rows": []}
+    if not re.search(r"\b(growth|compare|comparison)\b", q) or not {"date", "amount"} <= set(frame):
+        return None
+    if re.search(r"\b(profit|margin|net|returns|units|cash|credit|supplier|customer|product)\b", q):
+        return None
+    dates = pd.to_datetime(frame["date"], errors="coerce")
+    amount = pd.to_numeric(frame["amount"], errors="coerce")
+    periods = {}
+    source_rows = []
+    for month, year in tokens:
+        key = f"{year}-{months[month]:02d}"
+        mask = dates.dt.year.eq(int(year)) & dates.dt.month.eq(months[month]) & amount.notna()
+        if not mask.any():
+            return {"answer": f"No recorded sales amounts are available for {key}.",
+                    "values": {"status": "no_matching_records", "period": key}, "source_rows": []}
+        periods[key] = float(amount.loc[mask].sum())
+        if "source_row" in frame:
+            source_rows.extend(frame.loc[mask, "source_row"].dropna().tolist())
+    answer = "; ".join(f"{period}: {total:,.2f}" for period, total in periods.items())
+    values = {"status": "ok", "period_sales": periods}
+    if "growth" in q:
+        opening, closing = periods.values()
+        growth = (closing - opening) / opening * 100 if opening else None
+        values["growth_percent"] = growth
+        answer += f". Growth: {growth:.2f}%" if growth is not None else ". Growth is undefined with a zero starting total."
+    return {"answer": answer + ".", "values": values, "source_rows": sorted(set(source_rows))}
+
+
+def _sales_product_quantity_question(question, frame):
+    """Resolve explicit unit-based winners and comparisons from sales rows."""
+    q = question.casefold()
+    columns = {"invoice_id", "product_id", "quantity"}
+    if not columns <= set(frame) or re.search(r"\b(inventory|stock|purchases?|returns?)\b", q):
+        return None
+    winner = re.search(r"\b(?:which|what) (?:products?|medicines?|items?) sold the most units\b", q)
+    comparison = re.search(r"\b(compare|versus|vs)\b", q) and re.search(r"\b(?:quantity sold|units sold)\b", q)
+    if not winner and not comparison:
+        return None
+    quantities = pd.to_numeric(frame["quantity"], errors="coerce")
+    products = frame["product_id"].dropna().astype(str)
+    if comparison:
+        named = [name for name in products.unique() if re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", q)]
+        if len(named) != 2:
+            return None
+        products = products.loc[products.isin(named)]
+    totals = quantities.loc[products.index].groupby(products).sum(min_count=1).dropna()
+    if totals.empty:
+        return None
+    if winner:
+        totals = totals.loc[totals.eq(totals.max())]
+    source = frame.loc[frame["product_id"].isin(totals.index) & quantities.notna()]
+    values = {str(name): float(value) for name, value in totals.items()}
+    return {"answer": "; ".join(f"{name}: {value:g} units" for name, value in values.items()) + ".",
+            "values": {"status": "ok", "units_sold_by_product": values},
+            "source_rows": source["source_row"].dropna().tolist() if "source_row" in source else []}
+
+
+def _sales_invoice_filter_question(question, frame):
+    """List distinct invoices for explicitly named payment and supplier values."""
+    q = question.casefold()
+    if not re.search(r"\b(?:which|list|show)\s+(?:invoices?|orders?|receipts?)\s+(?:contains?|includes?|has|have)\b", q):
+        return None
+    if not re.search(r"\b(?:cash|credit|card)\s+sales\s+(?:for|from)\b", q):
+        return None
+    if not {"invoice_id", "supplier_id", "payment_method"} <= set(frame):
+        return None
+    work = frame
+    for col in ("payment_method", "supplier_id"):
+        normalized = frame[col].astype("string").str.strip().str.casefold()
+        hits = [value for value in normalized.dropna().unique()
+                if re.search(rf"(?<!\w){re.escape(value)}(?!\w)", q)]
+        if len(hits) != 1:
+            return {"answer": f"Which recorded {col.replace('_id', '').replace('_', ' ')} should I use?",
+                    "values": {"status": "clarification"}, "source_rows": []}
+        work = work.loc[normalized.loc[work.index].eq(hits[0]).fillna(False)]
+    work = work.dropna(subset=["invoice_id"])
+    invoices = work["invoice_id"].astype(str).drop_duplicates().tolist()
+    return {"answer": "Matching invoices: " + ", ".join(invoices) + "." if invoices else "No invoices match the selected filters.",
+            "values": {"status": "ok" if invoices else "no_matching_records", "invoice_ids": invoices},
+            "source_rows": work["source_row"].dropna().tolist() if "source_row" in work else []}
+
+
+def _recorded_line_sales(question, frame):
+    q = question.casefold()
+    if re.search(r"\b(compare|versus|vs|breakdown|by payment|non[- ]cash)\b", q):
+        return None
+    cash = re.search(r"\bcash sales\b", q) and re.search(r"\bline (?:totals?|amounts?)\b", q)
+    supplier = re.search(r"\bline sales\s+(?:for|from)\b", q)
+    if not cash and not supplier:
+        return None
+    field = "payment_method" if cash else "supplier_id"
+    if not {"amount", "invoice_id", field} <= set(frame):
+        return None
+    if "txn_type" in frame.columns:
+        from app.analytics.kpi import classify_transactions
+        frame = frame.loc[classify_transactions(frame).sale]
+    labels = frame[field].astype("string").str.strip().str.casefold()
+    if cash:
+        selected = "cash"
+    else:
+        matches = [value for value in labels.dropna().unique()
+                   if value and re.search(rf"(?<!\w){re.escape(value)}(?!\w)", q)]
+        if len(matches) != 1:
+            return {"answer": "Which supplier recorded in the selected data should I use?",
+                    "values": {"status": "clarification"}, "source_rows": []}
+        selected = matches[0]
+    work = frame.loc[labels.eq(selected).fillna(False)]
+    amounts = pd.to_numeric(work["amount"], errors="coerce")
+    rows = work.loc[amounts.notna()]
+    if rows.empty:
+        return {"answer": "No matching recorded line amounts were found.",
+                "values": {"status": "no_matching_records"}, "source_rows": []}
+    total = float(amounts.sum())
+    count = int(rows["invoice_id"].nunique())
+    currency = frame.attrs.get("source_currency")
+    prefix = f"{currency} " if currency and currency != "MIXED" else ""
+    return {
+        "answer": f"Recorded line sales: {prefix}{format_money(total)} across {count:,} distinct invoices.",
+        "values": {"status": "ok", "total_sales": total, "invoice_count": count},
+        "source_rows": rows["source_row"].dropna().tolist() if "source_row" in rows else [],
+    }
+
+
 def answer_tabular_question(question: str, frame, filters=None):
     if frame is None or not isinstance(frame, pd.DataFrame) or frame.empty:
         return None
@@ -1795,8 +1938,22 @@ def answer_tabular_question(question: str, frame, filters=None):
             }
     # Apply caller-resolved date bounds before any early schema planner returns;
     # otherwise the offline planner can silently compute a lifetime aggregate.
+    period_result = _sales_period_question(question, frame)
+    if period_result is not None:
+        return period_result
     frame = _apply_explicit_date_filters(question, frame, filters)
+    for scoped_query in (_sales_product_quantity_question, _sales_invoice_filter_question, _recorded_line_sales):
+        scoped_result = scoped_query(question, frame)
+        if scoped_result is not None:
+            return scoped_result
     q_early = re.sub(r"\s+", " ", str(question or "").casefold()).strip()
+    if (re.search(r"\b(?:which|list|show)\b", q_early)
+            and re.search(r"\bexpir\w*\b", q_early)
+            and re.search(r"\b(?:next|within|coming)\s+\d+\s+days?\b", q_early)
+            and not re.search(r"\b(?:risk|sales?|slow\w*|unsold|project\w*|cost|loss|value)\b", q_early)):
+        expiry_result = _answer_dynamic_inventory_aggregate(question, frame)
+        if expiry_result is not None:
+            return expiry_result
     # Run explicitly recognized cross-table requests before the flat-ledger
     # shortcuts. A combined POS frame may expose header, detail, inventory,
     # purchase, and supplier rows with overlapping names; a generic "amount"
@@ -2713,6 +2870,11 @@ def answer_tabular_question(question: str, frame, filters=None):
         else:
             source_citations = [source_row]
         result_values = {"matched_records": int(matched.sum()), "lookup_id": wanted.upper()}
+        if re.search(r"\b(date|when)\b", q):
+            recorded_date = next((value for label, value in requested if label == "Date"), None)
+            parsed_date = pd.to_datetime(recorded_date, errors="coerce")
+            if pd.notna(parsed_date):
+                result_values["date"] = parsed_date.date().isoformat()
         stock_value = next((row[col] for col in ("stock_qty", "quantity") if col in row and pd.notna(row[col])), None)
         if (re.search(r"\b(how many|number of|difference|much)\b", q)
                 and stock_value is not None and "reorder_level" in row and pd.notna(row["reorder_level"])):

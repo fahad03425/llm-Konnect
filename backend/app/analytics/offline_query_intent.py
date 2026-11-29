@@ -292,6 +292,42 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
         match_column = next((column for column in id_columns if frame[column].fillna("").astype(str).str.casefold().eq(identifier.casefold()).any()), None)
         if match_column:
             matched = frame.loc[frame[match_column].fillna("").astype(str).str.casefold().eq(identifier.casefold())].copy()
+            measures = {
+                field: label for field, label, pattern in (
+                    ("unit_price", "Unit price", r"\b(?:unit (?:selling )?(?:rate|price)|selling (?:rate|price)|price per unit)\b"),
+                    ("amount", "Line total", r"\bline (?:total|amount|value)s?\b"),
+                ) if re.search(pattern, q)
+            }
+            if measures:
+                product_col = next((col for col in ("product_name", "medicine_name", "product_id") if col in frame and frame[col].notna().any()), None)
+                if product_col:
+                    products = frame[product_col].dropna().astype(str).unique()
+                    hits = [name for name in products if re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", q)]
+                    if hits:
+                        longest = max(map(len, hits))
+                        names = {name.casefold() for name in hits if len(name) == longest}
+                        if len(names) != 1:
+                            return _decline("clarification", "Which product on this record should I use?", {})
+                        matched = matched.loc[matched[product_col].astype(str).str.casefold().isin(names)]
+                if matched.empty:
+                    return _decline("no_matching_records", "The requested product was not found on this record.", {})
+                if any(field not in matched or not pd.to_numeric(matched[field], errors="coerce").notna().any() for field in measures):
+                    return _decline("unsupported", "The requested price or line amount is not recorded for this match.", {})
+                currency = frame.attrs.get("source_currency")
+                prefix = f"{currency} " if currency and currency != "MIXED" else ""
+                lines = []
+                for _, row in matched.iterrows():
+                    line = {field: _scalar(pd.to_numeric(row[field], errors="coerce")) for field in measures}
+                    if product_col:
+                        line["product"] = _scalar(row[product_col])
+                    lines.append(line)
+                answer = "\n".join(
+                    (f"{line['product']}: " if line.get("product") else "") + "; ".join(
+                        f"{label}: {prefix}{line[field]:,.2f}" if line[field] is not None else f"{label}: not recorded"
+                        for field, label in measures.items()
+                    ) for line in lines
+                )
+                return {"answer": answer, "values": {"status": "ok", "identifier": identifier, "lookup_id": identifier, "lines": lines, **({field: lines[0][field] for field in measures} if len(lines) == 1 else {})}, "source_rows": matched["source_row"].dropna().tolist() if "source_row" in matched else []}
             if re.search(r"\b(batch|lot)\b", q) and re.search(r"\b(counts?|quantit(?:y|ies)|units?)\b", q):
                 count_col = next((column for column in ("quantity", "qty", "stock_qty", "count") if column in matched.columns and matched[column].notna().any()), None)
                 date_col = next((column for column in ("date", "recorded_at", "updated_at", "created_at") if column in matched.columns and matched[column].notna().any()), None)
@@ -304,11 +340,32 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
                         return {"answer": answer, "values": {"status": "ok", "identifier": identifier, "events": details}, "source_rows": events["source_row"].dropna().tolist() if "source_row" in events else []}
                     total = float(count_values.sum())
                     return {"answer": f"{identifier}: {total:g} recorded units.", "values": {"status": "ok", "identifier": identifier, "quantity": total}, "source_rows": matched["source_row"].dropna().tolist() if "source_row" in matched else []}
+            line_quantity = re.search(
+                r"\b(?:which|what)\s+(?:products?|items?|medicines?|skus?)\s+"
+                r"(?:had|has|have|with)\s+(\d+(?:\.\d+)?)\s+(?:units?|items?)\b", q,
+            )
+            if line_quantity:
+                quantity_col = next((col for col in ("quantity", "qty", "units_sold", "qty_sold") if col in matched), None)
+                product_col = next((col for col in ("product_name", "medicine_name", "product_id") if col in matched), None)
+                if not quantity_col or not product_col:
+                    return _decline("unsupported_field", "The selected record lacks a product or quantity field.", {})
+                quantity = float(line_quantity[1])
+                lines = matched.loc[pd.to_numeric(matched[quantity_col], errors="coerce").eq(quantity)]
+                lines = lines.dropna(subset=[product_col])
+                products = lines[product_col].astype(str).drop_duplicates().tolist()
+                answer = (f"Products recorded with {quantity:g} units on {identifier.upper()}: {', '.join(products)}."
+                          if products else f"No products with {quantity:g} recorded units were found on {identifier.upper()}.")
+                return {
+                    "answer": answer,
+                    "values": {"status": "ok" if products else "no_matching_records", "lookup_id": identifier,
+                               "quantity": quantity, "products": products, "matched_records": len(lines)},
+                    "source_rows": lines["source_row"].dropna().tolist() if "source_row" in lines else [],
+                }
             if re.search(r"\b(how many|quantity|units?|sold)\b", q):
                 quantity_col = next((column for column in ("quantity", "qty", "units_sold", "qty_sold") if column in matched.columns and matched[column].notna().any()), None)
                 if quantity_col:
                     value = float(pd.to_numeric(matched[quantity_col], errors="coerce").fillna(0).sum())
-                    return {"answer": f"Recorded quantity for {identifier}: {value:g}.", "values": {"status": "ok", "identifier": identifier, "quantity": value}, "source_rows": matched["source_row"].dropna().tolist() if "source_row" in matched else []}
+                    return {"answer": f"Recorded quantity for {identifier}: {value:g}.", "values": {"status": "ok", "identifier": identifier, "lookup_id": identifier, "quantity": value}, "source_rows": matched["source_row"].dropna().tolist() if "source_row" in matched else []}
             if re.search(r"\b(total|amount|value|paid|payable)\b", q):
                 amount_col = next((column for column in ("invoice_total", "net_payable", "total_amount", "amount", "sales_subtotal") if column in matched.columns and matched[column].notna().any()), None)
                 if amount_col:

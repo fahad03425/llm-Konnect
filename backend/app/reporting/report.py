@@ -359,7 +359,7 @@ def gather_report_data(
 
     preset_days_map = {"7d": 7, "28d": 28, "30d": 30, "90d": 90}
     window_days = preset_days_map.get(str(range_preset or "").strip().lower())
-    if window_days is None and report_type in ("weekly_pharmacy", "weekly_ecommerce"):
+    if window_days is None and range_preset != "custom" and report_type in ("weekly_pharmacy", "weekly_ecommerce"):
         window_days = 7
 
     # Compute all-time results first; windowed sales KPIs are replaced below with an
@@ -485,7 +485,12 @@ def gather_report_data(
     # Extract rich executive metrics from raw data if available, fallback to canonical
     df_for_metrics = weekly_metrics_df if weekly_metrics_df is not None else (raw_df if (raw_df is not None and not raw_df.empty) else source_df)
     em, dims = _extract_executive_metrics(df_for_metrics)
-    if is_weekly_pharmacy and source_df is not None and not source_df.empty:
+    if range_preset == "custom" and not is_ecommerce and source_df is not None:
+        from app.analytics.kpi import classify_transactions
+
+        sale_rows = source_df.loc[classify_transactions(source_df).sale]
+        dims["monthly_trend"] = _extract_monthly_trend(sale_rows)
+    if is_weekly_pharmacy and range_preset != "custom" and source_df is not None and not source_df.empty:
         # Keep transaction-level comparisons scoped to the selected week, while
         # allowing the trend chart to use the full history available in this file.
         dims["monthly_trend"] = _extract_monthly_trend(source_df)
@@ -734,6 +739,12 @@ def gather_report_data(
     em.source_filename = source_label
     period_label = f"Week ending {comparison['current_end']}" if comparison.get("current_end") else em.reporting_period
     report_title = f"{effective_name} | {source_label} | {period_label} Performance & Growth Report"
+    if range_preset == "custom" and filters and filters.date_from and filters.date_to:
+        from app.analytics.models import Period
+
+        period = Period(start=filters.date_from, end=filters.date_to)
+        em.reporting_period = f"{filters.date_from} to {filters.date_to}"
+
     source_data_complete = not bool((source_df is not None and source_df.attrs.get("incomplete_source")) or (raw_df is not None and raw_df.attrs.get("incomplete_source")))
     source_data_warning = None if source_data_complete else (
         "This report was calculated from available embedded records, but the knowledge base marked the selected source as incomplete. "
@@ -2001,10 +2012,15 @@ def generate_report(
             # strictly verified with metric-bound claim checking and 1 retry,
             # falling back cleanly to the deterministic blueprint summary if
             # Ollama is unavailable or fails verification.
-            ollama_ready = bool(
-                hasattr(_report_llm, "is_ollama_alive")
-                and _report_llm.is_ollama_alive(timeout=0.5)
-            )
+            from app.core.offline_policy import OfflinePolicyError
+
+            try:
+                ollama_ready = bool(
+                    hasattr(_report_llm, "is_ollama_alive")
+                    and _report_llm.is_ollama_alive(timeout=0.5)
+                )
+            except OfflinePolicyError:
+                ollama_ready = False
             if ollama_ready:
                 try:
                     if progress_callback:
@@ -2074,6 +2090,10 @@ def generate_report(
                     warnings.append(
                         f"Local Ollama narrative fallback (using verified deterministic summary): {exc}"
                     )
+
+            if active_blueprint.narrative_source == "deterministic":
+                model_used = active_blueprint.model_used = None
+                active_blueprint.methodology_notes.append("Narrative source: deterministic analysis of the selected data.")
 
             if progress_callback:
                 progress_callback(80, "Verifying all report claims against deterministic ground truth")

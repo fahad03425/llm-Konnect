@@ -1,3 +1,4 @@
+import os
 import sys
 import asyncio
 
@@ -44,6 +45,11 @@ import threading
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from app.core.config import settings
+from app.core.offline_policy import OfflinePolicyError, install_socket_guard
+
+install_socket_guard()
+if settings.strict_offline:
+    os.environ["ANONYMIZED_TELEMETRY"] = "False"
 import app.schema  # ensures all domain packs (pharmacy, etc.) register on startup
 from app.api import routes, kb, chat, analytics, report, files, anomaly, security, models, speech
 from app.home import router as home_router
@@ -58,7 +64,11 @@ async def lifespan(app: FastAPI):
     def _start_ollama():
         try:
             from app.core.llm import llm
-            if llm.ensure_ollama_running(wait_timeout=6.0):
+            if settings.strict_offline or os.getenv("KONNECT_DISABLE_OLLAMA_AUTOSTART") == "1":
+                available = llm.is_ollama_alive(timeout=2.0)
+            else:
+                available = llm.ensure_ollama_running(wait_timeout=6.0)
+            if available:
                 print("[Startup] Ollama is available; chat models will load on first use.")
         except Exception as e:
             print(f"[Startup] Ollama auto-start / model pre-warm notice: {e}")
@@ -94,6 +104,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+
+from starlette.responses import JSONResponse
+
+
+@app.exception_handler(OfflinePolicyError)
+async def offline_policy_error(request, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=403)
+
 
 from app.core.workload import AnalyticsAdmissionMiddleware
 app.add_middleware(AnalyticsAdmissionMiddleware)
@@ -132,7 +150,10 @@ async def health():
 @app.get("/api/ollama/status")
 async def ollama_status():
     import httpx
+    from app.core.offline_policy import require_ollama_endpoint
+
     try:
+        require_ollama_endpoint(settings.ollama_host)
         async with httpx.AsyncClient(timeout=3.0, trust_env=False) as client:
             response = await client.get(settings.ollama_host.rstrip('/') + '/api/tags')
             response.raise_for_status()

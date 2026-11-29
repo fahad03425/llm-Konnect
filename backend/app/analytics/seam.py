@@ -204,7 +204,7 @@ def compute_for_question(
 
     if domain == "ecommerce":
         from app.analytics.commerce_queries import parse_commerce_intent, execute_commerce_intent
-        intent = parse_commerce_intent(question)
+        intent = parse_commerce_intent(question, df)
         if intent is not None:
             result = execute_commerce_intent(intent, df, kpi_filters)
             return {result.key: result}, result.provenance.source_rows

@@ -5,10 +5,14 @@ Exposes the orchestrator from `app.reporting.report` over HTTP.
 Supports dual-format HTML and PDF generation and secure download.
 """
 
+from datetime import date
 from pathlib import Path
+
+import pandas as pd
 from threading import Lock
 import time
 from typing import List, Optional
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -73,6 +77,18 @@ class ReportRequest(KPIRequest):
     )
     generation_id: Optional[str] = Field(None, description="Client-generated ID used to poll report progress")
 
+    def custom_period(self):
+        if self.range_preset != "custom":
+            return None
+        try:
+            start = date.fromisoformat(self.filters.date_from)
+            end = date.fromisoformat(self.filters.date_to)
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise HTTPException(422, "Enter a valid start and end date.") from exc
+        if start > end:
+            raise HTTPException(422, "Start date must be on or before end date.")
+        return start, end
+
 
 @router.post("/generate")
 def generate(req: ReportRequest, report_type: Optional[str] = None):
@@ -86,7 +102,17 @@ def generate(req: ReportRequest, report_type: Optional[str] = None):
 
         # 1. Load canonical data using existing analytics pipeline
         _set_progress(req.generation_id, 5, "Reading selected data source and mapping columns", domain=req.domain)
+        period = req.custom_period()
         canonical, mapping, raw = _load_canonical(req, include_raw=True)
+        if period:
+            if "date" not in canonical:
+                raise HTTPException(422, "The selected source has no mapped date field.")
+            dates = pd.to_datetime(canonical["date"], errors="coerce").dt.date
+            canonical = canonical.loc[dates.notna() & dates.ge(period[0]) & dates.le(period[1])].copy()
+            if canonical.empty:
+                raise HTTPException(422, "No dated records match the selected range.")
+            # Build executive tables from the same canonical rows as the KPIs.
+            raw = None
         _set_progress(req.generation_id, 18, "Source loaded; starting calculations", domain=req.domain)
 
         # 2. Run full report generation pipeline
@@ -117,16 +143,16 @@ def generate(req: ReportRequest, report_type: Optional[str] = None):
         # 4. Attach report output
         body["report"] = report_result.to_dict()
 
-        # 5. Expose download URLs for generated formats
-        # 5. Expose download URLs for generated formats
+        # Expose the same domain-scoped links used by saved reports.
+        query = urlencode({"domain": req.domain})
         if report_result.html_path:
             html_fn = Path(report_result.html_path).name
-            body["download_url_html"] = f"/api/report/download/{html_fn}"
-            body["download_url"] = f"/api/report/download/{html_fn}"  # backward compatibility
+            body["download_url_html"] = f"/api/report/download/{html_fn}?{query}"
+            body["download_url"] = f"/api/report/download/{html_fn}?{query}"  # backward compatibility
 
         if report_result.pdf_path:
             pdf_fn = Path(report_result.pdf_path).name
-            body["download_url_pdf"] = f"/api/report/download/{pdf_fn}"
+            body["download_url_pdf"] = f"/api/report/download/{pdf_fn}?{query}"
 
         # 6. Save companion metadata file for disk history
         try:

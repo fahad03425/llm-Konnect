@@ -1,3 +1,4 @@
+import { indexLocalDocument, isDocumentUpload } from '../../utils/documents';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
@@ -72,6 +73,7 @@ export const LiteConnect: React.FC = () => {
     const [detectedDbs, setDetectedDbs] = useState<any[]>([]);
 
     const [isUploading, setIsUploading] = useState(false);
+    const [isIndexingDocument, setIsIndexingDocument] = useState(false);
     const [isConnectingSource, setIsConnectingSource] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
     const [processingStage, setProcessingStage] = useState<string>('');
@@ -226,6 +228,16 @@ export const LiteConnect: React.FC = () => {
             const fp = uploadData.file_path;
             setUploadedPath(fp);
 
+            if (isDocumentUpload(file.name)) {
+                setIsIndexingDocument(true);
+                const indexed = await indexLocalDocument(fp, domain);
+                setActivePath(fp);
+                setIngestSuccessMsg(`Indexed ${indexed.total_chunks} document chunks.`);
+                setStep(3);
+                markDataChanged();
+                return;
+            }
+
             // Sheet discovery for Excel workbooks
             let targetSheet: string | null = null;
             if (/\.(xlsx|xls|xlx|xlsm)$/i.test(file.name)) {
@@ -250,6 +262,7 @@ export const LiteConnect: React.FC = () => {
             setStatusError(err.message || 'Failed to process file');
         } finally {
             setIsUploading(false);
+            setIsIndexingDocument(false);
         }
     };
 
@@ -607,7 +620,7 @@ export const LiteConnect: React.FC = () => {
                             }}
                         >
                             <UploadCloud size={18} />
-                            Upload Excel or CSV
+                            Upload a spreadsheet or document
                         </button>
 
                         <button
@@ -654,7 +667,7 @@ export const LiteConnect: React.FC = () => {
                             </div>
                             <strong style={{ fontSize: '1.1rem', color: 'var(--ink-primary)' }}>Drop your Excel or CSV file here</strong>
                             <p className="subtle" style={{ fontSize: 'var(--text-size-control)', margin: 0 }}>
-                                Supports .xlsx, .xls, and .csv files from your computer
+                                Supports CSV, Excel, TXT, PDF, and DOCX files
                             </p>
 
                             <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
@@ -676,12 +689,12 @@ export const LiteConnect: React.FC = () => {
                                     {isUploading ? (
                                         <>
                                             <Clock size={16} className="animate-spin" />
-                                            Uploading &amp; inspecting...
+                                            {isIndexingDocument ? 'Indexing document locally...' : 'Uploading & inspecting...'}
                                         </>
                                     ) : (
                                         <>
                                             Choose file
-                                            <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFileSelect} disabled={isUploading} hidden />
+                                            <input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf,.docx" onChange={handleFileSelect} disabled={isUploading} hidden />
                                         </>
                                     )}
                                 </label>

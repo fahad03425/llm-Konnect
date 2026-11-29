@@ -1,3 +1,4 @@
+import { indexLocalDocument, isDocumentUpload } from '../utils/documents';
 import { apiFetch } from '../utils/api';
 // ============================================================
 //  ConnectSource.tsx — 6-step data-connection wizard
@@ -178,6 +179,29 @@ function ConnectSourceContent() {
 
     const { user } = useUser();
     const domain = user.domain;
+    const [websiteUrl, setWebsiteUrl] = useState('');
+    const [websiteRefresh, setWebsiteRefresh] = useState(false);
+    const [websiteBusy, setWebsiteBusy] = useState(false);
+    const [websiteStatus, setWebsiteStatus] = useState('');
+    async function indexWebsite() {
+        setWebsiteBusy(true);
+        setWebsiteStatus('');
+        try {
+            const response = await apiFetch('/api/kb/websites', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: websiteUrl.trim(), domain, refresh: websiteRefresh }),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Website indexing failed.');
+            setWebsiteStatus(result.unchanged ? 'Website already indexed. Select it in Ask.' : 'Website indexed. Select it in Ask.');
+        } catch (error) {
+            setWebsiteStatus(error instanceof Error ? error.message : 'Website indexing failed.');
+        } finally {
+            setWebsiteBusy(false);
+        }
+    }
+
     const [canonicalFields, setCanonicalFields] = useState<string[]>([]);
     const defaultSourceOptions = { date_format: 'auto', number_format: 'dot_decimal', record_kind: 'unspecified', timezone: 'Asia/Karachi' };
     useEffect(() => {
@@ -401,6 +425,17 @@ function ConnectSourceContent() {
             setFilePath(fp);
             if (data.filename) setFileName(data.filename);
             markDataChanged();
+
+            if (isDocumentUpload(file.name)) {
+                const indexed = await indexLocalDocument(fp, domain);
+                setIngestMsg(`Indexed ${indexed.total_chunks} document chunks.`);
+                setActivePath(fp);
+                setUploadSt(idle());
+                setStep(6);
+                markDataChanged();
+                void fetchKBStats();
+                return;
+            }
 
             let firstSheet: string | null = null;
             if (/\.(xlsx|xls|xlx|xlsm)$/i.test(file.name)) {
@@ -1454,6 +1489,24 @@ function ConnectSourceContent() {
                     {sourceType === 'file' && (
                         <>
                             <UploadZone file={file} onFileChange={resetFile} />
+
+                            {step === 0 && (
+                                <form onSubmit={event => { event.preventDefault(); void indexWebsite(); }}>
+                                    <label htmlFor="website-source">Public website URL</label>
+                                    <input id="website-source" type="url" value={websiteUrl} required
+                                        placeholder="https://example.com/"
+                                        onChange={event => { setWebsiteUrl(event.target.value); setWebsiteStatus(''); }} />
+                                    <label>
+                                        <input type="checkbox" checked={websiteRefresh}
+                                            onChange={event => setWebsiteRefresh(event.target.checked)} />
+                                        Refresh existing source
+                                    </label>
+                                    <button className="btn-primary" disabled={websiteBusy || !websiteUrl.trim()}>
+                                        {websiteBusy ? 'Indexing website?' : 'Index website'}
+                                    </button>
+                                    {websiteStatus && <p role="status">{websiteStatus}</p>}
+                                </form>
+                            )}
 
                             {sheets.length > 1 && (
                                 <div className="sheet-select-wrap">

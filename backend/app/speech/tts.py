@@ -263,6 +263,10 @@ class LocalTTSService:
         timeout_sec: float,
         cancel_event: threading.Event,
     ) -> bytes:
+        from app.core.offline_policy import strict_offline
+
+        if strict_offline():
+            raise SpeechServiceError("offline_policy", "Edge speech needs internet. Select a local voice.", 403)
         import asyncio
         import edge_tts
 
@@ -355,6 +359,10 @@ class LocalTTSService:
         timeout_sec: float,
         cancel_event: threading.Event,
     ) -> bytes:
+        from app.core.offline_policy import strict_offline
+
+        if strict_offline():
+            raise SpeechServiceError("offline_policy", "Edge speech needs internet. Select a local voice.", 403)
         import asyncio
         import edge_tts
 

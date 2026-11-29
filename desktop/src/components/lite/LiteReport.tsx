@@ -85,6 +85,7 @@ export const LiteReport: React.FC = () => {
         weeklyBusinessName,
         setWeeklyBusinessName,
         weeklyRangePreset,
+        weeklyStartDate, setWeeklyStartDate, weeklyEndDate, setWeeklyEndDate,
         setWeeklyRangePreset,
         weeklyReportFocus,
         setWeeklyReportFocus,
@@ -250,11 +251,13 @@ export const LiteReport: React.FC = () => {
         await fetchHistory();
     };
 
-    const handleDownloadPdf = (pdfUrl?: string) => {
+    const openReportFile = (pdfUrl?: string, download = true) => {
         const targetUrl = pdfUrl || weeklyResult?.download_url_pdf;
         if (targetUrl) {
             const fullUrl = targetUrl.startsWith('http') ? targetUrl : `${API_BASE}${targetUrl}`;
-            window.open(fullUrl, '_blank');
+            const url = new URL(fullUrl);
+            if (download) url.searchParams.set('download', 'true');
+            window.open(url.href, '_blank');
         }
     };
 
@@ -498,7 +501,14 @@ export const LiteReport: React.FC = () => {
                             <option value="30d">Last 30 Days</option>
                             <option value="90d">Last 90 Days</option>
                             <option value="all">Full Dataset</option>
+                            <option value="custom">Custom Date Range</option>
                         </select>
+                        {weeklyRangePreset === 'custom' && (
+                            <>
+                                <label>Start date <input type="date" className="re-select" value={weeklyStartDate} onChange={e => setWeeklyStartDate(e.target.value)} disabled={weeklyIsGenerating} /></label>
+                                <label>End date <input type="date" className="re-select" value={weeklyEndDate} onChange={e => setWeeklyEndDate(e.target.value)} disabled={weeklyIsGenerating} /></label>
+                            </>
+                        )}
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -671,7 +681,7 @@ export const LiteReport: React.FC = () => {
                             {weeklyResult.download_url_html && (
                                 <button
                                     type="button"
-                                    onClick={() => handleDownloadPdf(weeklyResult.download_url_html)}
+                                    onClick={() => openReportFile(weeklyResult.download_url_html, false)}
                                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', color: 'var(--ink-primary)', fontWeight: 600, fontSize: 'var(--text-size-control)', cursor: 'pointer' }}
                                 >
                                     <ExternalLink size={15} />
@@ -681,7 +691,7 @@ export const LiteReport: React.FC = () => {
                             {weeklyResult.download_url_pdf && (
                                 <button
                                     type="button"
-                                    onClick={() => handleDownloadPdf()}
+                                    onClick={() => openReportFile()}
                                     className="button primary"
                                     style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '10px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: 'var(--text-size-control)', border: 'none', cursor: 'pointer' }}
                                 >
@@ -862,7 +872,7 @@ export const LiteReport: React.FC = () => {
                                             {rep.downloadPdfUrl ? (
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleDownloadPdf(rep.downloadPdfUrl)}
+                                                    onClick={() => openReportFile(rep.downloadPdfUrl)}
                                                     style={{ padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
                                                 >
                                                     <Download size={13} />
@@ -871,7 +881,7 @@ export const LiteReport: React.FC = () => {
                                             ) : rep.downloadHtmlUrl ? (
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleDownloadPdf(rep.downloadHtmlUrl)}
+                                                    onClick={() => openReportFile(rep.downloadHtmlUrl)}
                                                     style={{ padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
                                                 >
                                                     <ExternalLink size={13} />

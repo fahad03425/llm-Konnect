@@ -72,6 +72,11 @@ cd llm-Konnect
 
 > **Important:** Create the virtual environment at **`backend/venv`** (not root `.venv`) so `scripts/run_desktop.ps1` and `scripts/test-backend.ps1` auto-detect it immediately.
 
+Copy the environment template if you want custom settings (optional — defaults work out of the box):
+```powershell
+Copy-Item .env.example backend\.env
+```
+
 **Windows (PowerShell):**
 ```powershell
 python -m venv backend\venv
@@ -296,6 +301,9 @@ cd backend
 # E-Commerce Isolation & Workflow tests
 .\venv\Scripts\python.exe -m pytest tests/test_ecommerce_chat_modes.py tests/test_domain_isolation.py tests/test_ecommerce_workflow_e2e.py -q
 
+# Website Ingestion, Local Documents, Strict Offline & WordPress API tests
+.\venv\Scripts\python.exe -m pytest tests/test_wordpress_api.py tests/test_website_ingestion.py tests/test_strict_offline.py tests/test_local_documents.py -q
+
 cd ..
 ```
 
@@ -304,12 +312,30 @@ Or use the test runner wrapper from the repo root:
 .\scripts\test-backend.ps1
 ```
 
-### 2. Frontend TypeScript & Production Build Check
+### 2. Frontend TypeScript, Production Build & Offline Tests
 
 ```powershell
 cd desktop
 npm run build
+node scripts/test_offline_desktop.mjs
 cd ..
+```
+
+### 3. WordPress & WooCommerce Plugin (`integrations/wordpress/`)
+
+1. Zip `integrations/wordpress/llm-konnect/` and upload via **WordPress Admin → Plugins → Add New → Upload Plugin**, then activate.
+2. Open **Tools → LLM-Konnect**, verify the local backend port (`8760`) and domain, index public posts/pages, or sync WooCommerce orders/products.
+3. Run the PHP syntax and stubbed plugin checks (requires PHP 8.0+):
+   ```powershell
+   php -l integrations/wordpress/llm-konnect/llm-konnect.php
+   php -l integrations/wordpress/llm-konnect/uninstall.php
+   php -n integrations/wordpress/test-plugin.php
+   ```
+
+### 4. Python SDK (`sdk/`)
+
+```powershell
+pip install -e .
 ```
 
 ### 3. Live Ollama Verification (Optional — Requires Ollama Running)

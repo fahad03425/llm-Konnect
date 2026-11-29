@@ -253,6 +253,9 @@ class OnlineLLMManager:
 
     @property
     def mode(self) -> str:
+        from app.core.offline_policy import strict_offline
+        if strict_offline():
+            return "offline"
         with self._lock:
             return str(self._state.get("mode", "offline"))
 
@@ -393,6 +396,9 @@ class OnlineLLMManager:
 
     def set_mode(self, mode: str, privacy_acknowledged: Optional[bool] = None) -> Dict[str, Any]:
         clean_mode = str(mode or "").strip().lower()
+        if clean_mode == "online":
+            from app.core.offline_policy import require_network_feature
+            require_network_feature("Online mode")
         if clean_mode not in VALID_MODES:
             raise ValueError(f"Invalid mode '{mode}'. Must be 'offline' or 'online'.")
 
@@ -520,6 +526,8 @@ class OnlineLLMManager:
         model: Optional[str] = None,
         format: Optional[Any] = None,
     ) -> str:
+        from app.core.offline_policy import require_network_feature
+        require_network_feature("Cloud inference")
         provider, label, base_url, active_model, api_key = self._resolve_endpoint(model=model)
         url = f"{base_url}/chat/completions"
         headers = self._build_headers(provider, api_key)
@@ -569,6 +577,8 @@ class OnlineLLMManager:
         options: Optional[Dict[str, Any]] = None,
         model: Optional[str] = None,
     ) -> Generator[str, None, None]:
+        from app.core.offline_policy import require_network_feature
+        require_network_feature("Cloud inference")
         provider, label, base_url, active_model, api_key = self._resolve_endpoint(model=model)
         url = f"{base_url}/chat/completions"
         headers = self._build_headers(provider, api_key)
@@ -627,6 +637,8 @@ class OnlineLLMManager:
         base_url: Optional[str] = None,
         api_key: Optional[str] = None,
     ) -> Dict[str, Any]:
+        from app.core.offline_policy import require_network_feature
+        require_network_feature("Cloud inference")
         started = time.perf_counter()
         try:
             eff_provider, label, eff_base_url, eff_model, eff_key = self._resolve_endpoint(

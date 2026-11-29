@@ -235,7 +235,7 @@ def _filter_ecommerce_df(
 # Eligibility & Grain Helpers
 # ---------------------------------------------------------------------------
 
-def _get_sale_mask(df: pd.DataFrame) -> Tuple[pd.Series, List[str]]:
+def _get_sale_mask(df: pd.DataFrame, *, include_all_statuses: bool = False) -> Tuple[pd.Series, List[str]]:
     """
     Boolean mask for rows representing eligible sales / orders.
     Excludes:
@@ -271,6 +271,9 @@ def _get_sale_mask(df: pd.DataFrame) -> Tuple[pd.Series, List[str]]:
         if test_OnSale.any():
             notes.append(f"Excluded {int(test_OnSale.sum())} test order row(s)")
             mask &= ~test_flag
+
+    if include_all_statuses:
+        return mask, notes
 
     if "cancelled_at" in df.columns:
         canc_val = df["cancelled_at"].fillna("").astype(str).str.strip().str.lower()

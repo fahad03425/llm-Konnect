@@ -621,6 +621,8 @@ class TallyConnector(Connector):
 
     def _fetch_from_http(self, table_or_query: Optional[str] = None) -> bytes:
         """Sends standard TDL XML export envelope to Tally's local HTTP server."""
+        from app.core.offline_policy import require_network_feature
+        require_network_feature("Live HTTP and ODBC sources")
         import requests
         url = self._get_http_url()
         report, company = self._resolve_http_report(table_or_query)
@@ -685,6 +687,8 @@ class TallyConnector(Connector):
 
     def _fetch_odbc(self, table_or_query: Optional[str] = None) -> pd.DataFrame:
         """Read a Tally ODBC collection through an installed Tally DSN."""
+        from app.core.offline_policy import require_network_feature
+        require_network_feature("Live HTTP and ODBC sources")
         try:
             import pyodbc
         except ImportError as exc:
@@ -776,6 +780,8 @@ class LocalDBConnector(Connector):
         return sqlite3.connect(self.path_or_url)
         
     def _get_odbc_conn(self):
+        from app.core.offline_policy import require_network_feature
+        require_network_feature("Live HTTP and ODBC sources")
         try:
             import pyodbc
         except ImportError:

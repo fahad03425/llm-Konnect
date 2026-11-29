@@ -214,6 +214,8 @@ def sync_drap_data(
     Fetch DRAP recalls, safety alerts, regulatory notifications (with PDF/OCR extraction),
     and the full MRP table into the isolated SQLite + FTS5 store. Safe to call offline.
     """
+    from app.core.offline_policy import require_network_feature
+    require_network_feature("Regulatory refresh")
     init_drap_schema(DRAP_DB_PATH)
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     headers = {"User-Agent": "LLM-Konnect-Regulatory-Sync/1.1"}
@@ -455,6 +457,8 @@ def start_drap_sync_background(
     extract_pdfs: bool = True,
 ) -> Dict[str, Any]:
     """Launch sync_drap_data in a daemon thread if not already running; returns current status."""
+    from app.core.offline_policy import require_network_feature
+    require_network_feature("Regulatory refresh")
     with _JOB_LOCK:
         if _JOB_STATE["running"]:
             status = get_drap_status(DRAP_DB_PATH)

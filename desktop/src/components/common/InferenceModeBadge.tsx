@@ -1,62 +1,70 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Cloud, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../../utils/api';
 import { useUser } from '../../context/UserContext';
 
-type OnlineStatus = {
+type Readiness = {
     mode: 'offline' | 'online';
-    provider?: string;
-    provider_label?: string;
-    model?: string;
-    ready?: boolean;
+    strict_offline?: boolean;
+    overall_ready?: boolean;
+    ollama?: { available?: boolean };
+    chat_model?: { ready?: boolean };
+    embeddings?: { ready?: boolean };
 };
 
 export const InferenceModeBadge: React.FC = () => {
-    const { openSettings } = useUser();
-    const [status, setStatus] = useState<OnlineStatus>({ mode: 'offline' });
-
-    const fetchMode = useCallback(async () => {
-        try {
-            const resp = await apiFetch('/api/models/online');
-            if (!resp.ok) return;
-            const data = await resp.json();
-            if (data && (data.mode === 'online' || data.mode === 'offline')) {
-                setStatus({
-                    mode: data.mode,
-                    provider: data.provider,
-                    provider_label: data.provider_label,
-                    model: data.model,
-                    ready: Boolean(data.ready),
-                });
-            }
-        } catch {
-            // Keep last known state silently
-        }
-    }, []);
+    const { openSettings, user } = useUser();
+    const [status, setStatus] = useState<Readiness | null | undefined>(undefined);
 
     useEffect(() => {
-        fetchMode();
-        const handler = () => {
-            fetchMode();
+        let active = true;
+        let current: AbortController | undefined;
+        const refresh = async () => {
+            current?.abort();
+            const controller = new AbortController();
+            current = controller;
+            const timeout = setTimeout(() => controller.abort(), 3500);
+            try {
+                const response = await apiFetch(
+                    '/api/models/readiness?domain=' + encodeURIComponent(user.domain),
+                    { signal: controller.signal },
+                );
+                if (!response.ok) throw new Error('Readiness unavailable');
+                const next: Readiness = await response.json();
+                if (active && current === controller) setStatus(next);
+            } catch {
+                if (active && current === controller) setStatus(null);
+            } finally {
+                clearTimeout(timeout);
+            }
         };
-        window.addEventListener('models:updated', handler);
-        return () => window.removeEventListener('models:updated', handler);
-    }, [fetchMode]);
+        void refresh();
+        const retry = setInterval(refresh, 10000);
+        window.addEventListener('models:updated', refresh);
+        return () => {
+            active = false;
+            current?.abort();
+            clearInterval(retry);
+            window.removeEventListener('models:updated', refresh);
+        };
+    }, [user.domain]);
 
-    const isOnline = status.mode === 'online';
-    const shortProvider = status.provider
-        ? status.provider.charAt(0).toUpperCase() + status.provider.slice(1)
-        : 'Cloud';
+    const isOnline = status?.mode === 'online';
+    const label = status === undefined ? 'Checking local backend'
+        : status === null ? 'Backend unavailable'
+        : isOnline ? (status.overall_ready ? 'Online ready' : 'Online setup needed')
+        : !status.ollama?.available ? 'Local Ollama unavailable'
+        : !status.chat_model?.ready ? 'Local chat model missing'
+        : !status.embeddings?.ready ? 'Local embeddings missing'
+        : status.strict_offline ? 'Strict offline ready'
+        : 'Local AI ready';
 
     return (
         <button
             type="button"
             onClick={openSettings}
-            title={
-                isOnline
-                    ? `Online Mode (${status.provider_label || shortProvider}: ${status.model || 'Not configured'}). Click to configure.`
-                    : 'Offline Mode (100% Local Ollama). Click to configure or switch to Online Mode.'
-            }
+            title={status?.strict_offline ? label + ' (strict offline policy enabled)' : label}
+            aria-live="polite"
             style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -72,12 +80,12 @@ export const InferenceModeBadge: React.FC = () => {
                 background: isOnline
                     ? 'rgba(59, 130, 246, 0.12)'
                     : 'rgba(16, 185, 129, 0.10)',
-                color: isOnline ? '#3b82f6' : '#10b981',
+                color: !status?.overall_ready ? 'inherit' : isOnline ? '#3b82f6' : '#10b981',
                 whiteSpace: 'nowrap',
             }}
         >
             {isOnline ? <Cloud size={13} /> : <ShieldCheck size={13} />}
-            <span>{isOnline ? `Online · ${shortProvider}` : 'Offline · Local'}</span>
+            <span>{label}</span>
         </button>
     );
 };

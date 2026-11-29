@@ -31,6 +31,7 @@ class Settings(BaseSettings):
 
     # Online Cloud LLM Mode (opt-in; defaults to offline)
     llm_mode: str = "offline"
+    strict_offline: bool = False
     gemini_api_key: Optional[str] = None
     groq_api_key: Optional[str] = None
     openrouter_api_key: Optional[str] = None
@@ -114,6 +115,7 @@ class Settings(BaseSettings):
     speech_espeak_path: Optional[str] = None
 
     # Paths
+    registry_db_path: Optional[str] = None
     storage_dir: str = str(BACKEND_ROOT / "data" / "storage")
     reports_dir: str = str(BACKEND_ROOT / "reports")
     # Local Security & Encryption At Rest (Module 5.1)

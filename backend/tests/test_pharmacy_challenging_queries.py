@@ -29,7 +29,7 @@ from app.schema.normalize import apply_mapping
 from app.schema.pharmacy import PharmacyDomainPack
 
 CSV_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "data", "samples", "challenging_pharma_sales.csv")
+    os.path.join(os.path.dirname(__file__), "fixtures", "source_samples", "challenging_pharma_sales.csv")
 )
 
 

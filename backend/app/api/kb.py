@@ -84,6 +84,36 @@ def ingest_source(req: IngestRequest):
     _begin_ingestion(req.file_path)
 
     try:
+        from app.ingestion.documents import extract_document
+
+        document = extract_document(req.file_path, force_table=req.mapping is not None)
+        if document is not None:
+            from pathlib import Path as LocalPath
+
+            kind, sections = document
+            if previous_record and previous_record.status == "active" and previous_record.strategy == "document":
+                if previous_record.file_hash == file_registry.calculate_hash(req.file_path):
+                    return {"total_chunks": previous_record.chunk_count, "file_id": previous_record.file_id,
+                            "filename": previous_record.filename, "source_type": kind, "unchanged": True}
+            record = file_registry.set_file_status(
+                file_path=req.file_path, status="processing", domain=req.domain,
+                strategy="document", file_id=req.file_id or (previous_record.file_id if previous_record else None),
+            )
+            active_file_id = record.file_id
+            summary = _kb.add_text_documents(
+                [text for text, _ in sections],
+                source_meta={"source_file": req.file_path, "source_connector": kind,
+                             "locations": [location for _, location in sections]},
+                domain=req.domain, file_id=active_file_id, replace_existing=True,
+                cancel_check=lambda: _is_task_cancelled(req.file_path),
+            )
+            published = True
+            file_registry.register_or_update(
+                req.file_path, summary.total_chunks, domain=req.domain,
+                strategy="document", file_id=active_file_id,
+            )
+            return {**summary.model_dump(), "filename": LocalPath(req.file_path).name, "source_type": kind}
+
         connector = detect_connector(req.file_path)
         if hasattr(connector, "cancel_check"):
             connector.cancel_check = lambda: _is_task_cancelled(req.file_path)
@@ -252,6 +282,53 @@ def ingest_source(req: IngestRequest):
         raise HTTPException(status_code=400, detail=safe_err) from e
     finally:
         _finish_ingestion(req.file_path, active_file_id, published)
+
+
+class WebsiteRequest(BaseModel):
+    url: str
+    domain: str = Field(default_factory=get_default_domain)
+    refresh: bool = False
+
+
+@router.post("/websites")
+def index_website(req: WebsiteRequest):
+    """Index or refresh one public page, retaining its local document snapshot."""
+    from hashlib import sha256
+    from http.client import HTTPException as FetchError
+    from app.core.offline_policy import OfflinePolicyError
+    from app.ingestion.website import fetch_page, normalize_url
+
+    try:
+        url = normalize_url(req.url)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    require_source_owner(req.domain, path=url, registry=file_registry)
+    prior = file_registry.get_file_by_path(url)
+    if prior and (prior.file_path != url or prior.source_type != "website"):
+        raise HTTPException(409, "The URL conflicts with an existing source.")
+    if prior and not req.refresh and prior.status == "active":
+        return {"url": url, "title": prior.filename, "file_id": prior.file_id,
+                "total_chunks": prior.chunk_count, "unchanged": True}
+
+    try:
+        title, sections = fetch_page(url)
+    except OfflinePolicyError as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except (FetchError, OSError, ValueError, LookupError) as exc:
+        raise HTTPException(422, "Website could not be fetched: " + str(exc)) from exc
+
+    file_id = prior.file_id if prior else "web_" + sha256(url.encode()).hexdigest()[:24]
+    summary = _kb.add_text_documents(
+        sections, domain=req.domain, file_id=file_id, replace_existing=True,
+        source_meta={"source_file": url, "source_connector": "website",
+                     "locations": [{"source_section": i, "section_kind": "Paragraph",
+                                    "source_url": url, "source_title": title}
+                                   for i in range(1, len(sections) + 1)]},
+    )
+    file_registry.register_or_update(url, summary.total_chunks, domain=req.domain,
+                                     strategy="document", file_id=file_id,
+                                     source_type="website", filename_override=title)
+    return {"url": url, "title": title, "file_id": file_id, "total_chunks": summary.total_chunks}
 
 
 @router.get("/ingest-progress")

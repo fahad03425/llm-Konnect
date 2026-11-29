@@ -156,6 +156,9 @@ class SyncWorker:
 
     def poll_registered_databases(self) -> Dict[str, Any]:
         """Check all registered databases for row count changes via fast DMV metadata (<2ms)."""
+        from app.core.offline_policy import strict_offline
+        if strict_offline():
+            return {"status": "blocked", "reason": "Database sync is disabled in strict offline mode."}
         if self._is_polling_db:
             return {"status": "in_progress"}
 
@@ -342,6 +345,9 @@ class SyncWorker:
 
     def sync_database_now(self, database_name: str) -> Dict[str, Any]:
         """Manually trigger immediate sync of all tables for a specific database."""
+        from app.core.offline_policy import strict_offline
+        if strict_offline():
+            return {"status": "blocked", "reason": "Database sync is disabled in strict offline mode."}
         from app.connectors.sql import SQLConnector
         conn_rec = file_registry.get_db_connection(database_name)
         if not conn_rec:

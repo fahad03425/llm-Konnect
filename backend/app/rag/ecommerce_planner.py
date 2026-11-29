@@ -35,6 +35,7 @@ _COMMERCE_VOCAB: Tuple[str, ...] = (
     "discount", "discounts", "discounted", "coupon", "coupons", "promo",
     "refund", "refunds", "refunded", "return", "returns", "returned",
     "shipping", "delivery", "freight", "tax", "taxes", "collected",
+    "delivered", "fulfilled", "pending", "cancelled", "canceled", "returned",
     "average", "mean", "total", "sum", "count", "number", "percentage", "percent", "rate", "share",
     "conversion", "velocity", "retention",
     # Entities & dimensions

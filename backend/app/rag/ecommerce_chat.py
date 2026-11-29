@@ -201,7 +201,8 @@ def normalize_ecommerce_question(question: str) -> str:
             (r"\bpichl[ae]y?\s+mahin[ae]y?\b", "last month"),
             (r"\bis\s+mahin[ae]y?\b", "this month"),
             (r"\bkitni\s+thi\b|\bkitna\s+tha\b|\bkitne\s+the\b|\bkitni\s+hai\b|\bkitna\s+hai\b", "was"),
-            (r"\bbike\b|\bbikay\b|\bbikri\b", "sold"),
+            (r"\bbike\b|\bbikay\b", "sold"),
+            (r"\bbikri\b", "sales"),
             (r"\bmau?jooda\s+(?:inventory|stock)\b", "current inventory"),
             (r"\bsirf\b", "only"),
             (r"\bcompare\s+karo\b", "compare"),
@@ -1257,17 +1258,22 @@ def _format_kpi_result(result: KPIResult, dimension: Optional[str] = None) -> st
     if not result.is_available:
         return result.reason or f"{result.name} is unavailable for the selected scope."
 
+    def group_name(row):
+        group = str(row.get("group", ""))
+        name = row.get("product_name")
+        return f"{name} ({group})" if name and name != group else group
+
     lines: List[str] = []
     if result.breakdown and dimension:
         label = dimension.replace("_", " ").title()
         if len(result.breakdown) == 1:
             winner = result.breakdown[0]
-            lines.append(f"**{winner['group']}** — {result.name}: {_format_kpi_value(replace(result, value=winner['value']))}")
+            lines.append(f"**{group_name(winner)}** — {result.name}: {_format_kpi_value(replace(result, value=winner['value']))}")
             lines.extend(["", f"| {label} | Value | Records |", "| --- | ---: | ---: |"])
         else:
             lines.extend([result.name, "", f"| {label} | Value | Records |", "| --- | ---: | ---: |"])
         for row in result.breakdown:
-            grp = str(row.get("group", "")).replace("|", "&#124;").replace("\n", " ")
+            grp = group_name(row).replace("|", "&#124;").replace("\n", " ")
             lines.append(f"| {grp} | {_format_kpi_value(replace(result, value=row['value']))} | {int(row.get('records', 0)):,} |")
         if result.unit == "correlation":
             lines.extend(["", f"Rating and return correlation: {_format_kpi_value(result)}. Values in the table are mean ratings."])
@@ -1547,7 +1553,40 @@ def _execute_ecommerce_request(
     # Extract & resolve period filters
     filters = extract_filters(intent_q, "ecommerce")
     filters.update(follow_up_extra_filters)
-    filters = _resolve_ecommerce_period_filters(intent_q, filters, records)
+    from app.analytics.reviews import analyze_reviews, is_review_analysis
+
+    if is_review_analysis(raw_question):
+        def resolve_review_period(review_rows):
+            resolved = _resolve_ecommerce_period_filters(intent_q, filters.copy(), review_rows)
+            return None if resolved.get("_date_filter_error") else KPIFilters.from_dict(resolved)
+
+        analysis = analyze_reviews(records, KPIFilters.from_dict(filters), resolve_period=resolve_review_period)
+        sources = []
+        if analysis:
+            evidence = analysis["evidence"]
+            refs = [(item["file_id"] or item["source_file"], item["source_row"]) for item in evidence]
+            sources = _build_ecommerce_citations(records, refs, scope)
+            lines = [
+                f"Analyzed {analysis['review_count']} selected reviews. Text sentiment uses English keyword cues, not star ratings.",
+                "Text sentiment: " + ", ".join(f"{label}: {count}" for label, count in analysis["text_sentiment"].items()),
+                "Topics: " + (", ".join(f"{topic}: {count}" for topic, count in analysis["topics"].items()) or "No recognized topics"),
+                "Linked entities: " + (", ".join(f"{item['value']} ({item['reviews']})" for item in analysis["entities"][:8]) or "None mapped"),
+                "Monthly review counts: " + (", ".join(f"{month}: {item['reviews']}" for month, item in analysis["monthly"].items()) or "No usable review dates"),
+            ]
+            lines.extend(item["action"] for item in analysis["recommendations"])
+            answer = "\n\n".join(lines)
+        else:
+            answer = "No analyzable reviews match the selected sources and filters."
+        return (
+            ChatResponse(answer=answer, route=RouteType.ANALYTICS, sources=sources,
+                         computed_values={"reviews": analysis}, session_id=request.session_id,
+                         timing=round(time.time() - start_time, 3)),
+            scope.scope_sig,
+            {"operation": "review_analytics"},
+        )
+    c_intent = parse_commerce_intent(intent_q, records)
+    if not (c_intent and c_intent.periods):
+        filters = _resolve_ecommerce_period_filters(intent_q, filters, records)
     date_error = filters.pop("_date_filter_error", None)
     if date_error:
         timing = round(time.time() - start_time, 3)
@@ -1698,11 +1737,23 @@ def _execute_ecommerce_request(
             )
 
     # 3g. Structured Commerce Queries (`commerce_queries.py`)
-    c_intent = parse_commerce_intent(intent_q)
     if c_intent is not None:
         result = execute_commerce_intent(c_intent, records, KPIFilters.from_dict(filters))
         payload = results_to_payload({result.key: result})
-        sources = _build_ecommerce_citations(records, result.provenance.source_row_refs or result.provenance.source_rows, scope)
+        evidence = result.provenance.source_row_refs or result.provenance.source_rows
+        if c_intent.periods and result.is_available:
+            date_col = next(column for column in ("date", "order_date") if column in records)
+            months = pd.to_datetime(records[date_col], errors="coerce").dt.strftime("%Y-%m")
+            sources = [
+                reference
+                for item in result.breakdown
+                for reference in _build_ecommerce_citations(
+                    records.loc[months.eq(item["group"])], evidence, scope,
+                    limit=20 // len(result.breakdown),
+                )
+            ]
+        else:
+            sources = _build_ecommerce_citations(records, evidence, scope)
         answer = _format_kpi_result(result, c_intent.dimension)
         timing = round(time.time() - start_time, 3)
         return (

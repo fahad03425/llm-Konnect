@@ -654,7 +654,10 @@ class FileRegistry:
             conn.commit()
             return cursor.rowcount > 0
 
-file_registry = FileRegistry()
+from app.core.config import settings
+from app.core.offline_policy import strict_offline
+
+file_registry = FileRegistry(settings.registry_db_path)
 file_registry.cleanup_stale_processing()
 
 # Pre-seed active connection for PharmacyPOS if present in registry
@@ -668,7 +671,7 @@ try:
     ):
         should_seed = True
 
-    if should_seed:
+    if should_seed and not strict_offline():
         file_registry.save_db_connection(
             database_name="PharmacyPOS",
             connection_string="mssql+pyodbc://localhost\\SQLEXPRESS/PharmacyPOS?driver=ODBC+Driver+17+for+SQL+Server&trusted_connection=yes",

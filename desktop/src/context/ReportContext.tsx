@@ -46,7 +46,7 @@ export interface GeneratedReportPayload {
     blueprint?: Record<string, any> | null;
 }
 
-export type ReportRangePreset = '7d' | '30d' | '90d' | 'all';
+export type ReportRangePreset = '7d' | '30d' | '90d' | 'all' | 'custom';
 export type ReportFocusMode =
     | 'auto'
     | 'executive_overview'
@@ -86,6 +86,10 @@ interface ReportContextType {
     weeklyPreviewMode: 'html' | 'pdf' | 'audit';
     setWeeklyPreviewMode: (mode: 'html' | 'pdf' | 'audit') => void;
     weeklyRangePreset: ReportRangePreset;
+    weeklyStartDate: string;
+    setWeeklyStartDate: (value: string) => void;
+    weeklyEndDate: string;
+    setWeeklyEndDate: (value: string) => void;
     setWeeklyRangePreset: (preset: ReportRangePreset) => void;
     weeklyReportFocus: ReportFocusMode;
     setWeeklyReportFocus: (focus: ReportFocusMode) => void;
@@ -176,6 +180,8 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     const [weeklyFormatHtml, setWeeklyFormatHtml] = useState<boolean>(true);
     const [weeklyAllowRetry, setWeeklyAllowRetry] = useState<boolean>(true);
     const [weeklyPreviewMode, setWeeklyPreviewMode] = useState<'html' | 'pdf' | 'audit'>('pdf');
+    const [weeklyStartDate, setWeeklyStartDate] = useState('');
+    const [weeklyEndDate, setWeeklyEndDate] = useState('');
     const [weeklyRangePreset, setWeeklyRangePreset] = useState<ReportRangePreset>('7d');
     const [weeklyReportFocus, setWeeklyReportFocus] = useState<ReportFocusMode>('auto');
     const [weeklyCustomInstructions, setWeeklyCustomInstructions] = useState<string>('');
@@ -253,6 +259,10 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
             return;
         }
 
+        if (weeklyRangePreset === 'custom' && (!weeklyStartDate || !weeklyEndDate || weeklyStartDate > weeklyEndDate)) {
+            setWeeklyError('Enter a start date and an end date in order.');
+            return;
+        }
         setWeeklyError(null);
         setWeeklyIsGenerating(true);
         setWeeklyGenerationProgress(1);
@@ -277,6 +287,7 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 report_type: 'dynamic',
                 report_focus: weeklyReportFocus,
                 range_preset: weeklyRangePreset,
+                ...(weeklyRangePreset === 'custom' ? { filters: { date_from: weeklyStartDate, date_to: weeklyEndDate } } : {}),
                 custom_instructions: weeklyCustomInstructions.trim() || undefined,
                 max_regeneration_attempts: weeklyAllowRetry ? 1 : 0,
                 formats: formats
@@ -299,7 +310,7 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
             setWeeklyGenerationStep('');
             setWeeklyGenerationProgress(0);
         }
-    }, [weeklySelectedFile, activePath, user?.domain, user?.organization, weeklyBusinessName, weeklyAllowRetry, weeklyFormatHtml, weeklyFormatPdf, weeklyReportFocus, weeklyRangePreset, weeklyCustomInstructions]);
+    }, [weeklySelectedFile, activePath, user?.domain, user?.organization, weeklyBusinessName, weeklyAllowRetry, weeklyFormatHtml, weeklyFormatPdf, weeklyReportFocus, weeklyRangePreset, weeklyStartDate, weeklyEndDate, weeklyCustomInstructions]);
 
     const clearWeeklyResult = useCallback(() => {
         setWeeklyResult(null);
@@ -385,6 +396,7 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 weeklyPreviewMode,
                 setWeeklyPreviewMode,
                 weeklyRangePreset,
+                weeklyStartDate, setWeeklyStartDate, weeklyEndDate, setWeeklyEndDate,
                 setWeeklyRangePreset,
                 weeklyReportFocus,
                 setWeeklyReportFocus,

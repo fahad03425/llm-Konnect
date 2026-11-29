@@ -226,23 +226,37 @@ def _get_global_embedder(model_name: str, progress_callback: Optional[Callable[[
                 if progress_callback:
                     progress_callback(32.0, "Loading local neural embedding model...")
                 import os
-                from sentence_transformers import SentenceTransformer
                 device = settings.embedding_device
                 resolved_source = resolve_embedding_model_source(model_name)
+                from app.core.offline_policy import strict_offline
+                offline = strict_offline() or local_only
+                if offline:
+                    resolved_source = inspect_local_embedding_cache(model_name)["resolved_source"]
+                    candidate = Path(resolved_source)
+                    weights = ("model.safetensors", "pytorch_model.bin", "model.safetensors.index.json")
+                    tokenizer = ("tokenizer.json", "vocab.txt", "sentencepiece.bpe.model", "spiece.model")
+                    if not ((candidate / "config.json").is_file()
+                            and any((candidate / name).is_file() for name in weights)
+                            and any((candidate / name).is_file() for name in tokenizer)):
+                        raise ValueError(
+                            "Local embedding files are incomplete. Set KONNECT_EMBEDDING_MODEL_PATH "
+                            "to a provisioned snapshot containing configuration, weights and tokenizer files."
+                        )
+                from sentence_transformers import SentenceTransformer
+                from app.core.llm import llm
                 try:
-                    # Try instant offline loading from provisioned path or local cache first
-                    _global_embedders[model_name] = SentenceTransformer(resolved_source, device=device, local_files_only=True)
-                except Exception:
-                    if local_only:
+                    _global_embedders[model_name] = SentenceTransformer(
+                        resolved_source, device=device, local_files_only=True
+                    )
+                except Exception as exc:
+                    if offline:
+                        raise ValueError(
+                            "Could not load the local embedding snapshot. Verify its weights, tokenizer "
+                            "and SentenceTransformer module files."
+                        ) from exc
+                    if not llm.is_online_mode():
                         raise
-                    # Fall back to online download if not cached yet
-                    try:
-                        os.environ.pop("HF_HUB_OFFLINE", None)
-                        os.environ.pop("TRANSFORMERS_OFFLINE", None)
-                        _global_embedders[model_name] = SentenceTransformer(resolved_source, device=device)
-                    finally:
-                        os.environ["HF_HUB_OFFLINE"] = "1"
-                        os.environ["TRANSFORMERS_OFFLINE"] = "1"
+                    _global_embedders[model_name] = SentenceTransformer(resolved_source, device=device)
     return _global_embedders[model_name]
 
 
@@ -552,6 +566,8 @@ class KnowledgeBase:
                 "ingested_at": source_meta.get("ingested_at", pd.Timestamp.now().isoformat()),
                 "source_row": int(source_row),
             }
+            if source_meta.get("selected_sheet"):
+                base_meta["selected_sheet"] = str(source_meta["selected_sheet"])
             if "database_name" in source_meta:
                 base_meta["database_name"] = str(source_meta["database_name"])
             if "table_name" in source_meta:
@@ -1022,9 +1038,10 @@ class KnowledgeBase:
             "time_taken_sec": round(time.time() - start_time, 2)
         }
         
-    def add_text_documents(self, docs: List[str], source_meta: dict, domain: Optional[str] = None, file_id: Optional[str] = None, replace_existing: bool = False) -> IngestSummary:
+    def add_text_documents(self, docs: List[str], source_meta: dict, domain: Optional[str] = None, file_id: Optional[str] = None, replace_existing: bool = False, cancel_check=None) -> IngestSummary:
         if replace_existing:
-            return replace_source(self, "add_text_documents", (docs,), dict(source_meta=source_meta, domain=domain, file_id=file_id))
+            return replace_source(self, "add_text_documents", (docs,), dict(
+                source_meta=source_meta, domain=domain, file_id=file_id, cancel_check=cancel_check))
         domain = domain or get_default_domain()
         """
         Ingest free-text documents using model-token windows with overlap.
@@ -1047,7 +1064,10 @@ class KnowledgeBase:
         total_chunks = 0
         batch_size = 64
         
+        locations = source_meta.get("locations")
         for doc_idx, doc_text in enumerate(docs):
+            if cancel_check and cancel_check():
+                raise InterruptedError("Ingestion cancelled")
             windows = token_windows(doc_text, embedder, self.passage_prefix, chunk_size, settings.chunk_overlap)
             for chunk_idx, chunk_text in enumerate(windows):
                 meta = {
@@ -1059,7 +1079,8 @@ class KnowledgeBase:
                     "ingested_at": source_meta.get("ingested_at", pd.Timestamp.now().isoformat()),
                     "doc_index": doc_idx,
                     "chunk_index": chunk_idx,
-                    "is_free_text": True
+                    "is_free_text": True,
+                    **(locations[doc_idx] if locations is not None else {}),
                 }
                 
                 chunk_id = source_namespace + "_" + self._generate_chunk_id(source_file, doc_idx, chunk_idx)
