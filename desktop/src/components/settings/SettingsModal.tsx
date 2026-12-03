@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useUser, DOMAIN_METAS } from '../../context/UserContext';
 import type { DomainType } from '../../context/UserContext';
+import { useAuth } from '../../context/AuthContext';
+import { apiFetch } from '../../utils/api';
 import {
     X,
     Check,
     CheckCircle2,
     RotateCcw,
+    Trash2,
+    AlertTriangle,
     Sparkles,
     Sun,
     Moon,
@@ -72,6 +76,7 @@ export default function SettingsModal() {
         appMode,
         setAppMode,
     } = useUser();
+    const { performCleanStart } = useAuth();
 
     const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
     const [accountName, setAccountName] = useState(user.accountName);
@@ -79,6 +84,9 @@ export default function SettingsModal() {
     const [email, setEmail] = useState(user.email);
     const [activeDomain, setActiveDomain] = useState<DomainType>(user.domain);
     const [savedMsg, setSavedMsg] = useState(false);
+    const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+    const [isResettingApp, setIsResettingApp] = useState(false);
+    const [resetError, setResetError] = useState<string | null>(null);
 
     useEffect(() => {
         if (isSettingsOpen) {
@@ -126,6 +134,30 @@ export default function SettingsModal() {
         if (window.confirm('Reset first-time setup and recreate your account profile?')) {
             resetProfile();
             closeSettings();
+        }
+    };
+
+    const handleConfirmResetApplication = async () => {
+        if (isResettingApp) return;
+        setIsResettingApp(true);
+        setResetError(null);
+        try {
+            const res = await apiFetch('/api/security/reset-application', { method: 'POST' });
+            if (!res.ok) {
+                const body = await res.json().catch(() => ({}));
+                throw new Error(body?.detail || `Reset failed (${res.status})`);
+            }
+            localStorage.clear();
+            sessionStorage.clear();
+            performCleanStart();
+            resetProfile();
+            setIsResetDialogOpen(false);
+            closeSettings();
+            window.location.reload();
+        } catch (err: any) {
+            setResetError(err?.message || 'Failed to reset application data. Please try again.');
+        } finally {
+            setIsResettingApp(false);
         }
     };
 
@@ -324,6 +356,31 @@ export default function SettingsModal() {
                                     </div>
                                 </div>
 
+                                {/* Reset Application */}
+                                <div className="settings-section">
+                                    <div className="settings-section-header">
+                                        <span className="settings-section-title">Reset Application</span>
+                                    </div>
+                                    <div className="settings-reset-row">
+                                        <div>
+                                            <div className="settings-reset-title">Reset Application Data</div>
+                                            <div className="settings-reset-desc">
+                                                Permanently deletes all local documents, chat history, databases, settings, credentials, encryption keys, and cached data.
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setResetError(null);
+                                                setIsResetDialogOpen(true);
+                                            }}
+                                            className="settings-reset-btn"
+                                        >
+                                            <Trash2 size={13} /> Reset Application
+                                        </button>
+                                    </div>
+                                </div>
+
                                 {/* Advanced: Reset Setup */}
                                 <AdvancedSection label="Advanced" badge="Reset">
                                     <div className="settings-reset-row">
@@ -381,6 +438,57 @@ export default function SettingsModal() {
                     )}
                 </div>
             </div>
+
+            {isResetDialogOpen && (
+                <div
+                    className="settings-overlay"
+                    style={{ zIndex: 10050 }}
+                    onClick={() => !isResettingApp && setIsResetDialogOpen(false)}
+                >
+                    <div
+                        className="settings-card"
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="reset-app-dialog-title"
+                        style={{ maxWidth: 460, height: 'auto', padding: '1.5rem' }}
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
+                            <AlertTriangle size={20} color="#dc2626" />
+                            <h3 id="reset-app-dialog-title" className="settings-title" style={{ margin: 0 }}>
+                                Reset Application?
+                            </h3>
+                        </div>
+                        <p className="settings-subtitle" style={{ marginBottom: '1rem', lineHeight: 1.5 }}>
+                            All locally stored application data will be permanently deleted, including uploaded documents, chat history, local databases, saved settings, credentials, encryption keys, and cached data. The application will return to its initial setup state.
+                        </p>
+                        {resetError && (
+                            <p style={{ color: '#dc2626', fontSize: 'var(--text-size-label)', marginBottom: '0.75rem' }}>
+                                {resetError}
+                            </p>
+                        )}
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                            <button
+                                type="button"
+                                className="settings-btn-cancel"
+                                disabled={isResettingApp}
+                                onClick={() => setIsResetDialogOpen(false)}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="settings-reset-btn"
+                                disabled={isResettingApp}
+                                onClick={handleConfirmResetApplication}
+                            >
+                                <Trash2 size={13} />
+                                {isResettingApp ? 'Resetting…' : 'Confirm Reset'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

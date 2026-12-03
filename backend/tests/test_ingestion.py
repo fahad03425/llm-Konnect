@@ -42,22 +42,14 @@ class FakeCollection:
     def count(self):
         return len(self.data)
 
-    @staticmethod
-    def _matches(metadata, where):
-        if not where:
-            return True
-        if "$and" in where:
-            return all(FakeCollection._matches(metadata, term) for term in where["$and"])
-        if "$or" in where:
-            return any(FakeCollection._matches(metadata, term) for term in where["$or"])
-        return all(metadata.get(key) == value for key, value in where.items())
-
     def get(self, ids=None, where=None, include=None):
         filtered = list(self.data)
         if ids:
             id_set = set(ids)
             filtered = [d for d in filtered if d["id"] in id_set]
-        filtered = [d for d in filtered if self._matches(d["metadata"], where)]
+        if where:
+            for k, v in where.items():
+                filtered = [d for d in filtered if d["metadata"].get(k) == v]
         return {
             "ids": [d["id"] for d in filtered],
             "documents": [d["document"] for d in filtered],
@@ -82,7 +74,9 @@ class FakeCollection:
     def query(self, query_embeddings, n_results, where, include):
         results = {"documents": [[]], "metadatas": [[]], "distances": [[]]}
         filtered = list(self.data)
-        filtered = [d for d in filtered if self._matches(d["metadata"], where)]
+        if where:
+            for k, v in where.items():
+                filtered = [d for d in filtered if d["metadata"].get(k) == v]
         for d in filtered[:n_results]:
             results["documents"][0].append(d["document"])
             results["metadatas"][0].append(d["metadata"])
@@ -126,7 +120,6 @@ mock_tiktoken.get_encoding = lambda name: FakeEncoding()
 
 @pytest.fixture
 def fake_kb(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "chroma_process_isolation", False)
     monkeypatch.setitem(sys.modules, "chromadb", mock_chromadb)
     monkeypatch.setitem(sys.modules, "tiktoken", mock_tiktoken)
     test_chroma_dir = str(tmp_path / "test_chroma")
@@ -191,7 +184,8 @@ def test_add_dataframe_and_search(fake_kb):
     summary = fake_kb.add_dataframe(df, source_meta=meta, domain="pharmacy")
     assert summary.total_chunks == 2
 
-    assert fake_kb._get_chroma().count() == 2
+    stats = fake_kb.stats()
+    assert stats["total_chunks"] == 2
 
     # Filter by manufacturer
     results = fake_kb.search("painkiller", top_k=5, filters={"manufacturer": "Bayer"})
@@ -202,7 +196,7 @@ def test_add_dataframe_and_search(fake_kb):
     # Idempotency: re-ingest produces same count (upsert, not duplicate)
     summary2 = fake_kb.add_dataframe(df, source_meta=meta, domain="pharmacy")
     assert summary2.total_chunks == 2
-    assert fake_kb._get_chroma().count() == 2
+    assert fake_kb.stats()["total_chunks"] == 2
 
 
 def test_add_text_documents(fake_kb):
@@ -215,7 +209,8 @@ def test_add_text_documents(fake_kb):
     summary = fake_kb.add_text_documents(docs, source_meta=meta)
     assert summary.total_chunks > 0
 
-    assert fake_kb._get_chroma().count() == 2
+    stats = fake_kb.stats()
+    assert stats["total_chunks"] == 2
 
     results = fake_kb.search("return policy", top_k=1, filters={"is_free_text": True})
     assert len(results) == 1
@@ -270,10 +265,10 @@ def test_delete_source_removes_only_that_source(fake_kb):
 
     fake_kb.add_dataframe(df_a, source_meta={"source_file": "source_a.csv"}, domain="pharmacy")
     fake_kb.add_dataframe(df_b, source_meta={"source_file": "source_b.csv"}, domain="pharmacy")
-    assert fake_kb._get_chroma().count() == 2
+    assert fake_kb.stats()["total_chunks"] == 2
 
     fake_kb.delete_source("source_a.csv")
-    assert fake_kb._get_chroma().count() == 1, "Only source_a chunks should be deleted"
+    assert fake_kb.stats()["total_chunks"] == 1, "Only source_a chunks should be deleted"
 
     results = fake_kb.search("DrugB", top_k=1)
     assert len(results) == 1
@@ -304,7 +299,6 @@ def test_e5_prefix_applied_correctly(monkeypatch, tmp_path):
                 vecs.append(v / norm if norm > 0 else v)
             return np.array(vecs)
 
-    monkeypatch.setattr(settings, "chroma_process_isolation", False)
     monkeypatch.setitem(sys.modules, "chromadb", mock_chromadb)
     capturing_embedder = CapturingEmbedder()
     monkeypatch.setattr(
@@ -322,7 +316,7 @@ def test_e5_prefix_applied_correctly(monkeypatch, tmp_path):
     # Stored document must carry the passage: prefix (decrypted if encrypted at rest)
     from app.security.crypto import decrypt_string
     collection = kb._get_chroma()
-    stored_docs = [decrypt_string(doc) for doc in collection.get(include=["documents"])["documents"]]
+    stored_docs = [decrypt_string(d["document"]) for d in collection.data]
     assert any(doc.startswith("passage: ") for doc in stored_docs), \
         "Stored chunks should start with 'passage: '"
 
@@ -362,7 +356,7 @@ def test_greedy_merge_strategy(fake_kb):
         strategy="merge", merge_key="invoice_id",
     )
     assert summary2.total_chunks == 2
-    assert fake_kb._get_chroma().count() == 2
+    assert fake_kb.stats()["total_chunks"] == 2
 
 
 def test_merge_falls_back_to_rows_when_group_key_is_missing(fake_kb):
@@ -377,7 +371,7 @@ def test_merge_falls_back_to_rows_when_group_key_is_missing(fake_kb):
     )
 
     assert summary.total_chunks == 3
-    assert {meta["source_row"] for meta in fake_kb._get_chroma().get(include=["metadatas"])["metadatas"]} == {1, 2, 3}
+    assert {item["metadata"]["source_row"] for item in fake_kb._get_chroma().data} == {1, 2, 3}
 
 
 def test_merge_keeps_rows_with_missing_group_ids_separate(fake_kb):
@@ -394,7 +388,7 @@ def test_merge_keeps_rows_with_missing_group_ids_separate(fake_kb):
     )
 
     assert summary.total_chunks == 4
-    assert {meta["source_row"] for meta in fake_kb._get_chroma().get(include=["metadatas"])["metadatas"]} == {1, 2, 3, 4}
+    assert {item["metadata"]["source_row"] for item in fake_kb._get_chroma().data} == {1, 2, 3, 4}
 
 
 def test_search_returns_empty_on_empty_collection(fake_kb):

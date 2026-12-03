@@ -211,7 +211,7 @@ export const ForgotPasswordModal: React.FC = () => {
                                 <input
                                     type={showPassword ? 'text' : 'password'}
                                     className="auth-input"
-                                    placeholder="Enter at least 15 characters..."
+                                    placeholder="Enter at least 8 characters..."
                                     value={newPassword}
                                     onChange={e => setNewPassword(e.target.value)}
                                     autoFocus
@@ -249,7 +249,7 @@ export const ForgotPasswordModal: React.FC = () => {
                         <div className="auth-checklist">
                             <div className={`auth-check-item ${passwordValidation.hasMinLength ? 'passed' : ''}`}>
                                 {passwordValidation.hasMinLength ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
-                                <span>Minimum 15 characters long</span>
+                                <span>Minimum 8 characters long</span>
                             </div>
                             <div className={`auth-check-item ${passwordValidation.passwordsMatch && confirmNewPassword.length > 0 ? 'passed' : ''}`}>
                                 {passwordValidation.passwordsMatch && confirmNewPassword.length > 0 ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}

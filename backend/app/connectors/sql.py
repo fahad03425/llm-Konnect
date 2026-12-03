@@ -52,8 +52,6 @@ def get_local_mssql_instances() -> list[str]:
 
 def find_local_mssql_instance_for_db(db_name: str) -> tuple[str, str]:
     """Finds which local SQL Server instance hosts the given database name."""
-    from app.core.offline_policy import require_network_feature
-    require_network_feature("SQL Server discovery")
     driver = get_best_odbc_driver()
     candidates = get_local_mssql_instances()
     try:
@@ -187,9 +185,6 @@ class SQLConnector(Connector):
         self._engine = None
 
     def _get_engine(self):
-        from app.core.offline_policy import require_network_feature
-        if self.db_type != "sqlite" or ("://" in self.connection_string and not self.connection_string.startswith("sqlite:///")):
-            require_network_feature("Database connections other than local SQLite")
         if self._engine is None:
             if self.db_type == "sqlite":
                 import sqlite3

@@ -36,8 +36,7 @@ class LLMService:
     # Inference Mode (Offline Local Ollama vs. Online Cloud API)
     # =========================================================================
     def is_online_mode(self) -> bool:
-        from app.core.offline_policy import strict_offline
-        return not strict_offline() and self._online.is_online()
+        return self._online.is_online()
 
     def get_mode(self) -> str:
         return self._online.mode
@@ -153,12 +152,10 @@ class LLMService:
     def is_ollama_alive(self, timeout: float = 1.0) -> bool:
         """Check if Ollama server responds on configured host."""
         import urllib.request
-        from app.core.offline_policy import open_ollama_request, require_ollama_endpoint
-        require_ollama_endpoint(self.host)
         try:
             url = self.host.rstrip("/") + "/api/tags"
             req = urllib.request.Request(url, headers={"User-Agent": "LLM-Konnect"})
-            with open_ollama_request(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.status == 200
         except Exception:
             return False
@@ -217,8 +214,6 @@ class LLMService:
         return self.is_ollama_alive(timeout=0.5)
 
     def _get_client(self):
-        from app.core.offline_policy import require_ollama_endpoint
-        require_ollama_endpoint(self.host)
         try:
             import ollama
             import httpx
@@ -766,8 +761,6 @@ class LLMService:
     # =========================================================================
     def pull_model(self, model_name: str) -> Dict[str, Any]:
         """Pull a model from Ollama library synchronously."""
-        from app.core.offline_policy import require_network_feature
-        require_network_feature("Model downloads")
         client = self._get_client()
         try:
             res = client.pull(model=model_name, stream=False)
@@ -777,8 +770,6 @@ class LLMService:
 
     def pull_model_stream(self, model_name: str) -> Generator[Dict[str, Any], None, None]:
         """Pull a model from Ollama library yielding progress updates."""
-        from app.core.offline_policy import require_network_feature
-        require_network_feature("Model downloads")
         last_completed = 0
         last_total = 0
         last_percent = 0.0

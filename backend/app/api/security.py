@@ -1,10 +1,11 @@
 """Security and Encryption At Rest API routes (Module 6.10)."""
 
 import os
+import shutil
 import sqlite3
 from pathlib import Path
 from typing import Dict, Any, List, Optional
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.core.config import settings
@@ -13,6 +14,8 @@ from app.security.crypto import (
     encrypt_file,
     get_vault_key,
     get_project_root,
+    reset_cached_key,
+    _resolve_vault_key_path,
 )
 
 router = APIRouter(prefix="/api/security", tags=["security"])
@@ -208,3 +211,128 @@ def encrypt_all_existing_uploads() -> Dict[str, Any]:
         "errors": errors,
         "total_secured": len(encrypted_files) + len(already_encrypted),
     }
+
+
+def _clear_directory_contents(directory: Path, cleared: List[str], errors: List[str]) -> None:
+    """Delete all files and subdirectories inside `directory` without removing `directory` itself."""
+    if not directory.exists() or not directory.is_dir():
+        return
+    for entry in list(directory.iterdir()):
+        try:
+            if entry.is_dir():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
+            cleared.append(str(entry))
+        except Exception as exc:
+            errors.append(f"{entry}: {exc}")
+
+
+def _remove_file_if_exists(path: Path, cleared: List[str], errors: List[str]) -> None:
+    """Remove a single file (and SQLite WAL/SHM sidecars if applicable)."""
+    for suffix in ("", "-wal", "-shm"):
+        target = Path(f"{path}{suffix}") if suffix else path
+        if target.exists() and target.is_file():
+            try:
+                target.unlink()
+                cleared.append(str(target))
+            except Exception as exc:
+                errors.append(f"{target}: {exc}")
+
+
+def reset_application_data(
+    *,
+    project_root: Optional[str] = None,
+    storage_dir: Optional[str] = None,
+    chroma_dir: Optional[str] = None,
+    reports_dir: Optional[str] = None,
+    vault_key_path: Optional[str] = None,
+    reinit_singletons: bool = True,
+) -> Dict[str, Any]:
+    """
+    Permanently wipe all locally stored application data (uploads, chat sessions,
+    local registries/databases, saved settings, credentials, encryption keys,
+    reports, and vector/analytics caches) while preserving source code,
+    sample datasets (`data/samples`), and external databases.
+    """
+    root = Path(project_root or get_project_root())
+    resolved_storage = Path(storage_dir or settings.storage_dir)
+    if not resolved_storage.is_absolute():
+        resolved_storage = root / resolved_storage
+    resolved_chroma = Path(chroma_dir or settings.chroma_dir)
+    if not resolved_chroma.is_absolute():
+        resolved_chroma = root / resolved_chroma
+    resolved_reports = Path(reports_dir or settings.reports_dir)
+    if not resolved_reports.is_absolute():
+        resolved_reports = root / resolved_reports
+    resolved_vault_key = Path(vault_key_path or _resolve_vault_key_path())
+
+    cleared: List[str] = []
+    errors: List[str] = []
+
+    if reinit_singletons:
+        try:
+            from app.api.kb import _kb
+            _kb.reset()
+        except Exception:
+            pass
+
+    # 1. Uploaded files & root-level local storage (never touch data/samples)
+    _clear_directory_contents(root / "data" / "uploads", cleared, errors)
+    _clear_directory_contents(root / "data" / "storage", cleared, errors)
+    _remove_file_if_exists(root / "data" / "file_registry.sqlite3", cleared, errors)
+
+    # 2. Local encryption key(s) & in-memory key cache
+    _remove_file_if_exists(root / "data" / ".vault_key", cleared, errors)
+    if resolved_vault_key != (root / "data" / ".vault_key"):
+        _remove_file_if_exists(resolved_vault_key, cleared, errors)
+    reset_cached_key()
+
+    # 3. Backend storage (chat sessions, facts cache, home revisions, credentials, settings, anomaly cache)
+    _clear_directory_contents(resolved_storage, cleared, errors)
+
+    # 4. Vector database & generated reports
+    _clear_directory_contents(resolved_chroma, cleared, errors)
+    _clear_directory_contents(resolved_reports, cleared, errors)
+
+    # 5. Reinitialize / wipe in-memory singletons & locked SQLite tables cleanly
+    if reinit_singletons:
+        try:
+            from app.ingestion.registry import file_registry
+            file_registry._init_db()
+            with file_registry._get_connection() as conn:
+                conn.execute("DELETE FROM file_registry")
+                conn.execute("DELETE FROM file_hash_cache")
+                conn.execute("DELETE FROM db_connections")
+                conn.commit()
+        except Exception as exc:
+            errors.append(f"file_registry reinit: {exc}")
+        try:
+            from app.rag.history import session_manager
+            session_manager._sessions.clear()
+            session_manager._meta_cache = None
+        except Exception as exc:
+            errors.append(f"session_manager reset: {exc}")
+        try:
+            from app.core.online_llm import online_llm
+            with online_llm._lock:
+                online_llm._state = online_llm._default_state()
+        except Exception as exc:
+            errors.append(f"online_llm reset: {exc}")
+
+    return {
+        "status": "ok" if not errors else "partial",
+        "message": "Application data reset to initial state.",
+        "cleared_count": len(cleared),
+        "cleared_paths": cleared,
+        "errors": errors,
+    }
+
+
+@router.post("/reset-application")
+def reset_application_endpoint() -> Dict[str, Any]:
+    """Reset all locally stored application data and restore initial setup state."""
+    result = reset_application_data()
+    if result["errors"] and result["cleared_count"] == 0:
+        raise HTTPException(status_code=500, detail="; ".join(result["errors"]))
+    return result

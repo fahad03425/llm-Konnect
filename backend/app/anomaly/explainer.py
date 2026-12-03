@@ -170,6 +170,21 @@ def generate_template_explanation(record: AnomalyRecord) -> str:
         if record.description:
             return record.description
 
+    if record.anomaly_type in (
+        AnomalyType.MEDICINE_DEMAND_ANOMALY,
+        AnomalyType.UNUSUAL_QUANTITY,
+        AnomalyType.MEDICINE_PRICE_ANOMALY,
+        AnomalyType.STOCK_LEVEL_ANOMALY,
+        AnomalyType.RETURN_RATE_ANOMALY,
+        AnomalyType.REFUND_ANOMALY,
+        AnomalyType.PRODUCT_SALES_ANOMALY,
+        AnomalyType.SUSPICIOUS_ORDER,
+    ):
+        if record.rule_reason:
+            return record.rule_reason
+        if record.description:
+            return record.description
+
     if record.rule_reason:
         return record.rule_reason
 

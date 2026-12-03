@@ -66,6 +66,51 @@ def _clean_str(val: Any) -> str:
     return "" if s.lower() in _NULL_TOKENS else s
 
 
+def _pick_col(df: pd.DataFrame, candidates: Sequence[str]) -> Optional[str]:
+    """Resolve the first non-empty column matching `candidates` (exact or normalized)."""
+    if df is None or df.empty:
+        return None
+    for c in candidates:
+        if c in df.columns and df[c].notna().any():
+            return c
+    norm_map = {
+        str(col).strip().lower().replace(" ", "_").replace("-", "_"): col
+        for col in df.columns
+    }
+    for c in candidates:
+        nc = str(c).strip().lower().replace(" ", "_").replace("-", "_")
+        actual = norm_map.get(nc)
+        if actual is not None and df[actual].notna().any():
+            return actual
+    return None
+
+
+def _row_date_iso(row: Any, date_col: Optional[str] = None) -> Optional[str]:
+    if not hasattr(row, "get"):
+        return None
+    for c in ([date_col] if date_col else []) + ["date", "order_date", "timestamp", "observed_at"]:
+        if c and c in row and pd.notna(row.get(c)):
+            dt = pd.to_datetime(row.get(c), errors="coerce")
+            if pd.notna(dt):
+                return dt.strftime("%Y-%m-%d")
+    return None
+
+
+def _is_ecom_returned_row(row: Any) -> Tuple[bool, Optional[str]]:
+    """Return indicator check that also recognizes `order_status` / `fulfillment_status`."""
+    flagged, col = _row_has_return_indicator(row)
+    if flagged:
+        return True, col
+    if hasattr(row, "get"):
+        for scol in ("order_status", "fulfillment_status"):
+            for c in (scol, f"_extra.{scol}"):
+                if c in row:
+                    val = _clean_str(row.get(c)).lower()
+                    if val in ("returned", "refunded", "partially_refunded", "return"):
+                        return True, scol
+    return False, None
+
+
 @lru_cache(maxsize=16384)
 def _normalize_clean_str(s: str, is_date: bool = False) -> Optional[str]:
     if is_date:
@@ -947,25 +992,67 @@ def detect_abnormal_refund_patterns(
 
 def detect_unusual_discounts(df: pd.DataFrame, z_threshold: float = 3.0, domain: Optional[str] = None) -> List[AnomalyRecord]:
     """
-    Detect unusual discount amounts (> gross amount, > 50% rate, or Z-score outlier).
+    Detect unusual discount amounts:
+    - Discounts exceeding gross line amount (discount > amount).
+    - Discount percentage exceeding 50% on standard items.
+    - Z-Score outliers on the discount distribution.
+    Supports both `discount`/`discount_amount` (monetary) and `discount_pct` (percentage 0-100) columns.
     """
     anomalies: List[AnomalyRecord] = []
-    if df is None or df.empty:
+    has_pct = "discount_pct" in df.columns and df["discount_pct"].notna().any()
+    disc_col = next((c for c in ("discount", "discount_amount") if c in df.columns and df[c].notna().any()), None)
+    has_monetary = disc_col is not None
+    if df is None or df.empty or (not has_monetary and not has_pct):
         return anomalies
 
     attrs = getattr(df, "attrs", {}) or {}
     eff_domain = str(domain or get_default_domain()).strip().lower()
     unit = _infer_unit(df, eff_domain)
 
-    disc_col = next((c for c in ("discount", "discount_amount") if c in df.columns and df[c].notna().any()), None)
-    if not disc_col:
-        return anomalies
-
     clean_df = _dedupe_ecommerce_rows(df) if eff_domain == "ecommerce" else df.copy()
-    clean_df["_disc"] = pd.to_numeric(clean_df[disc_col], errors="coerce")
     amt_col = next((c for c in ("amount", "sale_amount", "gross_amount") if c in clean_df.columns and clean_df[c].notna().any()), None)
     clean_df["_amt"] = pd.to_numeric(clean_df[amt_col], errors="coerce").fillna(0.0) if amt_col else pd.Series(0.0, index=clean_df.index)
 
+    # --- Percentage-based path (discount_pct column) -------------------------
+    if has_pct and not has_monetary:
+        clean_df["_pct"] = pd.to_numeric(clean_df["discount_pct"], errors="coerce")
+        pct_valid = clean_df[clean_df["_pct"] > 0].copy()
+        if pct_valid.empty:
+            return anomalies
+        mean_pct = float(pct_valid["_pct"].mean())
+        std_pct = float(pct_valid["_pct"].std(ddof=1)) if len(pct_valid) > 1 else 0.0
+        for idx, row in pct_valid.iterrows():
+            pct_val = float(row["_pct"])
+            row_ref = _get_row_ref(row, idx)
+            z_score = abs(pct_val - mean_pct) / std_pct if std_pct > 1e-6 else 0.0
+            is_extreme = pct_val > 50.0
+            is_z_outlier = z_score >= z_threshold
+            if is_extreme or is_z_outlier:
+                anomalies.append(
+                    AnomalyRecord(
+                        id=f"anom_disc_{uuid.uuid4().hex[:8]}",
+                        anomaly_type=AnomalyType.UNUSUAL_DISCOUNT,
+                        severity=Severity.HIGH if is_extreme else Severity.MEDIUM,
+                        metric_name="discount_pct",
+                        observed_value=round(pct_val, 2),
+                        expected_range=f"Avg: {mean_pct:.1f}% (Normal: ≤20%)",
+                        statistical_score=round(z_score, 2),
+                        method="z_score_and_pct_threshold",
+                        source_row=row_ref,
+                        source_file=str(row.get("source_file") or ""),
+                        metadata={
+                            "invoice_id": str(row.get("invoice_id") or ""),
+                            "product_id": str(row.get("product_id") or ""),
+                            "discount_pct": round(pct_val, 2),
+                            "gross_amount": round(float(row["_amt"]), 2),
+                            "z_score": round(z_score, 2),
+                        },
+                    )
+                )
+        return anomalies
+
+    # --- Monetary-amount path (discount/discount_amount column) --------------
+    clean_df["_disc"] = pd.to_numeric(clean_df[disc_col], errors="coerce")
     disc_valid = clean_df[clean_df["_disc"] > 0]
     if disc_valid.empty:
         return anomalies
@@ -1770,6 +1857,1015 @@ def detect_ecommerce_negative_stock(df: pd.DataFrame) -> List[AnomalyRecord]:
     return anomalies
 
 
+# ---------------------------------------------------------------------------
+# Expanded Domain Detections (4 Pharmacy + 4 E-Commerce / Shopify)
+# ---------------------------------------------------------------------------
+
+def _filter_sales_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """Exclude non-sale/inventory/purchase rows when `txn_type` is present."""
+    if df is None or df.empty or "txn_type" not in df.columns:
+        return df
+    t = df["txn_type"].fillna("").astype(str).str.strip().str.casefold()
+    non_sale = {"inventory", "stock", "purchase", "purchases", "expense", "catalog", "review"}
+    mask = ~t.isin(non_sale)
+    return df.loc[mask] if mask.any() else df.iloc[0:0]
+
+
+def detect_pharmacy_medicine_demand_anomaly(
+    df: pd.DataFrame, domain: Optional[str] = "pharmacy"
+) -> List[AnomalyRecord]:
+    """Detect sudden spikes or drops in medicine demand against historical daily sales."""
+    anomalies: List[AnomalyRecord] = []
+    if df is None or df.empty:
+        return anomalies
+
+    work = _filter_sales_rows(df)
+    if work.empty:
+        return anomalies
+
+    prod_col = _pick_col(work, ("product_id", "product_name", "medicine_name", "medication_name", "medicine", "product"))
+    date_col = _pick_col(work, ("date", "timestamp", "transaction_timestamp", "date_&_time", "order_date"))
+    qty_col = _pick_col(work, ("quantity", "quantity_sold", "qty_sold", "quantity_dispensed", "qty", "total_qty"))
+    val_col = qty_col or _pick_col(work, ("amount", "sale_amount", "total_transaction_value_usd", "total_amount_($)", "total"))
+    if not prod_col or not date_col or not val_col:
+        return anomalies
+
+    attrs = getattr(df, "attrs", {}) or {}
+    unit = "units" if qty_col else _infer_unit(df, domain)
+    sub = work.copy()
+    sub["_prod"] = sub[prod_col].map(_clean_str)
+    sub["_dt"] = pd.to_datetime(sub[date_col], errors="coerce")
+    sub["_val"] = pd.to_numeric(sub[val_col], errors="coerce")
+    sub = sub[(sub["_prod"] != "") & sub["_dt"].notna() & sub["_val"].notna() & (sub["_val"] > 0)].copy()
+    if sub.empty:
+        return anomalies
+
+    sub["_day"] = sub["_dt"].dt.strftime("%Y-%m-%d")
+
+    for prod, pgrp in sub.groupby("_prod", sort=False):
+        daily = pgrp.groupby("_day", sort=True)["_val"].sum()
+        if len(daily) < 4:
+            continue
+
+        mean_v = float(daily.mean())
+        std_v = float(daily.std(ddof=1)) if len(daily) > 1 else 0.0
+        med_v = float(daily.median())
+        q1 = float(daily.quantile(0.25))
+        q3 = float(daily.quantile(0.75))
+        iqr = q3 - q1
+
+        for day_str, obs_v in daily.items():
+            obs = float(obs_v)
+            z = (obs - mean_v) / std_v if std_v > 0 else 0.0
+            is_spike = (std_v > 0 and z >= 2.5 and obs > q3 + 1.5 * iqr) or (
+                iqr == 0 and med_v > 0 and obs >= max(3.0, med_v * 3.0)
+            )
+            is_drop = mean_v >= 4.0 and obs <= max(1.0, mean_v * 0.25) and (
+                (std_v > 0 and z <= -2.0) or (iqr > 0 and obs < q1 - 1.5 * iqr)
+            )
+            if not (is_spike or is_drop):
+                continue
+
+            direction = "spike" if is_spike else "drop"
+            day_rows = pgrp[pgrp["_day"] == day_str]
+            first_row = day_rows.iloc[0]
+            refs = [
+                _build_record_ref(r, idx, attrs, observed_value=float(r["_val"]), unit=unit)
+                for idx, r in day_rows.iterrows()
+            ]
+            row_ref = refs[0].source_row if refs else _get_row_ref(first_row, day_rows.index[0])
+
+            if (is_spike and (z >= 4.0 or (med_v > 0 and obs >= med_v * 4.0))) or (
+                is_drop and mean_v > 0 and obs <= mean_v * 0.10
+            ):
+                sev = Severity.HIGH
+            elif is_drop and abs(z) < 2.5:
+                sev = Severity.LOW
+            else:
+                sev = Severity.MEDIUM
+
+            reason = (
+                f"{prod} recorded {obs:g} {unit} on {day_str}, a sudden demand {direction} "
+                f"vs historical average {mean_v:.1f} {unit}/day (median {med_v:g})."
+            )
+            anomalies.append(
+                AnomalyRecord(
+                    id=_make_finding_id("anom_dem", domain or "pharmacy", AnomalyType.MEDICINE_DEMAND_ANOMALY, [prod, day_str, direction]),
+                    anomaly_type=AnomalyType.MEDICINE_DEMAND_ANOMALY,
+                    severity=sev,
+                    metric_name="medicine_demand",
+                    observed_value=round(obs, 2),
+                    expected_range=f"{max(0.0, q1):.1f} - {q3:.1f} {unit}/day (avg {mean_v:.1f})",
+                    statistical_score=round(abs(z), 2) if std_v > 0 else round(obs / max(med_v, 1.0), 2),
+                    method="daily_demand_zscore_iqr",
+                    source_row=row_ref,
+                    source_file=_clean_str(first_row.get("source_file")),
+                    metadata={
+                        "product": prod,
+                        "product_name": prod,
+                        "date": day_str,
+                        "direction": direction,
+                        "historical_mean": round(mean_v, 2),
+                        "historical_median": round(med_v, 2),
+                    },
+                    explanation=reason,
+                    title=f"Medicine demand {direction}: {prod} ({day_str})",
+                    description=reason,
+                    rule_reason=reason,
+                    detector="detect_pharmacy_medicine_demand_anomaly",
+                    unit=unit,
+                    reference_value=round(mean_v, 2),
+                    threshold=round(q3 + 1.5 * iqr if is_spike else max(1.0, mean_v * 0.25), 2),
+                    metric_value=round(obs, 2),
+                    row_index=row_ref,
+                    is_grouped=len(refs) > 1,
+                    affected_count=len(refs),
+                    affected_records=refs,
+                    source_summary=_format_source_summary(refs, first_row),
+                    domain=domain or "pharmacy",
+                    detected_date=day_str,
+                )
+            )
+    return anomalies
+
+
+def detect_pharmacy_unusual_quantity(
+    df: pd.DataFrame, domain: Optional[str] = "pharmacy"
+) -> List[AnomalyRecord]:
+    """Detect unusually large medicine quantities in individual transactions."""
+    anomalies: List[AnomalyRecord] = []
+    if df is None or df.empty:
+        return anomalies
+
+    work = _filter_sales_rows(df)
+    if work.empty:
+        return anomalies
+
+    qty_col = _pick_col(work, ("quantity", "quantity_sold", "qty_sold", "quantity_dispensed", "qty", "total_qty"))
+    if not qty_col:
+        return anomalies
+
+    prod_col = _pick_col(work, ("product_id", "product_name", "medicine_name", "medication_name", "medicine", "product"))
+    date_col = _pick_col(work, ("date", "timestamp", "transaction_timestamp", "date_&_time", "order_date"))
+    inv_col = _pick_col(work, ("invoice_id", "transaction_id", "transaction_uuid", "transaction_reference_id", "prescription_id", "bill_no"))
+    attrs = getattr(df, "attrs", {}) or {}
+
+    sub = work.copy()
+    sub["_qty"] = pd.to_numeric(sub[qty_col], errors="coerce")
+    sub = sub[sub["_qty"].notna() & (sub["_qty"] > 0)].copy()
+    if len(sub) < 4:
+        return anomalies
+
+    g_mean = float(sub["_qty"].mean())
+    g_std = float(sub["_qty"].std(ddof=1))
+    g_med = float(sub["_qty"].median())
+    g_q1 = float(sub["_qty"].quantile(0.25))
+    g_q3 = float(sub["_qty"].quantile(0.75))
+    g_iqr = g_q3 - g_q1
+
+    # Compute per-product stats where >= 4 transactions exist
+    prod_stats: Dict[str, Tuple[float, float, float, float, float]] = {}
+    if prod_col:
+        sub["_prod"] = sub[prod_col].map(_clean_str)
+        for prod, grp in sub[sub["_prod"] != ""].groupby("_prod", sort=False):
+            if len(grp) >= 4:
+                s = grp["_qty"]
+                prod_stats[prod] = (
+                    float(s.mean()),
+                    float(s.std(ddof=1)),
+                    float(s.median()),
+                    float(s.quantile(0.25)),
+                    float(s.quantile(0.75)),
+                )
+
+    for idx, row in sub.iterrows():
+        val = float(row["_qty"])
+        prod = _clean_str(row.get(prod_col)) if prod_col else ""
+        mean_v, std_v, med_v, q1, q3 = prod_stats.get(prod, (g_mean, g_std, g_med, g_q1, g_q3))
+        iqr = q3 - q1
+        z = (val - mean_v) / std_v if std_v > 0 else 0.0
+
+        is_outlier = (
+            (std_v > 0 and z >= 3.0)
+            or (iqr > 0 and val > q3 + 1.5 * iqr and val >= max(med_v * 2.5, 5.0))
+            or (iqr == 0 and med_v > 0 and val >= max(med_v * 5.0, 10.0))
+        )
+        if not is_outlier:
+            continue
+
+        row_ref = _get_row_ref(row, idx)
+        inv_id = _clean_str(row.get(inv_col)) if inv_col else ""
+        date_str = _row_date_iso(row, date_col)
+        ref = _build_record_ref(row, idx, attrs, observed_value=val, unit="units")
+        sev = Severity.HIGH if (z >= 4.0 or (med_v > 0 and val >= med_v * 8.0)) else Severity.MEDIUM
+        label = prod or inv_id or f"Row #{row_ref}"
+        reason = (
+            f"Transaction quantity {val:g} units for {label} is abnormally high "
+            f"(normal range {q1:g} - {q3:g}, median {med_v:g} units)."
+        )
+        anomalies.append(
+            AnomalyRecord(
+                id=_make_finding_id("anom_qty", domain or "pharmacy", AnomalyType.UNUSUAL_QUANTITY, [prod, inv_id, row_ref, val]),
+                anomaly_type=AnomalyType.UNUSUAL_QUANTITY,
+                severity=sev,
+                metric_name="unusual_quantity",
+                observed_value=round(val, 2),
+                expected_range=f"{q1:g} - {q3:g} units (median {med_v:g})",
+                statistical_score=round(z, 2) if std_v > 0 else round(val / max(med_v, 1.0), 2),
+                method="zscore_iqr_quantity",
+                source_row=row_ref,
+                source_file=_clean_str(row.get("source_file")),
+                metadata={
+                    "product": prod,
+                    "product_name": prod,
+                    "invoice_id": inv_id,
+                    "date": date_str,
+                    "median_quantity": round(med_v, 2),
+                },
+                explanation=reason,
+                title=f"Unusual bulk quantity: {label} ({val:g} units)",
+                description=reason,
+                rule_reason=reason,
+                detector="detect_pharmacy_unusual_quantity",
+                unit="units",
+                reference_value=round(med_v, 2),
+                threshold=round(q3 + 1.5 * iqr, 2),
+                metric_value=round(val, 2),
+                row_index=row_ref,
+                is_grouped=False,
+                affected_count=1,
+                affected_records=[ref],
+                source_summary=_format_source_summary([ref], row),
+                domain=domain or "pharmacy",
+                detected_date=date_str,
+            )
+        )
+    return anomalies
+
+
+def detect_pharmacy_medicine_price_anomaly(
+    df: pd.DataFrame, domain: Optional[str] = "pharmacy"
+) -> List[AnomalyRecord]:
+    """Detect unexpected selling price increases or decreases for the same medicine."""
+    anomalies: List[AnomalyRecord] = []
+    if df is None or df.empty:
+        return anomalies
+
+    prod_col = _pick_col(df, ("product_id", "product_name", "medicine_name", "medication_name", "medicine", "product"))
+    price_col = _pick_col(df, ("unit_price", "selling_price", "mrp", "unit_retail_price_usd", "maximum_retail_price_usd", "unit_price_($)"))
+    if not prod_col or not price_col:
+        return anomalies
+
+    date_col = _pick_col(df, ("date", "timestamp", "transaction_timestamp", "date_&_time", "order_date"))
+    attrs = getattr(df, "attrs", {}) or {}
+    unit = _infer_unit(df, domain)
+
+    sub = df.copy()
+    sub["_prod"] = sub[prod_col].map(_clean_str)
+    sub["_price"] = pd.to_numeric(sub[price_col], errors="coerce")
+    sub = sub[(sub["_prod"] != "") & sub["_price"].notna() & (sub["_price"] > 0)].copy()
+    if sub.empty:
+        return anomalies
+
+    for prod, grp in sub.groupby("_prod", sort=False):
+        if len(grp) < 3:
+            continue
+        prices = grp["_price"]
+        med_p = float(prices.median())
+        if med_p <= 0:
+            continue
+        mean_p = float(prices.mean())
+        std_p = float(prices.std(ddof=1))
+        mad_p = float((prices - med_p).abs().median())
+        robust_scale = mad_p * 1.4826
+        q1 = float(prices.quantile(0.25))
+        q3 = float(prices.quantile(0.75))
+        iqr = q3 - q1
+
+        for idx, row in grp.iterrows():
+            price = float(row["_price"])
+            rel_diff = abs(price - med_p) / med_p
+            if rel_diff < 0.20:
+                continue
+            robust_z = abs(price - med_p) / robust_scale if robust_scale > 0 else (abs(price - med_p) / std_p if std_p > 0 else 0.0)
+            iqr_out = iqr > 0 and (price > q3 + 1.5 * iqr or price < q1 - 1.5 * iqr)
+            flat_out = (robust_scale == 0 or iqr == 0) and rel_diff >= 0.25
+            if not ((robust_scale > 0 and robust_z >= 2.5) or iqr_out or flat_out):
+                continue
+
+            direction = "increase" if price > med_p else "decrease"
+            row_ref = _get_row_ref(row, idx)
+            date_str = _row_date_iso(row, date_col)
+            ref = _build_record_ref(row, idx, attrs, observed_value=price, unit=unit)
+            sev = Severity.HIGH if (rel_diff >= 0.50 or robust_z >= 4.0) else Severity.MEDIUM
+            reason = (
+                f"{prod} price {unit} {price:,.2f} shows an unexpected {direction} of "
+                f"{rel_diff * 100:.1f}% vs historical median {unit} {med_p:,.2f}."
+            )
+            anomalies.append(
+                AnomalyRecord(
+                    id=_make_finding_id("anom_prc", domain or "pharmacy", AnomalyType.MEDICINE_PRICE_ANOMALY, [prod, row_ref, price]),
+                    anomaly_type=AnomalyType.MEDICINE_PRICE_ANOMALY,
+                    severity=sev,
+                    metric_name="medicine_price",
+                    observed_value=round(price, 2),
+                    expected_range=f"{unit} {q1:,.2f} - {q3:,.2f} (median {med_p:,.2f})",
+                    statistical_score=round(robust_z if robust_z > 0 else rel_diff * 10, 2),
+                    method="robust_mad_iqr_price",
+                    source_row=row_ref,
+                    source_file=_clean_str(row.get("source_file")),
+                    metadata={
+                        "product": prod,
+                        "product_name": prod,
+                        "direction": direction,
+                        "historical_median": round(med_p, 2),
+                        "historical_mean": round(mean_p, 2),
+                        "pct_deviation": round(rel_diff * 100, 1),
+                        "date": date_str,
+                    },
+                    explanation=reason,
+                    title=f"Medicine price {direction}: {prod}",
+                    description=reason,
+                    rule_reason=reason,
+                    detector="detect_pharmacy_medicine_price_anomaly",
+                    unit=unit,
+                    reference_value=round(med_p, 2),
+                    threshold=round(med_p * (1.2 if price > med_p else 0.8), 2),
+                    metric_value=round(price, 2),
+                    row_index=row_ref,
+                    is_grouped=False,
+                    affected_count=1,
+                    affected_records=[ref],
+                    source_summary=_format_source_summary([ref], row),
+                    domain=domain or "pharmacy",
+                    detected_date=date_str,
+                )
+            )
+    return anomalies
+
+
+def detect_pharmacy_stock_level_anomaly(
+    df: pd.DataFrame, domain: Optional[str] = "pharmacy"
+) -> List[AnomalyRecord]:
+    """Detect unusually low (shortage) or high (overstock) medicine stock levels using actual inventory data."""
+    anomalies: List[AnomalyRecord] = []
+    if df is None or df.empty:
+        return anomalies
+
+    prod_col = _pick_col(df, ("product_id", "product_name", "medicine_name", "medication_name", "medicine", "product"))
+    stock_col = _pick_col(df, ("stock_qty", "stock_quantity", "stock_remaining", "closing_stock_qty", "current_stock", "stock", "inventory_quantity", "available_quantity"))
+    if not prod_col or not stock_col:
+        return anomalies
+
+    reorder_col = _pick_col(df, ("reorder_level", "safety_stock_qty"))
+    batch_col = _pick_col(df, ("batch_no", "batch_number"))
+    date_col = _pick_col(df, ("observed_at", "date", "last_sold_date"))
+    attrs = getattr(df, "attrs", {}) or {}
+
+    work = df.copy()
+    if "txn_type" in work.columns:
+        t = work["txn_type"].fillna("").astype(str).str.strip().str.casefold()
+        inv_mask = t.isin({"inventory", "stock", "opening_stock", "closing_stock"})
+        if inv_mask.any():
+            work = work.loc[inv_mask].copy()
+
+    work["_prod"] = work[prod_col].map(_clean_str)
+    work["_stock"] = pd.to_numeric(work[stock_col], errors="coerce")
+    work = work[(work["_prod"] != "") & work["_stock"].notna()].copy()
+    if work.empty:
+        return anomalies
+
+    # Deduplicate to latest snapshot per product/batch so repeated rows don't double-count
+    dedupe_cols = ["_prod", batch_col] if batch_col else ["_prod"]
+    work = work.drop_duplicates(subset=dedupe_cols, keep="last").copy()
+
+    stocks = work["_stock"]
+    n_items = len(stocks)
+    mean_s = float(stocks.mean()) if n_items else 0.0
+    std_s = float(stocks.std(ddof=1)) if n_items > 1 else 0.0
+    med_s = float(stocks.median()) if n_items else 0.0
+    q1 = float(stocks.quantile(0.25)) if n_items else 0.0
+    q3 = float(stocks.quantile(0.75)) if n_items else 0.0
+    iqr = q3 - q1
+
+    for idx, row in work.iterrows():
+        prod = str(row["_prod"])
+        stk = float(row["_stock"])
+        reorder_val = _safe_float(row.get(reorder_col)) if reorder_col else None
+        date_str = _row_date_iso(row, date_col)
+        row_ref = _get_row_ref(row, idx)
+        ref = _build_record_ref(row, idx, attrs, observed_value=stk, unit="units")
+
+        is_out = stk <= 0
+        is_below_reorder = reorder_val is not None and reorder_val > 0 and 0 < stk <= reorder_val
+        is_stat_low = (
+            reorder_val is None
+            and n_items >= 4
+            and stk > 0
+            and ((iqr > 0 and stk < max(1.0, q1 - 1.5 * iqr)) or (med_s >= 20.0 and stk <= med_s * 0.10))
+        )
+        z = (stk - mean_s) / std_s if std_s > 0 else 0.0
+        is_overstock = (
+            (n_items >= 4 and std_s > 0 and z >= 2.5 and stk > q3 + 1.5 * iqr)
+            or (reorder_val is not None and reorder_val > 0 and n_items >= 4 and stk >= reorder_val * 5.0 and stk > q3)
+        )
+
+        if not (is_out or is_below_reorder or is_stat_low or is_overstock):
+            continue
+
+        if is_out:
+            kind = "shortage"
+            sev = Severity.HIGH
+            expected = f"> {reorder_val:g} units" if (reorder_val and reorder_val > 0) else "> 0 units"
+            reason = f"{prod} has {stk:g} units in stock (out of stock / negative inventory)."
+            title = f"Stock shortage (out of stock): {prod}"
+        elif is_below_reorder or is_stat_low:
+            kind = "low_stock"
+            sev = Severity.MEDIUM
+            expected = f"> {reorder_val:g} units (reorder level)" if (reorder_val and reorder_val > 0) else f">= {q1:g} units (peer Q1)"
+            reason = (
+                f"{prod} stock ({stk:g} units) is at or below reorder level ({reorder_val:g} units)."
+                if is_below_reorder
+                else f"{prod} stock ({stk:g} units) is critically low vs peer median ({med_s:g} units)."
+            )
+            title = f"Low stock level: {prod}"
+        else:
+            kind = "overstock"
+            sev = Severity.HIGH if z >= 4.0 else Severity.MEDIUM
+            expected = f"{q1:g} - {q3:g} units (median {med_s:g})"
+            reason = f"{prod} stock ({stk:g} units) shows abnormal accumulation vs peer range ({q1:g} - {q3:g} units)."
+            title = f"Abnormal stock accumulation: {prod}"
+
+        anomalies.append(
+            AnomalyRecord(
+                id=_make_finding_id("anom_stk", domain or "pharmacy", AnomalyType.STOCK_LEVEL_ANOMALY, [prod, kind, row_ref, stk]),
+                anomaly_type=AnomalyType.STOCK_LEVEL_ANOMALY,
+                severity=sev,
+                metric_name="stock_level",
+                observed_value=round(stk, 2),
+                expected_range=expected,
+                statistical_score=round(abs(z), 2) if std_s > 0 else round(stk, 2),
+                method="inventory_stock_level_check",
+                source_row=row_ref,
+                source_file=_clean_str(row.get("source_file")),
+                metadata={
+                    "product": prod,
+                    "product_name": prod,
+                    "kind": kind,
+                    "reorder_level": reorder_val,
+                    "peer_median_stock": round(med_s, 2),
+                    "date": date_str,
+                },
+                explanation=reason,
+                title=title,
+                description=reason,
+                rule_reason=reason,
+                detector="detect_pharmacy_stock_level_anomaly",
+                unit="units",
+                reference_value=round(reorder_val if (reorder_val and reorder_val > 0) else med_s, 2),
+                threshold=round(reorder_val if (is_below_reorder and reorder_val) else (q3 + 1.5 * iqr if is_overstock else 0.0), 2),
+                metric_value=round(stk, 2),
+                row_index=row_ref,
+                is_grouped=False,
+                affected_count=1,
+                affected_records=[ref],
+                source_summary=_format_source_summary([ref], row),
+                domain=domain or "pharmacy",
+                detected_date=date_str,
+            )
+        )
+    return anomalies
+
+
+def detect_ecommerce_return_rate_anomaly(
+    df: pd.DataFrame, domain: Optional[str] = "ecommerce"
+) -> List[AnomalyRecord]:
+    """Identify e-commerce products with unusually high return rates or sudden return increases."""
+    anomalies: List[AnomalyRecord] = []
+    if df is None or df.empty:
+        return anomalies
+
+    clean_df = _dedupe_ecommerce_rows(df)
+    prod_col = _pick_col(clean_df, ("product_sku", "product_name", "product_id", "product"))
+    if not prod_col:
+        return anomalies
+
+    date_col = _pick_col(clean_df, ("order_date", "date", "processed_at"))
+    has_ref_col = "refund_amount" in clean_df.columns and clean_df["refund_amount"].notna().any()
+    ret_flags = []
+    for _, r in clean_df.iterrows():
+        ind, _ = _is_ecom_returned_row(r)
+        ref_amt = _safe_float(r.get("refund_amount")) if has_ref_col else None
+        ret_flags.append(bool(ind or (ref_amt is not None and ref_amt > 0)))
+
+    if not any(ret_flags) and not has_ref_col and not any(
+        c in clean_df.columns for c in ("is_returned", "returned", "return_status", "order_status", "fulfillment_status")
+    ):
+        return anomalies
+
+    attrs = getattr(df, "attrs", {}) or {}
+    sub = clean_df.copy()
+    sub["_prod"] = sub[prod_col].map(_clean_str)
+    sub["_returned"] = ret_flags
+    sub["_dt"] = pd.to_datetime(sub[date_col], errors="coerce") if date_col else pd.NaT
+    sub = sub[sub["_prod"] != ""].copy()
+    if sub.empty:
+        return anomalies
+
+    product_rates: List[Tuple[str, float, pd.DataFrame]] = []
+    for prod, grp in sub.groupby("_prod", sort=False):
+        if len(grp) < 3:
+            continue
+        rate = (float(grp["_returned"].sum()) / len(grp)) * 100.0
+        product_rates.append((prod, rate, grp))
+
+    if not product_rates:
+        return anomalies
+
+    rate_series = pd.Series([r for _, r, _ in product_rates], dtype=float)
+    mean_rate = float(rate_series.mean())
+    std_rate = float(rate_series.std(ddof=1)) if len(rate_series) > 1 else 0.0
+    rate_threshold = max(20.0, mean_rate + 2.0 * std_rate) if len(rate_series) >= 3 else 25.0
+
+    for prod, rate, grp in product_rates:
+        ret_cnt = int(grp["_returned"].sum())
+        tot_cnt = int(len(grp))
+        if ret_cnt == 0:
+            continue
+
+        # Check sudden recent increase when dates exist
+        recent_jump = False
+        earlier_rate = 0.0
+        recent_rate = rate
+        dated = grp[grp["_dt"].notna()].sort_values("_dt")
+        if len(dated) >= 4:
+            split = max(2, int(len(dated) * 0.7))
+            early = dated.iloc[:split]
+            recent = dated.iloc[split:]
+            if not recent.empty:
+                earlier_rate = (float(early["_returned"].sum()) / len(early)) * 100.0
+                recent_rate = (float(recent["_returned"].sum()) / len(recent)) * 100.0
+                if (recent_rate - earlier_rate) >= 20.0 and recent_rate >= max(25.0, earlier_rate * 2.0):
+                    recent_jump = True
+
+        if rate <= rate_threshold and not recent_jump:
+            continue
+
+        ret_rows = grp[grp["_returned"]]
+        first_row = ret_rows.iloc[0]
+        refs = [
+            _build_record_ref(r, idx, attrs, observed_value=1.0, unit="orders")
+            for idx, r in ret_rows.iterrows()
+        ]
+        row_ref = refs[0].source_row if refs else _get_row_ref(first_row, ret_rows.index[0])
+        latest_dt = dated["_dt"].max().strftime("%Y-%m-%d") if not dated.empty else _row_date_iso(first_row, date_col)
+        sev = Severity.HIGH if (rate >= 50.0 or (recent_jump and recent_rate - earlier_rate >= 35.0)) else Severity.MEDIUM
+
+        if recent_jump and rate <= rate_threshold:
+            reason = (
+                f"{prod} experienced a sudden return rate jump from {earlier_rate:.1f}% to {recent_rate:.1f}% "
+                f"({ret_cnt} of {tot_cnt} orders returned)."
+            )
+        else:
+            reason = (
+                f"{prod} has an elevated return rate of {rate:.1f}% ({ret_cnt} of {tot_cnt} orders) "
+                f"vs catalog average {mean_rate:.1f}%."
+            )
+
+        anomalies.append(
+            AnomalyRecord(
+                id=_make_finding_id("anom_ret", domain or "ecommerce", AnomalyType.RETURN_RATE_ANOMALY, [prod, f"{rate:.2f}"]),
+                anomaly_type=AnomalyType.RETURN_RATE_ANOMALY,
+                severity=sev,
+                metric_name="return_rate",
+                observed_value=round(rate, 2),
+                expected_range=f"< {rate_threshold:.1f}% (avg {mean_rate:.1f}%)",
+                statistical_score=round((rate - mean_rate) / std_rate, 2) if std_rate > 0 else round(rate, 2),
+                method="product_return_rate",
+                source_row=row_ref,
+                source_file=_clean_str(first_row.get("source_file")),
+                metadata={
+                    "product": prod,
+                    "product_name": prod,
+                    "returned_orders": ret_cnt,
+                    "total_orders": tot_cnt,
+                    "return_rate_pct": round(rate, 2),
+                    "baseline_rate_pct": round(mean_rate, 2),
+                    "date": latest_dt,
+                },
+                explanation=reason,
+                title=f"High return rate: {prod} ({rate:.1f}%)",
+                description=reason,
+                rule_reason=reason,
+                detector="detect_ecommerce_return_rate_anomaly",
+                unit="percent",
+                reference_value=round(mean_rate, 2),
+                threshold=round(rate_threshold, 2),
+                metric_value=round(rate, 2),
+                row_index=row_ref,
+                is_grouped=len(refs) > 1,
+                affected_count=len(refs),
+                affected_records=refs,
+                source_summary=_format_source_summary(refs, first_row),
+                domain=domain or "ecommerce",
+                detected_date=latest_dt,
+            )
+        )
+    return anomalies
+
+
+def detect_ecommerce_refund_anomaly(
+    df: pd.DataFrame, domain: Optional[str] = "ecommerce"
+) -> List[AnomalyRecord]:
+    """Detect unusual refund amounts and repeated refund activity from actual refund records."""
+    anomalies: List[AnomalyRecord] = []
+    if df is None or df.empty:
+        return anomalies
+
+    clean_df = _dedupe_ecommerce_rows(df)
+    attrs = getattr(df, "attrs", {}) or {}
+    unit = _infer_unit(df, domain)
+    ord_col = _pick_col(clean_df, ("order_id", "platform_order_id"))
+    cust_col = _pick_col(clean_df, ("customer_id", "customer_email", "customer_name"))
+    date_col = _pick_col(clean_df, ("refund_date", "order_date", "date"))
+    sales_col = _pick_col(clean_df, ("sale_amount", "net_amount", "total_amount_usd", "amount", "gross_amount"))
+    has_ref_col = "refund_amount" in clean_df.columns and clean_df["refund_amount"].notna().any()
+
+    sub = clean_df.copy()
+    sub["_refund"] = pd.to_numeric(sub["refund_amount"], errors="coerce") if has_ref_col else np.nan
+    sub["_sales"] = pd.to_numeric(sub[sales_col], errors="coerce") if sales_col else np.nan
+    sub["_is_ret"] = [
+        bool(_is_ecom_returned_row(r)[0] or (_safe_float(r.get("_refund")) or 0.0) > 0)
+        for _, r in sub.iterrows()
+    ]
+
+    # 1. Unusual refund amounts on actual positive refund records
+    if has_ref_col:
+        pos_refs = sub[sub["_refund"].notna() & (sub["_refund"] > 0)].copy()
+        if not pos_refs.empty:
+            mean_r = float(pos_refs["_refund"].mean())
+            std_r = float(pos_refs["_refund"].std(ddof=1)) if len(pos_refs) > 1 else 0.0
+            med_r = float(pos_refs["_refund"].median())
+            q1 = float(pos_refs["_refund"].quantile(0.25))
+            q3 = float(pos_refs["_refund"].quantile(0.75))
+            iqr = q3 - q1
+
+            for idx, row in pos_refs.iterrows():
+                ref_val = float(row["_refund"])
+                sale_val = _safe_float(row.get("_sales"))
+                over_refund = sale_val is not None and sale_val > 0 and ref_val > sale_val + 0.01
+                z = (ref_val - mean_r) / std_r if std_r > 0 else 0.0
+                stat_out = len(pos_refs) >= 4 and (
+                    (std_r > 0 and z >= 2.5)
+                    or (iqr > 0 and ref_val > q3 + 1.5 * iqr)
+                    or (iqr == 0 and med_r > 0 and ref_val >= med_r * 3.0)
+                )
+                if not (over_refund or stat_out):
+                    continue
+
+                oid = _clean_str(row.get(ord_col)) if ord_col else ""
+                date_str = _row_date_iso(row, date_col)
+                row_ref = _get_row_ref(row, idx)
+                ref = _build_record_ref(row, idx, attrs, observed_value=ref_val, unit=unit)
+                sev = Severity.HIGH if (over_refund or z >= 4.0) else Severity.MEDIUM
+                reason = (
+                    f"Order '{oid or row_ref}' refund {unit} {ref_val:,.2f} exceeds order amount ({unit} {sale_val:,.2f})."
+                    if over_refund
+                    else f"Order '{oid or row_ref}' refund {unit} {ref_val:,.2f} is an unusual outlier vs normal refunds ({unit} {q1:,.2f} - {q3:,.2f})."
+                )
+                anomalies.append(
+                    AnomalyRecord(
+                        id=_make_finding_id("anom_ref_amt", domain or "ecommerce", AnomalyType.REFUND_ANOMALY, [oid, row_ref, ref_val]),
+                        anomaly_type=AnomalyType.REFUND_ANOMALY,
+                        severity=sev,
+                        metric_name="refund_amount",
+                        observed_value=round(ref_val, 2),
+                        expected_range=f"<= {unit} {sale_val:,.2f}" if over_refund else f"{unit} {q1:,.2f} - {q3:,.2f} (median {med_r:,.2f})",
+                        statistical_score=round(z, 2) if std_r > 0 else round(ref_val / max(med_r, 1.0), 2),
+                        method="refund_amount_outlier",
+                        source_row=row_ref,
+                        source_file=_clean_str(row.get("source_file")),
+                        metadata={"order_id": oid, "refund_amount": round(ref_val, 2), "sale_amount": sale_val, "date": date_str},
+                        explanation=reason,
+                        title=f"Unusual refund on order {oid or f'#{row_ref}'}",
+                        description=reason,
+                        rule_reason=reason,
+                        detector="detect_ecommerce_refund_anomaly",
+                        unit=unit,
+                        reference_value=round(sale_val if over_refund else med_r, 2),
+                        threshold=round(sale_val if over_refund else (q3 + 1.5 * iqr), 2),
+                        metric_value=round(ref_val, 2),
+                        row_index=row_ref,
+                        is_grouped=False,
+                        affected_count=1,
+                        affected_records=[ref],
+                        source_summary=_format_source_summary([ref], row),
+                        domain=domain or "ecommerce",
+                        detected_date=date_str,
+                    )
+                )
+
+    # 2. Repeated refund activity by customer
+    if cust_col:
+        sub["_cust"] = sub[cust_col].map(_clean_str)
+        csub = sub[sub["_cust"] != ""].copy()
+        if not csub.empty:
+            cust_stats = []
+            for cust, grp in csub.groupby("_cust", sort=False):
+                ord_grp = grp.drop_duplicates(subset=[ord_col]) if ord_col else grp
+                ret_cnt = int(ord_grp["_is_ret"].sum())
+                tot_cnt = int(len(ord_grp))
+                if ret_cnt > 0:
+                    cust_stats.append((cust, ret_cnt, tot_cnt, ord_grp))
+            if cust_stats:
+                cnt_series = pd.Series([c[1] for c in cust_stats], dtype=float)
+                mean_c = float(cnt_series.mean())
+                std_c = float(cnt_series.std(ddof=1)) if len(cnt_series) > 1 else 0.0
+                for cust, ret_cnt, tot_cnt, ord_grp in cust_stats:
+                    rate = (ret_cnt / tot_cnt) * 100.0 if tot_cnt > 0 else 0.0
+                    z = (ret_cnt - mean_c) / std_c if std_c > 0 else 0.0
+                    if not (ret_cnt >= 3 and (rate >= 40.0 or (len(cnt_series) >= 4 and z >= 2.5))):
+                        continue
+                    ret_only = ord_grp[ord_grp["_is_ret"]]
+                    first_row = ret_only.iloc[0]
+                    refs = [_build_record_ref(r, idx, attrs, observed_value=_safe_float(r.get("_refund")) or 1.0, unit="orders") for idx, r in ret_only.iterrows()]
+                    row_ref = refs[0].source_row if refs else _get_row_ref(first_row, ret_only.index[0])
+                    date_str = _row_date_iso(first_row, date_col)
+                    sev = Severity.HIGH if (ret_cnt >= 5 or rate >= 75.0) else Severity.MEDIUM
+                    reason = (
+                        f"Customer '{cust}' has repeated refund activity: {ret_cnt} of {tot_cnt} orders refunded ({rate:.1f}%)."
+                    )
+                    anomalies.append(
+                        AnomalyRecord(
+                            id=_make_finding_id("anom_ref_cust", domain or "ecommerce", AnomalyType.REFUND_ANOMALY, [cust, ret_cnt]),
+                            anomaly_type=AnomalyType.REFUND_ANOMALY,
+                            severity=sev,
+                            metric_name="customer_refund_frequency",
+                            observed_value=ret_cnt,
+                            expected_range=f"<= {max(1.0, mean_c + 2.0 * std_c):.1f} refunded orders",
+                            statistical_score=round(z, 2) if std_c > 0 else float(ret_cnt),
+                            method="repeated_customer_refunds",
+                            source_row=row_ref,
+                            source_file=_clean_str(first_row.get("source_file")),
+                            metadata={"customer_id": cust, "refund_count": ret_cnt, "total_orders": tot_cnt, "refund_rate_pct": round(rate, 1), "date": date_str},
+                            explanation=reason,
+                            title=f"Repeated refunds by customer {cust}",
+                            description=reason,
+                            rule_reason=reason,
+                            detector="detect_ecommerce_refund_anomaly",
+                            unit="orders",
+                            reference_value=round(mean_c, 2),
+                            threshold=3.0,
+                            metric_value=float(ret_cnt),
+                            row_index=row_ref,
+                            is_grouped=len(refs) > 1,
+                            affected_count=len(refs),
+                            affected_records=refs,
+                            source_summary=_format_source_summary(refs, first_row),
+                            domain=domain or "ecommerce",
+                            detected_date=date_str,
+                        )
+                    )
+    return anomalies
+
+
+def detect_ecommerce_product_sales_anomaly(
+    df: pd.DataFrame, domain: Optional[str] = "ecommerce"
+) -> List[AnomalyRecord]:
+    """Detect sudden increases or decreases in e-commerce product sales against historical sales."""
+    anomalies: List[AnomalyRecord] = []
+    if df is None or df.empty:
+        return anomalies
+
+    clean_df = _dedupe_ecommerce_rows(df)
+    prod_col = _pick_col(clean_df, ("product_sku", "product_name", "product_id", "product"))
+    date_col = _pick_col(clean_df, ("order_date", "date", "processed_at"))
+    sales_col = _pick_col(clean_df, ("sale_amount", "net_amount", "total_amount_usd", "amount", "gross_amount"))
+    qty_col = _pick_col(clean_df, ("quantity", "qty"))
+    val_col = sales_col or qty_col
+    if not prod_col or not date_col or not val_col:
+        return anomalies
+
+    attrs = getattr(df, "attrs", {}) or {}
+    unit = _infer_unit(df, domain) if sales_col else "units"
+    sub = clean_df.copy()
+    if "order_status" in sub.columns:
+        st = sub["order_status"].fillna("").astype(str).str.strip().str.lower()
+        sub = sub[~st.isin({"cancelled", "canceled", "void", "voided"})].copy()
+    sub["_prod"] = sub[prod_col].map(_clean_str)
+    sub["_dt"] = pd.to_datetime(sub[date_col], errors="coerce")
+    sub["_val"] = pd.to_numeric(sub[val_col], errors="coerce")
+    sub = sub[(sub["_prod"] != "") & sub["_dt"].notna() & sub["_val"].notna() & (sub["_val"] > 0)].copy()
+    if sub.empty:
+        return anomalies
+
+    sub["_day"] = sub["_dt"].dt.strftime("%Y-%m-%d")
+
+    for prod, pgrp in sub.groupby("_prod", sort=False):
+        daily = pgrp.groupby("_day", sort=True)["_val"].sum()
+        if len(daily) < 4:
+            continue
+
+        mean_v = float(daily.mean())
+        std_v = float(daily.std(ddof=1)) if len(daily) > 1 else 0.0
+        med_v = float(daily.median())
+        q1 = float(daily.quantile(0.25))
+        q3 = float(daily.quantile(0.75))
+        iqr = q3 - q1
+
+        for day_str, obs_v in daily.items():
+            obs = float(obs_v)
+            z = (obs - mean_v) / std_v if std_v > 0 else 0.0
+            is_spike = (std_v > 0 and z >= 2.5 and obs > q3 + 1.5 * iqr) or (
+                iqr == 0 and med_v > 0 and obs >= med_v * 3.0
+            )
+            is_drop = mean_v > 0 and obs <= mean_v * 0.25 and (
+                (std_v > 0 and z <= -2.0) or (iqr > 0 and obs < q1 - 1.5 * iqr)
+            )
+            if not (is_spike or is_drop):
+                continue
+
+            direction = "spike" if is_spike else "drop"
+            day_rows = pgrp[pgrp["_day"] == day_str]
+            first_row = day_rows.iloc[0]
+            refs = [_build_record_ref(r, idx, attrs, observed_value=float(r["_val"]), unit=unit) for idx, r in day_rows.iterrows()]
+            row_ref = refs[0].source_row if refs else _get_row_ref(first_row, day_rows.index[0])
+            sev = Severity.HIGH if (abs(z) >= 4.0 or (is_spike and med_v > 0 and obs >= med_v * 4.0) or (is_drop and obs <= mean_v * 0.10)) else Severity.MEDIUM
+            reason = (
+                f"Product '{prod}' recorded {obs:,.2f} {unit} on {day_str}, a sudden sales {direction} "
+                f"vs historical average {mean_v:,.2f} {unit}/day."
+            )
+            anomalies.append(
+                AnomalyRecord(
+                    id=_make_finding_id("anom_psal", domain or "ecommerce", AnomalyType.PRODUCT_SALES_ANOMALY, [prod, day_str, direction]),
+                    anomaly_type=AnomalyType.PRODUCT_SALES_ANOMALY,
+                    severity=sev,
+                    metric_name="product_sales",
+                    observed_value=round(obs, 2),
+                    expected_range=f"{q1:,.2f} - {q3:,.2f} {unit} (avg {mean_v:,.2f})",
+                    statistical_score=round(abs(z), 2) if std_v > 0 else round(obs / max(med_v, 1.0), 2),
+                    method="daily_product_sales_zscore_iqr",
+                    source_row=row_ref,
+                    source_file=_clean_str(first_row.get("source_file")),
+                    metadata={"product": prod, "product_name": prod, "date": day_str, "direction": direction, "historical_mean": round(mean_v, 2)},
+                    explanation=reason,
+                    title=f"Product sales {direction}: {prod} ({day_str})",
+                    description=reason,
+                    rule_reason=reason,
+                    detector="detect_ecommerce_product_sales_anomaly",
+                    unit=unit,
+                    reference_value=round(mean_v, 2),
+                    threshold=round(q3 + 1.5 * iqr if is_spike else mean_v * 0.25, 2),
+                    metric_value=round(obs, 2),
+                    row_index=row_ref,
+                    is_grouped=len(refs) > 1,
+                    affected_count=len(refs),
+                    affected_records=refs,
+                    source_summary=_format_source_summary(refs, first_row),
+                    domain=domain or "ecommerce",
+                    detected_date=day_str,
+                )
+            )
+    return anomalies
+
+
+def detect_ecommerce_suspicious_order_anomaly(
+    df: pd.DataFrame, domain: Optional[str] = "ecommerce"
+) -> List[AnomalyRecord]:
+    """Identify suspicious orders (unusually large quantities, bulk+heavy discount, or same-day bursts)."""
+    anomalies: List[AnomalyRecord] = []
+    if df is None or df.empty:
+        return anomalies
+
+    clean_df = _dedupe_ecommerce_rows(df)
+    ord_col = _pick_col(clean_df, ("order_id", "platform_order_id"))
+    qty_col = _pick_col(clean_df, ("quantity", "qty"))
+    if not ord_col or not qty_col:
+        return anomalies
+
+    sales_col = _pick_col(clean_df, ("sale_amount", "net_amount", "total_amount_usd", "amount", "gross_amount"))
+    cust_col = _pick_col(clean_df, ("customer_id", "customer_email", "customer_name"))
+    date_col = _pick_col(clean_df, ("order_date", "date", "processed_at"))
+    disc_pct_col = _pick_col(clean_df, ("discount_pct",))
+    attrs = getattr(df, "attrs", {}) or {}
+
+    sub = clean_df.copy()
+    sub["_ord"] = sub[ord_col].map(_clean_str)
+    sub["_qty"] = pd.to_numeric(sub[qty_col], errors="coerce").fillna(0.0)
+    sub["_amt"] = pd.to_numeric(sub[sales_col], errors="coerce").fillna(0.0) if sales_col else 0.0
+    sub["_disc"] = pd.to_numeric(sub[disc_pct_col], errors="coerce").fillna(0.0) if disc_pct_col else 0.0
+    sub = sub[(sub["_ord"] != "") & (sub["_qty"] > 0)].copy()
+    if sub.empty:
+        return anomalies
+
+    orders = []
+    for oid, grp in sub.groupby("_ord", sort=False):
+        first_row = grp.iloc[0]
+        orders.append({
+            "order_id": oid,
+            "qty": float(grp["_qty"].sum()),
+            "amt": float(grp["_amt"].sum()),
+            "disc": float(grp["_disc"].max()),
+            "cust": _clean_str(first_row.get(cust_col)) if cust_col else "",
+            "date": _row_date_iso(first_row, date_col),
+            "grp": grp,
+        })
+
+    if len(orders) < 4:
+        return anomalies
+
+    qty_s = pd.Series([o["qty"] for o in orders], dtype=float)
+    mean_q = float(qty_s.mean())
+    std_q = float(qty_s.std(ddof=1))
+    med_q = float(qty_s.median())
+    q1_q = float(qty_s.quantile(0.25))
+    q3_q = float(qty_s.quantile(0.75))
+    iqr_q = q3_q - q1_q
+
+    amt_s = pd.Series([o["amt"] for o in orders], dtype=float)
+    med_amt = float(amt_s.median()) if (amt_s > 0).any() else 0.0
+
+    # Same-day customer burst counts
+    burst_keys: Dict[Tuple[str, str], int] = {}
+    burst_totals: Dict[Tuple[str, str], float] = {}
+    for o in orders:
+        if o["cust"] and o["date"]:
+            k = (o["cust"], o["date"])
+            burst_keys[k] = burst_keys.get(k, 0) + 1
+            burst_totals[k] = burst_totals.get(k, 0.0) + o["amt"]
+
+    for o in orders:
+        reasons: List[str] = []
+        z_q = (o["qty"] - mean_q) / std_q if std_q > 0 else 0.0
+        large_qty = (
+            (std_q > 0 and z_q >= 2.5 and o["qty"] > q3_q + 1.5 * iqr_q)
+            or (iqr_q == 0 and med_q > 0 and o["qty"] >= max(med_q * 5.0, 10.0))
+        )
+        if large_qty:
+            reasons.append(
+                f"Order quantity {o['qty']:g} units is unusually large vs normal ({q1_q:g} - {q3_q:g}, median {med_q:g})."
+            )
+
+        if o["disc"] >= 40.0 and o["qty"] >= max(q3_q, med_q * 2.0, 2.0):
+            reasons.append(f"Combines elevated quantity ({o['qty']:g} units) with heavy discount ({o['disc']:.1f}%).")
+
+        if o["cust"] and o["date"]:
+            k = (o["cust"], o["date"])
+            if burst_keys.get(k, 0) >= 3 and (med_amt <= 0 or burst_totals.get(k, 0.0) >= med_amt * 3.0):
+                reasons.append(
+                    f"Customer '{o['cust']}' placed {burst_keys[k]} orders on {o['date']}."
+                )
+
+        if not reasons:
+            continue
+
+        grp = o["grp"]
+        first_row = grp.iloc[0]
+        refs = [_build_record_ref(r, idx, attrs, observed_value=o["qty"], unit="units") for idx, r in grp.iterrows()]
+        row_ref = refs[0].source_row if refs else _get_row_ref(first_row, grp.index[0])
+        sev = Severity.HIGH if (len(reasons) >= 2 or z_q >= 4.0) else Severity.MEDIUM
+        reason_text = " ".join(reasons)
+
+        anomalies.append(
+            AnomalyRecord(
+                id=_make_finding_id("anom_susp", domain or "ecommerce", AnomalyType.SUSPICIOUS_ORDER, [o["order_id"], o["qty"]]),
+                anomaly_type=AnomalyType.SUSPICIOUS_ORDER,
+                severity=sev,
+                metric_name="suspicious_order",
+                observed_value=round(o["qty"], 2),
+                expected_range=f"{q1_q:g} - {q3_q:g} units/order (median {med_q:g})",
+                statistical_score=round(z_q, 2) if std_q > 0 else round(o["qty"] / max(med_q, 1.0), 2),
+                method="suspicious_order_pattern",
+                source_row=row_ref,
+                source_file=_clean_str(first_row.get("source_file")),
+                metadata={
+                    "order_id": o["order_id"],
+                    "customer_id": o["cust"],
+                    "quantity": round(o["qty"], 2),
+                    "discount_pct": round(o["disc"], 1),
+                    "date": o["date"],
+                },
+                explanation=reason_text,
+                title=f"Suspicious order: {o['order_id']} ({o['qty']:g} units)",
+                description=reason_text,
+                rule_reason=reason_text,
+                detector="detect_ecommerce_suspicious_order_anomaly",
+                unit="units",
+                reference_value=round(med_q, 2),
+                threshold=round(q3_q + 1.5 * iqr_q, 2),
+                metric_value=round(o["qty"], 2),
+                row_index=row_ref,
+                is_grouped=len(refs) > 1,
+                affected_count=len(refs),
+                affected_records=refs,
+                source_summary=_format_source_summary(refs, first_row),
+                domain=domain or "ecommerce",
+                detected_date=o["date"],
+            )
+        )
+    return anomalies
+
+
 def _build_scan_coverage(df: pd.DataFrame, domain: str, findings: List[AnomalyRecord]) -> List[AnomalyCheckCoverage]:
     """Compute per-check coverage status and clear reasons for any skipped checks."""
     eff_domain = str(domain or get_default_domain()).strip().lower()
@@ -2024,6 +3120,182 @@ def _build_scan_coverage(df: pd.DataFrame, domain: str, findings: List[AnomalyRe
                 reason="Inventory stock quantity column is not present in this source.",
             ))
 
+    # --- 8 Expanded Domain Detections (4 Pharmacy + 4 E-commerce) ---
+    if eff_domain == "pharmacy":
+        p_prod = _pick_col(df, ("product_id", "product_name", "medicine_name", "medication_name", "medicine", "product"))
+        p_date = _pick_col(df, ("date", "timestamp", "transaction_timestamp", "date_&_time", "order_date"))
+        p_qty = _pick_col(df, ("quantity", "quantity_sold", "qty_sold", "quantity_dispensed", "qty", "total_qty"))
+        p_price = _pick_col(df, ("unit_price", "selling_price", "mrp", "unit_retail_price_usd", "maximum_retail_price_usd", "unit_price_($)"))
+        p_stock = _pick_col(df, ("stock_qty", "stock_quantity", "stock_remaining", "closing_stock_qty", "current_stock", "stock", "inventory_quantity", "available_quantity"))
+
+        if p_prod and p_date and (p_qty or _pick_col(df, ("amount", "sale_amount", "total_transaction_value_usd", "total_amount_($)", "total"))):
+            coverage.append(AnomalyCheckCoverage(
+                check_id="medicine_demand_anomaly",
+                label="Medicine Demand Anomaly",
+                domain=eff_domain,
+                status="checked",
+                records_checked=total_rows,
+                flagged_count=flagged_by_detector.get("detect_pharmacy_medicine_demand_anomaly", 0),
+            ))
+        else:
+            missing = [n for n, v in (("product", p_prod), ("date", p_date), ("quantity/amount", p_qty)) if not v]
+            coverage.append(AnomalyCheckCoverage(
+                check_id="medicine_demand_anomaly",
+                label="Medicine Demand Anomaly",
+                domain=eff_domain,
+                status="missing_fields",
+                missing_columns=missing,
+                reason=f"Requires {', '.join(missing)} to compare medicine demand over time.",
+            ))
+
+        if p_qty:
+            valid_qty = int(pd.to_numeric(df[p_qty], errors="coerce").dropna().gt(0).sum())
+            coverage.append(AnomalyCheckCoverage(
+                check_id="unusual_quantity",
+                label="Unusual Quantity Anomaly",
+                domain=eff_domain,
+                status="checked" if valid_qty >= 4 else "insufficient_data",
+                records_checked=valid_qty,
+                flagged_count=flagged_by_detector.get("detect_pharmacy_unusual_quantity", 0),
+                reason=None if valid_qty >= 4 else f"Needs at least 4 positive quantity records (found {valid_qty}).",
+            ))
+        else:
+            coverage.append(AnomalyCheckCoverage(
+                check_id="unusual_quantity",
+                label="Unusual Quantity Anomaly",
+                domain=eff_domain,
+                status="missing_fields",
+                missing_columns=["quantity"],
+                reason="Quantity column is absent in this source.",
+            ))
+
+        if p_prod and p_price:
+            coverage.append(AnomalyCheckCoverage(
+                check_id="medicine_price_anomaly",
+                label="Medicine Price Anomaly",
+                domain=eff_domain,
+                status="checked",
+                records_checked=total_rows,
+                flagged_count=flagged_by_detector.get("detect_pharmacy_medicine_price_anomaly", 0),
+            ))
+        else:
+            missing = [n for n, v in (("product", p_prod), ("unit_price", p_price)) if not v]
+            coverage.append(AnomalyCheckCoverage(
+                check_id="medicine_price_anomaly",
+                label="Medicine Price Anomaly",
+                domain=eff_domain,
+                status="missing_fields",
+                missing_columns=missing,
+                reason=f"Requires {', '.join(missing)} to detect medicine price anomalies.",
+            ))
+
+        if p_prod and p_stock:
+            coverage.append(AnomalyCheckCoverage(
+                check_id="stock_level_anomaly",
+                label="Stock Level Anomaly",
+                domain=eff_domain,
+                status="checked",
+                records_checked=total_rows,
+                flagged_count=flagged_by_detector.get("detect_pharmacy_stock_level_anomaly", 0),
+            ))
+        else:
+            missing = [n for n, v in (("product", p_prod), ("stock_qty", p_stock)) if not v]
+            coverage.append(AnomalyCheckCoverage(
+                check_id="stock_level_anomaly",
+                label="Stock Level Anomaly",
+                domain=eff_domain,
+                status="missing_fields",
+                missing_columns=missing,
+                reason=f"Requires {', '.join(missing)} from actual inventory data.",
+            ))
+
+    if eff_domain == "ecommerce":
+        e_prod = _pick_col(df, ("product_sku", "product_name", "product_id", "product"))
+        e_date = _pick_col(df, ("order_date", "date", "processed_at"))
+        e_ord = _pick_col(df, ("order_id", "platform_order_id"))
+        e_qty = _pick_col(df, ("quantity", "qty"))
+        e_sales = _pick_col(df, ("sale_amount", "net_amount", "total_amount_usd", "amount", "gross_amount"))
+        e_has_ret = _has_any(("refund_amount", "is_returned", "returned", "return_status", "order_status", "fulfillment_status", "financial_status"))
+
+        if e_prod and e_has_ret:
+            coverage.append(AnomalyCheckCoverage(
+                check_id="return_rate_anomaly",
+                label="Return Rate Anomaly",
+                domain=eff_domain,
+                status="checked",
+                records_checked=total_rows,
+                flagged_count=flagged_by_detector.get("detect_ecommerce_return_rate_anomaly", 0),
+            ))
+        else:
+            missing = [n for n, v in (("product", e_prod), ("return/refund indicator", e_has_ret)) if not v]
+            coverage.append(AnomalyCheckCoverage(
+                check_id="return_rate_anomaly",
+                label="Return Rate Anomaly",
+                domain=eff_domain,
+                status="missing_fields",
+                missing_columns=missing,
+                reason=f"Requires {', '.join(missing)} to compute product return rates.",
+            ))
+
+        if e_has_ret and (e_ord or _has_any(("customer_id",))):
+            coverage.append(AnomalyCheckCoverage(
+                check_id="refund_anomaly",
+                label="Refund Anomaly",
+                domain=eff_domain,
+                status="checked",
+                records_checked=total_rows,
+                flagged_count=flagged_by_detector.get("detect_ecommerce_refund_anomaly", 0),
+            ))
+        else:
+            coverage.append(AnomalyCheckCoverage(
+                check_id="refund_anomaly",
+                label="Refund Anomaly",
+                domain=eff_domain,
+                status="missing_fields",
+                missing_columns=["refund_amount / return_status", "order_id / customer_id"],
+                reason="Requires actual refund/return records with order or customer identifiers.",
+            ))
+
+        if e_prod and e_date and (e_sales or e_qty):
+            coverage.append(AnomalyCheckCoverage(
+                check_id="product_sales_anomaly",
+                label="Product Sales Anomaly",
+                domain=eff_domain,
+                status="checked",
+                records_checked=total_rows,
+                flagged_count=flagged_by_detector.get("detect_ecommerce_product_sales_anomaly", 0),
+            ))
+        else:
+            missing = [n for n, v in (("product", e_prod), ("order_date", e_date), ("sales/quantity", e_sales or e_qty)) if not v]
+            coverage.append(AnomalyCheckCoverage(
+                check_id="product_sales_anomaly",
+                label="Product Sales Anomaly",
+                domain=eff_domain,
+                status="missing_fields",
+                missing_columns=missing,
+                reason=f"Requires {', '.join(missing)} to detect product sales spikes and drops.",
+            ))
+
+        if e_ord and e_qty:
+            coverage.append(AnomalyCheckCoverage(
+                check_id="suspicious_order",
+                label="Suspicious Order Anomaly",
+                domain=eff_domain,
+                status="checked",
+                records_checked=total_rows,
+                flagged_count=flagged_by_detector.get("detect_ecommerce_suspicious_order_anomaly", 0),
+            ))
+        else:
+            missing = [n for n, v in (("order_id", e_ord), ("quantity", e_qty)) if not v]
+            coverage.append(AnomalyCheckCoverage(
+                check_id="suspicious_order",
+                label="Suspicious Order Anomaly",
+                domain=eff_domain,
+                status="missing_fields",
+                missing_columns=missing,
+                reason=f"Requires {', '.join(missing)} to evaluate order-level suspicious patterns.",
+            ))
+
     return coverage
 
 
@@ -2060,12 +3332,24 @@ def detect_all_anomalies(df: pd.DataFrame, domain: Optional[str] = None) -> Anom
 
     if effective_domain == "pharmacy":
         all_anomalies.extend(detect_stock_movement_mismatch(df, domain=effective_domain))
+        all_anomalies.extend(detect_pharmacy_medicine_demand_anomaly(df, domain=effective_domain))
+        all_anomalies.extend(detect_pharmacy_unusual_quantity(df, domain=effective_domain))
+        all_anomalies.extend(detect_pharmacy_medicine_price_anomaly(df, domain=effective_domain))
+        all_anomalies.extend(detect_pharmacy_stock_level_anomaly(df, domain=effective_domain))
     elif effective_domain == "ecommerce":
         all_anomalies.extend(detect_ecommerce_margin_erosion(df))
         all_anomalies.extend(detect_ecommerce_refund_surges(df))
         all_anomalies.extend(detect_ecommerce_review_rating_drops(df))
         all_anomalies.extend(detect_stock_movement_mismatch(df, domain=effective_domain))
         all_anomalies.extend(detect_ecommerce_negative_stock(df))
+        all_anomalies.extend(detect_ecommerce_return_rate_anomaly(df, domain=effective_domain))
+        all_anomalies.extend(detect_ecommerce_refund_anomaly(df, domain=effective_domain))
+        all_anomalies.extend(detect_ecommerce_product_sales_anomaly(df, domain=effective_domain))
+        all_anomalies.extend(detect_ecommerce_suspicious_order_anomaly(df, domain=effective_domain))
+
+    for rec in all_anomalies:
+        if not rec.domain:
+            rec.domain = effective_domain
 
     # Stable deterministic sort: severity -> statistical score -> observed value -> type -> id
     all_anomalies.sort(

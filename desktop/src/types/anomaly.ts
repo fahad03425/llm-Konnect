@@ -75,6 +75,8 @@ export interface AnomalyFinding {
     unavailable_references_reason?: string | null;
     source_summary?: string | null;
     scope?: AnomalyScanScope | null;
+    domain?: string | null;
+    detected_date?: string | null;
 }
 
 export interface AnomalyScanResponse {

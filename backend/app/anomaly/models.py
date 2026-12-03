@@ -26,6 +26,16 @@ class AnomalyType(str, Enum):
     REFUND_SURGE = "refund_surge"
     REVIEW_RATING_DROP = "review_rating_drop"
     STOCK_MOVEMENT_MISMATCH = "stock_movement_mismatch"
+    # Pharmacy (4 new)
+    MEDICINE_DEMAND_ANOMALY = "medicine_demand_anomaly"
+    UNUSUAL_QUANTITY = "unusual_quantity"
+    MEDICINE_PRICE_ANOMALY = "medicine_price_anomaly"
+    STOCK_LEVEL_ANOMALY = "stock_level_anomaly"
+    # E-commerce / Shopify (4 new)
+    RETURN_RATE_ANOMALY = "return_rate_anomaly"
+    REFUND_ANOMALY = "refund_anomaly"
+    PRODUCT_SALES_ANOMALY = "product_sales_anomaly"
+    SUSPICIOUS_ORDER = "suspicious_order"
 
 
 class Severity(str, Enum):
@@ -133,6 +143,8 @@ class AnomalyRecord:
     unavailable_references_reason: Optional[str] = None
     source_summary: str = ""
     scope: Optional[AnomalyScanScope] = None
+    domain: Optional[str] = None
+    detected_date: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         data = asdict(self)
@@ -144,6 +156,13 @@ class AnomalyRecord:
         ]
         if hasattr(self.scope, "to_dict"):
             data["scope"] = self.scope.to_dict()
+        if not data.get("domain") and isinstance(data.get("scope"), dict):
+            data["domain"] = data["scope"].get("domain")
+        if not data.get("detected_date"):
+            refs = data.get("affected_records") or []
+            ref_date = next((r.get("date") for r in refs if isinstance(r, dict) and r.get("date")), None)
+            meta_date = (self.metadata or {}).get("date") or (self.metadata or {}).get("period")
+            data["detected_date"] = ref_date or (str(meta_date) if meta_date else None)
         # Populate UI-friendly defaults so both legacy and enriched consumers agree
         if data.get("row_index") is None:
             data["row_index"] = self.source_row

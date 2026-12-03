@@ -68,6 +68,31 @@ _INTENT_RULES: List[Tuple[Tuple[str, ...], Tuple[str, ...]]] = [
      ("revenue_breakdown_by_product", "quantity_breakdown_by_product")),
     (("expense", "expenses", "spend", "spent", "purchase", "purchases", "kharcha", "kharch", "karcha", "akhrajat", "lagat", "laagat"),
      ("total_expenses", "expense_breakdown_by_category")),
+    # --- Pharmacy / POS convenience KPIs ------------------------------------
+    (("prescription count", "prescriptions count", "how many prescriptions", "prescription transactions",
+      "rx count", "rx transactions", "prescription sales", "prescription required",
+      "kitni prescriptions", "kitne nuskhe", "nuskhe kitne"),
+     ("prescription_count", "transaction_count")),
+    (("payment method", "payment methods", "payment breakdown", "by payment", "per payment",
+      "cash vs card", "card vs cash", "insurance payment", "mobile wallet",
+      "which payment", "payment type", "how do customers pay", "payment split",
+      "kis tareeqe se", "adaigi ka tareeqa"),
+     ("payment_method_breakdown",)),
+    (("best month", "best sales month", "highest month", "highest revenue month",
+      "top month", "peak month", "which month was best", "busiest month",
+      "most revenue month", "best performing month",
+      "kis mahine", "konse mahine", "sab se acha mahina"),
+     ("best_sales_month", "revenue_by_month")),
+    (("highest transaction", "largest transaction", "biggest transaction",
+      "highest total transaction", "largest sale", "biggest sale",
+      "most expensive transaction", "max transaction",
+      "sab se bari sale", "sab se bara bill"),
+     ("highest_transaction",)),
+    (("flagged transaction", "flagged transactions", "flagged",
+      "detected anomalies", "detected flag",
+      "true label", "how many flagged"),
+     ("anomaly_count", "anomaly_breakdown")),
+    # --- end pharmacy / POS KPIs -------------------------------------------
     (("total revenue and average", "revenue and average", "sales and average", "average and total", "total and average", "total sales and average"),
      ("total_revenue", "average_transaction_value", "transaction_count")),
     (("average", "avg", "mean", "ausat"), ("average_transaction_value", "transaction_count")),
@@ -204,7 +229,7 @@ def compute_for_question(
 
     if domain == "ecommerce":
         from app.analytics.commerce_queries import parse_commerce_intent, execute_commerce_intent
-        intent = parse_commerce_intent(question, df)
+        intent = parse_commerce_intent(question)
         if intent is not None:
             result = execute_commerce_intent(intent, df, kpi_filters)
             return {result.key: result}, result.provenance.source_rows

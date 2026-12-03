@@ -7,7 +7,6 @@ import {
     ChevronRight,
     Clock,
     Database,
-    FileSpreadsheet,
     Filter,
     RefreshCw,
     Search,
@@ -876,11 +875,13 @@ export default function Anomalies() {
                         <thead>
                             <tr>
                                 <th scope="col">Severity</th>
-                                <th scope="col">Anomaly Type</th>
-                                <th scope="col">Affected Record / Group</th>
+                                <th scope="col">Anomaly Name</th>
+                                <th scope="col">Domain</th>
+                                <th scope="col">Affected Product / Order</th>
                                 <th scope="col">Observed Value</th>
-                                <th scope="col">Expected Range / Reference</th>
-                                <th scope="col">Source</th>
+                                <th scope="col">Expected Value</th>
+                                <th scope="col">Detection Reason</th>
+                                <th scope="col">Detection Date</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -901,6 +902,14 @@ export default function Anomalies() {
                                             : 'Rule check');
                                 const srcDisplay = finding.scope?.source_label
                                     || (finding.source_file ? (finding.source_file.split(/[\\/]/).pop() || finding.source_file) : activeSourceLabel);
+                                const rawDomain = (finding.domain || finding.scope?.domain || scanResult?.domain || user.domain || '').toLowerCase();
+                                const domainLabel = rawDomain === 'ecommerce' ? 'E-commerce' : rawDomain === 'pharmacy' ? 'Pharmacy' : (rawDomain || 'General');
+                                const reasonText = finding.rule_reason || finding.explanation || finding.description || 'Rule check';
+                                const detectedDate =
+                                    finding.detected_date
+                                    || finding.affected_records?.find((r) => r?.date)?.date
+                                    || (finding.metadata?.date ? String(finding.metadata.date) : null)
+                                    || 'N/A';
 
                                 return (
                                     <tr key={finding.id || `${finding.anomaly_type}-${idx}`} className="anomalies-table-row">
@@ -924,6 +933,9 @@ export default function Anomalies() {
                                             </button>
                                         </td>
                                         <td>
+                                            <span className="anomalies-domain-pill">{domainLabel}</span>
+                                        </td>
+                                        <td>
                                             <div className="anomalies-affected-cell">
                                                 <span className="anomalies-affected-ref">
                                                     {formatShortProvenance(finding)}
@@ -937,10 +949,13 @@ export default function Anomalies() {
                                         </td>
                                         <td className="anomalies-num-cell">{obsText}</td>
                                         <td className="anomalies-ref-cell">{refText}</td>
+                                        <td className="anomalies-ref-cell" title={reasonText}>
+                                            {reasonText}
+                                        </td>
                                         <td>
-                                            <span className="anomalies-source-cell">
-                                                <FileSpreadsheet size={13} aria-hidden="true" />
-                                                {srcDisplay}
+                                            <span className="anomalies-source-cell" title={srcDisplay}>
+                                                <Clock size={13} aria-hidden="true" />
+                                                {detectedDate}
                                             </span>
                                         </td>
                                     </tr>

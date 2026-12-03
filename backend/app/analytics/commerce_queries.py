@@ -26,16 +26,13 @@ DIMENSIONS = (
     ("day", r"days?|daily|din"),
 )
 METRICS = (
-    ("delivery_days", r"\b(?:average|mean) delivery (?:time|days|duration)\b"),
-    ("category_count", r"\b(?:how many|count(?: of)?|distinct|unique|number of) (?:distinct |unique )?(?:product )?categor(?:y|ies)\b"),
-    ("product_count", r"\b(?:how many|count(?: of)?|distinct|unique|number of) (?:distinct |unique )?products\b"),
     ("rating_return", r"rat(?:ing|ings|ed).*\breturn|return.*\brat(?:ing|ings|ed)"),
     ("return_rate", r"return(?:ed)?(?:[- ]order)?\s+(?:rate|percentage|pct)|(?:percentage|percent|share).*return"),
     ("returned_orders", r"\b(?:returned|return hu[ae]y?|return ho[ae]y?|returns?)\b"),
     ("profit_margin", r"profit margin|margin on sales"),
     ("reported_profit", r"\b(?:profit|profits|profitable|munafa)\b"),
     ("shipping_cost", r"shipping (?:costs?|expenses?)|delivery (?:costs?|expenses?)|(?:shipping|delivery).*kharcha"),
-    ("aov", r"\baov\b|average (?:(?:delivered|fulfilled|pending|cancelled|canceled|returned) )?(?:order|basket) value|order ki average value"),
+    ("aov", r"\baov\b|average (?:order|basket) value|order ki average value"),
     ("selling_price", r"selling price|discounted (?:unit )?price|price per unit|unit price"),
     ("rating", r"\b(?:rating|ratings|rated|stars)\b"),
     ("repeat_customers", r"repeat (?:purchases?|customers?|buyers?)|multiple orders|(?:more than one|do se zyada) orders?"),
@@ -53,8 +50,6 @@ LABELS = {
     "selling_price": "Recorded unit selling price", "rating": "Average rating",
     "rating_return": "Rating and return association", "customers": "Distinct purchasing customers",
     "repeat_customers": "Repeat purchasing customers",
-    "delivery_days": "Average delivery time", "category_count": "Distinct product categories",
-    "product_count": "Distinct products",
 }
 MONEY = {"revenue", "aov", "reported_profit", "shipping_cost", "selling_price", "profit_margin"}
 SELECTOR_FIELDS = {
@@ -105,10 +100,9 @@ class CommerceIntent:
     channels: tuple[str, ...] = ()
     comparison: str | None = None
     selectors: tuple[tuple[str, str], ...] = ()
-    periods: tuple[tuple[int, int | None], ...] = ()
 
 
-def parse_commerce_intent(question: str, frame: pd.DataFrame | None = None) -> CommerceIntent | None:
+def parse_commerce_intent(question: str) -> CommerceIntent | None:
     """Recognize supported requests without guessing an unrecognized grouping."""
     q = question.casefold().strip()
     if re.search(r"\b(?:refunds?|refunded|net sales|net merchandise|gmv|gross merchandise|gross profit|gross sales|tax(?:es)?|shipping charges?|shipping fees?|fulfillment|cogs|cost of goods sold|forecast|predict|anomal\w*|surge|reviews?|inventory|stock)\b", q):
@@ -136,35 +130,6 @@ def parse_commerce_intent(question: str, frame: pd.DataFrame | None = None) -> C
             metric = "orders"
         else:
             return None
-
-    selected = list(selectors)
-    if metric in {"orders", "customers", "aov", "delivery_days"}:
-        status = re.search(r"\b(delivered|fulfilled|cancelled|canceled|pending|returned)\s+(?:orders?|customers?)\b", q)
-        if status:
-            selected.append(("fulfillment_status", status[1]))
-    if frame is not None and metric in {"revenue", "reported_profit", "profit_margin", "orders", "customers", "aov", "delivery_days"}:
-        for field in ("shipping_city", "category"):
-            if field not in frame or any(key == field for key, _ in selected):
-                continue
-            candidates = sorted({str(v).strip().casefold() for v in frame[field].dropna()
-                                 if str(v).strip()}, key=len, reverse=True)
-            matches = [v for v in candidates if re.search(rf"(?<!\w){re.escape(v)}(?!\w)", q)]
-            if matches:
-                longest = matches[0]
-                if not all(v in longest for v in matches):
-                    return CommerceIntent(metric, comparison="ambiguous_filter")
-                selected.append((field, longest))
-    selectors = tuple(selected)
-    if metric == "revenue" and re.search(r"\b(?:growth|change|increase|decrease)\b", q):
-        from calendar import month_name
-        months = {name.casefold(): i for i, name in enumerate(month_name) if i}
-        pairs = re.findall(rf"\b({'|'.join(months)})\b(?:\s+(20\d{{2}}))?", q)
-        if len(pairs) == 2:
-            if re.search(r"\bfrom\b.*\bto\b", q):
-                pairs.reverse()
-            return CommerceIntent(metric, selectors=selectors, comparison="month_growth",
-                                  periods=tuple((months[name], int(year) if year else None) for name, year in pairs))
-        return CommerceIntent(metric, comparison="missing_growth_periods", selectors=selectors)
 
     sort_order = re.search(
         r"\b(highest|lowest|most|least|fewest|largest|smallest)\s+to\s+(highest|lowest|most|least|fewest|largest|smallest)\b",
@@ -252,12 +217,6 @@ def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: K
         _extract_valid_reviews, _filter_ecommerce_df, _get_sale_mask, _order_key_series, _period_from_df, _resolve_currency,
     )
 
-    if intent.metric == "returned_orders" and any(
-        column in df and df[column].astype("string").str.strip().str.casefold().eq("returned").any()
-        for column in ("fulfillment_status", "status")
-    ):
-        intent = replace(intent, metric="orders", selectors=(*intent.selectors, ("fulfillment_status", "returned")))
-
     metric, dimension = intent.metric, intent.dimension
     key = "average_order_value_ecom" if metric == "aov" and dimension is None else f"commerce_{metric}"
     name = LABELS[metric]
@@ -270,48 +229,13 @@ def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: K
             raise ValueError(df.attrs["ecommerce_conflict_error"])
         if any((filters.date_from, filters.date_to, filters.month, filters.day, filters.year)) and "date" not in df:
             raise ValueError("A date field is required for the requested period.")
-        if intent.comparison in {"ambiguous_filter", "missing_growth_periods"}:
-            raise ValueError("Specify one value per filter and both months for revenue growth.")
-        if intent.periods:
-            from calendar import monthrange
-            date_field, _ = _labels(df, ("date", "order_date"))
-            dates = pd.to_datetime(date_field, errors="coerce")
-            sums, refs, rows = [], [], []
-            for month, year in intent.periods:
-                years = dates.loc[dates.dt.month.eq(month)].dt.year.dropna()
-                if year is None and (years.empty or years.nunique() != 1):
-                    raise ValueError("Specify a year for each month of the revenue comparison.")
-                year = year or int(years.iloc[0])
-                period_filters = replace(filters, month=None, day=None, year=None,
-                    date_from=f"{year}-{month:02d}-01",
-                    date_to=f"{year}-{month:02d}-{monthrange(year, month)[1]:02d}")
-                part = execute_commerce_intent(replace(intent, comparison=None, periods=()), df, period_filters)
-                if not part.is_available:
-                    raise ValueError(part.reason or "A comparison period has no recorded revenue.")
-                sums.append({"group": f"{year}-{month:02d}", "value": part.value, "unit": part.unit})
-                refs.extend(part.provenance.source_row_refs)
-                rows.extend(part.provenance.source_rows)
-            if sums[0]["unit"] != sums[1]["unit"]:
-                raise ValueError("Both comparison periods must use the same currency.")
-            if not sums[1]["value"]:
-                raise ValueError("Growth is undefined when the comparison period revenue is zero.")
-            provenance = build_provenance(df, df["source_row"].isin(rows) if "source_row" in df else pd.Series(False, index=df.index),
-                                          replace(filters, month=None, day=None, year=None, date_from=None, date_to=None),
-                                          ["date", "sale_amount"], ["Comparison periods: " + ", ".join(item["group"] for item in sums)])
-            provenance = replace(provenance, source_rows=list(dict.fromkeys(rows)), source_row_refs=refs)
-            return KPIResult(key="commerce_revenue_growth", name="Recorded revenue growth",
-                value=round((sums[0]["value"] / sums[1]["value"] - 1) * 100, 2),
-                unit="percent", formula="(target revenue / comparison revenue - 1) * 100",
-                provenance=provenance, breakdown=sums, breakdown_columns=["group", "value", "unit"])
         frame, assumptions = _filter_ecommerce_df(df, filters)
         explicit_reviews = (frame["record_grain"].astype("string").str.casefold().eq("review").fillna(False)
                             if "record_grain" in frame else pd.Series(False, index=frame.index))
         if metric == "rating" and explicit_reviews.any():
             frame, _, _, eligibility = _extract_valid_reviews(frame.loc[explicit_reviews])
         else:
-            sale_mask, eligibility = _get_sale_mask(frame, include_all_statuses=metric in {
-                "orders", "customers", "category_count", "product_count", "delivery_days"
-            } or any(field == "fulfillment_status" for field, _ in intent.selectors))
+            sale_mask, eligibility = _get_sale_mask(frame)
             frame = frame.loc[sale_mask]
         assumptions.extend(eligibility)
         frame = frame.copy().reset_index(drop=True)
@@ -336,14 +260,9 @@ def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: K
             assumptions.append("Traffic source filter: " + ", ".join(intent.channels))
 
         for dimension_filter, wanted in intent.selectors:
-            options = {"payment_method": ("payment_method", "payment_gateway"),
-                       "fulfillment_status": ("fulfillment_status", "status")}.get(dimension_filter, (dimension_filter,))
+            options = ("payment_method", "payment_gateway") if dimension_filter == "payment_method" else (dimension_filter,)
             labels, column = _labels(frame, options)
-            normalized = labels.str.casefold()
-            if dimension_filter == "fulfillment_status":
-                normalized = normalized.replace({"canceled": "cancelled", "fulfilled": "delivered"})
-                wanted = {"canceled": "cancelled", "fulfilled": "delivered"}.get(wanted, wanted)
-            frame = frame.loc[normalized.eq(wanted.casefold()).fillna(False)].copy()
+            frame = frame.loc[labels.str.casefold().eq(wanted.casefold()).fillna(False)].copy()
             if frame.empty:
                 raise ValueError(f"No selected records match {dimension_filter.replace('_', ' ')} {wanted}.")
             used.append(column)
@@ -364,7 +283,7 @@ def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: K
             unit = "correlation"
 
         order_keys, order_cols, _ = _order_key_series(frame)
-        if metric in {"orders", "aov", "returned_orders", "return_rate", "rating_return", "repeat_customers", "delivery_days"} or dimension == "order" or (intent.average and metric == "reported_profit"):
+        if metric in {"orders", "aov", "returned_orders", "return_rate", "rating_return", "repeat_customers"} or dimension == "order" or (intent.average and metric == "reported_profit"):
             if order_keys is None or order_keys.isna().any():
                 raise ValueError("Complete order identifiers are required for this order-level calculation.")
             used.extend(order_cols)
@@ -379,18 +298,6 @@ def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: K
             "reported_profit": "reported_profit", "shipping_cost": "shipping_cost",
             "units": "quantity", "rating": "rating", "rating_return": "rating",
         }.get(metric)
-        if metric in {"category_count", "product_count"}:
-            candidates = ("category",) if metric == "category_count" else ("product_id", "product_sku", "variant_id")
-            frame["_distinct"], column = _labels(frame, candidates)
-            used.append(column)
-        if metric == "delivery_days":
-            _, value_column = _labels(frame, ("delivery_days", "_extra.delivery_days"))
-            unit = "days"
-            durations = pd.to_numeric(frame[value_column], errors="coerce")
-            frame = frame.loc[durations.ge(0) & durations.lt(float("inf"))].copy()
-            if frame.empty:
-                raise ValueError("No selected orders have a usable delivery duration.")
-            assumptions.append("Average uses orders with recorded non-negative delivery durations.")
         if metric == "selling_price":
             value_column = "discounted_unit_price" if "discounted_unit_price" in frame else "unit_price"
         if value_column:
@@ -468,12 +375,6 @@ def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: K
             return sum((Decimal(str(value)) for value in values), Decimal(0))
 
         def measure(rows: pd.DataFrame) -> float:
-            if metric in {"category_count", "product_count"}:
-                return float(rows["_distinct"].nunique())
-            if metric == "delivery_days":
-                if rows.groupby("_order")["_value"].nunique().gt(1).any():
-                    raise ValueError("A consistent delivery duration per order is required.")
-                return float(rows.drop_duplicates("_order")["_value"].mean())
             if metric == "orders":
                 return float(rows["_order"].nunique())
             if metric == "customers":
@@ -523,11 +424,6 @@ def execute_commerce_intent(intent: CommerceIntent, df: pd.DataFrame, filters: K
                         raise ValueError("A positive total is required to calculate revenue share.")
                     amount = 100 * amount / overall
                 item = {"group": str(label), "value": amount, "records": len(rows)}
-                if dimension == "product_id" and "product_name" in rows:
-                    names = rows["product_name"].dropna().astype(str).str.strip()
-                    unique_names = names[names.ne("")].unique()
-                    if len(unique_names) == 1:
-                        item["product_name"] = unique_names[0]
                 if intent.comparison == "high_sales_low_profit":
                     item["revenue"] = float(total(rows["_revenue"]))
                 breakdown.append(item)

@@ -73,11 +73,9 @@ def test_expired_limits_and_contradictory_horizon_are_checked():
 def test_grain_confirmation_precedes_source_access_and_retains_plan(monkeypatch,path):
     original=plan(time='unspecified',needs=['time','definition']);calls=[];loads=[]
     monkeypatch.setattr(llm,'model',f.MODEL)
-    monkeypatch.setattr('app.rag.chat.session_manager',Mock(scope_signature=Mock(return_value='test-scope'), get_last_scope=Mock(return_value='test-scope')))
-    def predict(q, *, model):
-        assert model == f.MODEL
-        calls.append(q)
-        return dict(raw_plan=copy.deepcopy(original),repaired_plan=copy.deepcopy(original),repair_rules=[])
+    monkeypatch.setattr('app.rag.chat.session_manager',Mock())
+    def predict(q):
+        calls.append(q);return dict(raw_plan=copy.deepcopy(original),repaired_plan=copy.deepcopy(original),repair_rules=[])
     monkeypatch.setattr(f,'predict',predict)
     monkeypatch.setattr('app.analytics.generic_source.resolve_data_sources',lambda *a:loads.append(a) or ('test',None))
     monkeypatch.setattr('app.analytics.capability_service.load_dataset',lambda *a:Dataset({'headers':[

@@ -135,6 +135,19 @@ _CORE_SPECS: List[KPISpec] = [
     KPISpec("anomaly_breakdown", "Statistical Anomaly Breakdown", "count",
             "Itemized list of top statistical anomalies with provenance and explanations.",
             core_kpis.anomaly_breakdown, tags=("breakdown", "risk", "anomaly")),
+    # --- pharmacy / POS convenience KPIs ------------------------------------
+    KPISpec("prescription_count", "Prescription Transaction Count", "count",
+            "Count of rows where prescription_required / Rx_Required is Yes/True.",
+            core_kpis.prescription_count, tags=("volume", "pharmacy")),
+    KPISpec("payment_method_breakdown", "Payment Method Breakdown", "count",
+            "Transaction count and revenue grouped by payment method.",
+            core_kpis.payment_method_breakdown, tags=("breakdown",)),
+    KPISpec("best_sales_month", "Best Sales Month", "PKR",
+            "Calendar month with the highest total sales revenue.",
+            core_kpis.best_sales_month, tags=("time", "headline")),
+    KPISpec("highest_transaction", "Highest Transaction", "PKR",
+            "Single transaction with the highest total amount.",
+            core_kpis.highest_transaction, tags=("money", "headline")),
 ]
 
 

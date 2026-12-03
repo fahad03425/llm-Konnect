@@ -129,7 +129,7 @@ export const FirstRunSetup: React.FC = () => {
                                 <input
                                     type={showPassword ? 'text' : 'password'}
                                     className="auth-input"
-                                    placeholder="Enter at least 15 characters..."
+                                    placeholder="Enter at least 8 characters..."
                                     value={password}
                                     onChange={e => setPassword(e.target.value)}
                                     autoFocus
@@ -190,7 +190,7 @@ export const FirstRunSetup: React.FC = () => {
                         <div className="auth-checklist">
                             <div className={`auth-check-item ${validation.hasMinLength ? 'passed' : ''}`}>
                                 {validation.hasMinLength ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
-                                <span>Minimum 15 characters long</span>
+                                <span>Minimum 8 characters long</span>
                             </div>
                             <div className={`auth-check-item ${validation.passwordsMatch && confirmPassword.length > 0 ? 'passed' : ''}`}>
                                 {validation.passwordsMatch && confirmPassword.length > 0 ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}

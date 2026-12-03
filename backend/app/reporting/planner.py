@@ -861,9 +861,8 @@ def build_offline_dynamic_blueprint(
                 ),
                 recommended_actions=[
                     "Launch a 14-day post-delivery cross-sell / replenishment sequence targeting first-time buyers of top categories.",
-                ] + ([
-                    "Escalate low-rated reviews to merchandising to investigate recurring quality concerns.",
-                ] if avg_rat is not None else []),
+                    "Escalate 1-star and 2-star reviews to merchandising weekly to intercept quality issues before refund rates rise.",
+                ],
                 chart_keys=[],
                 tables=[TableBlock(title="Retention & Sentiment Summary", headers=["Metric", "Observed Value"], rows=ret_rows)],
                 cited_fact_ids=[k for k in ("repeat_customer_rate_pct", "unique_customers_count", "avg_customer_rating") if k in report_data.kpis],
@@ -1209,12 +1208,12 @@ def build_offline_dynamic_blueprint(
                     else "."
                 )
                 if rev_chg is not None
-                else "The chart shows recorded revenue by month within the selected data."
+                else "Monthly trend history provides baseline seasonality for inventory replenishment and staffing."
             ),
             recommended_actions=[
-                "Review the recorded changes in transaction volume and average basket before deciding how to respond to the sales decline."
+                "Target the specific driver behind the sales decline (availability/traffic vs. basket size) instead of applying margin-eroding blanket discounts."
                 if is_drop
-                else "Compare the displayed monthly totals with a comparable period before planning inventory or staffing changes.",
+                else "Replicate winning category/SKU mix from peak weeks and align purchasing lead times ahead of historical seasonal upticks.",
             ],
             chart_keys=charts_rev,
             tables=[TableBlock(title="Current vs. Previous Period Comparison", headers=["Measure", "Current", "Previous", "Change"], rows=comp_rows)] if comp_rows else [],
@@ -1273,8 +1272,8 @@ def build_offline_dynamic_blueprint(
                 "Classifying categories by both revenue volume and margin reveals where shelf space and promotional spend yield the highest gross profit dollars."
             ),
             recommended_actions=[
-                f"Review the recorded sales and margins for {best_c.get('category') or best_c.get('name')} before changing its allocation.",
-                f"Check the recorded costs and prices for lower-margin lines such as {worst_c.get('category') or worst_c.get('name')}.",
+                f"Protect full stock availability and prime placement for high-margin leaders like {best_c.get('category') or best_c.get('name')}.",
+                f"Renegotiate supplier pricing or trim discounting on low-margin lines such as {worst_c.get('category') or worst_c.get('name')}.",
             ],
             chart_keys=["category_margin_vs_revenue", "category_margin"],
             tables=[TableBlock(title="Category Margin vs. Volume Matrix", headers=["Category", "Revenue", "Margin %", "Strategic Role"], rows=cm_rows)],
@@ -1319,8 +1318,8 @@ def build_offline_dynamic_blueprint(
                 else "Protecting availability of top revenue SKUs while trimming tail inventory improves cash conversion."
             ),
             recommended_actions=[
-                f"Review the sales contribution of {top_p.get('name')} alongside current stock records before changing reorder levels.",
-                "Review lower-revenue products with stock and unit-sales data before changing replenishment.",
+                f"Maintain safety stock buffers on Class-A leaders starting with {top_p.get('name')} to eliminate lost-sale stockouts.",
+                "Audit Class-C slow movers quarterly and avoid restocking variants with minimal turnover.",
             ],
             chart_keys=["top_products", "slow_products"] if report_data.slow_products else ["top_products"],
             tables=tables_p,
@@ -1416,11 +1415,11 @@ def build_offline_dynamic_blueprint(
             priority=PRIORITY_INFO,
             urgency_score=48.0 + boosts.get("traffic_patterns", 0.0),
             headline_insight=hl_t,
-            narrative="This section summarizes observed sales timing. It does not measure queues or staffing demand.",
+            narrative="Aligning staff shift handovers and shelf restocking ahead of measured peak windows reduces queue abandonment and speeds checkout.",
             recommended_actions=[
-                f"Compare the observed {int(peak_h['hour']):02d}:00 peak with staffing and stock records before changing schedules."
+                f"Schedule peak counter staffing and pre-restock top sellers before {int(peak_h['hour']):02d}:00."
                 if peak_h
-                else f"Check whether the observed {peak_d['day']} sales peak repeats in other periods before changing schedules.",
+                else f"Ensure full inventory and promotional readiness ahead of {peak_d['day']}.",
             ],
             chart_keys=charts_t,
             tables=[],

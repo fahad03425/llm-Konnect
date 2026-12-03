@@ -155,7 +155,7 @@ def explicit_period(question):
     parsed=parse_time(question)
     if parsed and (parsed['code'] in {'today','yesterday','current_month','previous_month','current_week','previous_week','current_quarter','year_to_date','previous_week_to_now'} or parsed['code'].startswith(('last_days:','current_month_first_days:','previous_weekday:','previous_month_day:','same_day_months_ago:','month_day_range:'))):
         return parsed['code']
-    if re.search(r'\b(?:all\s+time|all[- ]time|overall|in\s+total|total\s+sales|total\s+revenue|total\s+discount|total\s+tax|tax\s+have\s+i\s+collected|have\s+been\s+made|have\s+i\s+given|kul\s+sales|tamam\s+sales|saari\s+sales|best[- ]selling|worst[- ]selling|most\s+revenue|sells?\s+the\s+most|never\s+been\s+sold|average\s+transaction|ever|so\s+far)\b', q) and not re.search(r'\b(?:today|yesterday|month|week|quarter|year|days?|din)\b', q):
+    if re.search(r'\b(?:all\s+time|all[- ]time|overall|in\s+total|total\s+sales|total\s+revenue|total\s+discount|total\s+tax|tax\s+have\s+i\s+collected|have\s+been\s+made|have\s+i\s+given|kul\s+sales|tamam\s+sales|saari\s+sales|best[- ]selling|top\s+\d+|worst[- ]selling|most\s+revenue|sells?\s+the\s+most|never\s+been\s+sold|average\s+transaction|ever|so\s+far)\b', q) and not re.search(r'\b(?:today|yesterday|month|week|quarter|year|days?|din)\b', q):
         return 'all'
     return None
 
@@ -277,7 +277,7 @@ def execution_constraints(question,plan):
             changes.append('canonical_positive_discount_sum')
         if re.search(r'\b(?:discount)\b',q) and not re.search(r'\b(?:unrecorded|extra)\b',q):
             details['discount_basis']='recorded_component'
-    if re.search(r'\b(?:top|first)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twenty)\b', q) and p.get('operation') == 'list' and p['metric'] != 'expiry_batches':
+    if re.search(r'\b(?:top|first)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twenty)\b', q) and p.get('operation') == 'list':
         p['operation'] = 'rank'
         if 'ranking' not in p.get('filters', {}):
             p.setdefault('filters', {})['ranking'] = 'highest'

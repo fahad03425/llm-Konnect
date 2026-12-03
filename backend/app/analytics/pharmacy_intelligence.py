@@ -108,7 +108,7 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         return "payment_method_breakdown"
     if re.search(r"\b(customer returns?|returned units?|items returned|product returns?|products.*returned|returned items)\b", q):
         return "returns_summary"
-    if re.search(r"\b(need to be reordered|reorder.*now|reordered now)\b", q):
+    if re.search(r"\b(below.*reorder|below.*threshold|need to be reordered|reorder.*now|reordered now)\b", q):
         return "quick_selling_below_reorder"
     if re.search(r"\b(hidden|hide|inactive)\b", q) and re.search(r"\b(pos|system|inventory|items?|products?)\b", q):
         return "hidden_pos_items"

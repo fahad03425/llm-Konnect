@@ -230,7 +230,7 @@ export const SecuritySettingsTab: React.FC = () => {
                         </div>
 
                         <div className="settings-form-group">
-                            <label className="settings-label">New Password (min. 15 characters)</label>
+                            <label className="settings-label">New Password (min. 8 characters)</label>
                             <div className="auth-input-wrapper">
                                 <input
                                     type={showNewPassword ? 'text' : 'password'}

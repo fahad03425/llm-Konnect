@@ -69,10 +69,6 @@ class SourceRevisionTracker:
         Computes a stable fingerprint of underlying source data based on content hashes,
         table row counts, snapshot manifests, and approved contracts.
         """
-        from app.core.offline_policy import require_network_feature
-
-        if "://" in (source_path or "") and not source_path.startswith("ecom://"):
-            require_network_feature("Remote source reconciliation")
         clean_path = (source_path or "").replace("\\", "/").strip()
         dom = domain.strip().lower()
 
@@ -370,8 +366,6 @@ class SourceRevisionTracker:
             for r in rows:
                 sp = r["source_path"]
                 dom = r["domain"]
-                if settings.strict_offline and "://" in sp:
-                    continue
                 current_fp, src_ts, member_fps = self.compute_source_fingerprint(sp, dom)
                 old_rev = r["revision"]
 

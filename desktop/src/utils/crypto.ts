@@ -87,11 +87,12 @@ export function hexToArrayBuffer(hex: string): Uint8Array {
 const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 export function generateRecoveryKey(): string {
-    // 16 bytes = 128 bits of cryptographically secure randomness
-    const randomBytes = new Uint8Array(16);
+    // 20 bytes = 160 bits of cryptographically secure randomness.
+    // 160 bits divides evenly into 32 5-bit Crockford Base32 characters (8 groups of 4),
+    // avoiding bit truncation and deterministic padding loops.
+    const randomBytes = new Uint8Array(20);
     window.crypto.getRandomValues(randomBytes);
 
-    // Encode to 26 base32 characters + pad to 8 groups of 4 = 32 chars
     let binaryString = '';
     for (let i = 0; i < randomBytes.length; i++) {
         binaryString += randomBytes[i].toString(2).padStart(8, '0');
@@ -100,14 +101,8 @@ export function generateRecoveryKey(): string {
     let encoded = '';
     for (let i = 0; i < binaryString.length; i += 5) {
         const chunk = binaryString.substring(i, i + 5);
-        if (chunk.length < 5) break;
         const val = parseInt(chunk, 2);
         encoded += CROCKFORD_ALPHABET[val];
-    }
-
-    // Pad with deterministic hash bytes to round up to 32 characters (8 groups of 4)
-    while (encoded.length < 32) {
-        encoded += CROCKFORD_ALPHABET[(encoded.charCodeAt(encoded.length - 1) * 7) % 32];
     }
 
     // Format as 8 groups of 4 characters: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
@@ -151,7 +146,7 @@ export interface PasswordValidationResult {
 
 export function validatePasswordInput(password: string, confirmPassword?: string): PasswordValidationResult {
     const norm = normalizePassword(password);
-    const hasMinLength = norm.length >= 15;
+    const hasMinLength = norm.length >= 8;
     const isNotCommon = !COMMON_PASSWORDS_BLOCKLIST.has(norm.toLowerCase());
     const passwordsMatch = confirmPassword !== undefined ? norm === normalizePassword(confirmPassword) : true;
 

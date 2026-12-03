@@ -1036,8 +1036,6 @@ class ShopifyConnector(Connector):
         }
 
     def _request(self, method: str, url: str, **kwargs):
-        from app.core.offline_policy import require_network_feature
-        require_network_feature("Shopify live requests")
         # Do not forward a store token to pagination links on another origin.
         if urllib.parse.urlsplit(url).netloc != urllib.parse.urlsplit(self.base_url).netloc:
             raise ValueError("Shopify pagination returned a different host")

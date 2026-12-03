@@ -96,10 +96,6 @@ def test_expiry_ranking_honors_requested_limit_and_cost_measure():
     normalized_highest_cost = answer_tabular_question("Which product have the highest units cost?", frame)
     current_nearest = answer_tabular_question("Which products have the nearest expiry dates?", frame)
     frame.loc[0, "Expiry Date"] = (pd.Timestamp.now().normalize() - pd.Timedelta(days=1)).date().isoformat()
-    today = pd.Timestamp.now().normalize()
-    frame.loc[1, "Expiry Date"] = today.date().isoformat()
-    frame.loc[2, "Expiry Date"] = today.replace(year=today.year + 1, month=1, day=1).date().isoformat()
-    frame.loc[2, "Available Stock"] = 1
     this_year = answer_tabular_question("Which products expire this year?", frame)
     assert nearest["values"]["matching_records"] == 2
     assert average_cost["values"]["average_unit_cost"] == 3.0

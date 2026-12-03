@@ -270,7 +270,7 @@ export default function ModelSettings() {
         try {
             if (autostart) {
                 await apiFetch(
-                    `/api/models/readiness?domain=${encodeURIComponent(user.domain)}&refresh=true`
+                    `/api/models/readiness?domain=${encodeURIComponent(user.domain)}&autostart=true&refresh=true`
                 ).catch(() => null);
             }
             const response = await apiFetch(`/api/models?domain=${encodeURIComponent(user.domain)}`);
@@ -294,12 +294,11 @@ export default function ModelSettings() {
             );
             window.dispatchEvent(new Event('models:updated'));
             if (next.mode !== 'online' && next.ollama?.available === false) {
-                setError('Offline AI engine (Ollama) is not running. Click "Start Ollama" to start it.');
+                setError('Offline AI engine (Ollama) is not running. Click "Check Status" to start it.');
             } else {
                 setError('');
             }
         } catch (err) {
-            setState(null);
             setError(err instanceof Error ? err.message : String(err));
         }
     }, [user.domain, syncOnlineForm]);
@@ -646,20 +645,10 @@ export default function ModelSettings() {
                         {isOverallReady ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
                         <span>{isOverallReady ? 'Ready' : 'Setup needed'}</span>
                     </span>
-                    {inferenceMode === 'offline' && state?.ollama?.available === false && (
-                        <button
-                            type="button"
-                            className="settings-refresh-btn"
-                            onClick={() => action('start', {}, 'Local Ollama is available.')}
-                            disabled={busy || isRefreshing}
-                        >
-                            Start Ollama
-                        </button>
-                    )}
                     <button
                         type="button"
                         className="settings-refresh-btn"
-                        onClick={() => handleManualRefresh(true)}
+                        onClick={() => handleManualRefresh(inferenceMode === 'offline')}
                         disabled={busy || isRefreshing}
                         title="Check AI status"
                     >

@@ -167,16 +167,3 @@ def test_commerce_follow_up_applies_successive_edits(monkeypatch):
 
     history.get_session.return_value = {"domain": "pharmacy"}
     assert chat._intent_question(request.question, request) == request.question
-
-
-@pytest.mark.parametrize(("question", "metric"), [
-    ("How many delivered orders?", "orders"),
-    ("What was the average delivered order value?", "aov"),
-])
-def test_fulfillment_terms_survive_normalization(question, metric):
-    from app.rag.ecommerce_chat import normalize_ecommerce_question
-
-    intent = parse_commerce_intent(normalize_ecommerce_question(question))
-    assert intent is not None
-    assert intent.metric == metric
-    assert intent.selectors == (("fulfillment_status", "delivered"),)

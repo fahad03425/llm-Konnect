@@ -217,21 +217,13 @@ def get_readiness_info(
     request: Request,
     domain: Optional[str] = Query(None, description="Optional business domain (pharmacy or ecommerce)"),
     refresh: bool = Query(False, description="Force hardware re-scan"),
-    autostart: bool = Query(False, description="Deprecated and ignored. Readiness is passive."),
+    autostart: bool = Query(False, description="Attempt to auto-start local Ollama daemon if offline"),
 ):
     """Comprehensive first-run & runtime readiness check for Ollama, compatible chat model, and local embeddings."""
+    if autostart and not llm.is_ollama_alive(timeout=0.6):
+        llm.ensure_ollama_running(wait_timeout=4.0)
     app_ref = getattr(request, "app", None)
-    from app.core.offline_policy import strict_offline
-    return {**llm.get_readiness(domain=domain, app=app_ref, force_hw_refresh=refresh),
-            "strict_offline": strict_offline()}
-
-
-@router.post("/start")
-def start_ollama():
-    """Explicitly start the configured local Ollama service."""
-    if not llm.ensure_ollama_running():
-        raise HTTPException(status_code=503, detail="Ollama did not become available.")
-    return {"status": "ok"}
+    return llm.get_readiness(domain=domain, app=app_ref, force_hw_refresh=refresh)
 
 
 @router.post("/embeddings/warmup")

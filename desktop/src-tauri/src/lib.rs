@@ -16,10 +16,6 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const BACKEND_HOST: &str = "127.0.0.1";
 const BACKEND_PORT: u16 = 8760;
 
-fn uses_configured_backend() -> bool {
-  option_env!("VITE_KONNECT_BACKEND_URL").is_some()
-}
-
 struct BackendProcess(Mutex<Option<Child>>);
 
 impl BackendProcess {
@@ -147,22 +143,12 @@ fn find_python_executable(root: &Path) -> Option<String> {
 }
 
 fn spawn_backend_if_needed() -> Option<Child> {
-  if uses_configured_backend() {
-    log::info!("Using the configured local backend. Automatic backend startup is disabled.");
-    return None;
-  }
   if is_backend_healthy() {
     log::info!(
       "LLM-Konnect backend is already healthy on {}:{}; reusing existing instance.",
       BACKEND_HOST,
       BACKEND_PORT
     );
-    return None;
-  }
-
-  let addr = SocketAddr::from(([127, 0, 0, 1], BACKEND_PORT));
-  if TcpStream::connect_timeout(&addr, Duration::from_millis(350)).is_ok() {
-    log::warn!("Backend port is occupied. Waiting for the existing service instead of starting a duplicate.");
     return None;
   }
 

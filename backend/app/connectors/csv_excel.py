@@ -224,7 +224,6 @@ def _find_excel_header(df: pd.DataFrame) -> int:
 
 class ExcelConnector(Connector):
     def __init__(self, file_path: str):
-        self._engine = "xlrd" if file_path.lower().endswith(".xls") else None
         self.file_path = file_path
         self._bytes = _get_file_bytes(file_path)
 
@@ -249,7 +248,7 @@ class ExcelConnector(Connector):
             header_idx = int(header_row) - 1
         else:
             # First read a chunk to find header
-            preview_df = pd.read_excel(self._get_stream(), engine=self._engine, sheet_name=target_sheet, nrows=30, header=None)
+            preview_df = pd.read_excel(self._get_stream(), sheet_name=target_sheet, nrows=30, header=None)
             if preview_df.empty:
                 df_empty = pd.DataFrame()
                 df_empty.attrs["selected_sheet"] = effective_sheet
@@ -260,7 +259,6 @@ class ExcelConnector(Connector):
         # Now read properly
         df = pd.read_excel(
             self._get_stream(),
-            engine=self._engine,
             sheet_name=target_sheet,
             skiprows=header_idx,
             nrows=nrows,
@@ -294,13 +292,13 @@ class ExcelConnector(Connector):
         )
 
     def list_sheets(self) -> List[str]:
-        xls = pd.ExcelFile(self._get_stream(), engine=self._engine)
+        xls = pd.ExcelFile(self._get_stream())
         return xls.sheet_names
 
     def sheet_columns(self) -> Dict[str, List[str]]:
         """Inspect worksheet headers without loading the data rows."""
         columns = {}
-        with pd.ExcelFile(self._get_stream(), engine=self._engine) as workbook:
+        with pd.ExcelFile(self._get_stream()) as workbook:
             for sheet in workbook.sheet_names:
                 sample = workbook.parse(sheet, nrows=30, header=None)
                 if not sample.empty:
@@ -324,7 +322,7 @@ class ExcelConnector(Connector):
                 sheets = self.list_sheets()
                 if sheet_name not in sheets:
                     raise ValueError(f"Excel sheet '{sheet_name}' does not exist. Available sheets: {', '.join(sheets)}")
-            df = pd.read_excel(self._get_stream(), engine=self._engine, sheet_name=target_sheet, usecols=[0])
+            df = pd.read_excel(self._get_stream(), sheet_name=target_sheet, usecols=[0])
             return len(df)
         except Exception:
             return 0

@@ -1274,3 +1274,189 @@ def anomaly_breakdown(df: pd.DataFrame, filters: KPIFilters, domain: str = "") -
     except Exception as e:
         return unavailable("anomaly_breakdown", "Statistical Anomaly Breakdown", UNIT_COUNT, formula, str(e), build_provenance(df, _no_rows(df), filters, [], []))
 
+
+# ---------------------------------------------------------------------------
+# Pharmacy-specific KPIs (prescription, payment method, best month, top txn)
+# ---------------------------------------------------------------------------
+
+
+def prescription_count(df: pd.DataFrame, filters: KPIFilters, domain: str = "") -> KPIResult:
+    """Count of prescription-required transactions (Rx_Required == 'Yes' / True)."""
+    formula = "count of rows where prescription_required is 'Yes', 'True', or 1"
+    rx_col = next((c for c in ("prescription_required", "rx_required", "schedule_flag") if c in df.columns), None)
+    if rx_col is None:
+        return unavailable(
+            "prescription_count", "Prescription Transaction Count", UNIT_COUNT, formula,
+            "no prescription_required / rx_required column found in dataset",
+            build_provenance(df, _no_rows(df), filters, [], []),
+        )
+    flags = df[rx_col].fillna("").astype(str).str.casefold().str.strip()
+    mask = flags.isin({"yes", "true", "1", "required", "y"}) | flags.str.startswith("prescription")
+    count = int(mask.sum())
+    provenance = build_provenance(df, mask, filters, [rx_col], [])
+    return KPIResult(
+        key="prescription_count",
+        name="Prescription Transaction Count",
+        value=float(count),
+        unit=UNIT_COUNT,
+        formula=formula,
+        provenance=provenance,
+        period=_period(df, mask),
+    )
+
+
+def payment_method_breakdown(df: pd.DataFrame, filters: KPIFilters, domain: str = "") -> KPIResult:
+    """Revenue and count broken down by payment method."""
+    formula = "count of rows and sum of amount grouped by payment_method"
+    pay_col = next((c for c in ("payment_method", "payment_type", "pay_method") if c in df.columns), None)
+    if pay_col is None:
+        return unavailable(
+            "payment_method_breakdown", "Payment Method Breakdown", UNIT_COUNT, formula,
+            "no payment_method column found in dataset",
+            build_provenance(df, _no_rows(df), filters, [], []),
+        )
+    txn = classify_transactions(df)
+    amounts, cols, notes = _amount_series(df)
+    contributing = txn.sale & df[pay_col].notna()
+    if not contributing.any():
+        contributing = df[pay_col].notna()
+
+    grouped = df[contributing].copy()
+    grouped["_pay"] = grouped[pay_col].fillna("Unknown").astype(str).str.strip()
+    if amounts is not None:
+        grouped["_amt"] = amounts[contributing]
+        agg = grouped.groupby("_pay", sort=False).agg(
+            count=("_pay", "size"),
+            total_amount=("_amt", "sum"),
+        ).sort_values("count", ascending=False).reset_index()
+        breakdown_list = [
+            {"payment_method": str(r["_pay"]), "count": int(r["count"]), "total_amount": round(float(r["total_amount"]), 2)}
+            for _, r in agg.iterrows()
+        ]
+        headline_val = float(agg["count"].iloc[0]) if not agg.empty else 0.0
+    else:
+        agg = grouped.groupby("_pay", sort=False).size().sort_values(ascending=False).reset_index()
+        agg.columns = ["_pay", "count"]
+        breakdown_list = [
+            {"payment_method": str(r["_pay"]), "count": int(r["count"])}
+            for _, r in agg.iterrows()
+        ]
+        headline_val = float(agg["count"].iloc[0]) if not agg.empty else 0.0
+
+    provenance = build_provenance(df, contributing, filters, [pay_col] + (cols or []), txn.notes + notes)
+    return KPIResult(
+        key="payment_method_breakdown",
+        name="Payment Method Breakdown",
+        value=headline_val,
+        unit=UNIT_COUNT,
+        formula=formula,
+        provenance=provenance,
+        period=_period(df, contributing),
+        breakdown=breakdown_list,
+        breakdown_columns=["payment_method", "count", "total_amount"],
+    )
+
+
+def best_sales_month(df: pd.DataFrame, filters: KPIFilters, domain: str = "") -> KPIResult:
+    """Month with the highest total sales revenue."""
+    formula = "calendar month with the highest sum of sale amount"
+    if "date" not in df.columns:
+        return unavailable(
+            "best_sales_month", "Best Sales Month", UNIT_CURRENCY, formula,
+            "canonical 'date' column is not present",
+            build_provenance(df, _no_rows(df), filters, [], []),
+        )
+    txn = classify_transactions(df)
+    amounts, cols, notes = _amount_series(df)
+    if amounts is None:
+        return unavailable(
+            "best_sales_month", "Best Sales Month", UNIT_CURRENCY, formula,
+            "no monetary amount column available",
+            build_provenance(df, _no_rows(df), filters, [], []),
+        )
+    dates = pd.to_datetime(df["date"], errors="coerce")
+    contributing = txn.sale & amounts.notna() & dates.notna()
+    provenance = build_provenance(df, contributing, filters, cols + ["date"], txn.notes + notes)
+    if not contributing.any():
+        return unavailable(
+            "best_sales_month", "Best Sales Month", UNIT_CURRENCY, formula,
+            "no sale rows with both a parseable date and an amount",
+            provenance,
+        )
+    grouped = (
+        pd.DataFrame({"month": dates[contributing].dt.strftime("%Y-%m"), "amount": amounts[contributing]})
+        .groupby("month", sort=False)
+        .agg(amount=("amount", "sum"), row_count=("amount", "size"))
+        .reset_index()
+    )
+    best_row = grouped.loc[grouped["amount"].idxmax()]
+    best_month_str = str(best_row["month"])
+    best_amount = round(float(best_row["amount"]), 2)
+    all_months = grouped.sort_values("month").to_dict("records")
+    return KPIResult(
+        key="best_sales_month",
+        name="Best Sales Month",
+        value=best_amount,
+        unit=UNIT_CURRENCY,
+        formula=formula,
+        provenance=provenance,
+        period=_period(df, contributing),
+        breakdown=[
+            {
+                "month": str(r["month"]),
+                "amount": round(float(r["amount"]), 2),
+                "row_count": int(r["row_count"]),
+                "is_best": str(r["month"]) == best_month_str,
+            }
+            for r in all_months
+        ],
+        breakdown_columns=["month", "amount", "row_count", "is_best"],
+    )
+
+
+def highest_transaction(df: pd.DataFrame, filters: KPIFilters, domain: str = "") -> KPIResult:
+    """Single transaction with the highest total amount."""
+    formula = "row with the maximum sale amount (total / net payable)"
+    txn = classify_transactions(df)
+    amounts, cols, notes = _amount_series(df)
+    if amounts is None:
+        return unavailable(
+            "highest_transaction", "Highest Transaction", UNIT_CURRENCY, formula,
+            "no monetary amount column available",
+            build_provenance(df, _no_rows(df), filters, [], []),
+        )
+    contributing = txn.sale & amounts.notna()
+    if not contributing.any():
+        contributing = amounts.notna()  # fallback: all rows
+    provenance = build_provenance(df, contributing, filters, cols, txn.notes + notes)
+    if not contributing.any():
+        return unavailable(
+            "highest_transaction", "Highest Transaction", UNIT_CURRENCY, formula,
+            "no rows with a valid amount",
+            provenance,
+        )
+    sub = amounts[contributing]
+    max_idx = sub.idxmax()
+    max_val = round(float(sub[max_idx]), 2)
+    row = df.loc[max_idx]
+    txn_id = str(row.get("invoice_id") or row.get("transaction_id") or row.get("invoice_no") or "")
+    date_val = str(row.get("date") or "")
+    prod = str(row.get("product_id") or row.get("medicine_name") or "")
+    breakdown_entry: dict = {"amount": max_val}
+    if txn_id and txn_id not in ("nan", ""):
+        breakdown_entry["transaction_id"] = txn_id
+    if date_val and date_val not in ("nan", ""):
+        breakdown_entry["date"] = date_val
+    if prod and prod not in ("nan", ""):
+        breakdown_entry["product"] = prod
+    return KPIResult(
+        key="highest_transaction",
+        name="Highest Transaction",
+        value=max_val,
+        unit=UNIT_CURRENCY,
+        formula=formula,
+        provenance=provenance,
+        period=_period(df, contributing),
+        breakdown=[breakdown_entry],
+    )
+
