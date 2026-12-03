@@ -1,0 +1,30 @@
+{
+  "decision": "NO_GO",
+  "protocol": "Qwen2.5-1.5B-Instruct LoRA route-only pilot",
+  "completed_optimizer_steps": 80,
+  "training_examples": 768,
+  "gpu_used_in_followup": false,
+  "validation": {
+    "n": 75,
+    "ready_precision": 0.7142857142857143,
+    "ready_recall": 0.5714285714285714,
+    "exact_ready_plans": 11,
+    "expected_ready": 35
+  },
+  "confirmation": {
+    "n": 67,
+    "ready_precision": 0.8064516129032258,
+    "ready_recall": 0.9259259259259259,
+    "exact_ready_plans": 19,
+    "expected_ready": 27
+  },
+  "reasons": [
+    "Adapter missed the required 95% ready precision on both sets.",
+    "Adapter missed the 80% exact-ready-plan threshold on both sets.",
+    "Raw quantity ranking across medicine units was incorrectly marked ready.",
+    "List/count and neighboring calculation IDs were confused.",
+    "Some calculation IDs were emitted without their namespace prefix."
+  ],
+  "next_route_candidate": "CPU planner, which independently passes all three authored preflight sets.",
+  "note": "A prompt/alias repair is prepared, but it has not been evaluated through another GPU run. Do not treat it as proven adapter improvement."
+}

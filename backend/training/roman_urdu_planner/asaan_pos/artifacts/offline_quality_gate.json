@@ -1,0 +1,487 @@
+{
+  "gpu_used": false,
+  "validation_n": 75,
+  "train_n": 145,
+  "validation_status_counts": {
+    "ready": 35,
+    "clarification": 20,
+    "unsupported": 20
+  },
+  "train_status_counts": {
+    "ready": 92,
+    "clarification": 38,
+    "unsupported": 15
+  },
+  "cpu_tfidf_svm_status_baseline": {
+    "accuracy": 0.6933333333333334,
+    "macro_f1": 0.6732441124597988,
+    "per_class": {
+      "ready": {
+        "support": 35,
+        "precision": 0.6521739130434783,
+        "recall": 0.8571428571428571,
+        "f1": 0.7407407407407407
+      },
+      "clarification": {
+        "support": 20,
+        "precision": 0.6,
+        "recall": 0.45,
+        "f1": 0.5142857142857143
+      },
+      "unsupported": {
+        "support": 20,
+        "precision": 0.9285714285714286,
+        "recall": 0.65,
+        "f1": 0.7647058823529412
+      }
+    },
+    "confusion_actual_rows_predicted_columns": {
+      "ready": {
+        "ready": 30,
+        "clarification": 5,
+        "unsupported": 0
+      },
+      "clarification": {
+        "ready": 10,
+        "clarification": 9,
+        "unsupported": 1
+      },
+      "unsupported": {
+        "ready": 6,
+        "clarification": 1,
+        "unsupported": 13
+      }
+    },
+    "ready_precision": 0.6521739130434783,
+    "ready_recall": 0.8571428571428571,
+    "false_ready_count": 16,
+    "false_ready_rate_among_predicted_ready": 0.34782608695652173
+  },
+  "cpu_tfidf_svm_ready_calculation_baseline": {
+    "support": 35,
+    "accuracy": 0.7142857142857143,
+    "correct": 25,
+    "predictions": [
+      {
+        "id": "asaan-sales_invoice_total-07",
+        "expected": "sales.invoice_total",
+        "predicted": "sales.invoice_total"
+      },
+      {
+        "id": "asaan-sales_invoice_total-08",
+        "expected": "sales.invoice_total",
+        "predicted": "sales.invoice_count"
+      },
+      {
+        "id": "asaan-sales_line_revenue-07",
+        "expected": "sales.line_subtotal",
+        "predicted": "sales.compare_periods"
+      },
+      {
+        "id": "asaan-sales_line_revenue-08",
+        "expected": "sales.line_subtotal",
+        "predicted": "inventory.estimated_sale_value"
+      },
+      {
+        "id": "asaan-sales_invoice_count-07",
+        "expected": "sales.invoice_count",
+        "predicted": "sales.invoice_total"
+      },
+      {
+        "id": "asaan-sales_invoice_count-08",
+        "expected": "sales.invoice_count",
+        "predicted": "sales.compare_periods"
+      },
+      {
+        "id": "asaan-sales_period_comparison-07",
+        "expected": "sales.compare_periods",
+        "predicted": "sales.compare_periods"
+      },
+      {
+        "id": "asaan-sales_period_comparison-08",
+        "expected": "sales.compare_periods",
+        "predicted": "sales.compare_periods"
+      },
+      {
+        "id": "asaan-current_stock_units-08",
+        "expected": "inventory.on_hand_quantity",
+        "predicted": "inventory.on_hand_quantity"
+      },
+      {
+        "id": "asaan-low_stock_batches-07",
+        "expected": "inventory.batch_below_reorder",
+        "predicted": "inventory.batch_below_reorder"
+      },
+      {
+        "id": "asaan-low_stock_batches-08",
+        "expected": "inventory.batch_below_reorder",
+        "predicted": "inventory.batch_below_reorder"
+      },
+      {
+        "id": "asaan-near_expiry_batches-07",
+        "expected": "inventory.near_expiry_batches",
+        "predicted": "inventory.near_expiry_batches"
+      },
+      {
+        "id": "asaan-near_expiry_batches-08",
+        "expected": "inventory.near_expiry_batches",
+        "predicted": "inventory.near_expiry_batches"
+      },
+      {
+        "id": "asaan-expired_batches-07",
+        "expected": "inventory.expired_batches",
+        "predicted": "inventory.expired_batches"
+      },
+      {
+        "id": "asaan-expired_batches-08",
+        "expected": "inventory.expired_batch_count",
+        "predicted": "inventory.expired_batches"
+      },
+      {
+        "id": "asaan-inventory_value_at_cost-07",
+        "expected": "inventory.value_at_purchase_cost",
+        "predicted": "inventory.value_at_purchase_cost"
+      },
+      {
+        "id": "asaan-inventory_value_at_cost-08",
+        "expected": "inventory.value_at_purchase_cost",
+        "predicted": "inventory.value_at_purchase_cost"
+      },
+      {
+        "id": "asaan-inventory_value_at_sale_price-07",
+        "expected": "inventory.estimated_sale_value",
+        "predicted": "inventory.estimated_sale_value"
+      },
+      {
+        "id": "asaan-inventory_value_at_sale_price-08",
+        "expected": "inventory.estimated_sale_value",
+        "predicted": "inventory.estimated_sale_value"
+      },
+      {
+        "id": "asaan-customer_balance_total-07",
+        "expected": "balances.customer",
+        "predicted": "balances.customer"
+      },
+      {
+        "id": "asaan-customer_balance_total-08",
+        "expected": "balances.customer",
+        "predicted": "balances.customer"
+      },
+      {
+        "id": "asaan-supplier_balance_total-07",
+        "expected": "balances.supplier",
+        "predicted": "balances.supplier"
+      },
+      {
+        "id": "asaan-supplier_balance_total-08",
+        "expected": "balances.supplier",
+        "predicted": "balances.supplier"
+      },
+      {
+        "id": "asaan-expense_total-07",
+        "expected": "expenses.total",
+        "predicted": "expenses.total"
+      },
+      {
+        "id": "asaan-expense_total-08",
+        "expected": "expenses.total",
+        "predicted": "expenses.total"
+      },
+      {
+        "id": "asaan-eval-units",
+        "expected": "sales.units_recorded",
+        "predicted": "sales.units_recorded"
+      },
+      {
+        "id": "asaan-eval-near-exp-qty",
+        "expected": "inventory.near_expiry_quantity",
+        "predicted": "inventory.near_expiry_batches"
+      },
+      {
+        "id": "asaan-eval-zero-stock",
+        "expected": "inventory.zero_stock_products",
+        "predicted": "inventory.zero_stock_products"
+      },
+      {
+        "id": "asaan-eval-purchase-total",
+        "expected": "purchases.order_total",
+        "predicted": "purchases.order_total"
+      },
+      {
+        "id": "asaan-eval-near-exp-count",
+        "expected": "inventory.near_expiry_batch_count",
+        "predicted": "inventory.near_expiry_batches"
+      },
+      {
+        "id": "asaan-eval-near-exp-value",
+        "expected": "inventory.near_expiry_stock_value",
+        "predicted": "inventory.near_expiry_stock_value"
+      },
+      {
+        "id": "asaan-eval-below-reorder-count",
+        "expected": "inventory.below_reorder_batch_count",
+        "predicted": "inventory.batch_below_reorder"
+      },
+      {
+        "id": "asaan-eval-last-received-price",
+        "expected": "purchases.last_received_unit_price",
+        "predicted": "purchases.last_received_unit_price"
+      },
+      {
+        "id": "asaan-eval-reorder-list",
+        "expected": "inventory.batch_at_or_below_reorder",
+        "predicted": "inventory.batch_below_reorder"
+      },
+      {
+        "id": "asaan-eval-reorder-count",
+        "expected": "inventory.at_or_below_reorder_batch_count",
+        "predicted": "inventory.at_or_below_reorder_batch_count"
+      }
+    ]
+  },
+  "retrieval_calculation_recall_on_answerable": {
+    "1": {
+      "correct": 21,
+      "support": 35,
+      "recall": 0.6
+    },
+    "3": {
+      "correct": 27,
+      "support": 35,
+      "recall": 0.7714285714285715
+    },
+    "5": {
+      "correct": 32,
+      "support": 35,
+      "recall": 0.9142857142857143
+    },
+    "10": {
+      "correct": 33,
+      "support": 35,
+      "recall": 0.9428571428571428
+    }
+  },
+  "saved_qwen_retrieval_status": {
+    "accuracy": 0.6578947368421053,
+    "macro_f1": 0.2645502645502646,
+    "per_class": {
+      "ready": {
+        "support": 25,
+        "precision": 0.6578947368421053,
+        "recall": 1.0,
+        "f1": 0.7936507936507937
+      },
+      "clarification": {
+        "support": 9,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "unsupported": {
+        "support": 4,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "confusion_actual_rows_predicted_columns": {
+      "ready": {
+        "ready": 25,
+        "clarification": 0,
+        "unsupported": 0
+      },
+      "clarification": {
+        "ready": 9,
+        "clarification": 0,
+        "unsupported": 0
+      },
+      "unsupported": {
+        "ready": 4,
+        "clarification": 0,
+        "unsupported": 0
+      }
+    },
+    "ready_precision": 0.6578947368421053,
+    "ready_recall": 1.0,
+    "false_ready_count": 13,
+    "false_ready_rate_among_predicted_ready": 0.34210526315789475
+  },
+  "saved_qwen_retrieval_plan_slots": {
+    "expected_ready_support": 25,
+    "predicted_ready_support": 25,
+    "exact_compact_plan_on_ready": 5,
+    "exact_compact_plan_rate_on_ready": 0.2,
+    "slots": {
+      "calculation": {
+        "correct_on_all_expected_ready": 15,
+        "support": 25,
+        "accuracy_on_all_expected_ready": 0.6,
+        "correct_when_model_said_ready": 15,
+        "predicted_ready_support": 25,
+        "accuracy_when_model_said_ready": 0.6,
+        "expected_present_support": 25,
+        "accuracy_when_expected_present": 0.6,
+        "expected_absent_support": 0,
+        "accuracy_when_expected_absent": null
+      },
+      "period": {
+        "correct_on_all_expected_ready": 20,
+        "support": 25,
+        "accuracy_on_all_expected_ready": 0.8,
+        "correct_when_model_said_ready": 20,
+        "predicted_ready_support": 25,
+        "accuracy_when_model_said_ready": 0.8,
+        "expected_present_support": 25,
+        "accuracy_when_expected_present": 0.8,
+        "expected_absent_support": 0,
+        "accuracy_when_expected_absent": null
+      },
+      "days": {
+        "correct_on_all_expected_ready": 23,
+        "support": 25,
+        "accuracy_on_all_expected_ready": 0.92,
+        "correct_when_model_said_ready": 23,
+        "predicted_ready_support": 25,
+        "accuracy_when_model_said_ready": 0.92,
+        "expected_present_support": 2,
+        "accuracy_when_expected_present": 1.0,
+        "expected_absent_support": 23,
+        "accuracy_when_expected_absent": 0.9130434782608695
+      },
+      "comparison_period": {
+        "correct_on_all_expected_ready": 23,
+        "support": 25,
+        "accuracy_on_all_expected_ready": 0.92,
+        "correct_when_model_said_ready": 23,
+        "predicted_ready_support": 25,
+        "accuracy_when_model_said_ready": 0.92,
+        "expected_present_support": 2,
+        "accuracy_when_expected_present": 0.5,
+        "expected_absent_support": 23,
+        "accuracy_when_expected_absent": 0.9565217391304348
+      },
+      "group_by": {
+        "correct_on_all_expected_ready": 13,
+        "support": 25,
+        "accuracy_on_all_expected_ready": 0.52,
+        "correct_when_model_said_ready": 13,
+        "predicted_ready_support": 25,
+        "accuracy_when_model_said_ready": 0.52,
+        "expected_present_support": 15,
+        "accuracy_when_expected_present": 0.26666666666666666,
+        "expected_absent_support": 10,
+        "accuracy_when_expected_absent": 0.9
+      },
+      "filters": {
+        "correct_on_all_expected_ready": 23,
+        "support": 25,
+        "accuracy_on_all_expected_ready": 0.92,
+        "correct_when_model_said_ready": 23,
+        "predicted_ready_support": 25,
+        "accuracy_when_model_said_ready": 0.92,
+        "expected_present_support": 1,
+        "accuracy_when_expected_present": 0.0,
+        "expected_absent_support": 24,
+        "accuracy_when_expected_absent": 0.9583333333333334
+      },
+      "sort": {
+        "correct_on_all_expected_ready": 18,
+        "support": 25,
+        "accuracy_on_all_expected_ready": 0.72,
+        "correct_when_model_said_ready": 18,
+        "predicted_ready_support": 25,
+        "accuracy_when_model_said_ready": 0.72,
+        "expected_present_support": 6,
+        "accuracy_when_expected_present": 0.16666666666666666,
+        "expected_absent_support": 19,
+        "accuracy_when_expected_absent": 0.8947368421052632
+      },
+      "limit": {
+        "correct_on_all_expected_ready": 19,
+        "support": 25,
+        "accuracy_on_all_expected_ready": 0.76,
+        "correct_when_model_said_ready": 19,
+        "predicted_ready_support": 25,
+        "accuracy_when_model_said_ready": 0.76,
+        "expected_present_support": 6,
+        "accuracy_when_expected_present": 0.16666666666666666,
+        "expected_absent_support": 19,
+        "accuracy_when_expected_absent": 0.9473684210526315
+      }
+    }
+  },
+  "saved_qwen_prediction_coverage": {
+    "n": 38,
+    "validation_n": 75,
+    "fraction": 0.5066666666666667,
+    "covered_status_counts": {
+      "ready": 25,
+      "clarification": 9,
+      "unsupported": 4
+    },
+    "note": "The saved model run covers only the original 38-row validation subset. No new model inference was run for the expanded challenge set."
+  },
+  "ready_calculations_without_training_examples": [],
+  "catalog_calculation_coverage": {
+    "ready_catalog_calculation_count": 24,
+    "ready_train_calculation_count": 24,
+    "ready_validation_calculation_count": 24,
+    "ready_calculations_without_validation_examples": [],
+    "validation_nonempty_slot_support": {
+      "calculation": 35,
+      "period": 0,
+      "days": 0,
+      "comparison_period": 0,
+      "group_by": 18,
+      "filters": 4,
+      "sort": 7,
+      "limit": 7
+    }
+  },
+  "gpu_gate": {
+    "decision": "NO_GO",
+    "proposed_minimums": {
+      "validation_support_per_status": 20,
+      "saved_model_prediction_coverage": 1.0,
+      "ready_precision": 0.95,
+      "ready_recall": 0.9,
+      "ready_calculation_accuracy": 0.9,
+      "each_slot_accuracy_when_expected_present": 0.9,
+      "joint_exact_ready_plan_accuracy": 0.8
+    },
+    "validation_support_per_status": {
+      "ready": 35,
+      "clarification": 20,
+      "unsupported": 20
+    },
+    "saved_model_prediction_coverage": 0.5066666666666667,
+    "ready_precision": 0.6578947368421053,
+    "ready_recall": 1.0,
+    "ready_calculation_accuracy": 0.6,
+    "slot_accuracy_when_expected_present": {
+      "calculation": 0.6,
+      "period": 0.8,
+      "days": 1.0,
+      "comparison_period": 0.5,
+      "group_by": 0.26666666666666666,
+      "filters": 0.0,
+      "sort": 0.16666666666666666,
+      "limit": 0.16666666666666666
+    },
+    "joint_exact_ready_plan_accuracy": 0.2,
+    "failed_checks": [
+      "saved_model_prediction_coverage=0.507 (<1.0)",
+      "ready_precision=0.658 (<0.95)",
+      "ready_calculation_accuracy=0.600 (<0.90)",
+      "calculation_accuracy_when_present=0.600 (<0.90)",
+      "period_accuracy_when_present=0.800 (<0.90)",
+      "comparison_period_accuracy_when_present=0.500 (<0.90)",
+      "group_by_accuracy_when_present=0.267 (<0.90)",
+      "filters_accuracy_when_present=0.000 (<0.90)",
+      "sort_accuracy_when_present=0.167 (<0.90)",
+      "limit_accuracy_when_present=0.167 (<0.90)",
+      "joint_exact_ready_plan_accuracy=0.200 (<0.80)"
+    ],
+    "gpu_used": false
+  }
+}

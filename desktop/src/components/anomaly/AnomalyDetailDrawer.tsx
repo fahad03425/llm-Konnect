@@ -1,0 +1,641 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import {
+    X,
+    Sparkles,
+    AlertTriangle,
+    RefreshCw,
+    FileSpreadsheet,
+    Database,
+    ShoppingBag,
+    CheckCircle2,
+    Info,
+    ChevronLeft,
+    ChevronRight,
+    ChevronDown,
+} from 'lucide-react';
+import { useUser } from '../../context/UserContext';
+import { apiFetch } from '../../utils/api';
+import {
+    type AnomalyDetailResponse,
+    type AnomalyExplainResponse,
+    type AnomalyFinding,
+    type AnomalyRecordReference,
+    formatAnomalyType,
+    formatFindingValue,
+    formatSeverityLabel,
+} from '../../types/anomaly';
+import './AnomalyDetailDrawer.css';
+
+export interface AnomalyDetailDrawerProps {
+    isOpen: boolean;
+    finding: AnomalyFinding | null;
+    domain?: string;
+    sourcePath?: string | null;
+    revision?: string | null;
+    rangePreset?: string | null;
+    filters?: Record<string, any> | null;
+    reportId?: string | null;
+    currency?: string;
+    onClose: () => void;
+    onRescan?: () => void;
+}
+
+function getSourceIcon(sourceType?: string | null) {
+    const clean = (sourceType || 'file').toLowerCase();
+    if (clean === 'shopify') return <ShoppingBag size={14} aria-hidden="true" />;
+    if (clean === 'database') return <Database size={14} aria-hidden="true" />;
+    return <FileSpreadsheet size={14} aria-hidden="true" />;
+}
+
+function formatRecordLocation(ref: AnomalyRecordReference): string {
+    const parts: string[] = [];
+    if (ref.source_type === 'shopify' || ref.store_id) {
+        if (ref.store_id) parts.push(`Store: ${ref.store_id}`);
+        if (ref.order_id) parts.push(`Order: ${ref.order_id}`);
+        if (ref.product_id) parts.push(`Product: ${ref.product_id}`);
+        if (ref.review_id) parts.push(`Review: ${ref.review_id}`);
+    } else if (ref.source_type === 'database' || ref.table_name) {
+        if (ref.table_name) parts.push(`Table: ${ref.table_name}`);
+        if (ref.record_key) parts.push(`Key: ${ref.record_key}`);
+        if (ref.invoice_id && ref.invoice_id !== ref.record_key) parts.push(`Invoice: ${ref.invoice_id}`);
+        if (ref.source_row != null) parts.push(`Row #${ref.source_row}`);
+    } else {
+        if (ref.source_file) {
+            const fname = ref.source_file.split(/[\\/]/).pop() || ref.source_file;
+            parts.push(`File: ${fname}`);
+        }
+        if (ref.sheet_name) parts.push(`Sheet: ${ref.sheet_name}`);
+        if (ref.source_row != null) parts.push(`Row #${ref.source_row}`);
+        if (ref.invoice_id) parts.push(`Invoice: ${ref.invoice_id}`);
+        if (ref.order_id && ref.order_id !== ref.invoice_id) parts.push(`Order: ${ref.order_id}`);
+        if (ref.product_id) parts.push(`Product: ${ref.product_id}`);
+    }
+    if (ref.date) parts.push(`Date: ${ref.date}`);
+    return parts.join(' · ') || 'Source record';
+}
+
+export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
+    isOpen,
+    finding,
+    domain,
+    sourcePath,
+    revision,
+    rangePreset,
+    filters,
+    reportId,
+    currency,
+    onClose,
+    onRescan,
+}) => {
+    const { appMode, user } = useUser();
+    const isLite = appMode === 'lite';
+    const effDomain = domain || user.domain;
+
+    const drawerRef = useRef<HTMLDivElement | null>(null);
+    const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+    const previousFocusRef = useRef<HTMLElement | null>(null);
+    const wasOpenRef = useRef(false);
+
+    const detailSeqRef = useRef(0);
+    const detailAbortRef = useRef<AbortController | null>(null);
+    const explainSeqRef = useRef(0);
+    const explainAbortRef = useRef<AbortController | null>(null);
+
+    const [detailData, setDetailData] = useState<AnomalyDetailResponse | null>(null);
+    const [detailLoading, setDetailLoading] = useState(false);
+    const [detailError, setDetailError] = useState<string | null>(null);
+    const [page, setPage] = useState(1);
+    const [liteVisibleCount, setLiteVisibleCount] = useState(5);
+
+    const [explainLoading, setExplainLoading] = useState(false);
+    const [explainResult, setExplainResult] = useState<AnomalyExplainResponse | null>(null);
+    const [explainError, setExplainError] = useState<string | null>(null);
+
+    const activeFinding: AnomalyFinding | null = detailData?.finding || finding;
+    const activeScope = detailData?.scope || activeFinding?.scope || finding?.scope;
+
+    // Focus entry, focus restoration, Escape handling, and Tab trapping
+    useEffect(() => {
+        if (isOpen && !wasOpenRef.current) {
+            previousFocusRef.current = document.activeElement as HTMLElement | null;
+            requestAnimationFrame(() => {
+                closeBtnRef.current?.focus();
+            });
+        } else if (!isOpen && wasOpenRef.current) {
+            const prev = previousFocusRef.current;
+            previousFocusRef.current = null;
+            if (prev && typeof prev.focus === 'function') {
+                requestAnimationFrame(() => prev.focus());
+            }
+        }
+        wasOpenRef.current = isOpen;
+    }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                onClose();
+                return;
+            }
+            if (e.key === 'Tab' && drawerRef.current) {
+                const focusables = drawerRef.current.querySelectorAll<HTMLElement>(
+                    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                );
+                if (focusables.length === 0) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, [isOpen, onClose]);
+
+    // Reset per-finding state when finding switches or drawer closes
+    const findingId = finding?.id || '';
+    useEffect(() => {
+        setPage(1);
+        setLiteVisibleCount(5);
+        setDetailData(null);
+        setDetailError(null);
+
+        explainSeqRef.current += 1;
+        if (explainAbortRef.current) {
+            explainAbortRef.current.abort();
+            explainAbortRef.current = null;
+        }
+        setExplainLoading(false);
+        setExplainResult(null);
+        setExplainError(null);
+    }, [findingId, isOpen]);
+
+    const fetchDetail = useCallback(async (targetPage: number) => {
+        if (!isOpen || !findingId) return;
+        // Skip backend detail lookup only if legacy synthetic ID has no backend source or report context
+        const effSource = sourcePath ?? activeFinding?.scope?.source_path ?? null;
+        if (!effSource && !reportId) return;
+
+        const seq = ++detailSeqRef.current;
+        if (detailAbortRef.current) detailAbortRef.current.abort();
+        const controller = new AbortController();
+        detailAbortRef.current = controller;
+
+        setDetailLoading(true);
+        setDetailError(null);
+        try {
+            const res = await apiFetch('/api/anomaly/detail', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: controller.signal,
+                body: JSON.stringify({
+                    finding_id: findingId,
+                    domain: effDomain,
+                    source_path: effSource,
+                    revision: revision ?? activeFinding?.scope?.revision ?? null,
+                    range_preset: rangePreset ?? activeFinding?.scope?.range_preset ?? null,
+                    filters: filters ?? activeFinding?.scope?.business_filters ?? null,
+                    report_id: reportId ?? null,
+                    page: targetPage,
+                    page_size: isLite ? 10 : 25,
+                }),
+            });
+
+            if (seq !== detailSeqRef.current) return;
+
+            if (!res.ok) {
+                const errJson = await res.json().catch(() => null);
+                const msg =
+                    (typeof errJson?.detail === 'string' && errJson.detail) ||
+                    errJson?.detail?.message ||
+                    `Could not load extended evidence (${res.status}).`;
+                setDetailError(msg);
+                setDetailLoading(false);
+                return;
+            }
+            const json: AnomalyDetailResponse = await res.json();
+            if (seq !== detailSeqRef.current) return;
+            setDetailData(json);
+            setDetailLoading(false);
+        } catch (err: any) {
+            if (seq !== detailSeqRef.current || err?.name === 'AbortError') return;
+            setDetailError(err?.message || 'Failed to fetch finding evidence.');
+            setDetailLoading(false);
+        }
+    }, [isOpen, findingId, effDomain, sourcePath, revision, rangePreset, filters, reportId, isLite]);
+
+    useEffect(() => {
+        if (!isOpen || !findingId) {
+            if (detailAbortRef.current) {
+                detailAbortRef.current.abort();
+                detailAbortRef.current = null;
+            }
+            return;
+        }
+        void fetchDetail(page);
+    }, [isOpen, findingId, page, fetchDetail]);
+
+    const handleExplainWithAI = async () => {
+        if (!activeFinding) return;
+        const seq = ++explainSeqRef.current;
+        if (explainAbortRef.current) explainAbortRef.current.abort();
+        const controller = new AbortController();
+        explainAbortRef.current = controller;
+
+        setExplainLoading(true);
+        setExplainError(null);
+        const effSource = sourcePath ?? activeScope?.source_path ?? null;
+        try {
+            const payload: Record<string, any> = {
+                finding_id: activeFinding.id,
+                domain: effDomain,
+                source_path: effSource,
+                revision: revision ?? activeScope?.revision ?? null,
+                range_preset: rangePreset ?? activeScope?.range_preset ?? null,
+                filters: filters ?? activeScope?.business_filters ?? null,
+                report_id: reportId ?? null,
+                use_llm: true,
+            };
+            const res = await apiFetch('/api/anomaly/explain', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: controller.signal,
+                body: JSON.stringify(payload),
+            });
+
+            if (seq !== explainSeqRef.current) return;
+
+            if (!res.ok) {
+                const errJson = await res.json().catch(() => null);
+                const msg =
+                    (typeof errJson?.detail === 'string' && errJson.detail) ||
+                    errJson?.detail?.message ||
+                    `Local AI request failed (HTTP ${res.status}). Deterministic evidence remains valid below.`;
+                setExplainError(msg);
+                setExplainLoading(false);
+                return;
+            }
+
+            const data: AnomalyExplainResponse = await res.json();
+            if (seq !== explainSeqRef.current) return;
+            setExplainResult(data);
+            setExplainLoading(false);
+        } catch (err: any) {
+            if (seq !== explainSeqRef.current || err?.name === 'AbortError') return;
+            setExplainError(err?.message || 'Local AI explanation failed or timed out.');
+            setExplainLoading(false);
+        }
+    };
+
+    if (!isOpen || !activeFinding) return null;
+
+    const sev = (activeFinding.severity || 'medium').toLowerCase();
+    const sevClass = sev === 'critical' || sev === 'high' ? 'high' : sev === 'low' ? 'low' : 'medium';
+    const title = activeFinding.title || formatAnomalyType(activeFinding.anomaly_type);
+    const ruleReason =
+        activeFinding.rule_reason ||
+        activeFinding.explanation ||
+        activeFinding.description ||
+        'Triggered by deterministic statistical anomaly rules.';
+    const plainDescription =
+        activeFinding.description ||
+        activeFinding.explanation ||
+        ruleReason;
+
+    const observedDisplay = formatFindingValue(
+        activeFinding.observed_value ?? activeFinding.metric_value,
+        activeFinding.unit,
+        currency
+    );
+    const expectedDisplay = activeFinding.expected_range || (
+        activeFinding.reference_value !== null && activeFinding.reference_value !== undefined
+            ? formatFindingValue(activeFinding.reference_value, activeFinding.unit, currency)
+            : 'Within normal baseline'
+    );
+
+    const refs: AnomalyRecordReference[] = activeFinding.affected_records || [];
+    const totalAffected = detailData?.pagination?.total_affected ?? activeFinding.affected_count ?? refs.length ?? 1;
+    const totalPages = detailData?.pagination?.total_pages ?? 1;
+    const displayedLiteRefs = refs.slice(0, liteVisibleCount);
+    const canRevealMoreLite =
+        isLite && (liteVisibleCount < refs.length || Boolean(detailData?.pagination?.has_next) || activeFinding.affected_records_truncated);
+
+    const handleShowMoreLite = () => {
+        if (liteVisibleCount + 5 <= refs.length) {
+            setLiteVisibleCount((v) => v + 5);
+        } else if (detailData?.pagination?.has_next) {
+            setPage((p) => p + 1);
+            setLiteVisibleCount((v) => v + 10);
+        } else {
+            setLiteVisibleCount(refs.length);
+        }
+    };
+
+    const scopeDateText =
+        activeScope?.date_from && activeScope?.date_to
+            ? `${activeScope.date_from} to ${activeScope.date_to}`
+            : activeScope?.range_preset
+                ? `Window: ${activeScope.range_preset}`
+                : rangePreset
+                    ? `Window: ${rangePreset}`
+                    : 'All dates';
+
+    const scopeSourceLabel =
+        activeScope?.source_label ||
+        activeFinding.source_file?.split(/[\\/]/).pop() ||
+        sourcePath?.split(/[\\/]/).pop() ||
+        'Active dataset';
+
+    return (
+        <div
+            className="anomaly-drawer-backdrop"
+            role="presentation"
+            onClick={(e) => {
+                if (e.target === e.currentTarget) onClose();
+            }}
+        >
+            <div
+                ref={drawerRef}
+                className="anomaly-drawer-panel"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="anomaly-drawer-title"
+            >
+                <div className="anomaly-drawer-header">
+                    <div className="anomaly-drawer-header-meta">
+                        <div className="anomaly-drawer-badges">
+                            <span className={`anomaly-sev-pill ${sevClass}`}>
+                                {formatSeverityLabel(sev)}
+                            </span>
+                            <span className="anomaly-type-pill">
+                                {formatAnomalyType(activeFinding.anomaly_type)}
+                            </span>
+                            {reportId && (
+                                <span className="anomaly-scope-pill">Report Scope</span>
+                            )}
+                        </div>
+                        <h2 id="anomaly-drawer-title" className="anomaly-drawer-title">
+                            {title}
+                        </h2>
+                        <div className="anomaly-drawer-scope-line">
+                            <span>{effDomain.toUpperCase()}</span>
+                            <span>·</span>
+                            <span>{scopeSourceLabel}</span>
+                            <span>·</span>
+                            <span>{scopeDateText}</span>
+                        </div>
+                    </div>
+                    <button
+                        ref={closeBtnRef}
+                        type="button"
+                        className="anomaly-drawer-close"
+                        onClick={onClose}
+                        aria-label="Close anomaly details"
+                    >
+                        <X size={18} />
+                    </button>
+                </div>
+
+                <div className="anomaly-drawer-body">
+                    {detailData?.is_stale && (
+                        <div className="anomaly-banner warning" role="status">
+                            <AlertTriangle size={16} aria-hidden="true" />
+                            <div style={{ flex: 1 }}>
+                                <strong>Source revision changed:</strong>{' '}
+                                {detailData.stale_reason || 'Showing saved evidence from an earlier scan.'}
+                            </div>
+                            {onRescan && (
+                                <button type="button" className="anomaly-inline-btn" onClick={onRescan}>
+                                    <RefreshCw size={13} /> Rescan
+                                </button>
+                            )}
+                        </div>
+                    )}
+
+                    {detailError && (
+                        <div className="anomaly-banner info" role="status">
+                            <Info size={16} aria-hidden="true" />
+                            <div>{detailError} Showing cached summary details.</div>
+                        </div>
+                    )}
+
+                    <section className="anomaly-metrics-pair" aria-label="Observed versus expected comparison">
+                        <div className="anomaly-metric-box observed">
+                            <span className="anomaly-metric-lbl">Observed value</span>
+                            <strong className="anomaly-metric-val">{observedDisplay}</strong>
+                        </div>
+                        <div className="anomaly-metric-box expected">
+                            <span className="anomaly-metric-lbl">Expected benchmark / rule</span>
+                            <strong className="anomaly-metric-val">{expectedDisplay}</strong>
+                        </div>
+                    </section>
+
+                    <section className="anomaly-section-card">
+                        <h3>What was flagged</h3>
+                        <p className="anomaly-body-text">{plainDescription}</p>
+                        <div className="anomaly-rule-box">
+                            <span className="anomaly-rule-label">Rule-based reason</span>
+                            <p>{ruleReason}</p>
+                        </div>
+                    </section>
+
+                    {!isLite && (
+                        <section className="anomaly-section-card">
+                            <h3>Detection &amp; Scope Provenance</h3>
+                            <dl className="anomaly-meta-grid">
+                                <div>
+                                    <dt>Detector</dt>
+                                    <dd>{activeFinding.detector || activeFinding.method || 'Deterministic rule'}</dd>
+                                </div>
+                                <div>
+                                    <dt>Method</dt>
+                                    <dd>{activeFinding.method || 'rule_based'}</dd>
+                                </div>
+                                {activeFinding.statistical_score !== undefined && activeFinding.statistical_score !== null && (
+                                    <div>
+                                        <dt>Score / Magnitude</dt>
+                                        <dd>{activeFinding.statistical_score}</dd>
+                                    </div>
+                                )}
+                                {activeFinding.threshold !== undefined && activeFinding.threshold !== null && (
+                                    <div>
+                                        <dt>Threshold</dt>
+                                        <dd>{activeFinding.threshold}</dd>
+                                    </div>
+                                )}
+                                <div>
+                                    <dt>Affected records</dt>
+                                    <dd>{totalAffected}</dd>
+                                </div>
+                                <div>
+                                    <dt>Active filters</dt>
+                                    <dd>
+                                        {activeScope?.business_filters && Object.keys(activeScope.business_filters).length > 0
+                                            ? Object.entries(activeScope.business_filters)
+                                                  .map(([k, v]) => `${k}=${String(v)}`)
+                                                  .join(', ')
+                                            : 'None (all matching scope rows)'}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </section>
+                    )}
+
+                    <section className="anomaly-section-card">
+                        <div className="anomaly-section-head">
+                            <h3>
+                                Affected Record References ({totalAffected})
+                            </h3>
+                            {detailLoading && <RefreshCw size={14} className="spin-icon" aria-label="Loading records" />}
+                        </div>
+
+                        {activeFinding.unavailable_references_reason && (
+                            <p className="anomaly-subtle-note">{activeFinding.unavailable_references_reason}</p>
+                        )}
+
+                        {refs.length === 0 ? (
+                            <div className="anomaly-empty-refs">
+                                <p>
+                                    {activeFinding.source_summary ||
+                                        (activeFinding.source_row != null
+                                            ? `Source row #${activeFinding.source_row}${activeFinding.source_file ? ` in ${activeFinding.source_file}` : ''}`
+                                            : 'No granular row references available for this legacy finding.')}
+                                </p>
+                            </div>
+                        ) : (
+                            <>
+                                <ul className="anomaly-ref-list">
+                                    {(isLite ? displayedLiteRefs : refs).map((ref, idx) => (
+                                        <li key={ref.record_id || `${idx}-${ref.source_row}`} className="anomaly-ref-item">
+                                            <div className="anomaly-ref-top">
+                                                <span className="anomaly-ref-source">
+                                                    {getSourceIcon(ref.source_type)}
+                                                    {formatRecordLocation(ref)}
+                                                </span>
+                                                {ref.observed_value !== undefined && ref.observed_value !== null && (
+                                                    <span className="anomaly-ref-val">
+                                                        {formatFindingValue(ref.observed_value, ref.unit || activeFinding.unit, currency)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {ref.summary && (
+                                                <div className="anomaly-ref-summary">{ref.summary}</div>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+
+                                {isLite && canRevealMoreLite && (
+                                    <button
+                                        type="button"
+                                        className="anomaly-more-btn"
+                                        onClick={handleShowMoreLite}
+                                    >
+                                        <ChevronDown size={14} /> Show more records
+                                    </button>
+                                )}
+
+                                {!isLite && (totalPages > 1 || activeFinding.affected_records_truncated) && (
+                                    <div className="anomaly-pagination">
+                                        <button
+                                            type="button"
+                                            className="anomaly-page-btn"
+                                            disabled={!detailData?.pagination?.has_prev && page <= 1}
+                                            onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                        >
+                                            <ChevronLeft size={14} /> Previous
+                                        </button>
+                                        <span className="anomaly-page-status">
+                                            Page {page} of {totalPages} ({totalAffected} records)
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className="anomaly-page-btn"
+                                            disabled={!detailData?.pagination?.has_next && page >= totalPages}
+                                            onClick={() => setPage((p) => p + 1)}
+                                        >
+                                            Next <ChevronRight size={14} />
+                                        </button>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </section>
+
+                    <section className="anomaly-section-card ai-explain-card">
+                        <div className="anomaly-section-head">
+                            <h3>Local AI Explanation</h3>
+                            <button
+                                type="button"
+                                className="anomaly-ai-btn"
+                                onClick={handleExplainWithAI}
+                                disabled={explainLoading}
+                            >
+                                {explainLoading ? (
+                                    <>
+                                        <RefreshCw size={14} className="spin-icon" aria-hidden="true" />
+                                        Generating explanation...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Sparkles size={14} aria-hidden="true" />
+                                        {explainResult ? 'Regenerate AI explanation' : 'Explain with local AI'}
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                        <p className="anomaly-subtle-note">
+                            On-demand narration grounded to the deterministic finding above. Never modifies detected metrics.
+                        </p>
+
+                        {explainError && (
+                            <div className="anomaly-banner warning" role="alert">
+                                <AlertTriangle size={16} aria-hidden="true" />
+                                <div>
+                                    <strong>Local AI unavailable:</strong> {explainError}
+                                </div>
+                            </div>
+                        )}
+
+                        {explainResult && (
+                            <div
+                                className={`anomaly-ai-output ${explainResult.status === 'llm_generated' ? 'llm' : 'fallback'}`}
+                                role="region"
+                                aria-live="polite"
+                            >
+                                <div className="anomaly-ai-output-head">
+                                    {explainResult.status === 'llm_generated' ? (
+                                        <span className="anomaly-ai-badge llm">
+                                            <CheckCircle2 size={13} aria-hidden="true" /> Local AI explanation
+                                            {explainResult.model ? ` · ${explainResult.model}` : ''}
+                                        </span>
+                                    ) : (
+                                        <span className="anomaly-ai-badge fallback">
+                                            <Info size={13} aria-hidden="true" /> {explainResult.label || 'Rule-based fallback'}
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="anomaly-ai-text">{explainResult.explanation}</p>
+                                {explainResult.fallback_reason && (
+                                    <p className="anomaly-fallback-reason">
+                                        Fallback reason: {explainResult.fallback_reason}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </section>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default AnomalyDetailDrawer;
+

@@ -1,0 +1,13 @@
+{
+  "training_n": 7455,
+  "status_counts": {
+    "ready": 6142,
+    "clarification": 893,
+    "unsupported": 420
+  },
+  "ready_calculations": 24,
+  "frozen_splits_unchanged": true,
+  "audit_unchanged": true,
+  "question_overlap": 0,
+  "synthetic_examples_are_training_only": true
+}

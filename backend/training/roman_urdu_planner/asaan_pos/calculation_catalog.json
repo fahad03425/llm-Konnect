@@ -1,0 +1,417 @@
+{
+  "schema_id": "asaan_pos_group_v1",
+  "status": "draft_requires_business_rule_review",
+  "source_roles": {
+    "sales_invoices": "sales.tbl_21; one row per invoice; GRAND_TOTAL, TIME_STAMP, TOTAL_TAX, TOTAL_DISCOUNT, STATUS, INVOICE_MODE, PAYMENT_TYPE",
+    "sales_lines": "sales.tbl_22; one row per invoice item; TRANSACTION_ID links to sales.tbl_21.ID; PRODUCT_NAME, QUANTITY, SUB_TOTAL, PURCHASE_SUB_TOTAL, RETURNED, CATEGORY",
+    "invoice_payment_labels": "sales.tbl_23; TRANSACTION_ID links to sales.tbl_21.ID; PAYMENT_NAME exists but no amount column",
+    "products": "inventory.tbl_3; product master; ID, NAME, CATEGORY_ID; inventory.tbl_2 contains category NAME",
+    "stock_batches": "inventory.tbl_10; batch-level stock; PRODUCT_ID links to inventory.tbl_3.ID; QUANTITY, EXPIRY_DATE, PURCHASE_PRICE, SALE_PRICE, REORDER_LEVEL",
+    "purchase_headers": "inventory.tbl_14; purchase order header; VENDOR_ID links to inventory.tbl_4.ID; SENT_DATE, DELIVERY_DATE, TOTAL, PAYMENT_STATUS, PAID_AMOUNT",
+    "purchase_lines": "inventory.tbl_15; purchase detail; PORDER_ID links to inventory.tbl_14.ID; PRODUCT_ID links to inventory.tbl_3.ID; QUANTITY, UNIT_PRICE, LINE_TOTAL",
+    "customers": "inventory.tbl_7; inventory.tbl_8 has CUSTOMER_ID and BALANCE",
+    "suppliers": "inventory.tbl_4; inventory.tbl_5 has VENDOR_ID and BALANCE; inventory.tbl_6 is vendor ledger",
+    "expenses": "inventory.tbl_17; DATED, AMOUNT, CATEGORY_ID links to inventory.tbl_16.ID"
+  },
+  "calculations": [
+    {
+      "id": "sales.invoice_total",
+      "intent": "sales_invoice_total",
+      "source_tables": [
+        "sales.tbl_21"
+      ],
+      "op": "sum",
+      "field": "GRAND_TOTAL",
+      "date_field": "TIME_STAMP",
+      "state": "ready_recorded_value",
+      "definition": "Sum recorded invoice GRAND_TOTAL values as stored; apply no undocumented STATUS exclusion. Do not describe as return-adjusted or net recognized sales until status and return codes are defined."
+    },
+    {
+      "id": "sales.line_subtotal",
+      "intent": "sales_line_revenue",
+      "source_tables": [
+        "sales.tbl_22",
+        "sales.tbl_21"
+      ],
+      "op": "sum",
+      "field": "SUB_TOTAL",
+      "date_field": "sales.tbl_21.TIME_STAMP via TRANSACTION_ID = ID",
+      "state": "ready_recorded_value",
+      "definition": "Sum recorded line SUB_TOTAL values as stored, including whatever signed return/correction rows are present. Do not infer RETURNED code meaning or claim policy-adjusted revenue."
+    },
+    {
+      "id": "sales.units_recorded",
+      "intent": "units_sold",
+      "source_tables": [
+        "sales.tbl_22",
+        "sales.tbl_21"
+      ],
+      "op": "sum",
+      "field": "QUANTITY",
+      "date_field": "sales.tbl_21.TIME_STAMP via TRANSACTION_ID = ID",
+      "state": "ready_recorded_value",
+      "definition": "Report recorded line QUANTITY in its configured UNIT_NAME, grouped by product/unit. Do not net returns or add unlike units across products until return policy is known."
+    },
+    {
+      "id": "sales.invoice_count",
+      "intent": "sales_invoice_count",
+      "source_tables": [
+        "sales.tbl_21"
+      ],
+      "op": "count_distinct",
+      "field": "ID",
+      "date_field": "TIME_STAMP",
+      "state": "ready_recorded_value",
+      "definition": "Count distinct recorded invoice header IDs; no STATUS filtering is inferred. This is a recorded-header count, not confirmed non-void bill count."
+    },
+    {
+      "id": "sales.recorded_gross_profit",
+      "intent": "gross_profit",
+      "source_tables": [
+        "sales.tbl_22",
+        "sales.tbl_21"
+      ],
+      "op": "sum_difference",
+      "fields": [
+        "SUB_TOTAL",
+        "PURCHASE_SUB_TOTAL"
+      ],
+      "date_field": "sales.tbl_21.TIME_STAMP via TRANSACTION_ID = ID",
+      "state": "conditional",
+      "definition": "Sum recorded line subtotal minus recorded purchase subtotal. Return/cancellation policy must be confirmed. This is gross profit, not net profit."
+    },
+    {
+      "id": "sales.recorded_gross_margin",
+      "intent": "gross_margin_pct",
+      "source_tables": [
+        "sales.tbl_22",
+        "sales.tbl_21"
+      ],
+      "op": "ratio_percent",
+      "numerator": "SUM(SUB_TOTAL - PURCHASE_SUB_TOTAL)",
+      "denominator": "SUM(SUB_TOTAL)",
+      "date_field": "sales.tbl_21.TIME_STAMP via TRANSACTION_ID = ID",
+      "state": "conditional",
+      "definition": "Weighted gross margin percentage from recorded line subtotals and purchase subtotals; return/cancellation policy must be confirmed."
+    },
+    {
+      "id": "inventory.on_hand_quantity",
+      "intent": "current_stock_units",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3",
+        "inventory.tbl_2"
+      ],
+      "op": "sum",
+      "field": "QUANTITY",
+      "group_by_field": "inventory.tbl_3.NAME",
+      "state": "ready_with_unit_caveat",
+      "definition": "Sum current batch-level recorded quantity. Do not convert pack/sub-item units."
+    },
+    {
+      "id": "inventory.batch_below_reorder",
+      "intent": "low_stock_batches",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3"
+      ],
+      "op": "filter_field_lt_field",
+      "left": "QUANTITY",
+      "right": "REORDER_LEVEL",
+      "state": "ready_batch_level",
+      "definition": "Select a stock row only when QUANTITY is strictly less than the REORDER_LEVEL on that same row. Use <= for at/reached threshold wording. The manual says reaching the reorder level triggers a purchase order."
+    },
+    {
+      "id": "inventory.near_expiry_batches",
+      "intent": "near_expiry_batches",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3"
+      ],
+      "op": "select_rows",
+      "fields": [
+        "PRODUCT_ID",
+        "BATCH_NUMBER",
+        "QUANTITY",
+        "EXPIRY_DATE"
+      ],
+      "time_field": "EXPIRY_DATE",
+      "state": "ready_with_policy_caveat",
+      "definition": "Batches with expiry date from today through the requested horizon, inclusive; use positive stock only when asking about at-risk stock."
+    },
+    {
+      "id": "inventory.near_expiry_quantity",
+      "intent": "near_expiry_stock_quantity",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3"
+      ],
+      "op": "sum",
+      "field": "QUANTITY",
+      "time_field": "EXPIRY_DATE",
+      "state": "ready_with_policy_caveat",
+      "definition": "Sum recorded quantity where expiry is from today through the requested horizon, inclusive; require positive quantity when the question asks about at-risk stock."
+    },
+    {
+      "id": "inventory.zero_stock_products",
+      "intent": "zero_stock_products",
+      "source_tables": [
+        "inventory.tbl_3",
+        "inventory.tbl_10"
+      ],
+      "op": "sum_by_product_condition",
+      "field": "QUANTITY",
+      "condition": "total_equals_zero",
+      "state": "ready_with_data_quality_check",
+      "definition": "For each non-service product, sum batch QUANTITY and select sums equal to zero. In the inspected Asaan group every product has at least one stock row; in other snapshots missing stock rows must be reported as missing-data unless explicitly treated as zero. Exclude SERVICE_ITEM products."
+    },
+    {
+      "id": "inventory.expired_batches",
+      "intent": "expired_batches",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3"
+      ],
+      "op": "select_rows",
+      "fields": [
+        "PRODUCT_ID",
+        "BATCH_NUMBER",
+        "QUANTITY",
+        "EXPIRY_DATE"
+      ],
+      "time_field": "EXPIRY_DATE",
+      "state": "ready_with_policy_caveat",
+      "definition": "Batches with expiry date before today; separate all expired batches from expired batches that still have positive quantity."
+    },
+    {
+      "id": "inventory.value_at_purchase_cost",
+      "intent": "inventory_value_at_cost",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3"
+      ],
+      "op": "inventory_value",
+      "state": "ready_with_unit_caveat",
+      "definition": "For each batch, value QUANTITY at PURCHASE_PRICE and SUB_ITEMS at PURCHASE_PRICE / ITEMS_PER_UNIT, then sum. Requires positive product-master ITEMS_PER_UNIT and price per main unit. Disclose the unit assumption.",
+      "price_field": "PURCHASE_PRICE"
+    },
+    {
+      "id": "inventory.estimated_sale_value",
+      "intent": "inventory_value_at_sale_price",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3"
+      ],
+      "op": "inventory_value",
+      "state": "ready_with_unit_caveat",
+      "definition": "For each batch, estimate QUANTITY at SALE_PRICE and SUB_ITEMS at SALE_PRICE / ITEMS_PER_UNIT, then sum. Requires positive product-master ITEMS_PER_UNIT and price per main unit. This is a listed-price estimate, not realized revenue.",
+      "price_field": "SALE_PRICE"
+    },
+    {
+      "id": "purchases.order_total",
+      "intent": "purchase_total",
+      "source_tables": [
+        "inventory.tbl_14",
+        "inventory.tbl_4"
+      ],
+      "op": "sum",
+      "field": "TOTAL",
+      "date_field": "SENT_DATE",
+      "state": "ready_all_status_recorded",
+      "definition": "Sum recorded purchase-header TOTAL values, optionally by SENT_DATE and supplier, when the question explicitly accepts all STATUS values. Do not label this as sent, received, paid, or completed-order value. The numeric purchase STATUS mapping is unknown, so any request to include only sent/received/completed orders must clarify. Never sum header TOTAL and line LINE_TOTAL together."
+    },
+    {
+      "id": "purchases.last_unit_price",
+      "intent": "last_purchase_unit_price",
+      "source_tables": [
+        "inventory.tbl_15",
+        "inventory.tbl_14",
+        "inventory.tbl_3"
+      ],
+      "op": "latest_by_date",
+      "field": "UNIT_PRICE",
+      "date_field": "inventory.tbl_14.SENT_DATE via PORDER_ID = ID",
+      "state": "conditional_purchase_status_unmapped",
+      "definition": "Latest detail UNIT_PRICE by header SENT_DATE may belong to a draft/unconfirmed order. The numeric purchase STATUS mapping is unknown; do not answer as the latest sent/completed purchase until a valid status set is supplied."
+    },
+    {
+      "id": "balances.customer",
+      "intent": "customer_balance_total",
+      "source_tables": [
+        "inventory.tbl_8",
+        "inventory.tbl_7"
+      ],
+      "op": "sum",
+      "field": "BALANCE",
+      "state": "ready_recorded_balance",
+      "definition": "Sum the stored customer account balances; present as stored account balance, without inferring due direction or aging, not calculated receivable aging."
+    },
+    {
+      "id": "balances.supplier",
+      "intent": "supplier_balance_total",
+      "source_tables": [
+        "inventory.tbl_5",
+        "inventory.tbl_4"
+      ],
+      "op": "sum",
+      "field": "BALANCE",
+      "state": "ready_recorded_balance",
+      "definition": "Sum the stored supplier account balances; present as recorded balance, not independently reconstructed payable."
+    },
+    {
+      "id": "expenses.total",
+      "intent": "expense_total",
+      "source_tables": [
+        "inventory.tbl_17",
+        "inventory.tbl_16"
+      ],
+      "op": "sum",
+      "field": "AMOUNT",
+      "date_field": "DATED",
+      "state": "ready",
+      "definition": "Sum recorded expense amounts in the requested period."
+    },
+    {
+      "id": "sales.prescription_revenue",
+      "intent": "prescription_revenue",
+      "source_tables": [
+        "sales.tbl_21"
+      ],
+      "op": "unsupported",
+      "field": "INVOICE_MODE",
+      "state": "unsupported_no_prescription_field",
+      "definition": "Unsupported: Asaan POS documents INVOICE_MODE as invoice-versus-sales-receipt mode, and neither this schema nor the manual provides a prescription identifier. Do not infer prescriptions from this field."
+    },
+    {
+      "id": "sales.payment_method_amount",
+      "intent": "payment_method_revenue",
+      "source_tables": [
+        "sales.tbl_21",
+        "sales.tbl_23"
+      ],
+      "op": "unsupported",
+      "field": "PAYMENT_NAME",
+      "state": "unsupported_for_split_tender",
+      "definition": "The payment detail table has no amount field, so mixed-tender revenue cannot be allocated by method."
+    },
+    {
+      "id": "sales.compare_periods",
+      "intent": "sales_period_comparison",
+      "source_tables": [
+        "sales.tbl_21"
+      ],
+      "op": "compare_sum_across_periods",
+      "field": "GRAND_TOTAL",
+      "date_field": "TIME_STAMP",
+      "formula": "current_total - previous_total; percent_change=(current_total-previous_total)/previous_total*100",
+      "state": "ready_recorded_value",
+      "definition": "Compare recorded invoice GRAND_TOTAL across explicit date periods without a guessed STATUS filter. It is a raw POS total comparison."
+    },
+    {
+      "id": "inventory.near_expiry_batch_count",
+      "intent": "near_expiry_batch_count",
+      "source_tables": [
+        "inventory.tbl_10"
+      ],
+      "op": "count_distinct",
+      "field": "ID",
+      "time_field": "EXPIRY_DATE",
+      "state": "ready_with_policy_caveat",
+      "definition": "Count distinct stock-batch primary keys expiring today through the requested horizon, inclusive."
+    },
+    {
+      "id": "inventory.expired_batch_count",
+      "intent": "expired_batch_count",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3"
+      ],
+      "op": "count_distinct",
+      "field": "ID",
+      "time_field": "EXPIRY_DATE",
+      "state": "ready_with_policy_caveat",
+      "definition": "Count distinct stock-batch primary keys with expiry before today; positive-stock-only requires an explicit filter."
+    },
+    {
+      "id": "inventory.near_expiry_stock_value",
+      "intent": "near_expiry_stock_value",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3"
+      ],
+      "op": "inventory_value",
+      "time_field": "EXPIRY_DATE",
+      "state": "ready_with_unit_caveat",
+      "definition": "Sum positive-stock purchase-cost value for batches expiring in the selected horizon, converting SUB_ITEMS using positive ITEMS_PER_UNIT and the price-per-main-unit rule.",
+      "price_field": "PURCHASE_PRICE"
+    },
+    {
+      "id": "inventory.below_reorder_batch_count",
+      "intent": "low_stock_batch_count",
+      "source_tables": [
+        "inventory.tbl_10"
+      ],
+      "op": "count_distinct_where_field_lt_field",
+      "field": "ID",
+      "left": "QUANTITY",
+      "right": "REORDER_LEVEL",
+      "state": "ready_batch_level",
+      "definition": "Count stock-batch IDs whose row quantity is strictly less than that same row's REORDER_LEVEL; it is a batch count, not a product count."
+    },
+    {
+      "id": "purchases.last_unit_price_per_product",
+      "intent": "last_purchase_unit_price",
+      "source_tables": [
+        "inventory.tbl_15",
+        "inventory.tbl_14",
+        "inventory.tbl_3"
+      ],
+      "op": "latest_by_group",
+      "field": "UNIT_PRICE",
+      "group_field": "inventory.tbl_3.NAME",
+      "date_field": "inventory.tbl_14.SENT_DATE via PORDER_ID = ID",
+      "state": "conditional_purchase_status_unmapped",
+      "definition": "Latest detail UNIT_PRICE by header SENT_DATE may belong to a draft/unconfirmed order. The numeric purchase STATUS mapping is unknown; do not answer as the latest sent/completed purchase until a valid status set is supplied."
+    },
+    {
+      "id": "purchases.last_received_unit_price",
+      "intent": "last_purchase_unit_price",
+      "source_tables": [
+        "inventory.tbl_15",
+        "inventory.tbl_14",
+        "inventory.tbl_3"
+      ],
+      "op": "latest_by_date",
+      "field": "UNIT_PRICE",
+      "date_field": "inventory.tbl_14.DELIVERY_DATE via PORDER_ID = ID",
+      "state": "ready_by_delivery_date",
+      "definition": "For a named product, select UNIT_PRICE only from detail rows with RECEIVED_QUANTITY > 0, using header DELIVERY_DATE. This identifies an actually received/partially received line without relying on the undocumented numeric order STATUS code."
+    },
+    {
+      "id": "inventory.batch_at_or_below_reorder",
+      "intent": "low_stock_batches",
+      "source_tables": [
+        "inventory.tbl_10",
+        "inventory.tbl_3"
+      ],
+      "op": "filter_field_lte_field",
+      "left": "QUANTITY",
+      "right": "REORDER_LEVEL",
+      "state": "ready_batch_level",
+      "definition": "Select a batch whose quantity is at or below that batch's REORDER_LEVEL. Use this for at/reached threshold or restock-needed wording; strict 'below' uses inventory.batch_below_reorder."
+    },
+    {
+      "id": "inventory.at_or_below_reorder_batch_count",
+      "intent": "low_stock_batch_count",
+      "source_tables": [
+        "inventory.tbl_10"
+      ],
+      "op": "count_distinct_where_field_lte_field",
+      "field": "ID",
+      "left": "QUANTITY",
+      "right": "REORDER_LEVEL",
+      "state": "ready_batch_level",
+      "definition": "Count batch IDs whose QUANTITY is at or below that same row's REORDER_LEVEL."
+    }
+  ]
+}

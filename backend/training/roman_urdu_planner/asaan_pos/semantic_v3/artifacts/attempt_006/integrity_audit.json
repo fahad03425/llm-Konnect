@@ -1,0 +1,19 @@
+{
+  "original_databases_unchanged": {
+    "sales": true,
+    "inventory": true
+  },
+  "database_hints_function_unchanged_for_prediction_reuse": true,
+  "thresholds_unchanged": {
+    "minimum_per_status": 20,
+    "valid_plan": 0.95,
+    "ready_precision": 0.95,
+    "ready_recall": 0.9,
+    "calculation_accuracy": 0.9,
+    "requested_slot_accuracy": 0.9,
+    "exact_ready_plan": 0.8
+  },
+  "training_performed": false,
+  "colab_usage": false,
+  "snapshot_credentials_included": false
+}

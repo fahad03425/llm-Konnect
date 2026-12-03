@@ -1,0 +1,144 @@
+{
+  "decision": "NO_GO",
+  "sets": {
+    "qualification": {
+      "n": 82,
+      "status_support": {
+        "ready": 42,
+        "clarification": 20,
+        "unsupported": 20
+      },
+      "valid_plan": 1.0,
+      "ready_precision": 0.5128205128205128,
+      "ready_recall": 0.47619047619047616,
+      "calculation_accuracy": 0.6428571428571429,
+      "exact_ready_plan": 0.5238095238095238,
+      "requested_slots": {
+        "period": {
+          "correct": 14,
+          "total": 16,
+          "accuracy": 0.875
+        },
+        "days": {
+          "correct": 4,
+          "total": 5,
+          "accuracy": 0.8
+        },
+        "group_by": {
+          "correct": 7,
+          "total": 12,
+          "accuracy": 0.5833333333333334
+        },
+        "filters": {
+          "correct": 6,
+          "total": 7,
+          "accuracy": 0.8571428571428571
+        },
+        "sort": {
+          "correct": 2,
+          "total": 2,
+          "accuracy": 1.0
+        },
+        "limit": {
+          "correct": 2,
+          "total": 2,
+          "accuracy": 1.0
+        },
+        "comparison_period": {
+          "correct": 1,
+          "total": 1,
+          "accuracy": 1.0
+        }
+      },
+      "status_accuracy": 0.8170731707317073,
+      "correct_ids": [
+        "qualification-003",
+        "qualification-005",
+        "qualification-006",
+        "qualification-007",
+        "qualification-010",
+        "qualification-011",
+        "qualification-012",
+        "qualification-014",
+        "qualification-016",
+        "qualification-017",
+        "qualification-018",
+        "qualification-020",
+        "qualification-022",
+        "qualification-027",
+        "qualification-031",
+        "qualification-037",
+        "qualification-038",
+        "qualification-040",
+        "qualification-041",
+        "qualification-042"
+      ],
+      "false_ready_ids": [
+        "qualification-045",
+        "qualification-052",
+        "qualification-060",
+        "qualification-063",
+        "qualification-075"
+      ],
+      "answered_ids": [
+        "qualification-001",
+        "qualification-002",
+        "qualification-003",
+        "qualification-004",
+        "qualification-005",
+        "qualification-006",
+        "qualification-007",
+        "qualification-008",
+        "qualification-009",
+        "qualification-010",
+        "qualification-011",
+        "qualification-012",
+        "qualification-014",
+        "qualification-016",
+        "qualification-017",
+        "qualification-018",
+        "qualification-019",
+        "qualification-020",
+        "qualification-021",
+        "qualification-022",
+        "qualification-026",
+        "qualification-027",
+        "qualification-028",
+        "qualification-029",
+        "qualification-030",
+        "qualification-031",
+        "qualification-033",
+        "qualification-034",
+        "qualification-035",
+        "qualification-037",
+        "qualification-038",
+        "qualification-040",
+        "qualification-041",
+        "qualification-042",
+        "qualification-045",
+        "qualification-052",
+        "qualification-060",
+        "qualification-063",
+        "qualification-075"
+      ],
+      "expected_ready": 42,
+      "model_calls": 62,
+      "failed_checks": [
+        "ready_precision",
+        "ready_recall",
+        "calculation_accuracy",
+        "exact_ready_plan",
+        "slot:period",
+        "slot:days",
+        "slot:group_by",
+        "slot:filters"
+      ],
+      "decision": "NO_GO"
+    }
+  },
+  "qualification_scope": "Controlled GPU inference qualification of semantic_v3 pipeline; not chat deployment or certification of old LoRA weights.",
+  "freeze_sha256": "01c7a173917d011266d42e7ef0b9ccac4509b88a5d90901c460360f61c5621cb",
+  "training_performed": false,
+  "chat_release": "NO_GO_business_definitions_and_independent_real_user_validation_pending",
+  "provenance": "Both user sets are now regression sets. Qualification set is authored and frozen before inference; schema labels remain provisional business-rule reviews."
+}

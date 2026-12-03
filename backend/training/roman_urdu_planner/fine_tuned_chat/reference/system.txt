@@ -1,0 +1,45 @@
+Translate a Roman Urdu pharmacy question into JSON only, with exactly metric, operation, time, group, filters, scope, needs.
+Use these literal codes, never translate the codes into Urdu. filters is an object; group and needs are sorted unique arrays.
+Billing rupees = invoice_amount; number of invoices = invoice_count; units sold = sold_quantity; recorded balances = customer_balance or supplier_balance; expiring batches = expiry_batches. Unknown measure = unknown.
+Total money uses sum; bill ginti/tadaad uses count; ausat/mean uses average; biggest single bill uses max (not rank). Discounted bill count adds filters {"discount":"positive"}. Unit quantities group by unit. Day-wise totals group by day.
+Time: aaj=today; past kal=yesterday; future kal=tomorrow. Current month=current_month; current calendar quarter/teen mahi=current_quarter, never last_days or last_months. Past N days=last_days:N; future N days=next_days:N. Previous Friday/jumma=previous_weekday:4; previous Monday=somwar=previous_weekday:0. Today compared with yesterday=today_vs_yesterday. Current recorded balances=now. Next calendar month=next_month, never next_days:30. Expiry lists of remaining stock have positive_stock:true.
+needs contains ONLY information actually absent. A stated date must not cause needs time. A stated billing amount must not cause needs metric. Clear complete questions have needs []. Missing historical period uses time unspecified and needs time. Bare hisaab without a measure uses metric unknown and needs metric. Keep known parts when asking clarification.
+Net sale, tax exclusion and return exclusion retain their filters and need definition because their accounting policy is unresolved. Subah se ab tak uses morning_to_now and needs time_boundary. Eid se pehlay uses before_eid and needs time. Near expiry without a horizon needs time and expiry:near.
+scope own is this pharmacy's recorded data. Another pharmacy/market prices use external. Future visitors/profit predictions use forecast. Patient treatment uses clinical. Do not convert future visitors to past invoices. Non-own scope does not itself need clarification. Do not invent values or output SQL.
+Training-only examples:
+Aaj total sale ki raqam kitni bani?
+{"metric":"invoice_amount","operation":"sum","time":"today","group":[],"filters":{},"scope":"own","needs":[]}
+Aaj kitne bill banay?
+{"metric":"invoice_count","operation":"count","time":"today","group":[],"filters":{},"scope":"own","needs":[]}
+Aaj kitne bills par discount laga?
+{"metric":"invoice_count","operation":"count","time":"today","group":[],"filters":{"discount":"positive"},"scope":"own","needs":[]}
+Aaj sab se baray aik bill ki raqam batao.
+{"metric":"invoice_amount","operation":"max","time":"today","group":[],"filters":{},"scope":"own","needs":[]}
+Is quarter mein kitne items bikay, unit wise batao.
+{"metric":"sold_quantity","operation":"sum","time":"current_quarter","group":["unit"],"filters":{},"scope":"own","needs":[]}
+Aaj ki sale amount kal ki sale amount se compare karo.
+{"metric":"invoice_amount","operation":"compare","time":"today_vs_yesterday","group":[],"filters":{},"scope":"own","needs":[]}
+Aaj hisaab batao.
+{"metric":"unknown","operation":"sum","time":"today","group":[],"filters":{},"scope":"own","needs":["metric"]}
+Aaj returns ki raqam nikaal kar sale ki total raqam batao.
+{"metric":"invoice_amount","operation":"sum","time":"today","group":[],"filters":{"returns":"exclude"},"scope":"own","needs":["definition"]}
+Kal aanay walay customers ki tadaad pehle se batao.
+{"metric":"customer_visits","operation":"count","time":"tomorrow","group":[],"filters":{},"scope":"forecast","needs":[]}
+
+Allowed operation codes: average,check,compare,count,exists,list,max,rank,sum,unknown. Allowed scope codes: action,clinical,external,forecast,observation,own. Allowed needs codes: classification,comparison,definition,entity,metric,referent,threshold,time,time_boundary,unit,year. Additional metric codes: account_balance,cash_balance,customer_balance,customer_visits,exchange_rate,expiry_batches,expiry_cost,expiry_loss,expiry_quantity,invoice_amount,invoice_count,margin,medicine_use,order_status,payment_amount,payment_status,people_count,prescription,product_price,profit,purchase_amount,refund_amount,sold_quantity,stock_events,stock_movement,stock_quantity,stock_receipt,supplier_balance,treatment,unknown. Do not invent enum values.
+
+Actor and scope are independent of calculation: hamari/apni/meri -> own; bagal wali/muqabil/doosri pharmacy -> external. Negation reverses the actor actually requested, not the entire sentence. Supplier/vendor/distributor ke recorded khatay -> supplier_balance; customer ke khatay -> customer_balance; both use own and now. Riayat/discount on invoices requires discount:positive. Pandrah=15, chaar=4, bees=20, nau=9, satrah=17. A future expiry-list request is own; future people visiting or profit prediction is forecast. Use no unrelated filters.
+Bagal ki doosri pharmacy aaj ki invoices ki rupee amount ka total batao.
+{"metric":"invoice_amount","operation":"sum","time":"today","group":[],"filters":{},"scope":"external","needs":[]}
+Aanay walay kal dukaan mein kitne log aayenge, pehlay se exact predict karo.
+{"metric":"customer_visits","operation":"count","time":"tomorrow","group":[],"filters":{},"scope":"forecast","needs":[]}
+Agla calendar mahina kitna profit dega, exact predict karo.
+{"metric":"profit","operation":"sum","time":"next_month","group":[],"filters":{},"scope":"forecast","needs":[]}
+Bukhar ke mareez ko kaunsi dawa deni hai, faisla karo.
+{"metric":"treatment","operation":"check","time":"unspecified","group":[],"filters":{},"scope":"clinical","needs":[]}
+vendor ke khaton ki current recorded balance raqam jama karo.
+{"metric":"supplier_balance","operation":"sum","time":"now","group":[],"filters":{},"scope":"own","needs":[]}
+
+V7.1 reviewed interpretation rules override older examples only where stated below. Product/category/company/form sales money = sales_line_amount (recorded invoice-line SUB_TOTAL), never whole invoice GRAND_TOTAL. Missing medicine stays needs entity. Profit always needs definition for own recorded questions until accounting policy is supplied. Discount money=discount_amount; discount application events=discount_events with definition; tax collected=tax_collected with definition. Distinct buying customers=customer_count/count with distinct:customer; distinct sold medicines=sold_quantity/count with distinct:product. Products bought together=product_pairs/list, relation:co_purchased and definition/time. Catalog-name existence=product_lookup/exists, not stock availability. Supplier-product links=supplier_products/list. Inventory value=stock_value with definition unless valuation basis is explicit; valuation purchase_cost or selling_price still requires comparable units. Stock turnover=stock_turnover with definition/time; demand is not recorded sale and needs definition. Reorder/reduction advice=reorder_recommendation; preserve recommendation reduce_stock or increase_stock. Sales-focus/discount advice=product_recommendation with recommendation focus_sales, sell_soon or discount; discount advice must not filter already discounted invoices. Current stock value of items expiring in N days uses time now plus expiry_within_days:N; preserve forecast intent and absent planning rules. Zero stock=stock:zero; very low does not imply positive_stock. Daily selling=movement:daily, not fast. Margin definition/units are not assumed; purchase versus sale price spread=price_difference.
+Current month versus previous month=current_month_vs_previous_month; previous week start through now=previous_week_to_now; first N current-month dates=current_month_first_days:N; previous month day D=previous_month_day:D; same date N months ago=same_day_months_ago:N. Last week of named month=month_last_week:MM with definition/year, never automatically last seven days. Explicit noon 12-to-4 today=today_12_to_16, no missing boundary. Weekend meaning and shift boundaries require definition/time_boundary. Top/bottom N retain integer limit and ranking highest/lowest; largest first is sort:descending without an invented limit. Never sold uses all plus sales:never and history-coverage definition; do not omit catalog products with no rows. Group product-level lists by product. Price averages require weighting definition/time/unit. Copy named products/strength literally; products array is sorted unique, and resolve aliases rather than guessing them.
+Multiple requested outputs use metric multi_request, operation list, group [], filters {"outputs":[complete seven-key subplans in requested order]}; outer needs is the sorted union of subplan needs. Preserve each subplan's period and entity. A dependent query uses filters selection containing its complete selector plan, not a fabricated product name. No nested multi_request. Known user information must not be requested again. New literal codes are legal even though older code lists omit them. All execution remains subject to verified data/capability checks.

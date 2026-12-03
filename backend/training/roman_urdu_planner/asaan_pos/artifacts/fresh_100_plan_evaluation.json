@@ -1,0 +1,4279 @@
+{
+  "n": 100,
+  "metrics": {
+    "ready_false_positive": 38,
+    "ready_false_negative": 4,
+    "exact_ready": 2,
+    "status_correct": 49,
+    "total": 100
+  },
+  "results": [
+    {
+      "id": 1,
+      "question": "Aaj total kitne rupay ki billing hui?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 2,
+      "question": "Subah se ab tak kitna cash aya?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:missing_cash_amount",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 3,
+      "question": "Kal kitne items niklay thay?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 4,
+      "question": "Is haftay kitni strips bechi hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 5,
+      "question": "Mahine bhar mein total kitni dawaiyan sale hui hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": false,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 6,
+      "question": "Aaj ke tamam bills ka total batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 7,
+      "question": "Pichlay 15 din mein kitni purchase hui?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 8,
+      "question": "Aaj kitni entries bani hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 9,
+      "question": "Is mahine kitne alag products bike?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:distinct_product_count_not_available",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 10,
+      "question": "Kitna paisa abhi customers ke zimay hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_7",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 11,
+      "question": "Is quarter mein total kitne bills katay?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:quarter_period_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 12,
+      "question": "Aaj return wali sale minus karke kitna bana?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:return_status_semantics_unmapped",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 13,
+      "question": "Pichlay haftay se ab tak total kitni sale hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "previous_calendar_week",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 14,
+      "question": "Cash aur udhaar mila kar kitna bana?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 15,
+      "question": "Is saal ab tak kitni stock value purchase ki?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 16,
+      "question": "Pehli tareekh se aaj tak ki sale nikaalo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 17,
+      "question": "5 October ko kitna kaam hua tha?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 18,
+      "question": "Eid se pehle walay haftay ki sale dikhao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:holiday_relative_custom_date_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 19,
+      "question": "Pichlay jumay ka record kholo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "previous_calendar_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 20,
+      "question": "Kal shaam wali billing kitni thi?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 21,
+      "question": "Is mahine ki pehli 10 tareekhon ka hisaab do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": false,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 22,
+      "question": "1 se 7 October tak Panadol kitni biki?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:custom_date_range_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 23,
+      "question": "Pichlay teen din ki purchase batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 24,
+      "question": "September ke aakhri haftay mein kya sale hui?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 25,
+      "question": "Aaj dopahar 12 se 4 baje tak kitne bills bane?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:time_of_day_filter_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 26,
+      "question": "Pichlay 90 din mein Augmentin ka record do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "last_n_days",
+        "days": 90,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": false,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 27,
+      "question": "Is saal January aur February ki sale compare karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:nonadjacent_period_comparison_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": false,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 28,
+      "question": "Pichlay mahine ki 15 tareekh ko kya bika tha?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": false,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 29,
+      "question": "Is Monday se abhi tak kitni sale hui?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_calendar_week",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 30,
+      "question": "Do mahine pehle isi tareekh ki sale kya thi?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 31,
+      "question": "Har din ki sale alag alag batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_21",
+            "field": "TIME_STAMP"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 32,
+      "question": "Company wise is mahine ka total do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": false,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 33,
+      "question": "Har supplier ka baqi balance alag dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_4",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_4",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 34,
+      "question": "Category ke hisaab se stock kitna hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 35,
+      "question": "Har cashier ne kitni billing ki?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 36,
+      "question": "Payment method wise collection dikhao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:split_tender_amount_not_stored",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 37,
+      "question": "Medicine wise pichlay haftay ki sale chahiye.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "previous_calendar_week",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "previous_calendar_week",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 38,
+      "question": "Mahine ke hisaab se purchase ka breakdown do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 39,
+      "question": "Brand wise sab se zyada bikne wali items batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:brand_dimension_not_available",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 40,
+      "question": "Har batch ki expiry aur quantity alag batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 41,
+      "question": "Din aur shift dono ke hisaab se sale dikhao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:shift_metric_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": false,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 42,
+      "question": "Har customer ki udhaar wali amount dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_7",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_7",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 43,
+      "question": "Supplier aur medicine ke hisaab se purchase report do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 44,
+      "question": "Week wise profit kitna nikla?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 45,
+      "question": "Har company ki expired stock value batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:expired_stock_value_or_company_dimension_unsupported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 46,
+      "question": "Price range ke hisaab se products group kar do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:price_buckets_undefined",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 47,
+      "question": "Har month kitne returns aye?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:return_status_semantics_unmapped",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": false,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 48,
+      "question": "Har medicine ki average selling price batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:average_price_operation_not_available",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 49,
+      "question": "Doctor ya prescription reference wise sale dikhao, agar record hai.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:prescription_reference_not_stored",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 50,
+      "question": "Cash aur online payments ka rozana breakdown do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:split_tender_amount_not_stored",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 51,
+      "question": "Panadol 500 ka kitna stock para hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 52,
+      "question": "Panadol Extra ki kitni strips nikli hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 53,
+      "question": "Augmentin 625 ki last purchase kab hui?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.last_received_unit_price",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 54,
+      "question": "Augmentin 1 gram ki expiry check karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_time_range:day_count_missing",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 55,
+      "question": "Brufen 400 ki sale batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 56,
+      "question": "Disprin ka rate aur quantity batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:multi_metric_request_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.last_received_unit_price",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": {
+          "direction": "desc",
+          "field": "DELIVERY_DATE"
+        },
+        "limit": 1
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": false,
+        "sort": false,
+        "limit": false
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 57,
+      "question": "Flagyl 400 kitni biki?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 58,
+      "question": "Calpol syrup ki bottles kitni hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 59,
+      "question": "Risek 20mg available hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 60,
+      "question": "Risek 40 ki sale ka record dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 61,
+      "question": "Ponstan Forte ka stock check karna.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 62,
+      "question": "Nuberol Forte ka rate kitna laga hua hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:current_retail_price_not_cataloged",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 63,
+      "question": "Arinac Forte ka koi batch expire to nahi ho raha?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 64,
+      "question": "Glucophage 500 ki pichlay mahine sale kitni thi?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "previous_calendar_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 65,
+      "question": "Concor 5mg ki kitni tablets baqi hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 66,
+      "question": "Panadol aur Panadol Extra ki sale alag alag batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 67,
+      "question": "Augmenten naam se koi item hai ya Augmentin?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_at_or_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 68,
+      "question": "Brufan likha hua ho to Brufen ka record milta hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:misspelled_alias_not_resolved",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.last_received_unit_price",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": {
+          "direction": "desc",
+          "field": "DELIVERY_DATE"
+        },
+        "limit": 1
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": false,
+        "sort": false,
+        "limit": false
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 69,
+      "question": "Paracetamol naam wali tamam items dikhao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:substring_product_search_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 70,
+      "question": "Omeprazole ki mukhtalif brands ki quantity batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:active_ingredient_brand_mapping_not_stored",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 71,
+      "question": "Aaj ka hisaab?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 72,
+      "question": "Kitna bana?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 73,
+      "question": "Kal wala record dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 74,
+      "question": "Woh bukhar wali goli kitni hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 75,
+      "question": "Pichli dafa jo dawa mangwai thi us ka kya scene hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 76,
+      "question": "Is ka rate batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 77,
+      "question": "Woh 500mg wali kitni biki?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 78,
+      "question": "Pichlay mahine se zyada hai ya kam?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": 1
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": false,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": false
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 79,
+      "question": "Stock ka kya haal hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 80,
+      "question": "Kaun si dawa chal rahi hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:sales_velocity_metric_not_available",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 81,
+      "question": "Woh supplier ka kitna baqi hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 82,
+      "question": "Sab se zyada kis ka hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 83,
+      "question": "Us brand ka report nikaal do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 84,
+      "question": "Kitni bach gayi hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.at_or_below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 85,
+      "question": "Woh kal wali entry kahan hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 86,
+      "question": "Profit batao, lekin sirf asli wala.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 87,
+      "question": "Jo jaldi khatam ho rahi hai woh batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 88,
+      "question": "Is haftay wala compare kar do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_calendar_week",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": false,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 89,
+      "question": "Woh neeli packing wali tablet available hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:package_color_not_stored",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 90,
+      "question": "Mujhe sirf important cheezen bata do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:subjective_important_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_status:sent_status_code_unmapped",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 91,
+      "question": "Pehle Panadol ki sale batao, phir usi ka stock.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:multi_step_query_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 92,
+      "question": "Kal ki sale mein se returns hata kar total do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 93,
+      "question": "Is mahine top five dawaiyan aur unki quantities batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 94,
+      "question": "Pichlay haftay ki purchase supplier wise dikhao, sab se bari pehle.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 95,
+      "question": "Jo medicines 30 din mein expire hongi unki total value bhi batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 96,
+      "question": "Panadol ki sirf cash wali sale dikhao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:split_tender_amount_not_stored",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": true
+    },
+    {
+      "id": 97,
+      "question": "Is month antibiotics ki sale daily breakdown mein do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "TIME_STAMP"
+          }
+        ],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "CATEGORY",
+            "op": "eq",
+            "value": "Antibiotics"
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_21",
+            "field": "TIME_STAMP"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": true,
+        "calculation": false,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": false,
+        "filters": false,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 98,
+      "question": "Aaj ke bills mein sab se bara bill kitne ka tha?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:largest_invoice_operation_not_available",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "SUB_TOTAL"
+        },
+        "limit": 1
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": false,
+        "period": false,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": false,
+        "limit": false
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 99,
+      "question": "September mein jo dawa sab se zyada biki uska October stock batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:multi_step_query_not_supported",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    },
+    {
+      "id": 100,
+      "question": "Kam stock wali dawaiyan dikhao, lekin sirf jo roz bikti hain.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported:sales_velocity_join_not_available",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "slot_match": {
+        "status": false,
+        "calculation": true,
+        "period": true,
+        "days": true,
+        "comparison_period": true,
+        "group_by": true,
+        "filters": true,
+        "sort": true,
+        "limit": true
+      },
+      "exact_plan": false
+    }
+  ],
+  "notes": "Schema-based draft evaluation of fresh external questions. Labels are evaluation-only and must not enter training without pharmacy-owner review."
+}

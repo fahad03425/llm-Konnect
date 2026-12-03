@@ -1,0 +1,122 @@
+{
+  "session": "sess-pdw77xey",
+  "sql_references": {
+    "2026-10-11": {
+      "total": 0,
+      "invoices": 0
+    },
+    "2026-10-09": {
+      "total": 0,
+      "invoices": 0
+    }
+  },
+  "results": [
+    {
+      "question": "Aaj dukaan pe kitne rupay ka kaam hua?",
+      "response": {
+        "answer": "Recorded invoice total (today; as of 2026-10-11): PKR 0.00. Amounts include all recorded statuses; this is not verified net revenue.",
+        "route": "analytics",
+        "sources": [],
+        "computed_values": {
+          "status": "ok",
+          "metric": "sales.invoice_total",
+          "value": 0,
+          "plan": {
+            "status": "ready",
+            "reason": "",
+            "calculation": "sales.invoice_total",
+            "period": "today",
+            "days": null,
+            "comparison_period": null,
+            "group_by": [],
+            "filters": [],
+            "sort": null,
+            "limit": null
+          },
+          "entity_bindings": {},
+          "read_only": true,
+          "planner": "asaan_semantic_v3",
+          "pilot": true,
+          "qwen_called": true,
+          "provenance": {
+            "read_only": true,
+            "as_of": "2026-10-11",
+            "tables_read": {
+              "inventory.tbl_14": 64,
+              "inventory.tbl_3": 120,
+              "inventory.tbl_8": 56,
+              "inventory.tbl_5": 30,
+              "inventory.tbl_17": 64,
+              "inventory.tbl_16": 14,
+              "inventory.tbl_2": 20,
+              "inventory.tbl_10": 248,
+              "inventory.tbl_15": 292,
+              "inventory.tbl_4": 31,
+              "inventory.tbl_7": 56,
+              "sales.tbl_22": 406,
+              "sales.tbl_21": 130
+            },
+            "qualification_freeze_sha256": "cd97e18da099adeba16bf08efc4dc5b0fad3f04a86b26d76d44c06647e63633b",
+            "model": "qwen2.5:3b",
+            "database_scope": "explicit selection"
+          }
+        },
+        "session_id": "sess-pdw77xey",
+        "timing": 26.726
+      },
+      "seconds": 26.79
+    },
+    {
+      "question": "Pichlay jumay ki total billing batao.",
+      "response": {
+        "answer": "Hisaab dastiyab nahi: custom date",
+        "route": "analytics",
+        "sources": [],
+        "computed_values": {
+          "status": "unsupported",
+          "reason": "custom_date",
+          "plan": {
+            "status": "unsupported",
+            "reason": "custom_date",
+            "calculation": null,
+            "period": "unspecified",
+            "days": null,
+            "comparison_period": null,
+            "group_by": [],
+            "filters": [],
+            "sort": null,
+            "limit": null
+          },
+          "planner": "asaan_semantic_v3",
+          "pilot": true,
+          "qwen_called": false,
+          "provenance": {
+            "read_only": true,
+            "as_of": "2026-10-11",
+            "tables_read": {
+              "inventory.tbl_14": 64,
+              "inventory.tbl_3": 120,
+              "inventory.tbl_8": 56,
+              "inventory.tbl_5": 30,
+              "inventory.tbl_17": 64,
+              "inventory.tbl_16": 14,
+              "inventory.tbl_2": 20,
+              "inventory.tbl_10": 248,
+              "inventory.tbl_15": 292,
+              "inventory.tbl_4": 31,
+              "inventory.tbl_7": 56,
+              "sales.tbl_22": 406,
+              "sales.tbl_21": 130
+            },
+            "qualification_freeze_sha256": "cd97e18da099adeba16bf08efc4dc5b0fad3f04a86b26d76d44c06647e63633b",
+            "model": "qwen2.5:3b",
+            "database_scope": "explicit selection"
+          }
+        },
+        "session_id": "sess-pdw77xey",
+        "timing": 0.087
+      },
+      "seconds": 0.09
+    }
+  ]
+}

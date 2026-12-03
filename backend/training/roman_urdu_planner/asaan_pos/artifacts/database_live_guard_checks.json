@@ -1,0 +1,221 @@
+[
+  {
+    "question": "Pichlay mahine invoices ka grand total kitna tha?",
+    "expected_value": 118805,
+    "passed": true,
+    "result": {
+      "answer": "Recorded invoice total (previous calendar month; as of 2026-10-10): PKR 118,805.00. Amounts include all recorded statuses; this is not verified net revenue.",
+      "values": {
+        "status": "ok",
+        "metric": "sales.invoice_total",
+        "value": 118805.0,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "previous_calendar_month",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_1": 1,
+            "inventory.tbl_10": 248,
+            "inventory.tbl_10_1": 0,
+            "inventory.tbl_11": 5,
+            "inventory.tbl_12": 59,
+            "inventory.tbl_13": 54,
+            "inventory.tbl_14": 64,
+            "inventory.tbl_15": 292,
+            "inventory.tbl_16": 14,
+            "inventory.tbl_17": 64,
+            "inventory.tbl_18": 11,
+            "inventory.tbl_19": 0,
+            "inventory.tbl_2": 20,
+            "inventory.tbl_25": 60,
+            "inventory.tbl_26": 0,
+            "inventory.tbl_27": 0,
+            "inventory.tbl_2_1": 1,
+            "inventory.tbl_2_2": 1,
+            "inventory.tbl_2_3": 1,
+            "inventory.tbl_2_4": 1,
+            "inventory.tbl_3": 120,
+            "inventory.tbl_4": 31,
+            "inventory.tbl_5": 30,
+            "inventory.tbl_6": 30,
+            "inventory.tbl_7": 56,
+            "inventory.tbl_8": 56,
+            "inventory.tbl_9": 56,
+            "sales.tbl_20": 1,
+            "sales.tbl_21": 130,
+            "sales.tbl_22": 406,
+            "sales.tbl_23": 130
+          },
+          "source_tables": [
+            "sales.tbl_21"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "question": "Aaj invoices ka grand total kitna hai?",
+    "expected_value": 0,
+    "passed": true,
+    "result": {
+      "answer": "Recorded invoice total (today; as of 2026-10-10): PKR 0.00. Amounts include all recorded statuses; this is not verified net revenue.",
+      "values": {
+        "status": "ok",
+        "metric": "sales.invoice_total",
+        "value": 0,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "today",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_1": 1,
+            "inventory.tbl_10": 248,
+            "inventory.tbl_10_1": 0,
+            "inventory.tbl_11": 5,
+            "inventory.tbl_12": 59,
+            "inventory.tbl_13": 54,
+            "inventory.tbl_14": 64,
+            "inventory.tbl_15": 292,
+            "inventory.tbl_16": 14,
+            "inventory.tbl_17": 64,
+            "inventory.tbl_18": 11,
+            "inventory.tbl_19": 0,
+            "inventory.tbl_2": 20,
+            "inventory.tbl_25": 60,
+            "inventory.tbl_26": 0,
+            "inventory.tbl_27": 0,
+            "inventory.tbl_2_1": 1,
+            "inventory.tbl_2_2": 1,
+            "inventory.tbl_2_3": 1,
+            "inventory.tbl_2_4": 1,
+            "inventory.tbl_3": 120,
+            "inventory.tbl_4": 31,
+            "inventory.tbl_5": 30,
+            "inventory.tbl_6": 30,
+            "inventory.tbl_7": 56,
+            "inventory.tbl_8": 56,
+            "inventory.tbl_9": 56,
+            "sales.tbl_20": 1,
+            "sales.tbl_21": 130,
+            "sales.tbl_22": 406,
+            "sales.tbl_23": 130
+          },
+          "source_tables": [
+            "sales.tbl_21"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "question": "Tamam invoices ka recorded grand total kitna hai?",
+    "expected_value": 448106.75,
+    "passed": true,
+    "result": {
+      "answer": "Recorded invoice total (unspecified; as of 2026-10-10): PKR 448,106.75. Amounts include all recorded statuses; this is not verified net revenue.",
+      "values": {
+        "status": "ok",
+        "metric": "sales.invoice_total",
+        "value": 448106.75,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_1": 1,
+            "inventory.tbl_10": 248,
+            "inventory.tbl_10_1": 0,
+            "inventory.tbl_11": 5,
+            "inventory.tbl_12": 59,
+            "inventory.tbl_13": 54,
+            "inventory.tbl_14": 64,
+            "inventory.tbl_15": 292,
+            "inventory.tbl_16": 14,
+            "inventory.tbl_17": 64,
+            "inventory.tbl_18": 11,
+            "inventory.tbl_19": 0,
+            "inventory.tbl_2": 20,
+            "inventory.tbl_25": 60,
+            "inventory.tbl_26": 0,
+            "inventory.tbl_27": 0,
+            "inventory.tbl_2_1": 1,
+            "inventory.tbl_2_2": 1,
+            "inventory.tbl_2_3": 1,
+            "inventory.tbl_2_4": 1,
+            "inventory.tbl_3": 120,
+            "inventory.tbl_4": 31,
+            "inventory.tbl_5": 30,
+            "inventory.tbl_6": 30,
+            "inventory.tbl_7": 56,
+            "inventory.tbl_8": 56,
+            "inventory.tbl_9": 56,
+            "sales.tbl_20": 1,
+            "sales.tbl_21": 130,
+            "sales.tbl_22": 406,
+            "sales.tbl_23": 130
+          },
+          "source_tables": [
+            "sales.tbl_21"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "question": "Sirf sent purchase-order status ke amounts nikaal dein.",
+    "expected_value": null,
+    "passed": true,
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis and status",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  }
+]

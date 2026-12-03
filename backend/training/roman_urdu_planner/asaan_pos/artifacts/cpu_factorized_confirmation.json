@@ -1,0 +1,2318 @@
+{
+  "method": "saved learned CPU planner with catalog property expansion",
+  "scope_mode": "all 31 attached Asaan tables for every question",
+  "evaluation_role": "held out from training; aggregate metrics were used to diagnose general prerequisites",
+  "evaluation_n": 67,
+  "evaluation_sha256": "538a3d3201c3b88b25cbf999d04143c9a63017c5c342f14f86f4948331b2d99e",
+  "model_sha256": "213139bbd500c61dcd49475dfb84c706c0ef28d4766100288ce023907eb140c4",
+  "gpu_used": false,
+  "metrics": {
+    "status": {
+      "accuracy": 0.9850746268656716,
+      "macro_f1": 0.9853923853923853,
+      "per_class": {
+        "ready": {
+          "support": 27,
+          "precision": 0.9642857142857143,
+          "recall": 1.0,
+          "f1": 0.9818181818181818
+        },
+        "clarification": {
+          "support": 20,
+          "precision": 1.0,
+          "recall": 0.95,
+          "f1": 0.9743589743589743
+        },
+        "unsupported": {
+          "support": 20,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "confusion_actual_rows_predicted_columns": {
+        "ready": {
+          "ready": 27,
+          "clarification": 0,
+          "unsupported": 0
+        },
+        "clarification": {
+          "ready": 1,
+          "clarification": 19,
+          "unsupported": 0
+        },
+        "unsupported": {
+          "ready": 0,
+          "clarification": 0,
+          "unsupported": 20
+        }
+      },
+      "ready_precision": 0.9642857142857143,
+      "ready_recall": 1.0,
+      "false_ready_count": 1,
+      "false_ready_rate_among_predicted_ready": 0.03571428571428571
+    },
+    "plan_slots": {
+      "expected_ready_support": 27,
+      "predicted_ready_support": 27,
+      "exact_compact_plan_on_ready": 26,
+      "exact_compact_plan_rate_on_ready": 0.9629629629629629,
+      "slots": {
+        "calculation": {
+          "correct_on_all_expected_ready": 26,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 0.9629629629629629,
+          "correct_when_model_said_ready": 26,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 0.9629629629629629,
+          "expected_present_support": 27,
+          "accuracy_when_expected_present": 0.9629629629629629,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "period": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 27,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "days": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "comparison_period": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 1,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 26,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "group_by": {
+          "correct_on_all_expected_ready": 26,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 0.9629629629629629,
+          "correct_when_model_said_ready": 26,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 0.9629629629629629,
+          "expected_present_support": 13,
+          "accuracy_when_expected_present": 0.9230769230769231,
+          "expected_absent_support": 14,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "filters": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "sort": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "limit": {
+          "correct_on_all_expected_ready": 27,
+          "support": 27,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 27,
+          "predicted_ready_support": 27,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 22,
+          "accuracy_when_expected_absent": 1.0
+        }
+      }
+    },
+    "valid_compact_plan_rate": 1.0,
+    "gpu_gate": {
+      "decision": "GO",
+      "failed_checks": [],
+      "gpu_used": false
+    },
+    "exact_compact_plan": 0.9552238805970149
+  },
+  "results": [
+    {
+      "id": "confirmation-001",
+      "question": "Is mahine sales invoice GRAND_TOTAL ka recorded jama nikaal dein.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-002",
+      "question": "Kal guzishta din distinct sales bills kitnay record huay thay?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "yesterday",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "yesterday",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-003",
+      "question": "Category wise current month mein product line subtotal jor dein.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "CATEGORY"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "CATEGORY"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-004",
+      "question": "Ciproxin ki current month sold packs quantity apnay stored UNIT_NAME ke saath batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-005",
+      "question": "Is mahine ka invoice total last calendar month se compare kar ke farq aur percent change do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-006",
+      "question": "Har medicine ka mojooda stock product ke naam ke hisaab se alag report karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-007",
+      "question": "Physical medicines jin ke batch quantities ka total zero ho, unki list chahiye.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.zero_stock_products",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.zero_stock_products",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-008",
+      "question": "Reorder level se strictly kam quantity walay batch rows ki list bana dein.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-009",
+      "question": "Batch reorder level ke barabar ya below stock walay batch names dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_at_or_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-010",
+      "question": "Below reorder level walay batch IDs count kar dein.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-011",
+      "question": "Batch stock apni reorder setting ke barabar ya kam ho, un batch IDs ki ginti do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.at_or_below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.at_or_below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-012",
+      "question": "Agley 15 din mein expire honay walay batches ki list report karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 15,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 15,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-013",
+      "question": "Agley 40 din ke near expiry batch records ki total ginti do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batch_count",
+        "period": "next_n_days",
+        "days": 40,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batch_count",
+        "period": "next_n_days",
+        "days": 40,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-014",
+      "question": "Agley 30 din ki near expiry stock quantity product aur UNIT_NAME wise report karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_quantity",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_quantity",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-015",
+      "question": "Agley 60 din ke positive expiry-risk stock ki purchase price se cost value do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_stock_value",
+        "period": "next_n_days",
+        "days": 60,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_stock_value",
+        "period": "next_n_days",
+        "days": 60,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-016",
+      "question": "Expiry guzar chuki medicines ke batch numbers aur product names batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batches",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batches",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-017",
+      "question": "Already expired batch IDs gin kar ek total count batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batch_count",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batch_count",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-018",
+      "question": "Current inventory ki khareed cost value se lowest 8 medicines sort karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "asc"
+        },
+        "limit": 8
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "asc",
+          "field": "inventory_value"
+        },
+        "limit": 8
+      }
+    },
+    {
+      "id": "confirmation-019",
+      "question": "Current stock ki estimated retail sale value se top 4 medicines report karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "desc"
+        },
+        "limit": 4
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "inventory_value"
+        },
+        "limit": 4
+      }
+    },
+    {
+      "id": "confirmation-020",
+      "question": "Current month SENT_DATE wale purchase order TOTAL jor dein, all statuses included.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.order_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.order_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-021",
+      "question": "Cetirizine ke last received order line ka unit rate delivery date ke mutabiq do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.last_received_unit_price",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": {
+          "field": "DELIVERY_DATE",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.last_received_unit_price",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": {
+          "direction": "desc",
+          "field": "DELIVERY_DATE"
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "confirmation-022",
+      "question": "Sab customer balances mila kar total recorded raqam kya banti hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-023",
+      "question": "All vendor balances ka recorded total jor kar batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-024",
+      "question": "Current month expense amounts har category ke hisaab se alag jama karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-025",
+      "question": "Diclofenac ka stock batch quantities mila kar batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-026",
+      "question": "Last 14 days line SUB_TOTAL rupee amount ke top 4 products batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "last_n_days",
+        "days": 14,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "SUB_TOTAL",
+          "direction": "desc"
+        },
+        "limit": 4
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "last_n_days",
+        "days": 14,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "SUB_TOTAL"
+        },
+        "limit": 4
+      }
+    },
+    {
+      "id": "confirmation-027",
+      "question": "Is mahine kis category ka expense amount sab se zyada record hua?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "AMOUNT",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "AMOUNT"
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "confirmation-028",
+      "question": "Aaj pharmacy ka munafa ka total do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-029",
+      "question": "Product wise munafay ki report chahiye.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-030",
+      "question": "Mojooda inventory ki total worth report karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-031",
+      "question": "Stock ki kul monetary value do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-032",
+      "question": "Sab medicines ki quantities ek number mein jor do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-033",
+      "question": "Sab sold products ki kul raw quantity batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-034",
+      "question": "Near expiry stock ke units sab medicines mila kar do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-035",
+      "question": "Stock ki raw quantity se sab medicines rank kar dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-036",
+      "question": "Top products by overall recorded quantity sold chahiye.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-037",
+      "question": "Critical low-stock medicines report karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-038",
+      "question": "Zero ya critically kam quantity stock batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-039",
+      "question": "Product wise reorder se low stock chahiye.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-040",
+      "question": "Kin dawaon ka stock apne product reorder se kam hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-041",
+      "question": "Kul tablets stock mein kitni hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-042",
+      "question": "Recorded main packs ko tablets maan kar total do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-043",
+      "question": "Current month total purchase spending do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-044",
+      "question": "Mujhe latest khareed price report karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-045",
+      "question": "Product wise last purchase cost report karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-046",
+      "question": "Sirf sent purchase-order status ke amounts nikaal dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_status:sent_status_code_unmapped",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.order_total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-047",
+      "question": "Is dawa ka available stock dikha dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-048",
+      "question": "Current month prescription sales ki raqam report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-049",
+      "question": "Rx sales aur normal sales ke amounts compare karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-050",
+      "question": "INVOICE_MODE se prescriptions ki raqam nikaal dein.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-051",
+      "question": "Aaj Rx billing ka total chahiye.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-052",
+      "question": "Cash aur card split tender ke exact rupees alag report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-053",
+      "question": "Mixed payments mein bank transfer ka exact share do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-054",
+      "question": "Payment-method wise exact collected sales amount report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-055",
+      "question": "Split cash tender ki received amount kitni thi?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-056",
+      "question": "Operating costs allocate karke medicine net profit do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-057",
+      "question": "Product wise net income after expenses report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-058",
+      "question": "Aaj ka net munafa calculate kar dein.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-059",
+      "question": "Allocated rent ke baad har dawa ka net margin chahiye.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-060",
+      "question": "Next month medicine demand forecast report karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-061",
+      "question": "Agley week kis product ka stockout hoga predict karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-062",
+      "question": "Expiry se pehle kitna stock order hoga forecast batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-063",
+      "question": "Next week sold quantity ki prediction do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-064",
+      "question": "Medicine unavailable hoti to kitni expected revenue loss hoti?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-065",
+      "question": "Price kam karne se future sale predict karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-066",
+      "question": "Discount dene par next month profit predict karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "confirmation-067",
+      "question": "Stockout counterfactual sales loss calculate karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    }
+  ]
+}

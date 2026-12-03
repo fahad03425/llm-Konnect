@@ -1,0 +1,5 @@
+{
+  "tensors_exact": 288,
+  "gguf_sha256": "7802bc0e1ad24914d0cc41436287d78347012b1c57b811583c003f862e63adf4",
+  "base_runtime": "Ollama local qwen2.5:3b quantized; not equivalent to Kaggle float16"
+}

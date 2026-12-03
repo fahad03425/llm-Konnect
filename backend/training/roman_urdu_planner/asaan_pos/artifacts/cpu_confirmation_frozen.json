@@ -1,0 +1,9 @@
+{
+  "sha256": "538a3d3201c3b88b25cbf999d04143c9a63017c5c342f14f86f4948331b2d99e",
+  "support": {
+    "ready": 27,
+    "clarification": 20,
+    "unsupported": 20
+  },
+  "role": "fresh final confirmation; not used for training or error-driven tuning"
+}

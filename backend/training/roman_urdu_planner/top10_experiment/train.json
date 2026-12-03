@@ -1,0 +1,102 @@
+[
+  {
+    "id": 1,
+    "question": "Aaj dukaan pe kitne rupay ka kaam hua?",
+    "target": {
+      "status": "ready",
+      "operation": "invoice_total",
+      "period": "today",
+      "reason": null
+    }
+  },
+  {
+    "id": 2,
+    "question": "Subah se ab tak kitni sale nikal aayi?",
+    "target": {
+      "status": "clarification",
+      "operation": null,
+      "period": null,
+      "reason": "morning_start_time"
+    }
+  },
+  {
+    "id": 3,
+    "question": "Kal ke muqable aaj ka hisaab kaisa hai?",
+    "target": {
+      "status": "ready",
+      "operation": "compare_invoice_totals",
+      "period": "today_vs_yesterday",
+      "reason": null
+    }
+  },
+  {
+    "id": 4,
+    "question": "Pichlay jumay ki total billing batao.",
+    "target": {
+      "status": "ready",
+      "operation": "invoice_total",
+      "period": "previous_friday",
+      "reason": null
+    }
+  },
+  {
+    "id": 5,
+    "question": "Is mahine ab tak kitne bill katay?",
+    "target": {
+      "status": "ready",
+      "operation": "invoice_count",
+      "period": "month_to_date",
+      "reason": null
+    }
+  },
+  {
+    "id": 6,
+    "question": "Cash mein kitna paisa aaya aur online kitna?",
+    "target": {
+      "status": "clarification",
+      "operation": null,
+      "period": null,
+      "reason": "payment_allocation_policy"
+    }
+  },
+  {
+    "id": 7,
+    "question": "Jo return hua usay hata ke sale kitni banti hai?",
+    "target": {
+      "status": "clarification",
+      "operation": null,
+      "period": null,
+      "reason": "return_policy"
+    }
+  },
+  {
+    "id": 8,
+    "question": "Pichlay 15 din ki net sale nikal do.",
+    "target": {
+      "status": "clarification",
+      "operation": null,
+      "period": null,
+      "reason": "net_sales_policy"
+    }
+  },
+  {
+    "id": 9,
+    "question": "Aaj ka sab se bara bill kitne ka tha?",
+    "target": {
+      "status": "ready",
+      "operation": "largest_invoice",
+      "period": "today",
+      "reason": null
+    }
+  },
+  {
+    "id": 10,
+    "question": "Choti choti sales mila ke aaj total kitna bana?",
+    "target": {
+      "status": "ready",
+      "operation": "invoice_total",
+      "period": "today",
+      "reason": null
+    }
+  }
+]

@@ -1,0 +1,975 @@
+/* ============================================================
+   EXECUTIVE OVERVIEW DASHBOARD
+   ============================================================ */
+
+.dashboard-container {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    max-width: 100rem;
+    margin-inline: auto;
+    padding-bottom: 1.5rem;
+    gap: 1.5rem;
+    container-type: inline-size;
+}
+
+.dashboard-container :focus-visible {
+    outline: 2px solid var(--brand-green);
+    outline-offset: 2px;
+}
+
+/* ============================================================
+   HEADER SECTION
+   ============================================================ */
+.dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border-color);
+    flex-wrap: wrap;
+    gap: 1.25rem;
+}
+
+.dashboard-title {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.dashboard-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.dashboard-title h1 {
+    font-size: clamp(1.65rem, 3.2cqi, 2.125rem);
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+    letter-spacing: -0.03em;
+    font-family: 'Plus Jakarta Sans', 'Google Sans', sans-serif;
+    line-height: 1.2;
+}
+
+.dashboard-title p {
+    color: var(--text-secondary);
+    font-size: var(--text-size-control);
+    font-weight: 400;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.dashboard-updated-time {
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--text-size-label);
+    color: var(--text-secondary);
+    background: var(--surface-bg);
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    font-weight: 500;
+}
+
+/* Status Badges */
+.status-pill-badge {
+    font-size: var(--text-size-meta);
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    letter-spacing: 0.02em;
+    text-transform: capitalize;
+}
+
+.status-pill-badge.verified {
+    background: var(--brand-green-container);
+    color: var(--brand-green-text);
+    border: 1px solid var(--brand-green-border);
+}
+
+.status-pill-badge.refreshing {
+    background: rgba(245, 158, 11, 0.12);
+    color: var(--google-amber-text);
+    border: 1px solid rgba(245, 158, 11, 0.28);
+}
+
+.status-pill-badge.quality-usable {
+    background: rgba(59, 130, 246, 0.1);
+    color: #2563eb;
+    border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+.status-pill-badge.quality-notice {
+    background: rgba(245, 158, 11, 0.1);
+    color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+[data-theme="dark"] .status-pill-badge.quality-usable {
+    color: #60a5fa;
+}
+
+[data-theme="dark"] .status-pill-badge.quality-notice {
+    color: #fbbf24;
+}
+
+.dashboard-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+/* ============================================================
+   TIMEFRAME FILTER BAR
+   ============================================================ */
+.kpi-filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 0.6rem 1.15rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.kpi-filter-label {
+    font-size: var(--text-size-control);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.range-preset-group {
+    display: flex;
+    flex-wrap: wrap;
+    background: var(--surface-container);
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid var(--outline-variant);
+    gap: 2px;
+}
+
+.range-pill {
+    padding: 0.4rem 0.9rem;
+    font-size: var(--text-size-label);
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+    font-family: inherit;
+}
+
+.range-pill:hover {
+    background: var(--surface-container-high);
+    color: var(--text-primary);
+}
+
+.range-pill.active {
+    background: var(--brand-green-container);
+    color: var(--brand-green-text);
+    font-weight: 600;
+    border-color: var(--brand-green-border);
+}
+
+.range-pill.active:hover {
+    background: var(--brand-green-container-hover);
+}
+
+/* ============================================================
+   PRIMARY KPI CARDS GRID
+   ============================================================ */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+@container (max-width: 51rem) {
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 30rem) {
+    .kpi-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.kpi-card {
+    background-color: var(--surface-bg);
+    border-radius: 16px;
+    padding: 1.15rem 1.25rem;
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    min-height: 132px;
+}
+
+[data-theme="dark"] .kpi-card.unavailable {
+    background-color: var(--surface-container-low);
+}
+
+.kpi-name {
+    font-size: var(--text-size-label);
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+    font-family: inherit;
+    line-height: 1.3;
+    margin-bottom: 0.55rem;
+}
+
+.kpi-value-wrap {
+    margin-bottom: 0.75rem;
+}
+
+.kpi-value {
+    font-size: clamp(1.55rem, 2.8cqi, 2.125rem);
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-family: 'Plus Jakarta Sans', 'Google Sans', sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.kpi-value.negative {
+    color: var(--google-red-text);
+}
+
+.metric-currency {
+    font-size: 0.56em;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--text-secondary);
+}
+
+.kpi-footer {
+    font-size: var(--text-size-label);
+    line-height: 1.4;
+    color: var(--text-secondary);
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 0.65rem;
+    margin-top: auto;
+}
+
+.kpi-unavailable-text {
+    font-size: var(--text-size-meta);
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
+/* ============================================================
+   PHARMACY EXPIRY RISK ANALYTICS SECTION
+   ============================================================ */
+.pharmacy-risk-section {
+    background-color: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: clamp(1rem, 2.4cqi, 1.5rem);
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.pharmacy-risk-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.pharmacy-risk-header h3,
+.chart-title-group h3 {
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+    letter-spacing: -0.01em;
+    font-family: 'Plus Jakarta Sans', 'Google Sans', sans-serif;
+}
+
+.section-subtitle {
+    font-size: var(--text-size-label);
+    color: var(--text-secondary);
+    margin: 0.25rem 0 0 0;
+}
+
+.risk-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+@container (max-width: 55rem) {
+    .risk-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 30rem) {
+    .risk-cards-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.risk-card {
+    background-color: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 116px;
+}
+
+[data-theme="dark"] .risk-card {
+    background-color: var(--surface-container-low);
+}
+
+.risk-card-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+}
+
+.risk-card-label {
+    font-size: var(--text-size-meta);
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    letter-spacing: 0.04em;
+}
+
+.risk-badge {
+    font-size: var(--text-size-meta);
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+
+.risk-badge.red {
+    background: rgba(239, 68, 68, 0.12);
+    color: var(--google-red-text);
+}
+
+.risk-badge.amber {
+    background: rgba(245, 158, 11, 0.12);
+    color: var(--google-amber-text);
+}
+
+.risk-badge.orange {
+    background: rgba(249, 115, 22, 0.12);
+    color: #9a3412;
+}
+
+.risk-badge.blue {
+    background: rgba(59, 130, 246, 0.12);
+    color: #2563eb;
+}
+
+[data-theme="dark"] .risk-badge.orange { color: #fb923c; }
+[data-theme="dark"] .risk-badge.blue { color: #60a5fa; }
+
+.risk-card-value {
+    font-size: 1.55rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    font-family: 'Plus Jakarta Sans', 'Google Sans', sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    margin-bottom: 0.45rem;
+}
+
+.risk-card-sub {
+    font-size: var(--text-size-label);
+    color: var(--text-secondary);
+    line-height: 1.35;
+}
+
+/* ============================================================
+   REVENUE TREND PERFORMANCE CHART SECTION
+   ============================================================ */
+.chart-section {
+    background-color: var(--surface-bg);
+    border-radius: 16px;
+    padding: clamp(1rem, 2.4cqi, 1.5rem);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.chart-header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.chart-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.chart-range-badge {
+    background: var(--brand-green-container);
+    color: var(--brand-green-text);
+    border: 1px solid var(--brand-green-border);
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: var(--text-size-meta);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.chart-range-badge strong {
+    font-weight: 700;
+    color: var(--brand-green-text);
+}
+
+.chart-subtitle {
+    font-size: var(--text-size-label);
+    color: var(--text-secondary);
+    margin: 0;
+}
+
+.granularity-toggle-group {
+    display: flex;
+    background: var(--surface-container);
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid var(--outline-variant);
+    gap: 2px;
+}
+
+.gran-toggle-btn {
+    padding: 0.3rem 0.8rem;
+    font-size: var(--text-size-label);
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+}
+
+.gran-toggle-btn:hover {
+    color: var(--text-primary);
+}
+
+.gran-toggle-btn.active {
+    background: var(--brand-green-container);
+    color: var(--brand-green-text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.chart-content {
+    width: 100%;
+    min-height: 260px;
+}
+
+.chart-empty {
+    height: 260px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--surface-container-low);
+    border: 1.5px dashed var(--outline-variant);
+    border-radius: 14px;
+    color: var(--text-secondary);
+    gap: 0.75rem;
+    font-size: var(--text-size-control);
+    padding: 1rem;
+    text-align: center;
+}
+
+/* ============================================================
+   DETECTED ANOMALIES SECTION
+   ============================================================ */
+.anomalies-section {
+    background-color: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: clamp(1rem, 2.4cqi, 1.5rem);
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+}
+
+.anomalies-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.anomaly-count-pill {
+    background: rgba(245, 158, 11, 0.12);
+    color: var(--google-amber-text);
+    border: 1px solid rgba(245, 158, 11, 0.28);
+    font-size: var(--text-size-meta);
+    font-weight: 700;
+    padding: 0.18rem 0.6rem;
+    border-radius: 999px;
+}
+
+.anomaly-toggle-btn {
+    font-size: var(--text-size-label);
+    font-weight: 600;
+    color: var(--brand-green-text);
+    background: var(--brand-green-container);
+    border: 1px solid var(--brand-green-border);
+    padding: 0.35rem 0.85rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.anomaly-toggle-btn:hover {
+    background: var(--brand-green-container-hover);
+}
+
+.anomalies-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.anomaly-card {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 1.15rem;
+    border-radius: 12px;
+    background-color: var(--surface-container-low);
+    border: 1px solid var(--border-color);
+    transition: all 0.15s ease;
+}
+
+.anomaly-card:hover {
+    border-color: var(--outline-variant);
+    box-shadow: var(--elevation-1);
+}
+
+.anomaly-card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.3rem;
+}
+
+.anomaly-sev-tag {
+    font-size: var(--text-size-meta);
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
+}
+
+.anomaly-sev-tag.critical {
+    background: rgba(239, 68, 68, 0.15);
+    color: var(--google-red-text);
+}
+
+.anomaly-sev-tag.high {
+    background: rgba(249, 115, 22, 0.15);
+    color: #9a3412;
+}
+
+.anomaly-sev-tag.medium {
+    background: rgba(234, 179, 8, 0.15);
+    color: var(--google-amber-text);
+}
+
+[data-theme="dark"] .anomaly-sev-tag.high { color: #fb923c; }
+
+.anomaly-type-title {
+    font-weight: 600;
+    font-size: var(--text-size-control);
+    color: var(--text-primary);
+}
+
+.anomaly-provenance-tag {
+    font-size: var(--text-size-meta);
+    color: var(--text-secondary);
+    font-family: 'Roboto Mono', monospace;
+    background: var(--surface-container);
+    padding: 0.1rem 0.45rem;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+}
+
+.anomaly-explanation {
+    font-size: var(--text-size-label);
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+/* ============================================================
+   BOTTOM KNOWLEDGE BASE STATUS BAR
+   ============================================================ */
+.bottom-status-bar {
+    padding: 0.75rem 1.25rem;
+    background-color: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    font-size: var(--text-size-label);
+    color: var(--text-secondary);
+    font-weight: 500;
+    margin-top: 0.5rem;
+}
+
+/* ============================================================
+   GOOGLE M3 DATASET SELECTOR DROPDOWN & BUTTONS
+   ============================================================ */
+.google-dataset-select-wrap {
+    position: relative;
+    display: inline-block;
+}
+
+.google-dataset-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    background: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 0.45rem 0.85rem;
+    color: var(--text-primary);
+    font-size: var(--text-size-label);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+    box-shadow: var(--elevation-1);
+    outline: none;
+}
+
+.google-dataset-trigger:hover,
+.google-dataset-trigger.open {
+    background: var(--surface-container);
+    border-color: var(--brand-green-border);
+}
+
+.google-dataset-label {
+    max-width: 250px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.google-dataset-chevron {
+    color: var(--text-tertiary);
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    flex-shrink: 0;
+}
+
+.google-dataset-chevron.rotated {
+    transform: rotate(180deg);
+}
+
+.google-dataset-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 320px;
+    max-width: 420px;
+    max-height: 380px;
+    overflow-y: auto;
+    background: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 0.45rem;
+    box-shadow: var(--elevation-3);
+    z-index: 150;
+    animation: googleDropdownOpen 0.15s cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+@keyframes googleDropdownOpen {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.google-dataset-section-header {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.65rem 0.25rem;
+    font-size: var(--text-size-meta);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    border-top: 1px solid var(--border-color);
+    margin-top: 0.35rem;
+}
+
+.google-dataset-section-header:first-child {
+    border-top: none;
+    margin-top: 0;
+    padding-top: 0.2rem;
+}
+
+.google-dataset-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: var(--text-size-label);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.google-dataset-item:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+.google-dataset-item.active {
+    background: var(--brand-green-container);
+    color: var(--brand-green-text);
+    font-weight: 600;
+}
+
+.google-dataset-item.is-table {
+    padding-left: 1.5rem;
+    font-size: var(--text-size-label);
+}
+
+.google-dataset-item-text {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.google-dataset-item-check {
+    color: var(--brand-green);
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.google-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 0.45rem 0.85rem;
+    color: var(--text-secondary);
+    font-size: var(--text-size-label);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    box-shadow: var(--elevation-1);
+    outline: none;
+}
+
+.google-refresh-btn:hover:not(:disabled) {
+    background: var(--surface-container);
+    border-color: var(--brand-green-border);
+    color: var(--brand-green-text);
+}
+
+.google-refresh-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.skeleton-kpi {
+    width: 65%;
+    height: 1.75rem;
+    border-radius: 6px;
+}
+
+.skeleton-chart {
+    height: 280px;
+    border-radius: 18px;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.spin-icon {
+    animation: spin 0.8s linear infinite;
+}
+
+
+/* ============================================================
+   ANOMALY REVIEW CONTROLS & INTERACTIVE CARDS
+   ============================================================ */
+.anomaly-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.anomaly-view-all-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.38rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--surface-container-low);
+    color: var(--text-primary);
+    font-size: var(--text-size-label);
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.anomaly-view-all-link:hover {
+    border-color: var(--brand-teal);
+    background: var(--surface-container);
+}
+
+.anomaly-view-all-link:focus-visible,
+.anomaly-card-btn:focus-visible,
+.anomaly-retry-btn:focus-visible {
+    outline: 2px solid var(--brand-teal, #0f9d58);
+    outline-offset: 2px;
+}
+
+.anomaly-card-btn {
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    transition: border-color 0.15s, transform 0.1s, box-shadow 0.15s;
+}
+
+.anomaly-card-btn:hover {
+    border-color: var(--brand-teal);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.anomaly-sev-tag.low {
+    background: rgba(59, 130, 246, 0.14);
+    color: #1d4ed8;
+}
+
+.anomaly-state-box {
+    margin-top: 0.85rem;
+    padding: 0.9rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: var(--surface-container-low);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    font-size: var(--text-size-control);
+    color: var(--text-secondary);
+}
+
+.anomaly-state-box.is-error {
+    border-color: rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.06);
+    color: var(--google-red-text);
+}
+
+.anomaly-state-box.is-clean {
+    justify-content: flex-start;
+    border-color: rgba(15, 157, 88, 0.3);
+    background: rgba(15, 157, 88, 0.06);
+    color: var(--brand-green);
+}
+
+.anomaly-state-box.is-insufficient {
+    justify-content: flex-start;
+    border-color: rgba(234, 179, 8, 0.35);
+    background: rgba(234, 179, 8, 0.06);
+    color: var(--google-amber-text);
+}
+
+.anomaly-retry-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.38rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    background: var(--surface-bg);
+    color: inherit;
+    font-size: var(--text-size-label);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.anomalies-partial-note {
+    margin-top: 0.75rem;
+    padding: 0.55rem 0.85rem;
+    border-radius: 8px;
+    border: 1px dashed rgba(217, 119, 6, 0.35);
+    background: rgba(217, 119, 6, 0.06);
+    font-size: var(--text-size-label);
+    color: var(--google-amber-text);
+}

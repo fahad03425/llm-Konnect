@@ -1,0 +1,317 @@
+[
+  {
+    "question": "Tamam customer account balances ko jama kar ke ek raqam do.",
+    "expected_plan": {
+      "status": "ready",
+      "reason": "",
+      "calculation": "balances.customer",
+      "period": "unspecified",
+      "days": null,
+      "comparison_period": null,
+      "group_by": [],
+      "filters": [],
+      "sort": null,
+      "limit": null
+    },
+    "answer": {
+      "answer": "Customer balance (unspecified; as of 2026-10-10): PKR 404,415.38.",
+      "values": {
+        "status": "ok",
+        "metric": "balances.customer",
+        "value": 404415.38,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "balances.customer",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_1": 1,
+            "inventory.tbl_10": 248,
+            "inventory.tbl_10_1": 0,
+            "inventory.tbl_11": 5,
+            "inventory.tbl_12": 59,
+            "inventory.tbl_13": 54,
+            "inventory.tbl_14": 64,
+            "inventory.tbl_15": 292,
+            "inventory.tbl_16": 14,
+            "inventory.tbl_17": 64,
+            "inventory.tbl_18": 11,
+            "inventory.tbl_19": 0,
+            "inventory.tbl_2": 20,
+            "inventory.tbl_25": 60,
+            "inventory.tbl_26": 0,
+            "inventory.tbl_27": 0,
+            "inventory.tbl_2_1": 1,
+            "inventory.tbl_2_2": 1,
+            "inventory.tbl_2_3": 1,
+            "inventory.tbl_2_4": 1,
+            "inventory.tbl_3": 120,
+            "inventory.tbl_4": 31,
+            "inventory.tbl_5": 30,
+            "inventory.tbl_6": 30,
+            "inventory.tbl_7": 56,
+            "inventory.tbl_8": 56,
+            "inventory.tbl_9": 56,
+            "sales.tbl_20": 1,
+            "sales.tbl_21": 130,
+            "sales.tbl_22": 406,
+            "sales.tbl_23": 130
+          },
+          "source_tables": [
+            "inventory.tbl_8",
+            "inventory.tbl_7"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "question": "Vendor accounts ke stored balances ka combined sum chahiye.",
+    "expected_plan": {
+      "status": "ready",
+      "reason": "",
+      "calculation": "balances.supplier",
+      "period": "unspecified",
+      "days": null,
+      "comparison_period": null,
+      "group_by": [],
+      "filters": [],
+      "sort": null,
+      "limit": null
+    },
+    "answer": {
+      "answer": "Supplier balance (unspecified; as of 2026-10-10): PKR 2,365,930.97.",
+      "values": {
+        "status": "ok",
+        "metric": "balances.supplier",
+        "value": 2365930.97,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "balances.supplier",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_1": 1,
+            "inventory.tbl_10": 248,
+            "inventory.tbl_10_1": 0,
+            "inventory.tbl_11": 5,
+            "inventory.tbl_12": 59,
+            "inventory.tbl_13": 54,
+            "inventory.tbl_14": 64,
+            "inventory.tbl_15": 292,
+            "inventory.tbl_16": 14,
+            "inventory.tbl_17": 64,
+            "inventory.tbl_18": 11,
+            "inventory.tbl_19": 0,
+            "inventory.tbl_2": 20,
+            "inventory.tbl_25": 60,
+            "inventory.tbl_26": 0,
+            "inventory.tbl_27": 0,
+            "inventory.tbl_2_1": 1,
+            "inventory.tbl_2_2": 1,
+            "inventory.tbl_2_3": 1,
+            "inventory.tbl_2_4": 1,
+            "inventory.tbl_3": 120,
+            "inventory.tbl_4": 31,
+            "inventory.tbl_5": 30,
+            "inventory.tbl_6": 30,
+            "inventory.tbl_7": 56,
+            "inventory.tbl_8": 56,
+            "inventory.tbl_9": 56,
+            "sales.tbl_20": 1,
+            "sales.tbl_21": 130,
+            "sales.tbl_22": 406,
+            "sales.tbl_23": 130
+          },
+          "source_tables": [
+            "inventory.tbl_5",
+            "inventory.tbl_4"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "question": "Strictly less than own REORDER_LEVEL walay batch IDs ki ginti kar do.",
+    "expected_plan": {
+      "status": "ready",
+      "reason": "",
+      "calculation": "inventory.below_reorder_batch_count",
+      "period": "unspecified",
+      "days": null,
+      "comparison_period": null,
+      "group_by": [],
+      "filters": [],
+      "sort": null,
+      "limit": null
+    },
+    "answer": {
+      "answer": "Below reorder batch count (unspecified; as of 2026-10-10): 34.",
+      "values": {
+        "status": "ok",
+        "metric": "inventory.below_reorder_batch_count",
+        "value": 34,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "inventory.below_reorder_batch_count",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_1": 1,
+            "inventory.tbl_10": 248,
+            "inventory.tbl_10_1": 0,
+            "inventory.tbl_11": 5,
+            "inventory.tbl_12": 59,
+            "inventory.tbl_13": 54,
+            "inventory.tbl_14": 64,
+            "inventory.tbl_15": 292,
+            "inventory.tbl_16": 14,
+            "inventory.tbl_17": 64,
+            "inventory.tbl_18": 11,
+            "inventory.tbl_19": 0,
+            "inventory.tbl_2": 20,
+            "inventory.tbl_25": 60,
+            "inventory.tbl_26": 0,
+            "inventory.tbl_27": 0,
+            "inventory.tbl_2_1": 1,
+            "inventory.tbl_2_2": 1,
+            "inventory.tbl_2_3": 1,
+            "inventory.tbl_2_4": 1,
+            "inventory.tbl_3": 120,
+            "inventory.tbl_4": 31,
+            "inventory.tbl_5": 30,
+            "inventory.tbl_6": 30,
+            "inventory.tbl_7": 56,
+            "inventory.tbl_8": 56,
+            "inventory.tbl_9": 56,
+            "sales.tbl_20": 1,
+            "sales.tbl_21": 130,
+            "sales.tbl_22": 406,
+            "sales.tbl_23": 130
+          },
+          "source_tables": [
+            "inventory.tbl_10"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "question": "Expiry already guzar chuki batch IDs ki total tadaad chahiye.",
+    "expected_plan": {
+      "status": "ready",
+      "reason": "",
+      "calculation": "inventory.expired_batch_count",
+      "period": "all_available",
+      "days": null,
+      "comparison_period": null,
+      "group_by": [],
+      "filters": [],
+      "sort": null,
+      "limit": null
+    },
+    "answer": {
+      "answer": "Expired batch count (all available; as of 2026-10-10): 15.",
+      "values": {
+        "status": "ok",
+        "metric": "inventory.expired_batch_count",
+        "value": 15,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "inventory.expired_batch_count",
+          "period": "all_available",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_1": 1,
+            "inventory.tbl_10": 248,
+            "inventory.tbl_10_1": 0,
+            "inventory.tbl_11": 5,
+            "inventory.tbl_12": 59,
+            "inventory.tbl_13": 54,
+            "inventory.tbl_14": 64,
+            "inventory.tbl_15": 292,
+            "inventory.tbl_16": 14,
+            "inventory.tbl_17": 64,
+            "inventory.tbl_18": 11,
+            "inventory.tbl_19": 0,
+            "inventory.tbl_2": 20,
+            "inventory.tbl_25": 60,
+            "inventory.tbl_26": 0,
+            "inventory.tbl_27": 0,
+            "inventory.tbl_2_1": 1,
+            "inventory.tbl_2_2": 1,
+            "inventory.tbl_2_3": 1,
+            "inventory.tbl_2_4": 1,
+            "inventory.tbl_3": 120,
+            "inventory.tbl_4": 31,
+            "inventory.tbl_5": 30,
+            "inventory.tbl_6": 30,
+            "inventory.tbl_7": 56,
+            "inventory.tbl_8": 56,
+            "inventory.tbl_9": 56,
+            "sales.tbl_20": 1,
+            "sales.tbl_21": 130,
+            "sales.tbl_22": 406,
+            "sales.tbl_23": 130
+          },
+          "source_tables": [
+            "inventory.tbl_10",
+            "inventory.tbl_3"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true
+      },
+      "source_rows": []
+    }
+  }
+]

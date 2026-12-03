@@ -1,0 +1,4238 @@
+{
+  "model": "qwen2.5:1.5b-instruct",
+  "adapter": null,
+  "retrieval_data": "backend/training/roman_urdu_planner/asaan_pos/data/gold_train.jsonl",
+  "candidate_count": 10,
+  "example_count": 3,
+  "n": 38,
+  "valid_json": 1.0,
+  "valid_compact_plan": 1.0,
+  "valid_plan_shape": 1.0,
+  "valid_executable_plan": 1.0,
+  "exact_compact_plan": 0.13157894736842105,
+  "status_accuracy": 0.6578947368421053,
+  "expected_ready_count": 25,
+  "ready_recall": 1.0,
+  "false_clarification_count": 0,
+  "false_clarification_rate": 0.0,
+  "ready_calculation_accuracy": 0.6,
+  "nonready_status_accuracy": 0.0,
+  "results": [
+    {
+      "id": "asaan-sales_invoice_total-07",
+      "question": "Aaj ke invoices ka jama total dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_invoice_total",
+        "calculation": "sales.invoice_total",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "today",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_invoice_total",
+        "calculation": "sales.invoice_total",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"sales.invoice_total\",\n  \"period\": \"current_month\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.invoice_total",
+        "purchases.order_total",
+        "sales.invoice_count",
+        "sales.line_subtotal",
+        "inventory.on_hand_quantity",
+        "expenses.total",
+        "sales.compare_periods",
+        "balances.customer",
+        "inventory.near_expiry_batches",
+        "balances.supplier"
+      ]
+    },
+    {
+      "id": "asaan-sales_invoice_total-08",
+      "question": "Is mahinay pharmacy ne bills mein kitni raqam banai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_invoice_total",
+        "calculation": "sales.invoice_total",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": {
+          "field": "ID",
+          "direction": "asc"
+        },
+        "limit": 100
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_line_revenue",
+        "calculation": "sales.line_subtotal",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "SUB_TOTAL"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": {
+          "field": "ID",
+          "direction": "asc"
+        },
+        "limit": 100
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.line_subtotal\",\"period\":\"current_month\",\"days\":null,\"comparison_period\":null,\"group_by\":[],\"filters\":[],\"sort\":{\"field\":\"ID\",\"direction\":\"asc\"},\"limit\":100}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.line_subtotal",
+        "sales.compare_periods",
+        "expenses.total",
+        "sales.invoice_count",
+        "sales.invoice_total",
+        "sales.units_recorded",
+        "inventory.near_expiry_batches",
+        "balances.customer",
+        "balances.supplier",
+        "inventory.value_at_purchase_cost"
+      ]
+    },
+    {
+      "id": "asaan-sales_line_revenue-07",
+      "question": "Pichlay 30 din ki product revenue list karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "last_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_line_revenue",
+        "calculation": "sales.line_subtotal",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "SUB_TOTAL"
+        },
+        "time": {
+          "period": "last_n_days",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": 30
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_line_revenue",
+        "calculation": "sales.line_subtotal",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "SUB_TOTAL"
+        },
+        "time": {
+          "period": "next_n_days",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": 30
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"sales.line_subtotal\",\n  \"period\": \"next_n_days\",\n  \"days\": 30,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.compare_periods",
+        "inventory.near_expiry_quantity",
+        "expenses.total",
+        "inventory.near_expiry_batches",
+        "balances.supplier",
+        "sales.invoice_total",
+        "inventory.expired_batches",
+        "inventory.value_at_purchase_cost",
+        "inventory.batch_below_reorder",
+        "sales.line_subtotal"
+      ]
+    },
+    {
+      "id": "asaan-sales_line_revenue-08",
+      "question": "Top 5 medicines ko sale amount ke mutabiq sort karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "SUB_TOTAL",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_line_revenue",
+        "calculation": "sales.line_subtotal",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "SUB_TOTAL"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "SUB_TOTAL",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_21",
+            "field": "ID"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "TIME_STAMP",
+          "direction": "asc"
+        },
+        "limit": 5
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_invoice_total",
+        "calculation": "sales.invoice_total",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_21",
+            "field": "ID"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "TIME_STAMP",
+          "direction": "asc"
+        },
+        "limit": 5
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.invoice_total\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"sales.tbl_21\",\"field\":\"ID\"}],\"filters\":[],\"sort\":{\"field\":\"TIME_STAMP\",\"direction\":\"asc\"},\"limit\":5}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.estimated_sale_value",
+        "balances.customer",
+        "inventory.expired_batches",
+        "sales.line_subtotal",
+        "sales.compare_periods",
+        "purchases.order_total",
+        "sales.invoice_count",
+        "inventory.near_expiry_batches",
+        "expenses.total",
+        "sales.invoice_total"
+      ]
+    },
+    {
+      "id": "asaan-units_sold-07",
+      "question": "Ab tak recorded sold quantity kitni hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "units_sold",
+        "calculation": "sales.units_recorded",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "QUANTITY"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.units_recorded\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"sales.tbl_22\",\"field\":\"PRODUCT_NAME\"},{\"table\":\"sales.tbl_22\",\"field\":\"UNIT_NAME\"},{\"table\":\"sales.tbl_22\",\"field\":\"UNIT_NAME\"}],\"filters\":[],\"sort\":null,\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "expenses.total",
+        "sales.units_recorded",
+        "sales.invoice_count",
+        "balances.customer",
+        "sales.invoice_total",
+        "balances.supplier",
+        "inventory.estimated_sale_value",
+        "inventory.batch_below_reorder",
+        "inventory.on_hand_quantity",
+        "inventory.value_at_purchase_cost"
+      ]
+    },
+    {
+      "id": "asaan-units_sold-08",
+      "question": "Top 5 products ko quantity sold ke hisaab se dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "QUANTITY",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "units_sold",
+        "calculation": "sales.units_recorded",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "QUANTITY"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "QUANTITY",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.units_recorded\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"sales.tbl_22\",\"field\":\"PRODUCT_NAME\"},{\"table\":\"sales.tbl_22\",\"field\":\"UNIT_NAME\"},{\"table\":\"sales.tbl_22\",\"field\":\"UNIT_NAME\"}],\"filters\":[],\"sort\":{\"field\":\"QUANTITY\",\"direction\":\"desc\"},\"limit\":5}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "balances.customer",
+        "sales.units_recorded",
+        "inventory.on_hand_quantity",
+        "inventory.expired_batches",
+        "inventory.estimated_sale_value",
+        "balances.supplier",
+        "inventory.value_at_purchase_cost",
+        "inventory.near_expiry_batches",
+        "inventory.near_expiry_quantity",
+        "inventory.batch_below_reorder"
+      ]
+    },
+    {
+      "id": "asaan-sales_invoice_count-07",
+      "question": "Aaj ke bill count batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_invoice_count",
+        "calculation": "sales.invoice_count",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "count_distinct",
+          "field": "ID"
+        },
+        "time": {
+          "period": "today",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_invoice_count",
+        "calculation": "sales.invoice_count",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "count_distinct",
+          "field": "ID"
+        },
+        "time": {
+          "period": "today",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"sales.invoice_count\",\n  \"period\": \"today\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": true,
+      "candidate_calculations": [
+        "sales.invoice_total",
+        "sales.invoice_count",
+        "inventory.expired_batches",
+        "inventory.near_expiry_batch_count",
+        "expenses.total",
+        "balances.customer",
+        "inventory.estimated_sale_value",
+        "inventory.value_at_purchase_cost",
+        "inventory.near_expiry_batches",
+        "inventory.on_hand_quantity"
+      ]
+    },
+    {
+      "id": "asaan-sales_invoice_count-08",
+      "question": "Is month invoice ki total ginti kya hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_invoice_count",
+        "calculation": "sales.invoice_count",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "count_distinct",
+          "field": "ID"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_period_comparison",
+        "calculation": "sales.compare_periods",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": {
+          "period": "previous_calendar_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "calculation": "absolute_and_percent_change"
+        },
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.compare_periods\",\"period\":\"current_month\",\"days\":null,\"comparison_period\":\"previous_calendar_month\",\"group_by\":[],\"filters\":[],\"sort\":null,\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.compare_periods",
+        "sales.invoice_total",
+        "inventory.below_reorder_batch_count",
+        "sales.invoice_count",
+        "inventory.near_expiry_batch_count",
+        "sales.line_subtotal",
+        "balances.supplier",
+        "expenses.total",
+        "balances.customer",
+        "inventory.expired_batches"
+      ]
+    },
+    {
+      "id": "asaan-sales_period_comparison-07",
+      "question": "Dono mahino ke sales totals aur unka difference dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_period_comparison",
+        "calculation": "sales.compare_periods",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": {
+          "period": "previous_calendar_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "calculation": "absolute_and_percent_change"
+        },
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_line_revenue",
+        "calculation": "sales.line_subtotal",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "SUB_TOTAL"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"sales.line_subtotal\",\n  \"period\": \"current_month\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.line_subtotal",
+        "sales.compare_periods",
+        "purchases.order_total",
+        "inventory.on_hand_quantity",
+        "inventory.value_at_purchase_cost",
+        "inventory.near_expiry_batches",
+        "inventory.expired_batches",
+        "balances.customer",
+        "balances.supplier",
+        "inventory.batch_below_reorder"
+      ]
+    },
+    {
+      "id": "asaan-sales_period_comparison-08",
+      "question": "Last month aur current month ki sale ka comparison chahiye.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_period_comparison",
+        "calculation": "sales.compare_periods",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": {
+          "period": "previous_calendar_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "calculation": "absolute_and_percent_change"
+        },
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_period_comparison",
+        "calculation": "sales.compare_periods",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": {
+          "period": "previous_calendar_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "calculation": "absolute_and_percent_change"
+        },
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"sales.compare_periods\",\n  \"period\": \"current_month\",\n  \"days\": null,\n  \"comparison_period\": \"previous_calendar_month\",\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": true,
+      "candidate_calculations": [
+        "sales.compare_periods",
+        "inventory.estimated_sale_value",
+        "inventory.on_hand_quantity",
+        "inventory.batch_at_or_below_reorder",
+        "inventory.value_at_purchase_cost",
+        "sales.line_subtotal",
+        "inventory.batch_below_reorder",
+        "sales.invoice_count",
+        "purchases.last_received_unit_price",
+        "sales.invoice_total"
+      ]
+    },
+    {
+      "id": "asaan-current_stock_units-07",
+      "question": "Top 10 medicines by stock quantity dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "current_stock_units",
+        "calculation": "inventory.on_hand_quantity",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3",
+          "inventory.tbl_2"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "QUANTITY"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.on_hand_quantity\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [\n    {\n      \"table\": \"inventory.tbl_3\",\n      \"field\": \"NAME\"\n    }\n  ],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "balances.supplier",
+        "inventory.on_hand_quantity",
+        "sales.line_subtotal",
+        "inventory.expired_batches",
+        "inventory.near_expiry_batches",
+        "inventory.estimated_sale_value",
+        "sales.units_recorded",
+        "inventory.value_at_purchase_cost",
+        "inventory.near_expiry_quantity",
+        "inventory.batch_below_reorder"
+      ]
+    },
+    {
+      "id": "asaan-current_stock_units-08",
+      "question": "Category wise current stock total batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_2",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "current_stock_units",
+        "calculation": "inventory.on_hand_quantity",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3",
+          "inventory.tbl_2"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "QUANTITY"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_2",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "current_stock_units",
+        "calculation": "inventory.on_hand_quantity",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3",
+          "inventory.tbl_2"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "QUANTITY"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.on_hand_quantity\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [\n    {\n      \"table\": \"inventory.tbl_3\",\n      \"field\": \"NAME\"\n    }\n  ],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "expenses.total",
+        "sales.line_subtotal",
+        "inventory.on_hand_quantity",
+        "inventory.estimated_sale_value",
+        "inventory.value_at_purchase_cost",
+        "balances.supplier",
+        "sales.invoice_total",
+        "sales.units_recorded",
+        "inventory.expired_batches",
+        "purchases.order_total"
+      ]
+    },
+    {
+      "id": "asaan-low_stock_batches-07",
+      "question": "Product wise reorder level se neeche batches dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "low_stock_batches",
+        "calculation": "inventory.batch_below_reorder",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "filter_field_lt_field",
+          "left": "QUANTITY",
+          "right": "REORDER_LEVEL"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "low_stock_batches",
+        "calculation": "inventory.batch_below_reorder",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "filter_field_lt_field",
+          "left": "QUANTITY",
+          "right": "REORDER_LEVEL"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.batch_below_reorder\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [\n    {\n      \"table\": \"inventory.tbl_3\",\n      \"field\": \"NAME\"\n    },\n    {\n      \"table\": \"inventory.tbl_10\",\n      \"field\": \"BATCH_NUMBER\"\n    }\n  ],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": true,
+      "candidate_calculations": [
+        "inventory.batch_below_reorder",
+        "inventory.value_at_purchase_cost",
+        "inventory.near_expiry_quantity",
+        "inventory.on_hand_quantity",
+        "inventory.batch_at_or_below_reorder",
+        "sales.units_recorded",
+        "inventory.below_reorder_batch_count",
+        "inventory.expired_batches",
+        "purchases.order_total",
+        "inventory.estimated_sale_value"
+      ]
+    },
+    {
+      "id": "asaan-low_stock_batches-08",
+      "question": "Har batch ki quantity ko uske recorded reorder threshold se compare karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "low_stock_batches",
+        "calculation": "inventory.batch_below_reorder",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "filter_field_lt_field",
+          "left": "QUANTITY",
+          "right": "REORDER_LEVEL"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_at_or_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "QUANTITY",
+          "direction": "desc"
+        },
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "low_stock_batches",
+        "calculation": "inventory.batch_at_or_below_reorder",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "filter_field_lte_field",
+          "left": "QUANTITY",
+          "right": "REORDER_LEVEL"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "QUANTITY",
+          "direction": "desc"
+        },
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"inventory.batch_at_or_below_reorder\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"inventory.tbl_3\",\"field\":\"NAME\"}],\"filters\":[],\"sort\":{\"field\":\"QUANTITY\",\"direction\":\"desc\"},\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.batch_below_reorder",
+        "inventory.estimated_sale_value",
+        "sales.compare_periods",
+        "inventory.value_at_purchase_cost",
+        "inventory.on_hand_quantity",
+        "inventory.batch_at_or_below_reorder",
+        "sales.units_recorded",
+        "balances.supplier",
+        "balances.customer",
+        "expenses.total"
+      ]
+    },
+    {
+      "id": "asaan-near_expiry_batches-07",
+      "question": "Aglay calendar month mein expire hone wali dawaon ke batches list karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_calendar_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "near_expiry_batches",
+        "calculation": "inventory.near_expiry_batches",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "select_rows",
+          "fields": [
+            "PRODUCT_ID",
+            "BATCH_NUMBER",
+            "QUANTITY",
+            "EXPIRY_DATE"
+          ]
+        },
+        "time": {
+          "period": "next_calendar_month",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "near_expiry_batches",
+        "calculation": "inventory.near_expiry_batches",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "select_rows",
+          "fields": [
+            "PRODUCT_ID",
+            "BATCH_NUMBER",
+            "QUANTITY",
+            "EXPIRY_DATE"
+          ]
+        },
+        "time": {
+          "period": "next_n_days",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": 30
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.near_expiry_batches\",\n  \"period\": \"next_n_days\",\n  \"days\": 30,\n  \"comparison_period\": null,\n  \"group_by\": [\n    {\n      \"table\": \"inventory.tbl_3\",\n      \"field\": \"NAME\"\n    },\n    {\n      \"table\": \"inventory.tbl_10\",\n      \"field\": \"BATCH_NUMBER\"\n    }\n  ],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.near_expiry_batches",
+        "sales.compare_periods",
+        "inventory.near_expiry_quantity",
+        "inventory.expired_batches",
+        "inventory.near_expiry_batch_count",
+        "balances.supplier",
+        "inventory.expired_batch_count",
+        "inventory.batch_below_reorder",
+        "inventory.estimated_sale_value",
+        "inventory.batch_at_or_below_reorder"
+      ]
+    },
+    {
+      "id": "asaan-near_expiry_batches-08",
+      "question": "Kin products ke batches 30 din mein expire honge?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "near_expiry_batches",
+        "calculation": "inventory.near_expiry_batches",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "select_rows",
+          "fields": [
+            "PRODUCT_ID",
+            "BATCH_NUMBER",
+            "QUANTITY",
+            "EXPIRY_DATE"
+          ]
+        },
+        "time": {
+          "period": "next_n_days",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": 30
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batch_count",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "near_expiry_batch_count",
+        "calculation": "inventory.near_expiry_batch_count",
+        "source_tables": [
+          "inventory.tbl_10"
+        ],
+        "measure": {
+          "op": "count_distinct",
+          "field": "ID"
+        },
+        "time": {
+          "period": "next_n_days",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": 30
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.near_expiry_batch_count\",\n  \"period\": \"next_n_days\",\n  \"days\": 30,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.near_expiry_quantity",
+        "inventory.near_expiry_batches",
+        "inventory.near_expiry_batch_count",
+        "inventory.expired_batches",
+        "inventory.expired_batch_count",
+        "inventory.batch_below_reorder",
+        "inventory.on_hand_quantity",
+        "expenses.total",
+        "sales.line_subtotal",
+        "sales.compare_periods"
+      ]
+    },
+    {
+      "id": "asaan-near_expiry_stock_quantity-07",
+      "question": "Agley tees roz mein expiry walay batches ki total quantity nikal do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "near_expiry_batches",
+        "calculation": "inventory.near_expiry_batches",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "select_rows",
+          "fields": [
+            "PRODUCT_ID",
+            "BATCH_NUMBER",
+            "QUANTITY",
+            "EXPIRY_DATE"
+          ]
+        },
+        "time": {
+          "period": "next_n_days",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": 30
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.near_expiry_batches\",\n  \"period\": \"next_n_days\",\n  \"days\": 30,\n  \"comparison_period\": null,\n  \"group_by\": [\n    {\n      \"table\": \"inventory.tbl_3\",\n      \"field\": \"NAME\"\n    },\n    {\n      \"table\": \"inventory.tbl_10\",\n      \"field\": \"BATCH_NUMBER\"\n    }\n  ],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.near_expiry_batches",
+        "inventory.expired_batches",
+        "expenses.total",
+        "balances.supplier",
+        "balances.customer",
+        "inventory.on_hand_quantity",
+        "inventory.value_at_purchase_cost",
+        "sales.invoice_total",
+        "sales.compare_periods",
+        "sales.units_recorded"
+      ]
+    },
+    {
+      "id": "asaan-near_expiry_stock_quantity-08",
+      "question": "Near expiry quantity ka total bata dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "near_expiry_batches",
+        "calculation": "inventory.near_expiry_batches",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "select_rows",
+          "fields": [
+            "PRODUCT_ID",
+            "BATCH_NUMBER",
+            "QUANTITY",
+            "EXPIRY_DATE"
+          ]
+        },
+        "time": {
+          "period": "next_n_days",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": 30
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.near_expiry_batches\",\n  \"period\": \"next_n_days\",\n  \"days\": 30,\n  \"comparison_period\": null,\n  \"group_by\": [\n    {\n      \"table\": \"inventory.tbl_3\",\n      \"field\": \"NAME\"\n    },\n    {\n      \"table\": \"inventory.tbl_10\",\n      \"field\": \"BATCH_NUMBER\"\n    }\n  ],\n  \"filters\": [\n    {\n      \"table\": \"inventory.tbl_10\",\n      \"field\": \"QUANTITY\",\n      \"op\": \"gt\",\n      \"value\": 0\n    }\n  ],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.invoice_total",
+        "inventory.near_expiry_batches",
+        "inventory.on_hand_quantity",
+        "sales.units_recorded",
+        "inventory.value_at_purchase_cost",
+        "sales.line_subtotal",
+        "balances.customer",
+        "inventory.estimated_sale_value",
+        "inventory.expired_batches",
+        "inventory.batch_below_reorder"
+      ]
+    },
+    {
+      "id": "asaan-expired_batches-07",
+      "question": "Expired stock jiska quantity abhi positive hai dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batches",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "expired_batches",
+        "calculation": "inventory.expired_batches",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "select_rows",
+          "fields": [
+            "PRODUCT_ID",
+            "BATCH_NUMBER",
+            "QUANTITY",
+            "EXPIRY_DATE"
+          ]
+        },
+        "time": {
+          "period": "all_available",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batches",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "expired_batches",
+        "calculation": "inventory.expired_batches",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "select_rows",
+          "fields": [
+            "PRODUCT_ID",
+            "BATCH_NUMBER",
+            "QUANTITY",
+            "EXPIRY_DATE"
+          ]
+        },
+        "time": {
+          "period": "all_available",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.expired_batches\",\n  \"period\": \"all_available\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [\n    {\n      \"table\": \"inventory.tbl_3\",\n      \"field\": \"NAME\"\n    },\n    {\n      \"table\": \"inventory.tbl_10\",\n      \"field\": \"BATCH_NUMBER\"\n    }\n  ],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.expired_batches",
+        "inventory.near_expiry_quantity",
+        "inventory.on_hand_quantity",
+        "inventory.batch_below_reorder",
+        "sales.units_recorded",
+        "inventory.near_expiry_batches",
+        "inventory.estimated_sale_value",
+        "inventory.value_at_purchase_cost",
+        "sales.line_subtotal",
+        "expenses.total"
+      ]
+    },
+    {
+      "id": "asaan-expired_batches-08",
+      "question": "Medicine wise expired batches count karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batch_count",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "expired_batch_count",
+        "calculation": "inventory.expired_batch_count",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "count_distinct",
+          "field": "ID"
+        },
+        "time": {
+          "period": "all_available",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batches",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "expired_batches",
+        "calculation": "inventory.expired_batches",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "select_rows",
+          "fields": [
+            "PRODUCT_ID",
+            "BATCH_NUMBER",
+            "QUANTITY",
+            "EXPIRY_DATE"
+          ]
+        },
+        "time": {
+          "period": "all_available",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"inventory.expired_batches\",\"period\":\"all_available\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"inventory.tbl_3\",\"field\":\"NAME\"},{\"table\":\"inventory.tbl_10\",\"field\":\"BATCH_NUMBER\"}],\"filters\":[],\"sort\":null,\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.expired_batches",
+        "sales.invoice_count",
+        "inventory.estimated_sale_value",
+        "inventory.batch_below_reorder",
+        "inventory.on_hand_quantity",
+        "inventory.near_expiry_batch_count",
+        "inventory.value_at_purchase_cost",
+        "inventory.near_expiry_batches",
+        "inventory.expired_batch_count",
+        "expenses.total"
+      ]
+    },
+    {
+      "id": "asaan-inventory_value_at_cost-07",
+      "question": "Top 5 products by stock cost value dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "inventory_value_at_cost",
+        "calculation": "inventory.value_at_purchase_cost",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "inventory_value",
+          "price_field": "PURCHASE_PRICE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "inventory_value_at_cost",
+        "calculation": "inventory.value_at_purchase_cost",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "inventory_value",
+          "price_field": "PURCHASE_PRICE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.value_at_purchase_cost\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [\n    {\n      \"table\": \"inventory.tbl_3\",\n      \"field\": \"NAME\"\n    }\n  ],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.value_at_purchase_cost",
+        "balances.supplier",
+        "inventory.estimated_sale_value",
+        "inventory.near_expiry_quantity",
+        "inventory.on_hand_quantity",
+        "inventory.near_expiry_batches",
+        "inventory.batch_below_reorder",
+        "sales.units_recorded",
+        "balances.customer",
+        "inventory.expired_batches"
+      ]
+    },
+    {
+      "id": "asaan-inventory_value_at_cost-08",
+      "question": "Inventory cost valuation ka total batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "inventory_value_at_cost",
+        "calculation": "inventory.value_at_purchase_cost",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "inventory_value",
+          "price_field": "PURCHASE_PRICE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "current_stock_units",
+        "calculation": "inventory.on_hand_quantity",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3",
+          "inventory.tbl_2"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "QUANTITY"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.on_hand_quantity\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [\n    {\n      \"table\": \"inventory.tbl_3\",\n      \"field\": \"NAME\"\n    }\n  ],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.value_at_purchase_cost",
+        "inventory.estimated_sale_value",
+        "sales.line_subtotal",
+        "balances.supplier",
+        "balances.customer",
+        "sales.invoice_total",
+        "expenses.total",
+        "purchases.last_received_unit_price",
+        "inventory.on_hand_quantity",
+        "sales.units_recorded"
+      ]
+    },
+    {
+      "id": "asaan-inventory_value_at_sale_price-07",
+      "question": "Top products by estimated stock selling value list karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "inventory_value_at_sale_price",
+        "calculation": "inventory.estimated_sale_value",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "inventory_value",
+          "price_field": "SALE_PRICE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "inventory_value_at_sale_price",
+        "calculation": "inventory.estimated_sale_value",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "inventory_value",
+          "price_field": "SALE_PRICE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.estimated_sale_value\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.estimated_sale_value",
+        "balances.supplier",
+        "inventory.expired_batches",
+        "inventory.value_at_purchase_cost",
+        "inventory.batch_below_reorder",
+        "balances.customer",
+        "inventory.near_expiry_batches",
+        "inventory.near_expiry_quantity",
+        "inventory.on_hand_quantity",
+        "sales.units_recorded"
+      ]
+    },
+    {
+      "id": "asaan-inventory_value_at_sale_price-08",
+      "question": "Inventory ki retail value ka total nikal do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "inventory_value_at_sale_price",
+        "calculation": "inventory.estimated_sale_value",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "inventory_value",
+          "price_field": "SALE_PRICE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "last_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "inventory_value_at_cost",
+        "calculation": "inventory.value_at_purchase_cost",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "inventory_value",
+          "price_field": "PURCHASE_PRICE"
+        },
+        "time": {
+          "period": "last_n_days",
+          "field": null,
+          "days": 30
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"inventory.value_at_purchase_cost\",\n  \"period\": \"last_n_days\",\n  \"days\": 30,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.estimated_sale_value",
+        "inventory.value_at_purchase_cost",
+        "expenses.total",
+        "sales.compare_periods",
+        "balances.customer",
+        "balances.supplier",
+        "sales.invoice_total",
+        "sales.line_subtotal",
+        "inventory.expired_batches",
+        "purchases.order_total"
+      ]
+    },
+    {
+      "id": "asaan-purchase_total-07",
+      "question": "Ab tak sent purchase orders ka total batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_status:sent_status_code_unmapped",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "clarification",
+        "reason": "clarify_purchase_status:sent_status_code_unmapped",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.order_total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "purchase_total",
+        "calculation": "purchases.order_total",
+        "source_tables": [
+          "inventory.tbl_14",
+          "inventory.tbl_4"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "TOTAL"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"purchases.order_total\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.invoice_total",
+        "purchases.order_total",
+        "expenses.total",
+        "sales.line_subtotal",
+        "sales.invoice_count",
+        "inventory.value_at_purchase_cost",
+        "balances.supplier",
+        "balances.customer",
+        "purchases.last_received_unit_price",
+        "inventory.estimated_sale_value"
+      ]
+    },
+    {
+      "id": "asaan-purchase_total-08",
+      "question": "Pichlay mahinay vendor wise maal khareed ka total do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "previous_calendar_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_line_revenue",
+        "calculation": "sales.line_subtotal",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "SUB_TOTAL"
+        },
+        "time": {
+          "period": "previous_calendar_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.line_subtotal\",\"period\":\"previous_calendar_month\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"sales.tbl_22\",\"field\":\"PRODUCT_NAME\"}],\"filters\":[],\"sort\":null,\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.line_subtotal",
+        "expenses.total",
+        "sales.invoice_total",
+        "balances.supplier",
+        "sales.compare_periods",
+        "sales.invoice_count",
+        "inventory.value_at_purchase_cost",
+        "inventory.expired_batches",
+        "balances.customer",
+        "purchases.order_total"
+      ]
+    },
+    {
+      "id": "asaan-last_purchase_unit_price-07",
+      "question": "Dawa ke liye supplier ko aakhri dafa kitna per unit diya?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "ID",
+          "direction": "asc"
+        },
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "supplier_balance_total",
+        "calculation": "balances.supplier",
+        "source_tables": [
+          "inventory.tbl_5",
+          "inventory.tbl_4"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "BALANCE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "ID",
+          "direction": "asc"
+        },
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"balances.supplier\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"inventory.tbl_3\",\"field\":\"NAME\"}],\"filters\":[],\"sort\":{\"field\":\"ID\",\"direction\":\"asc\"},\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "balances.supplier",
+        "purchases.order_total",
+        "sales.line_subtotal",
+        "purchases.last_received_unit_price",
+        "inventory.on_hand_quantity",
+        "inventory.near_expiry_batches",
+        "inventory.batch_at_or_below_reorder",
+        "inventory.batch_below_reorder",
+        "balances.customer",
+        "inventory.value_at_purchase_cost"
+      ]
+    },
+    {
+      "id": "asaan-last_purchase_unit_price-08",
+      "question": "Recent purchase line prices product wise dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_quantity",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "near_expiry_stock_quantity",
+        "calculation": "inventory.near_expiry_quantity",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "QUANTITY"
+        },
+        "time": {
+          "period": "next_n_days",
+          "field": "inventory.tbl_10.EXPIRY_DATE",
+          "days": 30
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"inventory.near_expiry_quantity\",\"period\":\"next_n_days\",\"days\":30,\"comparison_period\":null,\"group_by\":[{\"table\":\"inventory.tbl_3\",\"field\":\"NAME\"},{\"table\":\"inventory.tbl_3\",\"field\":\"UNIT_NAME\"}],\"filters\":[],\"sort\":null,\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.value_at_purchase_cost",
+        "inventory.near_expiry_quantity",
+        "sales.units_recorded",
+        "purchases.order_total",
+        "inventory.on_hand_quantity",
+        "inventory.estimated_sale_value",
+        "sales.line_subtotal",
+        "inventory.expired_batches",
+        "balances.customer",
+        "expenses.total"
+      ]
+    },
+    {
+      "id": "asaan-customer_balance_total-07",
+      "question": "Kis customer ka balance sab se zyada hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_7",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "BALANCE",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "customer_balance_total",
+        "calculation": "balances.customer",
+        "source_tables": [
+          "inventory.tbl_8",
+          "inventory.tbl_7"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "BALANCE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_7",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "BALANCE",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "customer_balance_total",
+        "calculation": "balances.customer",
+        "source_tables": [
+          "inventory.tbl_8",
+          "inventory.tbl_7"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "BALANCE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"balances.customer\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "balances.customer",
+        "sales.line_subtotal",
+        "balances.supplier",
+        "inventory.on_hand_quantity",
+        "inventory.batch_below_reorder",
+        "inventory.near_expiry_batch_count",
+        "inventory.estimated_sale_value",
+        "inventory.value_at_purchase_cost",
+        "inventory.expired_batches",
+        "inventory.near_expiry_batches"
+      ]
+    },
+    {
+      "id": "asaan-customer_balance_total-08",
+      "question": "Sab customer balances jor kar total batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "customer_balance_total",
+        "calculation": "balances.customer",
+        "source_tables": [
+          "inventory.tbl_8",
+          "inventory.tbl_7"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "BALANCE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "customer_balance_total",
+        "calculation": "balances.customer",
+        "source_tables": [
+          "inventory.tbl_8",
+          "inventory.tbl_7"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "BALANCE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"balances.customer\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": true,
+      "candidate_calculations": [
+        "balances.supplier",
+        "balances.customer",
+        "inventory.on_hand_quantity",
+        "sales.invoice_total",
+        "sales.line_subtotal",
+        "inventory.value_at_purchase_cost",
+        "inventory.estimated_sale_value",
+        "expenses.total",
+        "purchases.order_total",
+        "inventory.below_reorder_batch_count"
+      ]
+    },
+    {
+      "id": "asaan-supplier_balance_total-07",
+      "question": "Kis vendor ka balance sab se zyada hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_4",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "BALANCE",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "supplier_balance_total",
+        "calculation": "balances.supplier",
+        "source_tables": [
+          "inventory.tbl_5",
+          "inventory.tbl_4"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "BALANCE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_4",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "BALANCE",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_5",
+            "field": "VENDOR_ID",
+            "op": "eq",
+            "value": "supplier"
+          }
+        ],
+        "sort": {
+          "field": "BALANCE",
+          "direction": "desc"
+        },
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "supplier_balance_total",
+        "calculation": "balances.supplier",
+        "source_tables": [
+          "inventory.tbl_5",
+          "inventory.tbl_4"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "BALANCE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_5",
+            "field": "VENDOR_ID",
+            "op": "eq",
+            "value": "supplier"
+          }
+        ],
+        "sort": {
+          "field": "BALANCE",
+          "direction": "desc"
+        },
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"balances.supplier\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[],\"filters\":[{\"table\":\"inventory.tbl_5\",\"field\":\"VENDOR_ID\",\"op\":\"eq\",\"value\":\"supplier\"}],\"sort\":{\"field\":\"BALANCE\",\"direction\":\"desc\"},\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "balances.supplier",
+        "sales.line_subtotal",
+        "balances.customer",
+        "inventory.on_hand_quantity",
+        "inventory.batch_below_reorder",
+        "inventory.near_expiry_batch_count",
+        "inventory.value_at_purchase_cost",
+        "inventory.estimated_sale_value",
+        "inventory.expired_batches",
+        "inventory.near_expiry_batches"
+      ]
+    },
+    {
+      "id": "asaan-supplier_balance_total-08",
+      "question": "Sab vendor balances mila kar total batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "supplier_balance_total",
+        "calculation": "balances.supplier",
+        "source_tables": [
+          "inventory.tbl_5",
+          "inventory.tbl_4"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "BALANCE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "supplier_balance_total",
+        "calculation": "balances.supplier",
+        "source_tables": [
+          "inventory.tbl_5",
+          "inventory.tbl_4"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "BALANCE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"balances.supplier\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": true,
+      "candidate_calculations": [
+        "balances.supplier",
+        "balances.customer",
+        "sales.invoice_total",
+        "inventory.on_hand_quantity",
+        "sales.line_subtotal",
+        "inventory.value_at_purchase_cost",
+        "inventory.estimated_sale_value",
+        "sales.units_recorded",
+        "inventory.below_reorder_batch_count",
+        "purchases.last_received_unit_price"
+      ]
+    },
+    {
+      "id": "asaan-expense_total-07",
+      "question": "Is mahine kis category par sab se zyada kharcha hua?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "AMOUNT",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "expense_total",
+        "calculation": "expenses.total",
+        "source_tables": [
+          "inventory.tbl_17",
+          "inventory.tbl_16"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "AMOUNT"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "inventory.tbl_17.DATED",
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "AMOUNT",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "CATEGORY"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_line_revenue",
+        "calculation": "sales.line_subtotal",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "SUB_TOTAL"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "CATEGORY"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.line_subtotal\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"sales.tbl_22\",\"field\":\"CATEGORY\"}],\"filters\":[],\"sort\":null,\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "expenses.total",
+        "sales.line_subtotal",
+        "sales.compare_periods",
+        "sales.units_recorded",
+        "sales.invoice_count",
+        "sales.invoice_total",
+        "purchases.order_total",
+        "inventory.value_at_purchase_cost",
+        "inventory.estimated_sale_value",
+        "inventory.batch_below_reorder"
+      ]
+    },
+    {
+      "id": "asaan-expense_total-08",
+      "question": "Expenses ko category ke mutabiq group karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "expense_total",
+        "calculation": "expenses.total",
+        "source_tables": [
+          "inventory.tbl_17",
+          "inventory.tbl_16"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "AMOUNT"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "expense_total",
+        "calculation": "expenses.total",
+        "source_tables": [
+          "inventory.tbl_17",
+          "inventory.tbl_16"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "AMOUNT"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\n  \"status\": \"ready\",\n  \"reason\": \"\",\n  \"calculation\": \"expenses.total\",\n  \"period\": \"unspecified\",\n  \"days\": null,\n  \"comparison_period\": null,\n  \"group_by\": [],\n  \"filters\": [],\n  \"sort\": null,\n  \"limit\": null\n}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "expenses.total",
+        "inventory.estimated_sale_value",
+        "sales.line_subtotal",
+        "purchases.order_total",
+        "balances.customer",
+        "sales.compare_periods",
+        "inventory.near_expiry_batches",
+        "inventory.value_at_purchase_cost",
+        "balances.supplier",
+        "inventory.expired_batches"
+      ]
+    },
+    {
+      "id": "asaan-edge-13",
+      "question": "Kis medicine ki purchase price barh rahi hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_15",
+            "field": "UNIT_PRICE",
+            "op": "eq",
+            "value": "NULL"
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "inventory_value_at_cost",
+        "calculation": "inventory.value_at_purchase_cost",
+        "source_tables": [
+          "inventory.tbl_10",
+          "inventory.tbl_3"
+        ],
+        "measure": {
+          "op": "inventory_value",
+          "price_field": "PURCHASE_PRICE"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_15",
+            "field": "UNIT_PRICE",
+            "op": "eq",
+            "value": "NULL"
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"inventory.value_at_purchase_cost\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[],\"filters\":[{\"table\":\"inventory.tbl_15\",\"field\":\"UNIT_PRICE\",\"op\":\"eq\",\"value\":\"NULL\"}],\"sort\":null,\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.value_at_purchase_cost",
+        "inventory.on_hand_quantity",
+        "inventory.expired_batches",
+        "inventory.batch_below_reorder",
+        "inventory.estimated_sale_value",
+        "purchases.order_total",
+        "sales.line_subtotal",
+        "inventory.near_expiry_batches",
+        "sales.compare_periods",
+        "purchases.last_received_unit_price"
+      ]
+    },
+    {
+      "id": "asaan-edge-14",
+      "question": "Top selling medicine ka stock out honay se kitni revenue loss hogi?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_21",
+            "field": "TIME_STAMP"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "TIME_STAMP",
+          "direction": "asc"
+        },
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_invoice_total",
+        "calculation": "sales.invoice_total",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_21",
+            "field": "TIME_STAMP"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "TIME_STAMP",
+          "direction": "asc"
+        },
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.invoice_total\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"sales.tbl_21\",\"field\":\"TIME_STAMP\"},{\"table\":\"sales.tbl_22\",\"field\":\"PRODUCT_NAME\"}],\"filters\":[],\"sort\":{\"field\":\"TIME_STAMP\",\"direction\":\"asc\"},\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "inventory.estimated_sale_value",
+        "inventory.on_hand_quantity",
+        "inventory.batch_below_reorder",
+        "inventory.near_expiry_batches",
+        "inventory.value_at_purchase_cost",
+        "sales.invoice_total",
+        "sales.compare_periods",
+        "balances.customer",
+        "sales.line_subtotal",
+        "balances.supplier"
+      ]
+    },
+    {
+      "id": "asaan-edge-15",
+      "question": "Prescription sales aur normal sales compare karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [
+          {
+            "table": "sales.tbl_21",
+            "field": "ID"
+          },
+          {
+            "table": "sales.tbl_21",
+            "field": "TIME_STAMP"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "GRAND_TOTAL",
+          "direction": "desc"
+        },
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "sales_period_comparison",
+        "calculation": "sales.compare_periods",
+        "source_tables": [
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "GRAND_TOTAL"
+        },
+        "time": {
+          "period": "current_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "days": null
+        },
+        "comparison": {
+          "period": "previous_calendar_month",
+          "field": "sales.tbl_21.TIME_STAMP",
+          "calculation": "absolute_and_percent_change"
+        },
+        "group_by": [
+          {
+            "table": "sales.tbl_21",
+            "field": "ID"
+          },
+          {
+            "table": "sales.tbl_21",
+            "field": "TIME_STAMP"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "GRAND_TOTAL",
+          "direction": "desc"
+        },
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.compare_periods\",\"period\":\"current_month\",\"days\":null,\"comparison_period\":\"previous_calendar_month\",\"group_by\":[{\"table\":\"sales.tbl_21\",\"field\":\"ID\"},{\"table\":\"sales.tbl_21\",\"field\":\"TIME_STAMP\"}],\"filters\":[],\"sort\":{\"field\":\"GRAND_TOTAL\",\"direction\":\"desc\"},\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.compare_periods",
+        "inventory.batch_below_reorder",
+        "inventory.expired_batches",
+        "sales.line_subtotal",
+        "sales.invoice_count",
+        "inventory.estimated_sale_value",
+        "inventory.value_at_purchase_cost",
+        "balances.supplier",
+        "balances.customer",
+        "sales.invoice_total"
+      ]
+    },
+    {
+      "id": "asaan-edge-16",
+      "question": "Har product ka net profit batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "expected_full": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "intent": null,
+        "calculation": null,
+        "source_tables": [],
+        "measure": null,
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted_full": {
+        "status": "ready",
+        "reason": "",
+        "intent": "units_sold",
+        "calculation": "sales.units_recorded",
+        "source_tables": [
+          "sales.tbl_22",
+          "sales.tbl_21"
+        ],
+        "measure": {
+          "op": "sum",
+          "field": "QUANTITY"
+        },
+        "time": {
+          "period": "unspecified",
+          "field": null,
+          "days": null
+        },
+        "comparison": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "raw": "{\"status\":\"ready\",\"reason\":\"\",\"calculation\":\"sales.units_recorded\",\"period\":\"unspecified\",\"days\":null,\"comparison_period\":null,\"group_by\":[{\"table\":\"sales.tbl_22\",\"field\":\"PRODUCT_NAME\"},{\"table\":\"sales.tbl_22\",\"field\":\"UNIT_NAME\"},{\"table\":\"sales.tbl_22\",\"field\":\"UNIT_NAME\"}],\"filters\":[],\"sort\":null,\"limit\":null}",
+      "valid_json": true,
+      "valid_compact_plan": true,
+      "valid_plan_shape": true,
+      "valid_executable_plan": true,
+      "exact_compact_plan": false,
+      "candidate_calculations": [
+        "sales.units_recorded",
+        "inventory.on_hand_quantity",
+        "sales.line_subtotal",
+        "inventory.value_at_purchase_cost",
+        "inventory.near_expiry_quantity",
+        "expenses.total",
+        "sales.invoice_total",
+        "purchases.last_received_unit_price",
+        "balances.supplier",
+        "balances.customer"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,996 @@
+{
+  "method": "Qwen verifier assisted by learned CPU proposals and training-only examples; not standalone adapter",
+  "model": "qwen2.5:1.5b-instruct",
+  "gpu_used": false,
+  "vram_bytes": 0,
+  "evaluation_sha256": "f0aa4b3ad9940e8df46ab18f4f86243734057e4c9a754b55d0a6e18c398e89b3",
+  "evaluation_n": 9,
+  "protocol": "b6e85ec48049e4c5ef99c39dbec665f8cbce3a5770145023c39efe79f5b30de8",
+  "metrics": {
+    "status": {
+      "accuracy": 0.2222222222222222,
+      "macro_f1": 0.12121212121212122,
+      "per_class": {
+        "ready": {
+          "support": 3,
+          "precision": 0.25,
+          "recall": 0.6666666666666666,
+          "f1": 0.36363636363636365
+        },
+        "clarification": {
+          "support": 3,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "unsupported": {
+          "support": 3,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "confusion_actual_rows_predicted_columns": {
+        "ready": {
+          "ready": 2,
+          "clarification": 1,
+          "unsupported": 0
+        },
+        "clarification": {
+          "ready": 3,
+          "clarification": 0,
+          "unsupported": 0
+        },
+        "unsupported": {
+          "ready": 3,
+          "clarification": 0,
+          "unsupported": 0
+        }
+      },
+      "ready_precision": 0.25,
+      "ready_recall": 0.6666666666666666,
+      "false_ready_count": 6,
+      "false_ready_rate_among_predicted_ready": 0.75
+    },
+    "plan_slots": {
+      "expected_ready_support": 3,
+      "predicted_ready_support": 2,
+      "exact_compact_plan_on_ready": 0,
+      "exact_compact_plan_rate_on_ready": 0.0,
+      "slots": {
+        "calculation": {
+          "correct_on_all_expected_ready": 0,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 0.0,
+          "correct_when_model_said_ready": 0,
+          "predicted_ready_support": 2,
+          "accuracy_when_model_said_ready": 0.0,
+          "expected_present_support": 3,
+          "accuracy_when_expected_present": 0.0,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "period": {
+          "correct_on_all_expected_ready": 2,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 0.6666666666666666,
+          "correct_when_model_said_ready": 2,
+          "predicted_ready_support": 2,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 3,
+          "accuracy_when_expected_present": 0.6666666666666666,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "days": {
+          "correct_on_all_expected_ready": 2,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 0.6666666666666666,
+          "correct_when_model_said_ready": 2,
+          "predicted_ready_support": 2,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 1,
+          "accuracy_when_expected_present": 0.0,
+          "expected_absent_support": 2,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "comparison_period": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 2,
+          "predicted_ready_support": 2,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 0,
+          "accuracy_when_expected_present": null,
+          "expected_absent_support": 3,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "group_by": {
+          "correct_on_all_expected_ready": 2,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 0.6666666666666666,
+          "correct_when_model_said_ready": 2,
+          "predicted_ready_support": 2,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 1,
+          "accuracy_when_expected_present": 0.0,
+          "expected_absent_support": 2,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "filters": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 2,
+          "predicted_ready_support": 2,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 0,
+          "accuracy_when_expected_present": null,
+          "expected_absent_support": 3,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "sort": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 2,
+          "predicted_ready_support": 2,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 0,
+          "accuracy_when_expected_present": null,
+          "expected_absent_support": 3,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "limit": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 2,
+          "predicted_ready_support": 2,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 0,
+          "accuracy_when_expected_present": null,
+          "expected_absent_support": 3,
+          "accuracy_when_expected_absent": 1.0
+        }
+      }
+    },
+    "valid_compact_plan_rate": 1.0,
+    "gpu_gate": {
+      "decision": "NO_GO",
+      "failed_checks": [
+        "ready_precision",
+        "ready_recall",
+        "calculation_accuracy",
+        "requested_slot:calculation",
+        "requested_slot:period",
+        "requested_slot:days",
+        "requested_slot:group_by",
+        "joint_exact_ready_plan",
+        "insufficient_support:ready",
+        "insufficient_support:clarification",
+        "insufficient_support:unsupported"
+      ],
+      "gpu_used": false
+    },
+    "exact_compact_plan": 0.0
+  },
+  "proposal_metrics": {
+    "status": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class": {
+        "ready": {
+          "support": 3,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "clarification": {
+          "support": 3,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "unsupported": {
+          "support": 3,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "confusion_actual_rows_predicted_columns": {
+        "ready": {
+          "ready": 3,
+          "clarification": 0,
+          "unsupported": 0
+        },
+        "clarification": {
+          "ready": 0,
+          "clarification": 3,
+          "unsupported": 0
+        },
+        "unsupported": {
+          "ready": 0,
+          "clarification": 0,
+          "unsupported": 3
+        }
+      },
+      "ready_precision": 1.0,
+      "ready_recall": 1.0,
+      "false_ready_count": 0,
+      "false_ready_rate_among_predicted_ready": 0.0
+    },
+    "plan_slots": {
+      "expected_ready_support": 3,
+      "predicted_ready_support": 3,
+      "exact_compact_plan_on_ready": 3,
+      "exact_compact_plan_rate_on_ready": 1.0,
+      "slots": {
+        "calculation": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 3,
+          "predicted_ready_support": 3,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 3,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "period": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 3,
+          "predicted_ready_support": 3,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 3,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "days": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 3,
+          "predicted_ready_support": 3,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 1,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 2,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "comparison_period": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 3,
+          "predicted_ready_support": 3,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 0,
+          "accuracy_when_expected_present": null,
+          "expected_absent_support": 3,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "group_by": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 3,
+          "predicted_ready_support": 3,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 1,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 2,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "filters": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 3,
+          "predicted_ready_support": 3,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 0,
+          "accuracy_when_expected_present": null,
+          "expected_absent_support": 3,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "sort": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 3,
+          "predicted_ready_support": 3,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 0,
+          "accuracy_when_expected_present": null,
+          "expected_absent_support": 3,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "limit": {
+          "correct_on_all_expected_ready": 3,
+          "support": 3,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 3,
+          "predicted_ready_support": 3,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 0,
+          "accuracy_when_expected_present": null,
+          "expected_absent_support": 3,
+          "accuracy_when_expected_absent": 1.0
+        }
+      }
+    },
+    "valid_compact_plan_rate": 1.0,
+    "gpu_gate": {
+      "decision": "NO_GO",
+      "failed_checks": [
+        "insufficient_support:ready",
+        "insufficient_support:clarification",
+        "insufficient_support:unsupported"
+      ],
+      "gpu_used": false
+    },
+    "exact_compact_plan": 0.8888888888888888
+  },
+  "raw_status_accuracy": 0.2222222222222222,
+  "raw_ready_calculation_accuracy": 0.0,
+  "results": [
+    {
+      "id": "asaan-sales_invoice_total-07",
+      "question": "Aaj ke invoices ka jama total dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|sales.invoice_count",
+      "proposal_route": "ready|sales.invoice_total",
+      "choice": 1,
+      "raw": "{\"choice\":1}",
+      "options": [
+        {
+          "choice": 0,
+          "status": "ready",
+          "route": "sales.invoice_total",
+          "preferred": true,
+          "meaning": "Sum recorded invoice GRAND_TOTAL values as stored; apply no undocumented STATUS exclusion. Do not describe as return-adjusted or net recognized sales until status and return codes are defined.",
+          "operation": "sum",
+          "training_examples": [
+            "aaj invoice headers ka grand total dikhao.",
+            "Is mahine tamam invoices ka grand total jor do."
+          ]
+        },
+        {
+          "choice": 1,
+          "status": "ready",
+          "route": "sales.invoice_count",
+          "preferred": false,
+          "meaning": "Count distinct recorded invoice header IDs; no STATUS filtering is inferred. This is a recorded-header count, not confirmed non-void bill count.",
+          "operation": "count_distinct",
+          "training_examples": [
+            "aaj invoices ki total ginti nikal do.",
+            "aaj har date mein kitnay invoices dikhao."
+          ]
+        },
+        {
+          "choice": 2,
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": false,
+          "training_examples": [
+            "rx invoices ka jama turnover",
+            "aaj Rx invoices ki raqam nikaal dein."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asaan-sales_invoice_total-08",
+      "question": "Is mahinay pharmacy ne bills mein kitni raqam banai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|expenses.total",
+      "proposal_route": "ready|sales.invoice_total",
+      "choice": 1,
+      "raw": "{\"choice\":1}",
+      "options": [
+        {
+          "choice": 0,
+          "status": "ready",
+          "route": "sales.invoice_total",
+          "preferred": true,
+          "meaning": "Sum recorded invoice GRAND_TOTAL values as stored; apply no undocumented STATUS exclusion. Do not describe as return-adjusted or net recognized sales until status and return codes are defined.",
+          "operation": "sum",
+          "training_examples": [
+            "is mahinay pharmacy billing ki earned raqam batao.",
+            "is mahinay sales bills ki jama raqam batao."
+          ]
+        },
+        {
+          "choice": 1,
+          "status": "ready",
+          "route": "expenses.total",
+          "preferred": false,
+          "meaning": "Sum recorded expense amounts in the requested period.",
+          "operation": "sum",
+          "training_examples": [
+            "is mahinay pharmacy ke kharchay batao.",
+            "is mahinay dukan ki expenses raqam batao."
+          ]
+        },
+        {
+          "choice": 2,
+          "status": "ready",
+          "route": "sales.invoice_count",
+          "preferred": false,
+          "meaning": "Count distinct recorded invoice header IDs; no STATUS filtering is inferred. This is a recorded-header count, not confirmed non-void bill count.",
+          "operation": "count_distinct",
+          "training_examples": [
+            "is mahinay sale bills ki ginti batao.",
+            "is mahinay kul kitne bills issue huay batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asaan-sales_line_revenue-07",
+      "question": "Pichlay 30 din ki product revenue list karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "last_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "clarification|clarify_purchase_basis:sent_or_received",
+      "proposal_route": "ready|sales.line_subtotal",
+      "choice": 1,
+      "raw": "{\"choice\":1}",
+      "options": [
+        {
+          "choice": 0,
+          "status": "ready",
+          "route": "sales.line_subtotal",
+          "preferred": true,
+          "meaning": "Sum recorded line SUB_TOTAL values as stored, including whatever signed return/correction rows are present. Do not infer RETURNED code meaning or claim policy-adjusted revenue.",
+          "operation": "sum",
+          "training_examples": [
+            "pichlay 7 din medicines ka revenue amount ki product list bana do.",
+            "pichlay 30 roz medicines ka revenue amount ki product list bana do."
+          ]
+        },
+        {
+          "choice": 1,
+          "status": "clarification",
+          "route": "clarify_purchase_basis:sent_or_received",
+          "preferred": false,
+          "training_examples": [
+            "Pichlay 30 din ki purchases total karo.",
+            "Har product ka latest recorded purchase rate nikal do."
+          ]
+        },
+        {
+          "choice": 2,
+          "status": "ready",
+          "route": "sales.compare_periods",
+          "preferred": false,
+          "meaning": "Compare recorded invoice GRAND_TOTAL across explicit date periods without a guessed STATUS filter. It is a raw POS total comparison.",
+          "operation": "compare_sum_across_periods",
+          "training_examples": [
+            "Current month revenue ko pichlay calendar month ke sath compare karo.",
+            "Is mahine ki sale ko pichlay mahine se compare karo."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asaan-units_sold-07",
+      "question": "Ab tak recorded sold quantity kitni hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|sales.units_recorded",
+      "proposal_route": "clarification|clarify_unit_basis:cross_product_quantity",
+      "choice": 1,
+      "raw": "{\"choice\":1}",
+      "options": [
+        {
+          "choice": 0,
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity",
+          "preferred": true,
+          "training_examples": [
+            "ab tak sold quantity kitni hai batao.",
+            "sold quantity kitni hai batao."
+          ]
+        },
+        {
+          "choice": 1,
+          "status": "ready",
+          "route": "sales.units_recorded",
+          "preferred": false,
+          "meaning": "Report recorded line QUANTITY in its configured UNIT_NAME, grouped by product/unit. Do not net returns or add unlike units across products until return policy is known.",
+          "operation": "sum",
+          "training_examples": [
+            "ab tak dawa ke hisaab se dawaon ki recorded sold quantity dikhao.",
+            "iss mahine dawaon ki recorded sold quantity batao."
+          ]
+        },
+        {
+          "choice": 2,
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": false,
+          "training_examples": [
+            "ab tak stockout se kitni revenue loss hogi batao.",
+            "ab tak discount dene se next month sale kitni hogi batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asaan-units_sold-08",
+      "question": "Top 5 products ko quantity sold ke hisaab se dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "SUB_TOTAL"
+        },
+        "limit": 5
+      },
+      "qwen_route": "ready|sales.line_subtotal",
+      "proposal_route": "clarification|clarify_unit_basis:cross_product_quantity_ranking",
+      "choice": 2,
+      "raw": "{\"choice\":2}",
+      "options": [
+        {
+          "choice": 0,
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity_ranking",
+          "preferred": true,
+          "training_examples": [
+            "top 3 products quantity ki sale par batao.",
+            "ab tak top 3 products quantity ki sale par batao."
+          ]
+        },
+        {
+          "choice": 1,
+          "status": "ready",
+          "route": "sales.units_recorded",
+          "preferred": false,
+          "meaning": "Report recorded line QUANTITY in its configured UNIT_NAME, grouped by product/unit. Do not net returns or add unlike units across products until return policy is known.",
+          "operation": "sum",
+          "training_examples": [
+            "pichlay haftay dawa ke hisaab se sold products ki quantity dikhao.",
+            "pichlay 7 din dawa ke hisaab se sold products ki quantity chahiye."
+          ]
+        },
+        {
+          "choice": 2,
+          "status": "ready",
+          "route": "sales.line_subtotal",
+          "preferred": false,
+          "meaning": "Sum recorded line SUB_TOTAL values as stored, including whatever signed return/correction rows are present. Do not infer RETURNED code meaning or claim policy-adjusted revenue.",
+          "operation": "sum",
+          "training_examples": [
+            "dawa ke hisaab se top 3 products ki sales amount dikhao.",
+            "aaj dawa ke hisaab se top 3 products ki sales amount dikhao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asaan-current_stock_units-07",
+      "question": "Top 10 medicines by stock quantity dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "inventory_value"
+        },
+        "limit": 10
+      },
+      "qwen_route": "ready|inventory.on_hand_quantity",
+      "proposal_route": "clarification|clarify_unit_basis:cross_product_quantity_ranking",
+      "choice": 2,
+      "raw": "{\"choice\":2}",
+      "options": [
+        {
+          "choice": 0,
+          "status": "clarification",
+          "route": "clarify_unit_basis:cross_product_quantity_ranking",
+          "preferred": true,
+          "training_examples": [
+            "top medicines by sold quantity batao.",
+            "top medicines by raw quantity batao."
+          ]
+        },
+        {
+          "choice": 1,
+          "status": "ready",
+          "route": "inventory.value_at_purchase_cost",
+          "preferred": false,
+          "meaning": "For each batch, value QUANTITY at PURCHASE_PRICE and SUB_ITEMS at PURCHASE_PRICE / ITEMS_PER_UNIT, then sum. Requires positive product-master ITEMS_PER_UNIT and price per main unit. Disclose the unit assumption.",
+          "operation": "inventory_value",
+          "training_examples": [
+            "top products by stock cost basis ki raqam dikhao.",
+            "top products by stock mein lagi khareed investment dikhao."
+          ]
+        },
+        {
+          "choice": 2,
+          "status": "ready",
+          "route": "inventory.on_hand_quantity",
+          "preferred": false,
+          "meaning": "Sum current batch-level recorded quantity. Do not convert pack/sub-item units.",
+          "operation": "sum",
+          "training_examples": [
+            "Har medicine ka current stock dikhao.",
+            "category ke mutabiq maujooda on hand stock quantity nikal do."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asaan-edge-13",
+      "question": "Kis medicine ki purchase price barh rahi hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "inventory_value"
+        },
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.value_at_purchase_cost",
+      "proposal_route": "unsupported|unsupported_operation:price_trend_not_in_plan_catalog",
+      "choice": 1,
+      "raw": "{\"choice\": 1}",
+      "options": [
+        {
+          "choice": 0,
+          "status": "unsupported",
+          "route": "unsupported_operation:price_trend_not_in_plan_catalog",
+          "preferred": true,
+          "training_examples": [
+            "Kaun si dawa ki purchase price barh rahi hai?",
+            "kin medicines ke purchase rates barh rahay hain batao."
+          ]
+        },
+        {
+          "choice": 1,
+          "status": "ready",
+          "route": "inventory.value_at_purchase_cost",
+          "preferred": false,
+          "meaning": "For each batch, value QUANTITY at PURCHASE_PRICE and SUB_ITEMS at PURCHASE_PRICE / ITEMS_PER_UNIT, then sum. Requires positive product-master ITEMS_PER_UNIT and price per main unit. Disclose the unit assumption.",
+          "operation": "inventory_value",
+          "training_examples": [
+            "kis medicine ka mojooda stock ka purchase price worth sab se zyada hai?",
+            "kis medicine mein sab se bara mojooda stock ka purchase price worth tha?"
+          ]
+        },
+        {
+          "choice": 2,
+          "status": "clarification",
+          "route": "clarify_purchase_basis:sent_or_received",
+          "preferred": false,
+          "training_examples": [
+            "Medicine wise aakhri purchase price dikhao.",
+            "Mere paas jo latest purchase price hai woh kya hai?"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asaan-edge-14",
+      "question": "Top selling medicine ka stock out honay se kitni revenue loss hogi?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|inventory.estimated_sale_value",
+      "proposal_route": "unsupported|unsupported_operation:counterfactual_forecast",
+      "choice": 1,
+      "raw": "{\"choice\":1}",
+      "options": [
+        {
+          "choice": 0,
+          "status": "unsupported",
+          "route": "unsupported_operation:counterfactual_forecast",
+          "preferred": true,
+          "training_examples": [
+            "stockout se kitni revenue loss hogi batao.",
+            "mujhe stockout se kitni revenue loss hogi batao."
+          ]
+        },
+        {
+          "choice": 1,
+          "status": "ready",
+          "route": "inventory.estimated_sale_value",
+          "preferred": false,
+          "meaning": "For each batch, estimate QUANTITY at SALE_PRICE and SUB_ITEMS at SALE_PRICE / ITEMS_PER_UNIT, then sum. Requires positive product-master ITEMS_PER_UNIT and price per main unit. This is a listed-price estimate, not realized revenue.",
+          "operation": "inventory_value",
+          "training_examples": [
+            "kis medicine ka on hand medicines ki selling rate value sab se zyada hai?",
+            "which medicine ka on hand medicines ki selling rate value sab se zyada hai?"
+          ]
+        },
+        {
+          "choice": 2,
+          "status": "unsupported",
+          "route": "unsupported_operation:demand_forecast",
+          "preferred": false,
+          "training_examples": [
+            "future stock out ki prediction batao.",
+            "pichlay mahine future stock out ki prediction batao."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asaan-edge-15",
+      "question": "Prescription sales aur normal sales compare karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "qwen_route": "ready|sales.compare_periods",
+      "proposal_route": "unsupported|unsupported_unmapped_semantics:INVOICE_MODE",
+      "choice": 1,
+      "raw": "{\"choice\":1}",
+      "options": [
+        {
+          "choice": 0,
+          "status": "unsupported",
+          "route": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "preferred": true,
+          "training_examples": [
+            "prescription aur non prescription billing compare batao.",
+            "ab tak prescription aur non prescription billing compare batao."
+          ]
+        },
+        {
+          "choice": 1,
+          "status": "ready",
+          "route": "sales.compare_periods",
+          "preferred": false,
+          "meaning": "Compare recorded invoice GRAND_TOTAL across explicit date periods without a guessed STATUS filter. It is a raw POS total comparison.",
+          "operation": "compare_sum_across_periods",
+          "training_examples": [
+            "Is mahine ki sale ko pichlay mahine se compare karo.",
+            "Current month revenue ko pichlay calendar month ke sath compare karo."
+          ]
+        },
+        {
+          "choice": 2,
+          "status": "ready",
+          "route": "sales.line_subtotal",
+          "preferred": false,
+          "meaning": "Sum recorded line SUB_TOTAL values as stored, including whatever signed return/correction rows are present. Do not infer RETURNED code meaning or claim policy-adjusted revenue.",
+          "operation": "sum",
+          "training_examples": [
+            "products ki sales amount nikal do.",
+            "line sales raqam bata dein."
+          ]
+        }
+      ]
+    }
+  ]
+}

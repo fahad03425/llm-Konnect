@@ -1,0 +1,2628 @@
+{
+  "method": "saved learned CPU planner with catalog property expansion",
+  "scope_mode": "all 31 attached Asaan tables for every question",
+  "evaluation_role": "development validation",
+  "evaluation_n": 75,
+  "evaluation_sha256": "f0aa4b3ad9940e8df46ab18f4f86243734057e4c9a754b55d0a6e18c398e89b3",
+  "model_sha256": "213139bbd500c61dcd49475dfb84c706c0ef28d4766100288ce023907eb140c4",
+  "gpu_used": false,
+  "metrics": {
+    "status": {
+      "accuracy": 0.9866666666666667,
+      "macro_f1": 0.9870390008247908,
+      "per_class": {
+        "ready": {
+          "support": 35,
+          "precision": 1.0,
+          "recall": 0.9714285714285714,
+          "f1": 0.9855072463768115
+        },
+        "clarification": {
+          "support": 20,
+          "precision": 0.9523809523809523,
+          "recall": 1.0,
+          "f1": 0.975609756097561
+        },
+        "unsupported": {
+          "support": 20,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "confusion_actual_rows_predicted_columns": {
+        "ready": {
+          "ready": 34,
+          "clarification": 1,
+          "unsupported": 0
+        },
+        "clarification": {
+          "ready": 0,
+          "clarification": 20,
+          "unsupported": 0
+        },
+        "unsupported": {
+          "ready": 0,
+          "clarification": 0,
+          "unsupported": 20
+        }
+      },
+      "ready_precision": 1.0,
+      "ready_recall": 0.9714285714285714,
+      "false_ready_count": 0,
+      "false_ready_rate_among_predicted_ready": 0.0
+    },
+    "plan_slots": {
+      "expected_ready_support": 35,
+      "predicted_ready_support": 34,
+      "exact_compact_plan_on_ready": 32,
+      "exact_compact_plan_rate_on_ready": 0.9142857142857143,
+      "slots": {
+        "calculation": {
+          "correct_on_all_expected_ready": 34,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.9714285714285714,
+          "correct_when_model_said_ready": 34,
+          "predicted_ready_support": 34,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 35,
+          "accuracy_when_expected_present": 0.9714285714285714,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "period": {
+          "correct_on_all_expected_ready": 34,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.9714285714285714,
+          "correct_when_model_said_ready": 33,
+          "predicted_ready_support": 34,
+          "accuracy_when_model_said_ready": 0.9705882352941176,
+          "expected_present_support": 35,
+          "accuracy_when_expected_present": 0.9714285714285714,
+          "expected_absent_support": 0,
+          "accuracy_when_expected_absent": null
+        },
+        "days": {
+          "correct_on_all_expected_ready": 35,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 34,
+          "predicted_ready_support": 34,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 5,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 30,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "comparison_period": {
+          "correct_on_all_expected_ready": 35,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 34,
+          "predicted_ready_support": 34,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 2,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 33,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "group_by": {
+          "correct_on_all_expected_ready": 34,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 0.9714285714285714,
+          "correct_when_model_said_ready": 33,
+          "predicted_ready_support": 34,
+          "accuracy_when_model_said_ready": 0.9705882352941176,
+          "expected_present_support": 18,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 17,
+          "accuracy_when_expected_absent": 0.9411764705882353
+        },
+        "filters": {
+          "correct_on_all_expected_ready": 35,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 34,
+          "predicted_ready_support": 34,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 4,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 31,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "sort": {
+          "correct_on_all_expected_ready": 35,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 34,
+          "predicted_ready_support": 34,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 7,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 28,
+          "accuracy_when_expected_absent": 1.0
+        },
+        "limit": {
+          "correct_on_all_expected_ready": 35,
+          "support": 35,
+          "accuracy_on_all_expected_ready": 1.0,
+          "correct_when_model_said_ready": 34,
+          "predicted_ready_support": 34,
+          "accuracy_when_model_said_ready": 1.0,
+          "expected_present_support": 7,
+          "accuracy_when_expected_present": 1.0,
+          "expected_absent_support": 28,
+          "accuracy_when_expected_absent": 1.0
+        }
+      }
+    },
+    "valid_compact_plan_rate": 1.0,
+    "gpu_gate": {
+      "decision": "GO",
+      "failed_checks": [],
+      "gpu_used": false
+    },
+    "exact_compact_plan": 0.92
+  },
+  "results": [
+    {
+      "id": "asaan-sales_invoice_total-07",
+      "question": "Aaj ke invoices ka jama total dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-sales_invoice_total-08",
+      "question": "Is mahinay pharmacy ne bills mein kitni raqam banai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-sales_line_revenue-07",
+      "question": "Pichlay 30 din ki product revenue list karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "last_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "last_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-sales_line_revenue-08",
+      "question": "Top 5 medicines ko sale amount ke mutabiq sort karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "SUB_TOTAL",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "SUB_TOTAL"
+        },
+        "limit": 5
+      }
+    },
+    {
+      "id": "asaan-units_sold-07",
+      "question": "Ab tak recorded sold quantity kitni hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-units_sold-08",
+      "question": "Top 5 products ko quantity sold ke hisaab se dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-sales_invoice_count-07",
+      "question": "Aaj ke bill count batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "today",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-sales_invoice_count-08",
+      "question": "Is month invoice ki total ginti kya hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.invoice_count",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-sales_period_comparison-07",
+      "question": "Dono mahino ke sales totals aur unka difference dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-sales_period_comparison-08",
+      "question": "Last month aur current month ki sale ka comparison chahiye.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.compare_periods",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": "previous_calendar_month",
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-current_stock_units-07",
+      "question": "Top 10 medicines by stock quantity dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-current_stock_units-08",
+      "question": "Category wise current stock total batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_2",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.on_hand_quantity",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_2",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-low_stock_batches-07",
+      "question": "Product wise reorder level se neeche batches dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-low_stock_batches-08",
+      "question": "Har batch ki quantity ko uske recorded reorder threshold se compare karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-near_expiry_batches-07",
+      "question": "Aglay calendar month mein expire hone wali dawaon ke batches list karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_calendar_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_calendar_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-near_expiry_batches-08",
+      "question": "Kin products ke batches 30 din mein expire honge?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batches",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-near_expiry_stock_quantity-07",
+      "question": "Agley tees roz mein expiry walay batches ki total quantity nikal do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-near_expiry_stock_quantity-08",
+      "question": "Near expiry quantity ka total bata dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-expired_batches-07",
+      "question": "Expired stock jiska quantity abhi positive hai dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batches",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batches",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-expired_batches-08",
+      "question": "Medicine wise expired batches count karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batch_count",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.expired_batch_count",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-inventory_value_at_cost-07",
+      "question": "Top 5 products by stock cost value dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "inventory_value"
+        },
+        "limit": 5
+      }
+    },
+    {
+      "id": "asaan-inventory_value_at_cost-08",
+      "question": "Inventory cost valuation ka total batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.value_at_purchase_cost",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-inventory_value_at_sale_price-07",
+      "question": "Top products by estimated stock selling value list karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "inventory_value",
+          "direction": "desc"
+        },
+        "limit": 5
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "inventory_value"
+        },
+        "limit": 5
+      }
+    },
+    {
+      "id": "asaan-inventory_value_at_sale_price-08",
+      "question": "Inventory ki retail value ka total nikal do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.estimated_sale_value",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-purchase_total-07",
+      "question": "Ab tak sent purchase orders ka total batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_status:sent_status_code_unmapped",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_status:sent_status_code_unmapped",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-purchase_total-08",
+      "question": "Pichlay mahinay vendor wise maal khareed ka total do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-last_purchase_unit_price-07",
+      "question": "Dawa ke liye supplier ko aakhri dafa kitna per unit diya?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-last_purchase_unit_price-08",
+      "question": "Recent purchase line prices product wise dikhao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-customer_balance_total-07",
+      "question": "Kis customer ka balance sab se zyada hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_7",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "BALANCE",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_7",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "BALANCE"
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "asaan-customer_balance_total-08",
+      "question": "Sab customer balances jor kar total batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.customer",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_7",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-supplier_balance_total-07",
+      "question": "Kis vendor ka balance sab se zyada hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_4",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "BALANCE",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_4",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "BALANCE"
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "asaan-supplier_balance_total-08",
+      "question": "Sab vendor balances mila kar total batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "balances.supplier",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-expense_total-07",
+      "question": "Is mahine kis category par sab se zyada kharcha hua?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "field": "AMOUNT",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "current_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": {
+          "direction": "desc",
+          "field": "AMOUNT"
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "asaan-expense_total-08",
+      "question": "Expenses ko category ke mutabiq group karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "expenses.total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_16",
+            "field": "NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-edge-13",
+      "question": "Kis medicine ki purchase price barh rahi hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-edge-14",
+      "question": "Top selling medicine ka stock out honay se kitni revenue loss hogi?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-edge-15",
+      "question": "Prescription sales aur normal sales compare karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-edge-16",
+      "question": "Har product ka net profit batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-units",
+      "question": "Har dawa ki apni recorded unit mein sold quantity dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.units_recorded",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME"
+          },
+          {
+            "table": "sales.tbl_22",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-near-exp-qty",
+      "question": "Aglay tees din mein expire honay wale batches ka stock product aur unit ke saath batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_quantity",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_quantity",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_3",
+            "field": "UNIT_NAME"
+          }
+        ],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-zero-stock",
+      "question": "Kin non-service products ke recorded batch stock ka majmua zero hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.zero_stock_products",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.zero_stock_products",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-purchase-total",
+      "question": "Tamam statuses ke purchase-order header totals ka kul jama dikhao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.order_total",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.order_total",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-near-exp-count",
+      "question": "Aglay 30 din mein expire honay wale batch IDs kitne hain?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batch_count",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_batch_count",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-near-exp-value",
+      "question": "Aglay 30 din ki expiry mein positive stock ki purchase-cost worth kitni hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_stock_value",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.near_expiry_stock_value",
+        "period": "next_n_days",
+        "days": 30,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_10",
+            "field": "QUANTITY",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-below-reorder-count",
+      "question": "Apne reorder threshold se neeche quantity wale batches gin do.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-last-received-price",
+      "question": "Brufen ki sab se recent delivered unit price batao.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.last_received_unit_price",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": {
+          "field": "DELIVERY_DATE",
+          "direction": "desc"
+        },
+        "limit": 1
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "purchases.last_received_unit_price",
+        "period": "all_available",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": {
+          "direction": "desc",
+          "field": "DELIVERY_DATE"
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "asaan-eval-reorder-list",
+      "question": "Har batch ko usi row ke reorder level se compare karke threshold par ya neeche walay batches list karo.",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_at_or_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.batch_at_or_below_reorder",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [
+          {
+            "table": "inventory.tbl_3",
+            "field": "NAME"
+          },
+          {
+            "table": "inventory.tbl_10",
+            "field": "BATCH_NUMBER"
+          }
+        ],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-reorder-count",
+      "question": "Reorder trigger par aa chukay ya neeche giray stock batches ki ginti kya hai?",
+      "expected": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.at_or_below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "inventory.at_or_below_reorder_batch_count",
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-01",
+      "question": "Sab dawaon ki stock quantity mila kar aik total bana dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-02",
+      "question": "Total stock quantity ke hisaab se products ko rank karo.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-03",
+      "question": "Inventory ki overall value nikal do.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-04",
+      "question": "Aakhri purchase price kya thi?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-05",
+      "question": "Product-wise last purchase cost bata dein.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-06",
+      "question": "Is item ka latest rate batao.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-07",
+      "question": "Low-stock products ki list chahiye.",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_reorder_scope:batch_or_product",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-08",
+      "question": "Critical level se kam medicines kaun si hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-09",
+      "question": "Kitne tablets sab mila kar stock mein hain?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-10",
+      "question": "Sale ka profit kitna nikla?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-clarify-11",
+      "question": "Meri purchase total kitni hai?",
+      "expected": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-01",
+      "question": "Prescription bills ki total revenue kitni hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-02",
+      "question": "Prescription aur retail billing ka farq nikal do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-03",
+      "question": "Card aur cash se aayi exact raqam alag alag total karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-04",
+      "question": "Net earnings mein tamam expenses minus kar ke batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-05",
+      "question": "Agley haftay kin medicines ki demand zyada hogi?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-06",
+      "question": "Pichlay saal se kis item ka purchase rate trend upar ja raha hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-07",
+      "question": "Agar stock na hota to kitni possible sale lose hoti?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-08",
+      "question": "Supplier ki overdue payable aging report do.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:supplier_due_date",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:supplier_due_date",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-09",
+      "question": "Agli expiry tak kitna stock order karna chahiye?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-10",
+      "question": "Patient prescriptions ka medicine-wise kharcha nikaalo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-11",
+      "question": "Expiry aur sale velocity se future wastage forecast karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-12",
+      "question": "Operating cost per medicine allocate karke net margin batao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-13",
+      "question": "Supplier ko due kab se hai aur kitna overdue hai?",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:supplier_due_date",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:supplier_due_date",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-14",
+      "question": "Stockout ki wajah se aglay mahine ka revenue loss forecast karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-15",
+      "question": "Doctor prescription code ke mutabiq sales report banao.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    },
+    {
+      "id": "asaan-eval-unsupported-16",
+      "question": "Historical trend se next month ki purchase price predict karo.",
+      "expected": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "predicted": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "decision": "INCOMPLETE_NOT_ELIGIBLE",
+  "model": "qwen2.5:3b",
+  "gpu_used": false,
+  "reason": "Stopped after spotting an instruction conflict: ignoring dates can erase expiry-horizon calculation meaning. Completed API responses remain in progress.jsonl; no passing benchmark is claimed.",
+  "completed_validation_rows": 8
+}

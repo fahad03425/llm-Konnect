@@ -1,0 +1,51 @@
+# API
+fastapi
+uvicorn
+pydantic-settings
+python-multipart
+
+# Data
+pandas
+openpyxl
+xlrd>=2.0.1
+requests>=2.31
+chardet
+SQLAlchemy>=2.0
+pyodbc>=5.1
+# SQLAlchemy database drivers; default URL adapters use these pure/bundled drivers.
+psycopg[binary]>=3.2
+PyMySQL>=1.1
+
+# Analytics
+scikit-learn
+statsmodels
+
+# LLM/RAG
+psutil
+ollama
+sentence-transformers
+chromadb
+tiktoken
+
+# Reporting
+matplotlib
+plotly
+jinja2
+reportlab
+
+# Security
+cryptography
+
+# Regulatory / DRAP Sync
+httpx>=0.27
+pymupdf>=1.24
+rapidocr-onnxruntime>=1.3
+
+# Speech & Neural TTS (Online Edge Neural + Offline Piper / Meta MMS-TTS)
+edge-tts>=7.0
+piper-tts>=1.2
+scipy>=1.11
+
+# Dev
+pytest
+ruff

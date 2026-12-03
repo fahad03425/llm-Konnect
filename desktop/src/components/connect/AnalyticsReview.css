@@ -1,0 +1,14 @@
+.analytics-review { margin-block: 1.5rem; padding-block: 1rem; border-block: 1px solid var(--border-color, #64748b); }
+.analytics-review summary { cursor: pointer; font-weight: 600; padding-block: .5rem; }
+.analytics-review p { max-width: 72ch; line-height: 1.6; }
+.analytics-review fieldset { border: 0; margin: 1.25rem 0 0; padding: 0; min-width: 0; }
+.analytics-review legend, .analytics-review h4 { font-weight: 600; margin-block: 1rem .75rem; }
+.analytics-relation { padding-block: .75rem 1.5rem; border-bottom: 1px solid var(--border-color, #64748b); }
+.analytics-review label { display: flex; flex-direction: column; gap: .4rem; margin-block: .8rem; font-size: var(--text-size-body); }
+.analytics-review select { padding: .65rem; border: 1px solid var(--border-color, #64748b); border-radius: .4rem; color: var(--text-primary, #0f172a); background: var(--surface-bg, #ffffff); width: 100%; max-width: 100%; }
+.analytics-fields, .analytics-link { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .5rem 1rem; }
+.analytics-review .analytics-confirm { flex-direction: row; align-items: flex-start; max-width: 72ch; }
+.analytics-review .analytics-confirm input { margin-top: .25rem; }
+.analytics-review button { margin-block: .5rem; }
+.analytics-review-error { color: var(--google-red-text, #991b1b); }
+.analytics-review :focus-visible { outline: 2px solid var(--accent-teal, #2dd4bf); outline-offset: 3px; }

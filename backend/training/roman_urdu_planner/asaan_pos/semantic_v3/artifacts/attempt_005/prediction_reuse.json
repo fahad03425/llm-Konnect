@@ -1,0 +1,55 @@
+{
+  "source_attempt": "attempt_003",
+  "source_freeze_sha256": "615218a4f3426d9db417f1efbc5a3e709e5e66baa5ba51aa17818a30df707264",
+  "reason": "Only post-inference capability validation changed; model, prompt, decoding cues, literal repair, database hints and preflight policy are unchanged. Reuse saves identical local GPU inference.",
+  "inference_function_hashes": {
+    "policy_issue": "139e837f6935e1d6c24420bed54970015c58590159ff375c9883122238779505",
+    "hints": "a99330bc931a95a5ef9a358a9012d0559185372edf94439a39bc1ccfb7ca7807"
+  },
+  "source_prediction_hashes": {
+    "qualification": "c35287b7b0f62b33e4c402dd67e20d3c846017b1ce19241d85dfd5cbfbc1f75b",
+    "first100": "cb912d1822b2b8467a51d9751e84e290ebfe0c609a1c112c928c06ca78170382",
+    "external100": "a5bf68fa1204d4f8863543334ed053e5fd3a11edc496d3c4aa3f2f179b4c10cc"
+  },
+  "label_adjudications": [
+    {
+      "suite": "first100",
+      "id": 64,
+      "previous": {
+        "status": "clarification",
+        "reason": "clarify_missing_metric_or_unsupported_slot",
+        "calculation": null,
+        "period": "unspecified",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [],
+        "sort": null,
+        "limit": null
+      },
+      "new": {
+        "status": "ready",
+        "reason": "",
+        "calculation": "sales.line_subtotal",
+        "period": "previous_calendar_month",
+        "days": null,
+        "comparison_period": null,
+        "group_by": [],
+        "filters": [
+          {
+            "table": "sales.tbl_22",
+            "field": "PRODUCT_NAME",
+            "op": "eq",
+            "value": {
+              "from_question": "product"
+            }
+          }
+        ],
+        "sort": null,
+        "limit": null
+      },
+      "rationale": "Unique explicit-strength medicine, same recorded-revenue convention as Q55; independent SQL calendar join."
+    }
+  ],
+  "post_inference_changes": "Capability checks plus named-product implicit stock quantity; no change to model requests."
+}

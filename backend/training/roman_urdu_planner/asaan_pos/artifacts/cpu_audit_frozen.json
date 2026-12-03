@@ -1,0 +1,7 @@
+{
+  "sha256": "ec137cb97f0a12a56b9f7128bded6acba095fc9119f04e78d7974a50c856f8d1",
+  "ready": 30,
+  "clarification": 30,
+  "unsupported": 30,
+  "note": "Frozen before further model tuning; no audit question is a training example."
+}

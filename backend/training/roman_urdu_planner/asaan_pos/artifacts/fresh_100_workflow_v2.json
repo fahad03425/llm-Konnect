@@ -1,0 +1,3209 @@
+[
+  {
+    "id": 1,
+    "question": "Aaj total kitne rupay ki billing hui?",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Recorded invoice total (today; as of 2026-10-10): PKR 0.00. Amounts include all recorded statuses; this is not verified net revenue.",
+      "values": {
+        "status": "ok",
+        "metric": "sales.invoice_total",
+        "value": 0,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "today",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_3": 120,
+            "sales.tbl_21": 130,
+            "sales.tbl_22": 406
+          },
+          "source_tables": [
+            "sales.tbl_21"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true,
+        "slot_repairs": []
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 2,
+    "question": "Subah se ab tak kitna cash aya?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported missing amount:split tender",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_missing_amount:split_tender",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 3,
+    "question": "Kal kitne items niklay thay?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify metric:quantity not selected",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_metric:quantity_not_selected",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_count",
+          "period": "yesterday",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 4,
+    "question": "Is haftay kitni strips bechi hain?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:pack or sub item",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:pack_or_sub_item",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 5,
+    "question": "Mahine bhar mein total kitni dawaiyan sale hui hain?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 6,
+    "question": "Aaj ke tamam bills ka total batao.",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase status:sent status code unmapped",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_status:sent_status_code_unmapped",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 7,
+    "question": "Pichlay 15 din mein kitni purchase hui?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis:sent or received",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_basis:sent_or_received",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 8,
+    "question": "Aaj kitni entries bani hain?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify referent:record type missing",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_referent:record_type_missing",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "today",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 9,
+    "question": "Is mahine kitne alag products bike?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: The calculation planners disagree; specify the metric explicitly",
+      "values": {
+        "status": "clarification",
+        "reason": "The calculation planners disagree; specify the metric explicitly",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_count",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 10,
+    "question": "Kitna paisa abhi customers ke zimay hai?",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Customer balance (unspecified; as of 2026-10-10): PKR 404,415.38.",
+      "values": {
+        "status": "ok",
+        "metric": "balances.customer",
+        "value": 404415.38,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "balances.customer",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_8": 56,
+            "inventory.tbl_3": 120,
+            "inventory.tbl_7": 56,
+            "sales.tbl_22": 406
+          },
+          "source_tables": [
+            "inventory.tbl_8",
+            "inventory.tbl_7"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true,
+        "slot_repairs": [
+          "scalar_balance_total"
+        ]
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 11,
+    "question": "Is quarter mein total kitne bills katay?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify time range:quarter not supported",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_time_range:quarter_not_supported",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_count",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 12,
+    "question": "Aaj return wali sale minus karke kitna bana?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported missing concept:operating expense allocation",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_missing_concept:operating_expense_allocation",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 13,
+    "question": "Pichlay haftay se ab tak total kitni sale hai?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 14,
+    "question": "Cash aur udhaar mila kar kitna bana?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 15,
+    "question": "Is saal ab tak kitni stock value purchase ki?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify inventory value basis:purchase cost or sale price",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 16,
+    "question": "Pehli tareekh se aaj tak ki sale nikaalo.",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Calculation unavailable: unsupported unmapped semantics:INVOICE MODE",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 17,
+    "question": "5 October ko kitna kaam hua tha?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify profit basis:gross or net",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_profit_basis:gross_or_net",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 18,
+    "question": "Eid se pehle walay haftay ki sale dikhao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:demand forecast",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_operation:demand_forecast",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 19,
+    "question": "Pichlay jumay ka record kholo.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify referent:record type missing",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_referent:record_type_missing",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_count",
+          "period": "previous_calendar_month",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 20,
+    "question": "Kal shaam wali billing kitni thi?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify time range:time of day not supported",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_time_range:time_of_day_not_supported",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "yesterday",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 21,
+    "question": "Is mahine ki pehli 10 tareekhon ka hisaab do.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify comparison:not requested",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_comparison:not_requested",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.compare_periods",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": "previous_calendar_month",
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 22,
+    "question": "1 se 7 October tak Panadol kitni biki?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:counterfactual forecast",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_operation:counterfactual_forecast",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 23,
+    "question": "Pichlay teen din ki purchase batao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis:sent or received",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_basis:sent_or_received",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 24,
+    "question": "September ke aakhri haftay mein kya sale hui?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis:sent or received",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_basis:sent_or_received",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 25,
+    "question": "Aaj dopahar 12 se 4 baje tak kitne bills bane?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify time range:time of day not supported",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_time_range:time_of_day_not_supported",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_count",
+          "period": "today",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 26,
+    "question": "Pichlay 90 din mein Augmentin ka record do.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify referent:record type missing",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_referent:record_type_missing",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.units_recorded",
+          "period": "last_n_days",
+          "days": 90,
+          "comparison_period": null,
+          "group_by": [
+            {
+              "table": "sales.tbl_22",
+              "field": "UNIT_NAME"
+            }
+          ],
+          "filters": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME",
+              "op": "eq",
+              "value": {
+                "from_question": "product"
+              }
+            }
+          ],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 27,
+    "question": "Is saal January aur February ki sale compare karo.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify time range:custom dates not supported",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_time_range:custom_dates_not_supported",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.compare_periods",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": "previous_calendar_month",
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 28,
+    "question": "Pichlay mahine ki 15 tareekh ko kya bika tha?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify comparison:not requested",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_comparison:not_requested",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.compare_periods",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": "previous_calendar_month",
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 29,
+    "question": "Is Monday se abhi tak kitni sale hui?",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:counterfactual forecast",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_operation:counterfactual_forecast",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 30,
+    "question": "Do mahine pehle isi tareekh ki sale kya thi?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis:sent or received",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_basis:sent_or_received",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 31,
+    "question": "Har din ki sale alag alag batao.",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Calculation unavailable: unsupported missing amount:split tender",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_missing_amount:split_tender",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 32,
+    "question": "Company wise is mahine ka total do.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify dimension:company or brand not in schema",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_dimension:company_or_brand_not_in_schema",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.compare_periods",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": "previous_calendar_month",
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 33,
+    "question": "Har supplier ka baqi balance alag dikhao.",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Supplier balance (unspecified; as of 2026-10-10): [{\"NAME\": \"GlaxoSmithKline (GSK) Pakistan\", \"value\": 124331.18}, {\"NAME\": \"Abbott Laboratories Pakistan\", \"value\": 34934.03}, {\"NAME\": \"Getz Pharma Pvt Ltd\", \"value\": 115653.56}, {\"NAME\": \"The Searle Company Ltd\", \"value\": 15957.81}, {\"NAME\": \"Ferozsons Laboratories Ltd\", \"value\": 34003.21}, {\"NAME\": \"Sami Pharmaceuticals Pvt Ltd\", \"value\": 109216.71}, {\"NAME\": \"Hilton Pharma Pvt Ltd\", \"value\": 146331.02}, {\"NAME\": \"Novartis Pharma Pakistan\", \"value\": 18663.69}, {\"NAME\": \"Pfizer Pakistan Limited\", \"value\": 10223.89}, {\"NAME\": \"Highnoon Laboratories Ltd\", \"value\": 70555.57}, {\"NAME\": \"Martin Dow Marker Ltd\", \"value\": 31420.16}, {\"NAME\": \"Sanofi-Aventis Pakistan\", \"value\": 103915.25}, {\"NAME\": \"Bayer Pakistan Pvt Ltd\", \"value\": 66570.53}, {\"NAME\": \"Bosch Pharmaceuticals\", \"value\": 107081.85}, {\"NAME\": \"OBS Pakistan Pvt Ltd\", \"value\": 41475.08}, {\"NAME\": \"CCL Pharmaceuticals\", \"value\": 58161.4}, {\"NAME\": \"Macter International Ltd\", \"value\": 37423.05}, {\"NAME\": \"Atco Laboratories Ltd\", \"value\": 143137.07}, {\"NAME\": \"PharmEvo Pvt Ltd\", \"value\": 85093.22}, {\"NAME\": \"Genix Pharma Pvt Ltd\", \"value\": 24272.53}, {\"NAME\": \"Helix Pharma Pvt Ltd\", \"value\": 146383.67}, {\"NAME\": \"Wilshire Laboratories\", \"value\": 44393.43}, {\"NAME\": \"Zafa Pharmaceuticals\", \"value\": 114598.01}, {\"NAME\": \"Remington Pharmaceuticals\", \"value\": 87820.47}, {\"NAME\": \"Shaigan Pharmaceuticals\", \"value\": 125338.4}, {\"NAME\": \"Horizon Pharmaceuticals\", \"value\": 144771.93}, {\"NAME\": \"Scotmann Pharmaceuticals\", \"value\": 66650.58}, {\"NAME\": \"Standard Drug Company\", \"value\": 107854.4}, {\"NAME\": \"Medisure Laboratories\", \"value\": 91023.31}, {\"NAME\": \"Valor Pharmaceuticals\", \"value\": 58675.96}].",
+      "values": {
+        "status": "ok",
+        "metric": "balances.supplier",
+        "value": [
+          {
+            "NAME": "GlaxoSmithKline (GSK) Pakistan",
+            "value": 124331.18
+          },
+          {
+            "NAME": "Abbott Laboratories Pakistan",
+            "value": 34934.03
+          },
+          {
+            "NAME": "Getz Pharma Pvt Ltd",
+            "value": 115653.56
+          },
+          {
+            "NAME": "The Searle Company Ltd",
+            "value": 15957.81
+          },
+          {
+            "NAME": "Ferozsons Laboratories Ltd",
+            "value": 34003.21
+          },
+          {
+            "NAME": "Sami Pharmaceuticals Pvt Ltd",
+            "value": 109216.71
+          },
+          {
+            "NAME": "Hilton Pharma Pvt Ltd",
+            "value": 146331.02
+          },
+          {
+            "NAME": "Novartis Pharma Pakistan",
+            "value": 18663.69
+          },
+          {
+            "NAME": "Pfizer Pakistan Limited",
+            "value": 10223.89
+          },
+          {
+            "NAME": "Highnoon Laboratories Ltd",
+            "value": 70555.57
+          },
+          {
+            "NAME": "Martin Dow Marker Ltd",
+            "value": 31420.16
+          },
+          {
+            "NAME": "Sanofi-Aventis Pakistan",
+            "value": 103915.25
+          },
+          {
+            "NAME": "Bayer Pakistan Pvt Ltd",
+            "value": 66570.53
+          },
+          {
+            "NAME": "Bosch Pharmaceuticals",
+            "value": 107081.85
+          },
+          {
+            "NAME": "OBS Pakistan Pvt Ltd",
+            "value": 41475.08
+          },
+          {
+            "NAME": "CCL Pharmaceuticals",
+            "value": 58161.4
+          },
+          {
+            "NAME": "Macter International Ltd",
+            "value": 37423.05
+          },
+          {
+            "NAME": "Atco Laboratories Ltd",
+            "value": 143137.07
+          },
+          {
+            "NAME": "PharmEvo Pvt Ltd",
+            "value": 85093.22
+          },
+          {
+            "NAME": "Genix Pharma Pvt Ltd",
+            "value": 24272.53
+          },
+          {
+            "NAME": "Helix Pharma Pvt Ltd",
+            "value": 146383.67
+          },
+          {
+            "NAME": "Wilshire Laboratories",
+            "value": 44393.43
+          },
+          {
+            "NAME": "Zafa Pharmaceuticals",
+            "value": 114598.01
+          },
+          {
+            "NAME": "Remington Pharmaceuticals",
+            "value": 87820.47
+          },
+          {
+            "NAME": "Shaigan Pharmaceuticals",
+            "value": 125338.4
+          },
+          {
+            "NAME": "Horizon Pharmaceuticals",
+            "value": 144771.93
+          },
+          {
+            "NAME": "Scotmann Pharmaceuticals",
+            "value": 66650.58
+          },
+          {
+            "NAME": "Standard Drug Company",
+            "value": 107854.4
+          },
+          {
+            "NAME": "Medisure Laboratories",
+            "value": 91023.31
+          },
+          {
+            "NAME": "Valor Pharmaceuticals",
+            "value": 58675.96
+          }
+        ],
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "balances.supplier",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [
+            {
+              "table": "inventory.tbl_4",
+              "field": "NAME"
+            }
+          ],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_3": 120,
+            "inventory.tbl_5": 30,
+            "inventory.tbl_4": 31,
+            "sales.tbl_22": 406
+          },
+          "source_tables": [
+            "inventory.tbl_5",
+            "inventory.tbl_4"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true,
+        "slot_repairs": []
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 34,
+    "question": "Category ke hisaab se stock kitna hai?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify grouping:category missing",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_grouping:category_missing",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "inventory.on_hand_quantity",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME",
+              "op": "eq",
+              "value": {
+                "from_question": "product"
+              }
+            }
+          ],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 35,
+    "question": "Har cashier ne kitni billing ki?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify grouping:cashier dimension missing",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_grouping:cashier_dimension_missing",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 36,
+    "question": "Payment method wise collection dikhao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported missing amount:split tender",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_missing_amount:split_tender",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 37,
+    "question": "Medicine wise pichlay haftay ki sale chahiye.",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Recorded sales-line subtotal (previous calendar week; as of 2026-10-10): [{\"PRODUCT_NAME\": \"Motilium 10mg Tablets (Domperidone)\", \"value\": 390.0}, {\"PRODUCT_NAME\": \"Lipiget 40mg Tablets\", \"value\": 1650.0}, {\"PRODUCT_NAME\": \"Polyfax Eye Ointment\", \"value\": 380.0}, {\"PRODUCT_NAME\": \"Norvasc 5mg Tablets (Amlodipine)\", \"value\": 520.0}, {\"PRODUCT_NAME\": \"Ponstan 500mg Forte Tablets\", \"value\": 3400.0}, {\"PRODUCT_NAME\": \"Cravit 250mg Tablets\", \"value\": 370.0}, {\"PRODUCT_NAME\": \"Buscopan Plus Tablets\", \"value\": 705.0}, {\"PRODUCT_NAME\": \"Panadol 500mg Tablets\", \"value\": -41.0}, {\"PRODUCT_NAME\": \"Augmentin 625mg Tablets\", \"value\": 30.0}, {\"PRODUCT_NAME\": \"Risek 20mg Capsules\", \"value\": 117.5}, {\"PRODUCT_NAME\": \"Amoxil 500mg Capsules\", \"value\": 25.0}, {\"PRODUCT_NAME\": \"Brufen 400mg Tablets\", \"value\": 5.4}, {\"PRODUCT_NAME\": \"Disprin 300mg Soluble Tablets\", \"value\": 1.75}, {\"PRODUCT_NAME\": \"Glucophage 500mg Tablets\", \"value\": 23.0}, {\"PRODUCT_NAME\": \"Concor 5mg Tablets\", \"value\": 57.80000000000001}, {\"PRODUCT_NAME\": \"CaC 1000 Plus Effervescent Tablets\", \"value\": 112.0}, {\"PRODUCT_NAME\": \"Surbex Z High Potency\", \"value\": 29.299999999999997}, {\"PRODUCT_NAME\": \"Rigix 10mg Tablets\", \"value\": 32.4}, {\"PRODUCT_NAME\": \"Hydryllin Syrup\", \"value\": 260.0}, {\"PRODUCT_NAME\": \"Cravit 500mg Tablets\", \"value\": 158.0}, {\"PRODUCT_NAME\": \"Flagyl 400mg Tablets\", \"value\": 4.8}, {\"PRODUCT_NAME\": \"Lipiget 20mg Tablets\", \"value\": 162.5}, {\"PRODUCT_NAME\": \"Softin 10mg Tablets\", \"value\": 26.5}, {\"PRODUCT_NAME\": \"Polyfax Skin Ointment\", \"value\": 330.0}, {\"PRODUCT_NAME\": \"Panadol Extra Tablets\", \"value\": 6.0}, {\"PRODUCT_NAME\": \"Arinac Forte Tablets\", \"value\": 20.8}, {\"PRODUCT_NAME\": \"Betnovate Cream\", \"value\": 240.0}]. Amounts include all recorded statuses; this is not verified net revenue.",
+      "values": {
+        "status": "ok",
+        "metric": "sales.line_subtotal",
+        "value": [
+          {
+            "PRODUCT_NAME": "Motilium 10mg Tablets (Domperidone)",
+            "value": 390.0
+          },
+          {
+            "PRODUCT_NAME": "Lipiget 40mg Tablets",
+            "value": 1650.0
+          },
+          {
+            "PRODUCT_NAME": "Polyfax Eye Ointment",
+            "value": 380.0
+          },
+          {
+            "PRODUCT_NAME": "Norvasc 5mg Tablets (Amlodipine)",
+            "value": 520.0
+          },
+          {
+            "PRODUCT_NAME": "Ponstan 500mg Forte Tablets",
+            "value": 3400.0
+          },
+          {
+            "PRODUCT_NAME": "Cravit 250mg Tablets",
+            "value": 370.0
+          },
+          {
+            "PRODUCT_NAME": "Buscopan Plus Tablets",
+            "value": 705.0
+          },
+          {
+            "PRODUCT_NAME": "Panadol 500mg Tablets",
+            "value": -41.0
+          },
+          {
+            "PRODUCT_NAME": "Augmentin 625mg Tablets",
+            "value": 30.0
+          },
+          {
+            "PRODUCT_NAME": "Risek 20mg Capsules",
+            "value": 117.5
+          },
+          {
+            "PRODUCT_NAME": "Amoxil 500mg Capsules",
+            "value": 25.0
+          },
+          {
+            "PRODUCT_NAME": "Brufen 400mg Tablets",
+            "value": 5.4
+          },
+          {
+            "PRODUCT_NAME": "Disprin 300mg Soluble Tablets",
+            "value": 1.75
+          },
+          {
+            "PRODUCT_NAME": "Glucophage 500mg Tablets",
+            "value": 23.0
+          },
+          {
+            "PRODUCT_NAME": "Concor 5mg Tablets",
+            "value": 57.80000000000001
+          },
+          {
+            "PRODUCT_NAME": "CaC 1000 Plus Effervescent Tablets",
+            "value": 112.0
+          },
+          {
+            "PRODUCT_NAME": "Surbex Z High Potency",
+            "value": 29.299999999999997
+          },
+          {
+            "PRODUCT_NAME": "Rigix 10mg Tablets",
+            "value": 32.4
+          },
+          {
+            "PRODUCT_NAME": "Hydryllin Syrup",
+            "value": 260.0
+          },
+          {
+            "PRODUCT_NAME": "Cravit 500mg Tablets",
+            "value": 158.0
+          },
+          {
+            "PRODUCT_NAME": "Flagyl 400mg Tablets",
+            "value": 4.8
+          },
+          {
+            "PRODUCT_NAME": "Lipiget 20mg Tablets",
+            "value": 162.5
+          },
+          {
+            "PRODUCT_NAME": "Softin 10mg Tablets",
+            "value": 26.5
+          },
+          {
+            "PRODUCT_NAME": "Polyfax Skin Ointment",
+            "value": 330.0
+          },
+          {
+            "PRODUCT_NAME": "Panadol Extra Tablets",
+            "value": 6.0
+          },
+          {
+            "PRODUCT_NAME": "Arinac Forte Tablets",
+            "value": 20.8
+          },
+          {
+            "PRODUCT_NAME": "Betnovate Cream",
+            "value": 240.0
+          }
+        ],
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.line_subtotal",
+          "period": "previous_calendar_week",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME"
+            }
+          ],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_3": 120,
+            "sales.tbl_21": 130,
+            "sales.tbl_22": 406
+          },
+          "source_tables": [
+            "sales.tbl_22",
+            "sales.tbl_21"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true,
+        "slot_repairs": [
+          "product_sales_line_measure"
+        ]
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 38,
+    "question": "Mahine ke hisaab se purchase ka breakdown do.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis and status",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_basis_and_status",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 39,
+    "question": "Brand wise sab se zyada bikne wali items batao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 40,
+    "question": "Har batch ki expiry aur quantity alag batao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 41,
+    "question": "Din aur shift dono ke hisaab se sale dikhao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify grouping:shift dimension not supported",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_grouping:shift_dimension_not_supported",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.compare_periods",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": "previous_calendar_month",
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 42,
+    "question": "Har customer ki udhaar wali amount dikhao.",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Customer balance (unspecified; as of 2026-10-10): [{\"NAME\": \"Walk-in Cash Customer\", \"value\": 11132.56}, {\"NAME\": \"Dr. Tariq Mahmood Clinic\", \"value\": 10216.33}, {\"NAME\": \"Fatima Memorial Hospital Pharmacy\", \"value\": 6018.3}, {\"NAME\": \"Ali Raza\", \"value\": 1881.62}, {\"NAME\": \"Usman Tariq\", \"value\": 12768.59}, {\"NAME\": \"Zainab Bibi\", \"value\": 7589.08}, {\"NAME\": \"Muhammad Bilal\", \"value\": 14003.38}, {\"NAME\": \"Ayesha Siddiqua\", \"value\": 9997.78}, {\"NAME\": \"Kashif Mehmood\", \"value\": 13249.59}, {\"NAME\": \"Sobia Khan\", \"value\": 12784.78}, {\"NAME\": \"Hamza Siddiqui\", \"value\": 11206.14}, {\"NAME\": \"Dr. Asim Jamil Pediatrician\", \"value\": 4768.77}, {\"NAME\": \"Rukhsana Parveen\", \"value\": 4814.09}, {\"NAME\": \"Omer Farooq\", \"value\": 10109.7}, {\"NAME\": \"Nadia Pervez\", \"value\": 6105.88}, {\"NAME\": \"Shahid Iqbal\", \"value\": 2987.18}, {\"NAME\": \"Maryam Nawaz Clinic\", \"value\": 11477.71}, {\"NAME\": \"Waqas Ahmed\", \"value\": 6842.29}, {\"NAME\": \"Farhan Malik\", \"value\": 702.22}, {\"NAME\": \"Dr. Saima Rehman Family Care\", \"value\": 13240.67}, {\"NAME\": \"Hassan Sheikh\", \"value\": 11147.63}, {\"NAME\": \"Salman Khan\", \"value\": 5604.54}, {\"NAME\": \"Hina Khan\", \"value\": 6492.57}, {\"NAME\": \"Sana Abbasi\", \"value\": 8580.7}, {\"NAME\": \"Ahmed Qureshi\", \"value\": 7083.95}, {\"NAME\": \"Kamran Mirza\", \"value\": 284.04}, {\"NAME\": \"Ahmed Bhatti\", \"value\": 3235.92}, {\"NAME\": \"Tahir Ansari\", \"value\": 2966.87}, {\"NAME\": \"Sana Mirza\", \"value\": 8217.13}, {\"NAME\": \"Rabia Bhatti\", \"value\": 7235.64}, {\"NAME\": \"Ahmed Abbasi\", \"value\": 6141.14}, {\"NAME\": \"Sadia Chaudhry\", \"value\": 9998.11}, {\"NAME\": \"Zahid Abbasi\", \"value\": 385.34}, {\"NAME\": \"Junaid Abbasi\", \"value\": 61.86}, {\"NAME\": \"Tahir Awan\", \"value\": 7729.54}, {\"NAME\": \"Imran Qureshi\", \"value\": 7417.67}, {\"NAME\": \"Kamran Chaudhry\", \"value\": 14749.91}, {\"NAME\": \"Imran Ansari\", \"value\": 9491.9}, {\"NAME\": \"Rehan Qureshi\", \"value\": 8881.64}, {\"NAME\": \"Junaid Bhatti\", \"value\": 1527.45}, {\"NAME\": \"Junaid Malik\", \"value\": 7017.37}, {\"NAME\": \"Junaid Mirza\", \"value\": 6457.02}, {\"NAME\": \"Rabia Awan\", \"value\": 11968.9}, {\"NAME\": \"Sadia Malik\", \"value\": 13607.9}, {\"NAME\": \"Mehwish Chaudhry\", \"value\": 5784.09}, {\"NAME\": \"Kiran Siddiqui\", \"value\": 1457.44}, {\"NAME\": \"Rabia Qureshi\", \"value\": 11212.37}, {\"NAME\": \"Tahir Bhatti\", \"value\": 2314.3}, {\"NAME\": \"Zahid Siddiqui\", \"value\": 1409.41}, {\"NAME\": \"Imran Siddiqui\", \"value\": 10156.16}, {\"NAME\": \"Junaid Qureshi\", \"value\": 3247.74}, {\"NAME\": \"Kamran Abbasi\", \"value\": 8449.35}, {\"NAME\": \"Hassan Bhatti\", \"value\": 8794.79}, {\"NAME\": \"Hina Qureshi\", \"value\": 2442.14}, {\"NAME\": \"Hassan Qureshi\", \"value\": 903.5}, {\"NAME\": \"Hina Awan\", \"value\": 10062.69}].",
+      "values": {
+        "status": "ok",
+        "metric": "balances.customer",
+        "value": [
+          {
+            "NAME": "Walk-in Cash Customer",
+            "value": 11132.56
+          },
+          {
+            "NAME": "Dr. Tariq Mahmood Clinic",
+            "value": 10216.33
+          },
+          {
+            "NAME": "Fatima Memorial Hospital Pharmacy",
+            "value": 6018.3
+          },
+          {
+            "NAME": "Ali Raza",
+            "value": 1881.62
+          },
+          {
+            "NAME": "Usman Tariq",
+            "value": 12768.59
+          },
+          {
+            "NAME": "Zainab Bibi",
+            "value": 7589.08
+          },
+          {
+            "NAME": "Muhammad Bilal",
+            "value": 14003.38
+          },
+          {
+            "NAME": "Ayesha Siddiqua",
+            "value": 9997.78
+          },
+          {
+            "NAME": "Kashif Mehmood",
+            "value": 13249.59
+          },
+          {
+            "NAME": "Sobia Khan",
+            "value": 12784.78
+          },
+          {
+            "NAME": "Hamza Siddiqui",
+            "value": 11206.14
+          },
+          {
+            "NAME": "Dr. Asim Jamil Pediatrician",
+            "value": 4768.77
+          },
+          {
+            "NAME": "Rukhsana Parveen",
+            "value": 4814.09
+          },
+          {
+            "NAME": "Omer Farooq",
+            "value": 10109.7
+          },
+          {
+            "NAME": "Nadia Pervez",
+            "value": 6105.88
+          },
+          {
+            "NAME": "Shahid Iqbal",
+            "value": 2987.18
+          },
+          {
+            "NAME": "Maryam Nawaz Clinic",
+            "value": 11477.71
+          },
+          {
+            "NAME": "Waqas Ahmed",
+            "value": 6842.29
+          },
+          {
+            "NAME": "Farhan Malik",
+            "value": 702.22
+          },
+          {
+            "NAME": "Dr. Saima Rehman Family Care",
+            "value": 13240.67
+          },
+          {
+            "NAME": "Hassan Sheikh",
+            "value": 11147.63
+          },
+          {
+            "NAME": "Salman Khan",
+            "value": 5604.54
+          },
+          {
+            "NAME": "Hina Khan",
+            "value": 6492.57
+          },
+          {
+            "NAME": "Sana Abbasi",
+            "value": 8580.7
+          },
+          {
+            "NAME": "Ahmed Qureshi",
+            "value": 7083.95
+          },
+          {
+            "NAME": "Kamran Mirza",
+            "value": 284.04
+          },
+          {
+            "NAME": "Ahmed Bhatti",
+            "value": 3235.92
+          },
+          {
+            "NAME": "Tahir Ansari",
+            "value": 2966.87
+          },
+          {
+            "NAME": "Sana Mirza",
+            "value": 8217.13
+          },
+          {
+            "NAME": "Rabia Bhatti",
+            "value": 7235.64
+          },
+          {
+            "NAME": "Ahmed Abbasi",
+            "value": 6141.14
+          },
+          {
+            "NAME": "Sadia Chaudhry",
+            "value": 9998.11
+          },
+          {
+            "NAME": "Zahid Abbasi",
+            "value": 385.34
+          },
+          {
+            "NAME": "Junaid Abbasi",
+            "value": 61.86
+          },
+          {
+            "NAME": "Tahir Awan",
+            "value": 7729.54
+          },
+          {
+            "NAME": "Imran Qureshi",
+            "value": 7417.67
+          },
+          {
+            "NAME": "Kamran Chaudhry",
+            "value": 14749.91
+          },
+          {
+            "NAME": "Imran Ansari",
+            "value": 9491.9
+          },
+          {
+            "NAME": "Rehan Qureshi",
+            "value": 8881.64
+          },
+          {
+            "NAME": "Junaid Bhatti",
+            "value": 1527.45
+          },
+          {
+            "NAME": "Junaid Malik",
+            "value": 7017.37
+          },
+          {
+            "NAME": "Junaid Mirza",
+            "value": 6457.02
+          },
+          {
+            "NAME": "Rabia Awan",
+            "value": 11968.9
+          },
+          {
+            "NAME": "Sadia Malik",
+            "value": 13607.9
+          },
+          {
+            "NAME": "Mehwish Chaudhry",
+            "value": 5784.09
+          },
+          {
+            "NAME": "Kiran Siddiqui",
+            "value": 1457.44
+          },
+          {
+            "NAME": "Rabia Qureshi",
+            "value": 11212.37
+          },
+          {
+            "NAME": "Tahir Bhatti",
+            "value": 2314.3
+          },
+          {
+            "NAME": "Zahid Siddiqui",
+            "value": 1409.41
+          },
+          {
+            "NAME": "Imran Siddiqui",
+            "value": 10156.16
+          },
+          {
+            "NAME": "Junaid Qureshi",
+            "value": 3247.74
+          },
+          {
+            "NAME": "Kamran Abbasi",
+            "value": 8449.35
+          },
+          {
+            "NAME": "Hassan Bhatti",
+            "value": 8794.79
+          },
+          {
+            "NAME": "Hina Qureshi",
+            "value": 2442.14
+          },
+          {
+            "NAME": "Hassan Qureshi",
+            "value": 903.5
+          },
+          {
+            "NAME": "Hina Awan",
+            "value": 10062.69
+          }
+        ],
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "balances.customer",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [
+            {
+              "table": "inventory.tbl_7",
+              "field": "NAME"
+            }
+          ],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_8": 56,
+            "inventory.tbl_3": 120,
+            "inventory.tbl_7": 56,
+            "sales.tbl_22": 406
+          },
+          "source_tables": [
+            "inventory.tbl_8",
+            "inventory.tbl_7"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true,
+        "slot_repairs": []
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 43,
+    "question": "Supplier aur medicine ke hisaab se purchase report do.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis and status",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_basis_and_status",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 44,
+    "question": "Week wise profit kitna nikla?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify profit basis:gross or net",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_profit_basis:gross_or_net",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 45,
+    "question": "Har company ki expired stock value batao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify inventory value basis:purchase cost or sale price",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 46,
+    "question": "Price range ke hisaab se products group kar do.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:counterfactual forecast",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_operation:counterfactual_forecast",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 47,
+    "question": "Har month kitne returns aye?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify return status:unmapped",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_return_status:unmapped",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.compare_periods",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": "previous_calendar_month",
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 48,
+    "question": "Har medicine ki average selling price batao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity ranking",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 49,
+    "question": "Doctor ya prescription reference wise sale dikhao, agar record hai.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported unmapped semantics:INVOICE MODE",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_unmapped_semantics:INVOICE_MODE",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 50,
+    "question": "Cash aur online payments ka rozana breakdown do.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported missing amount:split tender",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_missing_amount:split_tender",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 51,
+    "question": "Panadol 500 ka kitna stock para hai?",
+    "expected_status": "ready",
+    "result": {
+      "answer": "On hand quantity (unspecified; as of 2026-10-10): 59.0.",
+      "values": {
+        "status": "ok",
+        "metric": "inventory.on_hand_quantity",
+        "value": 59.0,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "inventory.on_hand_quantity",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME",
+              "op": "eq",
+              "value": {
+                "from_question": "product"
+              }
+            }
+          ],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_3": 120,
+            "inventory.tbl_10": 248,
+            "inventory.tbl_2": 20,
+            "sales.tbl_22": 406
+          },
+          "source_tables": [
+            "inventory.tbl_10",
+            "inventory.tbl_3",
+            "inventory.tbl_2"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true,
+        "slot_repairs": []
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 52,
+    "question": "Panadol Extra ki kitni strips nikli hain?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:pack or sub item",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:pack_or_sub_item",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 53,
+    "question": "Augmentin 625 ki last purchase kab hui?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis and status",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_basis_and_status",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 54,
+    "question": "Augmentin 1 gram ki expiry check karo.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify time range:day count missing",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_time_range:day_count_missing",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_time_range:day_count_missing",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 55,
+    "question": "Brufen 400 ki sale batao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: The calculation planners disagree; specify the metric explicitly",
+      "values": {
+        "status": "clarification",
+        "reason": "The calculation planners disagree; specify the metric explicitly",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.line_subtotal",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME",
+              "op": "eq",
+              "value": {
+                "from_question": "product"
+              }
+            }
+          ],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 56,
+    "question": "Disprin ka rate aur quantity batao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "unsupported",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 57,
+    "question": "Flagyl 400 kitni biki?",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 58,
+    "question": "Calpol syrup ki bottles kitni hain?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 59,
+    "question": "Risek 20mg available hai?",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Calculation unavailable: A named medicine was omitted from the plan filter",
+      "values": {
+        "status": "clarification",
+        "reason": "A named medicine was omitted from the plan filter",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "inventory.on_hand_quantity",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 60,
+    "question": "Risek 40 ki sale ka record dikhao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: The calculation planners disagree; specify the metric explicitly",
+      "values": {
+        "status": "clarification",
+        "reason": "The calculation planners disagree; specify the metric explicitly",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_count",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 61,
+    "question": "Ponstan Forte ka stock check karna.",
+    "expected_status": "ready",
+    "result": {
+      "answer": "On hand quantity (unspecified; as of 2026-10-10): 336.0.",
+      "values": {
+        "status": "ok",
+        "metric": "inventory.on_hand_quantity",
+        "value": 336.0,
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "inventory.on_hand_quantity",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME",
+              "op": "eq",
+              "value": {
+                "from_question": "product"
+              }
+            }
+          ],
+          "sort": null,
+          "limit": null
+        },
+        "provenance": {
+          "tables_read": {
+            "inventory.tbl_3": 120,
+            "inventory.tbl_10": 248,
+            "inventory.tbl_2": 20,
+            "sales.tbl_22": 406
+          },
+          "source_tables": [
+            "inventory.tbl_10",
+            "inventory.tbl_3",
+            "inventory.tbl_2"
+          ],
+          "as_of": "2026-10-10",
+          "read_only": true
+        },
+        "planner": "asaan_assisted_qwen",
+        "qwen_called": true,
+        "slot_repairs": []
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 62,
+    "question": "Nuberol Forte ka rate kitna laga hua hai?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:counterfactual forecast",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:counterfactual_forecast",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_operation:counterfactual_forecast",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 63,
+    "question": "Arinac Forte ka koi batch expire to nahi ho raha?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:price trend not in plan catalog",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 64,
+    "question": "Glucophage 500 ki pichlay mahine sale kitni thi?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: A named medicine was omitted from the plan filter",
+      "values": {
+        "status": "clarification",
+        "reason": "A named medicine was omitted from the plan filter",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "previous_calendar_month",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 65,
+    "question": "Concor 5mg ki kitni tablets baqi hain?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:pack or sub item",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:pack_or_sub_item",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 66,
+    "question": "Panadol aur Panadol Extra ki sale alag alag batao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: The calculation planners disagree; specify the metric explicitly",
+      "values": {
+        "status": "clarification",
+        "reason": "The calculation planners disagree; specify the metric explicitly",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.units_recorded",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [
+            {
+              "table": "sales.tbl_22",
+              "field": "UNIT_NAME"
+            }
+          ],
+          "filters": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME",
+              "op": "eq",
+              "value": {
+                "from_question": "product"
+              }
+            }
+          ],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 67,
+    "question": "Augmenten naam se koi item hai ya Augmentin?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify grouping:unrequested breakdown",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_grouping:unrequested_breakdown",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "inventory.batch_at_or_below_reorder",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME"
+            },
+            {
+              "table": "inventory.tbl_10",
+              "field": "BATCH_NUMBER"
+            }
+          ],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 68,
+    "question": "Brufan likha hua ho to Brufen ka record milta hai?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify referent:record type missing",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_referent:record_type_missing",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "purchases.last_received_unit_price",
+          "period": "all_available",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME",
+              "op": "eq",
+              "value": {
+                "from_question": "product"
+              }
+            }
+          ],
+          "sort": {
+            "direction": "desc",
+            "field": "DELIVERY_DATE"
+          },
+          "limit": 1
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 69,
+    "question": "Paracetamol naam wali tamam items dikhao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 70,
+    "question": "Omeprazole ki mukhtalif brands ki quantity batao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify grouping:unrequested breakdown",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_grouping:unrequested_breakdown",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.units_recorded",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME"
+            },
+            {
+              "table": "sales.tbl_22",
+              "field": "UNIT_NAME"
+            }
+          ],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 71,
+    "question": "Aaj ka hisaab?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: Medicine name is missing, ambiguous, or not an exact database name",
+      "values": {
+        "status": "unavailable",
+        "reason": "Medicine name is missing, ambiguous, or not an exact database name",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.units_recorded",
+          "period": "today",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [
+            {
+              "table": "sales.tbl_22",
+              "field": "UNIT_NAME"
+            }
+          ],
+          "filters": [
+            {
+              "table": "sales.tbl_22",
+              "field": "PRODUCT_NAME",
+              "op": "eq",
+              "value": {
+                "from_question": "product"
+              }
+            }
+          ],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 72,
+    "question": "Kitna bana?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: unsupported missing concept:operating expense allocation",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_concept:operating_expense_allocation",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_missing_concept:operating_expense_allocation",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 73,
+    "question": "Kal wala record dikhao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify referent:record type missing",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_referent:record_type_missing",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_count",
+          "period": "yesterday",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 74,
+    "question": "Woh bukhar wali goli kitni hai?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 75,
+    "question": "Pichli dafa jo dawa mangwai thi us ka kya scene hai?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify referent:product",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_referent:product",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 76,
+    "question": "Is ka rate batao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis:sent or received",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis:sent_or_received",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_basis:sent_or_received",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 77,
+    "question": "Woh 500mg wali kitni biki?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 78,
+    "question": "Pichlay mahine se zyada hai ya kam?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify comparison:not requested",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_comparison:not_requested",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.compare_periods",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": "previous_calendar_month",
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": 1
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 79,
+    "question": "Stock ka kya haal hai?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify threshold:critical stock",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 80,
+    "question": "Kaun si dawa chal rahi hai?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:price trend not in plan catalog",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 81,
+    "question": "Woh supplier ka kitna baqi hai?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: unsupported missing concept:supplier due date",
+      "values": {
+        "status": "clarification",
+        "reason": "unsupported_missing_concept:supplier_due_date",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 82,
+    "question": "Sab se zyada kis ka hai?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity ranking",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 83,
+    "question": "Us brand ka report nikaal do.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify referent:product",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_referent:product",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_referent:product",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 84,
+    "question": "Kitni bach gayi hain?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify referent:missing context",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_referent:missing_context",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "inventory.at_or_below_reorder_batch_count",
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 85,
+    "question": "Woh kal wali entry kahan hai?",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 86,
+    "question": "Profit batao, lekin sirf asli wala.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify profit basis:gross or net",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_profit_basis:gross_or_net",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_profit_basis:gross_or_net",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 87,
+    "question": "Jo jaldi khatam ho rahi hai woh batao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:price trend not in plan catalog",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_operation:price_trend_not_in_plan_catalog",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 88,
+    "question": "Is haftay wala compare kar do.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify comparison:second period missing",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_comparison:second_period_missing",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.compare_periods",
+          "period": "current_calendar_week",
+          "days": null,
+          "comparison_period": "previous_calendar_month",
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 89,
+    "question": "Woh neeli packing wali tablet available hai?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:pack or sub item",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:pack_or_sub_item",
+        "plan": null,
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 90,
+    "question": "Mujhe sirf important cheezen bata do.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase status:sent status code unmapped",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_status:sent_status_code_unmapped",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_status:sent_status_code_unmapped",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 91,
+    "question": "Pehle Panadol ki sale batao, phir usi ka stock.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:demand forecast",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_operation:demand_forecast",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_operation:demand_forecast",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 92,
+    "question": "Kal ki sale mein se returns hata kar total do.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify return status:unmapped",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_return_status:unmapped",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "yesterday",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 93,
+    "question": "Is mahine top five dawaiyan aur unki quantities batao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: unsupported operation:ranking or max not in plan",
+      "values": {
+        "status": "clarification",
+        "reason": "unsupported_operation:ranking_or_max_not_in_plan",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "inventory.on_hand_quantity",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [
+            {
+              "table": "inventory.tbl_3",
+              "field": "NAME",
+              "op": "eq",
+              "value": {
+                "from_question": "product"
+              }
+            }
+          ],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 94,
+    "question": "Pichlay haftay ki purchase supplier wise dikhao, sab se bari pehle.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify purchase basis and status",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_purchase_basis_and_status",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_purchase_basis_and_status",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 95,
+    "question": "Jo medicines 30 din mein expire hongi unki total value bhi batao.",
+    "expected_status": "clarification",
+    "result": {
+      "answer": "Calculation unavailable: clarify inventory value basis:purchase cost or sale price",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_inventory_value_basis:purchase_cost_or_sale_price",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 96,
+    "question": "Panadol ki sirf cash wali sale dikhao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: unsupported missing amount:split tender",
+      "values": {
+        "status": "unsupported",
+        "reason": "unsupported_missing_amount:split_tender",
+        "plan": {
+          "status": "unsupported",
+          "reason": "unsupported_missing_amount:split_tender",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 97,
+    "question": "Is month antibiotics ki sale daily breakdown mein do.",
+    "expected_status": "ready",
+    "result": {
+      "answer": "Calculation unavailable: The calculation planners disagree; specify the metric explicitly",
+      "values": {
+        "status": "clarification",
+        "reason": "The calculation planners disagree; specify the metric explicitly",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_count",
+          "period": "current_month",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [
+            {
+              "table": "sales.tbl_21",
+              "field": "TIME_STAMP"
+            }
+          ],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 98,
+    "question": "Aaj ke bills mein sab se bara bill kitne ka tha?",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: The calculation planners disagree; specify the metric explicitly",
+      "values": {
+        "status": "clarification",
+        "reason": "The calculation planners disagree; specify the metric explicitly",
+        "plan": {
+          "status": "ready",
+          "reason": "",
+          "calculation": "sales.invoice_total",
+          "period": "today",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": {
+            "direction": "desc",
+            "field": "SUB_TOTAL"
+          },
+          "limit": 1
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 99,
+    "question": "September mein jo dawa sab se zyada biki uska October stock batao.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify unit basis:cross product quantity ranking",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_unit_basis:cross_product_quantity_ranking",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  },
+  {
+    "id": 100,
+    "question": "Kam stock wali dawaiyan dikhao, lekin sirf jo roz bikti hain.",
+    "expected_status": "unsupported",
+    "result": {
+      "answer": "Calculation unavailable: clarify threshold:critical stock",
+      "values": {
+        "status": "clarification",
+        "reason": "clarify_threshold:critical_stock",
+        "plan": {
+          "status": "clarification",
+          "reason": "clarify_threshold:critical_stock",
+          "calculation": null,
+          "period": "unspecified",
+          "days": null,
+          "comparison_period": null,
+          "group_by": [],
+          "filters": [],
+          "sort": null,
+          "limit": null
+        },
+        "planner": "asaan_assisted_qwen"
+      },
+      "source_rows": []
+    }
+  }
+]

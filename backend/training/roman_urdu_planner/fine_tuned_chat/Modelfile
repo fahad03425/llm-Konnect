@@ -1,0 +1,5 @@
+FROM qwen2.5:3b
+ADAPTER ./adapter.gguf
+PARAMETER num_ctx 4096
+PARAMETER temperature 0
+PARAMETER num_predict 512

@@ -1,0 +1,63 @@
+{
+  "version": "1.0",
+  "schema_id": "asaan_pos_group_v1",
+  "purpose": "Translate a Roman Urdu pharmacy analytics question into a database-grounded calculation plan. The model chooses intent and calculation spec only; deterministic application code executes it. Never generate SQL or calculate result values.",
+  "output_keys": [
+    "status",
+    "reason",
+    "intent",
+    "calculation",
+    "source_tables",
+    "measure",
+    "time",
+    "comparison",
+    "group_by",
+    "filters",
+    "sort",
+    "limit"
+  ],
+  "statuses": [
+    "ready",
+    "clarification",
+    "unsupported"
+  ],
+  "calculation_shape": {
+    "id": "catalog calculation id",
+    "op": "sum|count_distinct|sum_difference|ratio_percent|sum_product|filter_field_lt_field|select_rows|latest_by_date|compare_sum_across_periods|sum_by_product_condition|count_distinct_where_field_lt_field|latest_by_group|filter_field_lte_field|count_distinct_where_field_lte_field|inventory_value",
+    "field": "exact database column or null when formula is named"
+  },
+  "time_shape": {
+    "period": "today|yesterday|current_calendar_week|previous_calendar_week|current_month|previous_calendar_month|last_n_days|next_n_days|all_available|unspecified|next_calendar_month",
+    "days": "positive integer only for last_n_days/next_n_days; null for next_calendar_month",
+    "field": "exact database date column"
+  },
+  "rules": [
+    "Use only the schema and calculation IDs in this package.",
+    "Use only exact table and column names from schema.json. Prefix source tables with sales. or inventory.",
+    "Never return SQL or a numeric answer.",
+    "Never sum both invoice-header totals and line totals for the same sales calculation.",
+    "Invoice total uses sales.tbl_21.GRAND_TOTAL; product line revenue uses sales.tbl_22.SUB_TOTAL. Keep these distinct.",
+    "Recorded gross profit is based on sales.tbl_22.SUB_TOTAL minus sales.tbl_22.PURCHASE_SUB_TOTAL; do not call this net profit.",
+    "Batch stock is recorded in inventory.tbl_10.QUANTITY. Do not convert packs to tablets unless explicitly requested and conversion semantics are available.",
+    "For stock below reorder, compare each batch quantity with its recorded REORDER_LEVEL unless the question explicitly asks product-total stock; product-level threshold semantics need confirmation.",
+    "Do not apportion mixed tender invoice value across payment names: sales.tbl_23 has no amount field.",
+    "A plain profit question needs clarification between gross and net.",
+    "A critical-low threshold needs clarification unless the question says below REORDER_LEVEL.",
+    "Inventory valuation must distinguish purchase-cost basis from estimated sale-price basis.",
+    "Unsupported/clarification plans must have null intent and calculation, empty source_tables/group_by/filters, unspecified time with null field, null sort/limit.",
+    "Ready plans use empty reason. Non-ready plans use stable reason codes.",
+    "“Is haftay” means current_calendar_week; “pichlay haftay” means previous_calendar_week. Do not treat these as ambiguous.",
+    "When a calculation has a comparison object, measure the primary period in time and the comparison period in comparison; do not fold them into one range.",
+    "Stock reorder comparison is batch-level only when the user asks about batches. Product-level threshold questions need clarification because reorder levels vary by batch.",
+    "Use next_calendar_month for “aglay mahinay” when it means the upcoming calendar month; use next_n_days only for explicit rolling day windows.",
+    "For a count of batches below their row-level reorder value, use inventory.below_reorder_batch_count; do not return a row list as a count.",
+    "For latest price by product, use the per-product latest_by_group calculation with no global limit. A single global latest row does not answer a per-product question.",
+    "Asaan POS INVOICE_MODE means invoice versus sales receipt in the manual; it does not identify prescriptions. Prescription revenue is unsupported because no prescription field/reference is available.",
+    "The manual says reaching a reorder level triggers a purchase order: use QUANTITY < REORDER_LEVEL only for explicitly 'below'; use <= for at/reached threshold or restock-needed wording. Compare at the same batch row grain.",
+    "For product-level stock, exclude SERVICE_ITEM products. Aggregate batches to product first. Missing batch rows are missing-data unless policy explicitly defines them as zero; the attached group had at least one stock row per product.",
+    "QUANTITY is in a product's configured main unit; report each product with UNIT_NAME. Do not sum different main units across products. Sub-items can be converted only with positive ITEMS_PER_UNIT and the product's SUB_UNIT_NAME.",
+    "Purchase order TOTAL is a recorded header value. Generic purchase wording needs date-basis clarification. Numeric purchase STATUS values are unmapped, so SENT_DATE alone cannot prove an order was sent/completed. Answer only explicitly all-status recorded totals until status codes are mapped.",
+    "Latest SENT_DATE prices are conditional until purchase STATUS codes are mapped. For explicit latest-received prices, require RECEIVED_QUANTITY > 0 and order by DELIVERY_DATE. Per-product latest means one latest eligible price per product, with no global limit.",
+    "Inventory value uses batch main quantity times the recorded per-main-unit price plus sub-items times price divided by ITEMS_PER_UNIT; exclude service items and fail closed for invalid conversion factors."
+  ]
+}

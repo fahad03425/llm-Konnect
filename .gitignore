@@ -1,0 +1,211 @@
+# ==========================================
+# Environments & Secrets
+# ==========================================
+.env
+*.env
+.env.*
+*.env.*
+!.env.example
+!.env.template
+.vault_key
+*.vault_key
+*.key
+*.pem
+*.cert
+backend/enc
+
+# ==========================================
+# Python Environments & Interpreters
+# ==========================================
+.venv/
+.venv*/
+venv/
+venv*/
+env/
+env*/
+ENV/
+backend/venv/
+backend/.venv/
+.test-python313/
+.test-python313-embed.zip
+.test-wheelhouse/
+
+# ==========================================
+# Bytecode & Caches
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+*.so
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+
+# ==========================================
+# Testing, Diagnostics & Coverage
+# ==========================================
+.pytest_cache/
+**/.pytest_cache/
+.pytest-*/
+**/.pytest-*/
+.test-tmp/
+**/.test-tmp/
+backend/.pytest-tmp/
+.diagnostics/
+**/.diagnostics/
+backend/.diagnostics/
+.coverage
+.coverage.*
+htmlcov/
+.nox/
+.tox/
+
+# ==========================================
+# Databases, Vector Stores & Local Storage
+# ==========================================
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.stardb
+chroma/
+**/chroma/
+chroma.sqlite3
+data/storage/
+backend/data/storage/
+data/uploads/
+backend/data/uploads/
+uploads/
+data/speech/
+backend/data/speech/
+
+# Whitelist tracked fixture/sample databases & csv
+!data/samples/*.csv
+!data/samples/*.db
+!data/samples/.gitkeep
+!**/data/samples/*.csv
+!**/data/samples/*.db
+!**/data/samples/.gitkeep
+!backend/app/regulatory/seed/drap_seed.sqlite3
+
+# ==========================================
+# Machine Learning Weights & Checkpoints
+# ==========================================
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.onnx
+*.joblib
+*.ckpt
+*.tflite
+*.h5
+checkpoint/
+checkpoints/
+**/checkpoint/
+**/checkpoints/
+checkpoint-*/
+**/checkpoint-*/
+*_cache/
+**/*_cache/
+*package_smoke/
+**/*_package_smoke/
+
+# Whitelist frozen reference adapter files required by validation manifests (< 15MB)
+!backend/training/roman_urdu_planner/fine_tuned_chat/reference*/adapter_model.safetensors
+
+# ==========================================
+# Training Evaluation Runs & Experiment Dumps
+# ==========================================
+backend/training/**/schema_eval_v3/
+backend/training/**/project_shadow_*_results/
+backend/training/**/capped_pilot_*/
+backend/training/**/full100_*/
+backend/training/**/artifacts/external_*/
+
+# ==========================================
+# Archives & Bundles
+# ==========================================
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+
+# ==========================================
+# Benchmark Outputs & Evaluation Reports
+# ==========================================
+debug.json
+reports/
+backend/reports/
+**/reports/
+*_results.json
+*_benchmark_results.json
+*_fresh_results.json
+report_*.json
+pharmacy_*.json
+backend/*_results.json
+backend/report_*.json
+backend/pharmacy_*.json
+
+# ==========================================
+# Desktop, Frontend & Rust / Tauri Build
+# ==========================================
+node_modules/
+desktop/node_modules/
+dist/
+desktop/dist/
+dist-ssr/
+desktop/dist-ssr/
+target/
+desktop/src-tauri/target/
+**/target/
+gen/schemas/
+desktop/src-tauri/gen/schemas/
+*.tsbuildinfo
+
+# ==========================================
+# Logs & Temporary Files
+# ==========================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.bak
+*.tmp
+*.temp
+*.writing
+*~
+
+# ==========================================
+# Operating System & IDE Files
+# ==========================================
+.DS_Store
+.DS_Store?
+._*
+[Tt]humbs.db
+ehthumbs.db
+[Dd]esktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ==========================================
+# Temporary Test UI & Local Scratches
+# ==========================================
+_local_test_ui/
