@@ -262,10 +262,30 @@ def read_universal_snapshot(sources: Tuple[str, Any], plan: Dict[str, Any], doma
         raise ValueError(f'Unknown source mode: {mode}')
 
 
-def resolve_data_sources(file_ids: Optional[List[str]], source_files: Optional[List[str]], registry: Any) -> Optional[Tuple[str, Any]]:
+def resolve_data_sources(
+    file_ids: Optional[List[str]],
+    source_files: Optional[List[str]],
+    registry: Any,
+    domain: Optional[str] = None,
+) -> Optional[Tuple[str, Any]]:
     """Determine whether selected sources are Asaan SQLite databases, generic files, or connected SQL databases."""
     if not file_ids and not source_files:
-        return None
+        if not domain or not hasattr(registry, 'list_files'):
+            return None
+        try:
+            active_records = registry.list_files(domain=domain)
+        except TypeError:
+            active_records = registry.list_files()
+        active_records = [r for r in (active_records or []) if getattr(r, 'status', 'active') == 'active']
+        if not active_records:
+            return None
+        file_ids = [r.file_id for r in active_records if getattr(r, 'file_id', None)]
+        if not file_ids:
+            return None
+        # Avoid raising mixed-scope errors during implicit default fallback
+        implicit_fallback = True
+    else:
+        implicit_fallback = False
 
     from app.analytics.asaan_pos import selected_sources, TABLES
 
@@ -302,6 +322,8 @@ def resolve_data_sources(file_ids: Optional[List[str]], source_files: Optional[L
         if r.source_type == 'file' or str(r.file_path).lower().endswith(('.xlsx', '.xls', '.csv', '.tsv', '.txt'))
     ]
     if generic_files and len(generic_files)!=len(selected_records):
+        if implicit_fallback:
+            return None
         raise ValueError('Mixed file/database selections require separate calculations')
     if generic_files:
         return ('generic_files', generic_files)
@@ -312,8 +334,12 @@ def resolve_data_sources(file_ids: Optional[List[str]], source_files: Optional[L
         if r.source_type == 'database' and (r.group_name or '').casefold() not in TABLES
     ]
     if len({r.group_name.casefold() for r in db_records})>1:
+        if implicit_fallback:
+            return None
         raise ValueError('Select one connected database per verified calculation')
     if db_records and len(db_records)!=len(selected_records):
+        if implicit_fallback:
+            return None
         raise ValueError('Mixed database scope is not mapped')
     if db_records:
         db_name = db_records[0].group_name

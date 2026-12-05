@@ -667,7 +667,7 @@ def answer(question,request):
         aggregation_issue=average_clarification(effective_question,execution_plan,details)
         from app.analytics.recorded_execution import required_source
         from app.analytics.generic_source import resolve_data_sources, read_universal_snapshot
-        universal_sources = resolve_data_sources(request.file_ids, request.source_files, file_registry) if not conflict and aggregation_issue is None and request_issue is None and execution_plan['scope']=='own' else None
+        universal_sources = resolve_data_sources(request.file_ids, request.source_files, file_registry, getattr(request, 'domain', 'pharmacy')) if not conflict and aggregation_issue is None and request_issue is None and execution_plan['scope']=='own' else None
         from app.analytics.capability_service import try_execute
         capability_outcome=try_execute(execution_plan,universal_sources,today,details,getattr(request,'domain','pharmacy')) if not conflict and aggregation_issue is None and request_issue is None else None
         if request_issue is not None:

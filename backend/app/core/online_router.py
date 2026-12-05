@@ -15,6 +15,7 @@ import json
 import logging
 import re
 import sqlite3
+from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Sequence
 
 from app.core.llm import llm
@@ -126,6 +127,55 @@ def _has_unstructured_files(
     return False
 
 
+def _strip_redundant_customer_join(sql: str, schema_meta: Dict[str, Any]) -> str:
+    """Strip redundant JOINs to `inventory.tbl_8` when `sales.tbl_21.CUSTOMER` already holds customer names
+    and no `tbl_8`-only columns (like BALANCE, CREDIT_LIMIT, PHONE, ADDRESS) are referenced.
+    """
+    if not sql or not re.search(r"\bsales\.tbl_21\b", sql, re.IGNORECASE) or not re.search(r"\binventory\.tbl_8\b", sql, re.IGNORECASE):
+        return sql
+
+    tables_meta = (schema_meta or {}).get("tables") or {}
+    t21_cols = {str(c).upper() for c in (tables_meta.get("sales.tbl_21", {}).get("columns") or [])}
+    if t21_cols and "CUSTOMER" not in t21_cols:
+        return sql
+
+    join_pat = re.compile(
+        r"\b(?:INNER\s+|LEFT\s+(?:OUTER\s+)?)?JOIN\s+inventory\.tbl_8(?:\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_]*))?\s+ON\s+"
+        r"([^\n;]+?)(?=\s+(?:WHERE|GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|(?:INNER\s+|LEFT\s+|CROSS\s+)?JOIN)\b|\s*$)",
+        re.IGNORECASE,
+    )
+    m = join_pat.search(sql)
+    if not m:
+        return sql
+
+    c_alias = m.group(1) or "inventory.tbl_8"
+    from_m = re.search(
+        r"\bFROM\s+sales\.tbl_21(?:\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_]*))?\b",
+        sql,
+        re.IGNORECASE,
+    )
+    s_ref = "sales.tbl_21"
+    if from_m and from_m.group(1):
+        cand = from_m.group(1)
+        if cand.upper() not in {"INNER", "LEFT", "JOIN", "WHERE", "GROUP", "ORDER", "LIMIT", "ON"}:
+            s_ref = cand
+
+    without_join = sql[: m.start()] + sql[m.end() :]
+    ref_prefix = re.escape(c_alias)
+    other_refs = re.findall(rf"\b{ref_prefix}\.([A-Za-z_][A-Za-z0-9_]*)\b", without_join, flags=re.IGNORECASE)
+    allowed_name_cols = {"NAME", "CUSTOMER", "CUSTOMER_NAME", "TITLE", "FULL_NAME"}
+    if any(col.upper() not in allowed_name_cols for col in other_refs):
+        return sql
+
+    rewritten = re.sub(
+        rf"\b{ref_prefix}\.(?:NAME|CUSTOMER|CUSTOMER_NAME|TITLE|FULL_NAME)\b",
+        f"{s_ref}.CUSTOMER",
+        without_join,
+        flags=re.IGNORECASE,
+    )
+    return re.sub(r"\s{2,}", " ", rewritten).strip()
+
+
 def route_and_answer_online(
     question: str,
     *,
@@ -144,6 +194,24 @@ def route_and_answer_online(
     """
     if not (hasattr(llm, "is_online_mode") and llm.is_online_mode()):
         return None
+
+    from app.analytics.forecast import is_sales_forecast_question, answer_dynamic_sales_forecast
+    if is_sales_forecast_question(question):
+        fc_res = answer_dynamic_sales_forecast(question, file_ids, source_files, domain=domain)
+        if fc_res and fc_res.get("answer"):
+            ans_md = fc_res["answer"]
+            if (fc_res.get("values") or {}).get("status") == "ok":
+                plain_for_insight = re.sub(r"```forecast-chart[\s\S]*?```", "", ans_md, flags=re.IGNORECASE).strip()
+                insight = _synthesize_sql_insight(question, plain_for_insight, domain=domain)
+                if insight:
+                    ans_md = f"{ans_md}\n\n{insight}"
+            return {
+                "action": "sql",
+                "route": "analytics",
+                "answer": ans_md,
+                "values": {**(fc_res.get("values") or {}), "engine": "online_forecast"},
+                "sources": fc_res.get("sources") or [],
+            }
 
     from app.rag.dynamic_sql_analyst import (
         _build_schema_context,
@@ -184,6 +252,13 @@ def route_and_answer_online(
         f"Unstructured documents (PDF/text/policies) available: {'YES' if has_unstructured else 'NO'}."
     )
 
+    _today = date.today()
+    _today_iso = _today.isoformat()
+    _yesterday_iso = (_today - timedelta(days=1)).isoformat()
+    _last7_start = (_today - timedelta(days=6)).isoformat()
+    _last10_start = (_today - timedelta(days=9)).isoformat()
+    _last30_start = (_today - timedelta(days=29)).isoformat()
+
     system_prompt = (
         f"You are the intelligent router and SQL analyst for LLM-Konnect ({domain} business intelligence).\n"
         "Respond with ONLY a valid JSON object with keys: `action`, `sql`, `answer`, `needs_insight`.\n\n"
@@ -198,12 +273,15 @@ def route_and_answer_online(
         "- Resolve multi-turn follow-ups using History (e.g. if Assistant showed a numbered table and User replied '1', execute the SQL for option 1 immediately; NEVER ask to clarify again!).\n"
         "- Filter `COALESCE(RETURNED, 0) = 0` or `COALESCE(IsCancelled, 0) = 0` when that column exists.\n"
         "- For sales/purchase totals, use the `(amount)` column on `[role: headers ...]` / `[role: purchase_headers ...]`. For suppliers, query `inventory.tbl_14` (purchase orders, `VENDOR_ID`, `TOTAL`) and join `[role: suppliers ...]` (`inventory.tbl_5` on `VENDOR_ID = ID`) if present to show supplier names.\n"
+        "- Customer single-table rule: NEVER join `inventory.tbl_8` (or any customer lookup table) when `sales.tbl_21` (or `[role: headers ...]`) already has a `CUSTOMER` name column — select/group/filter `sales.tbl_21.CUSTOMER` directly unless credit/khata balance fields exclusive to `inventory.tbl_8` are requested.\n"
+        f"- Relative date rules (current local date is '{_today_iso}', yesterday is '{_yesterday_iso}'): ALWAYS use explicit bounded ISO date literals (`BETWEEN 'YYYY-MM-DD' AND 'YYYY-MM-DD'`) and NEVER use an unbounded `>= DATE('now', '-N days')` (datasets can include future dates). Specifically, when '{_today_iso}' falls within the table's date range: 'today'/'aaj' => `DATE(<date_col>) = '{_today_iso}'`; 'yesterday'/'kal' => `DATE(<date_col>) = '{_yesterday_iso}'`; 'last 7 days' => `DATE(<date_col>) BETWEEN '{_last7_start}' AND '{_today_iso}'`; 'last 10 days' => `DATE(<date_col>) BETWEEN '{_last10_start}' AND '{_today_iso}'`; 'last 30 days' => `DATE(<date_col>) BETWEEN '{_last30_start}' AND '{_today_iso}'`; for any 'last N days' => `DATE(<date_col>) BETWEEN DATE('{_today_iso}', '-(N-1) days') AND '{_today_iso}'`. If the table's max date is earlier than '{_today_iso}' (historical dataset), anchor 'last N days' to `MAX(DATE(<date_col>))` instead (`WITH latest AS (SELECT MAX(DATE(<date_col>)) AS d FROM <tbl>) ... WHERE DATE(<date_col>) BETWEEN DATE(latest.d, '-(N-1) days') AND latest.d`).\n"
         "- Use `strftime('%Y-%m', <date_col>)` for months ('8th month' = '08', '9th month' = '09' in the schema's year range). For comparisons, return one row per group (`GROUP BY`).\n"
         "- Use `LOWER(<col>) LIKE '%<term>%'` for product/entity name filters and `ORDER BY ... DESC/ASC LIMIT N` for top/bottom N.\n"
         "- Match the user's language for `answer`: reply in English for English, and ALWAYS in Roman Urdu (Latin alphabet, NEVER Urdu/Arabic script) for Urdu or Roman Urdu."
     )
 
     user_prompt = (
+        f"Current Local Date: {_today_iso} (yesterday: {_yesterday_iso})\n"
         f"Scope: {scope_desc}\n\n"
         f"Schema:\n{pruned_schema}\n\n"
         f"Conversation History:\n{history_block}\n\n"
@@ -293,6 +371,7 @@ def route_and_answer_online(
                     sql,
                     flags=re.IGNORECASE,
                 )
+                sql = _strip_redundant_customer_join(sql, schema_meta)
                 cols, rows = _execute_readonly_sql(db_paths, sql, selected_tables=db_tables)
                 citations = _cite(sql)
                 formatted = format_verified_sql_answer(question, cols, rows, sql, schema_meta, citations)

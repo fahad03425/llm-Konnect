@@ -1,0 +1,13 @@
+date,invoice_id,transaction_id,account_name,category,txn_type,vendor_customer,amount,cost,tax,payment_method,status,description
+2026-08-01,INV-4001,TXN-9001,Sales Ledger,Enterprise Consulting,sale,Apex Logistics Pvt Ltd,185000.00,62000.00,14800.00,Bank Transfer,Reconciled,Monthly fleet analytics retainer
+2026-08-03,INV-4002,TXN-9002,Sales Ledger,Product Licensing,sale,Crescent Textiles,240000.00,48000.00,19200.00,Bank Transfer,Reconciled,Annual ERP connector license
+2026-08-05,BILL-2101,TXN-9003,Operating Expenses,Cloud & IT Infrastructure,expense,CloudScale Hosting,42500.00,0.00,3400.00,Corporate Card,Cleared,Server backup and domain renewal
+2026-08-07,BILL-2102,TXN-9004,Payroll Ledger,Salaries & Wages,expense,August Staff Payroll,310000.00,0.00,0.00,Bank Transfer,Cleared,Engineering and accounting payroll
+2026-08-10,INV-4003,TXN-9005,Sales Ledger,Audit & Bookkeeping,sale,Metro Retail Group,145000.00,35000.00,11600.00,Cheque,Reconciled,Q2 statutory tax and ledger audit
+2026-08-12,INV-4092,TXN-9006,Operating Expenses,Software Subscriptions,expense,Cloud Scale Enterprise,38000.00,0.00,3040.00,Corporate Card,Cleared,Enterprise accounting suite subscription
+2026-08-14,INV-4092,TXN-9007,Operating Expenses,Software Subscriptions,expense,Cloud Scale Enterprise,38000.00,0.00,3040.00,Corporate Card,Cleared,Duplicate billing entry for Invoice 4092
+2026-08-16,INV-4004,TXN-9008,Sales Ledger,Enterprise Consulting,sale,Indus Distribution Co,320000.00,95000.00,25600.00,Bank Transfer,Reconciled,Supply chain KPI implementation
+2026-08-18,CRN-105,TXN-9009,Sales Returns,Product Licensing,refund,Crescent Textiles,18000.00,0.00,1440.00,Bank Transfer,Cleared,Seat count adjustment credit note
+2026-08-21,BILL-2105,TXN-9010,Operating Expenses,Office Rent & Utilities,expense,Islamabad Business Park,95000.00,0.00,0.00,Bank Transfer,Cleared,August office lease and electricity
+2026-08-24,INV-4005,TXN-9011,Sales Ledger,Audit & Bookkeeping,sale,NorthStar Traders,210000.00,52000.00,16800.00,Bank Transfer,Reconciled,Inventory valuation and Tally reconciliation
+2026-08-28,INV-4006,TXN-9012,Sales Ledger,Enterprise Consulting,sale,Khyber Foods Ltd,275000.00,78000.00,22000.00,Bank Transfer,Pending,Multi-branch financial reporting setup

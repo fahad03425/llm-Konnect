@@ -488,7 +488,7 @@ query Orders($first: Int!, $after: String) {
         country
         countryCodeV2
       }
-      shippingLines(first: 50) {
+      shippingLines(first: 5) {
         pageInfo { hasNextPage endCursor }
         nodes {
           id
@@ -503,7 +503,7 @@ query Orders($first: Int!, $after: String) {
           }
         }
       }
-      lineItems(first: 50) {
+      lineItems(first: 15) {
         pageInfo { hasNextPage endCursor }
         nodes {
           id
@@ -578,7 +578,7 @@ query Orders($first: Int!, $after: String) {
           shopMoney { amount currencyCode }
           presentmentMoney { amount currencyCode }
         }
-        refundShippingLines(first: 50) {
+        refundShippingLines(first: 5) {
           pageInfo { hasNextPage endCursor }
           nodes {
             id
@@ -592,7 +592,7 @@ query Orders($first: Int!, $after: String) {
             }
           }
         }
-        refundLineItems(first: 50) {
+        refundLineItems(first: 10) {
           pageInfo { hasNextPage endCursor }
           nodes {
             id
@@ -615,7 +615,7 @@ query Orders($first: Int!, $after: String) {
             }
           }
         }
-        transactions(first: 50) {
+        transactions(first: 5) {
           pageInfo { hasNextPage endCursor }
           nodes {
             id
@@ -629,7 +629,7 @@ query Orders($first: Int!, $after: String) {
             }
           }
         }
-        orderAdjustments(first: 50) {
+        orderAdjustments(first: 5) {
           pageInfo { hasNextPage endCursor }
           nodes {
             id
@@ -783,7 +783,7 @@ query Products($first: Int!, $after: String) {
       status
       createdAt
       updatedAt
-      variants(first: 50) {
+      variants(first: 10) {
         pageInfo { hasNextPage endCursor }
         nodes {
           id
@@ -801,7 +801,7 @@ query Products($first: Int!, $after: String) {
             legacyResourceId
             tracked
             unitCost { amount currencyCode }
-            inventoryLevels(first: 50) {
+            inventoryLevels(first: 5) {
               pageInfo { hasNextPage endCursor }
               nodes {
                 id
@@ -844,7 +844,7 @@ query ProductVariantsPage($productId: ID!, $first: Int!, $after: String) {
             legacyResourceId
             tracked
             unitCost { amount currencyCode }
-            inventoryLevels(first: 50) {
+            inventoryLevels(first: 5) {
               pageInfo { hasNextPage endCursor }
               nodes {
                 id
@@ -1258,7 +1258,7 @@ class ShopifyConnector(Connector):
         s = str(raw_status).strip().lower().replace(" ", "_")
         return s
 
-    def _fetch_orders_graphql(self, max_pages: Optional[int] = None, page_size: int = 50) -> pd.DataFrame:
+    def _fetch_orders_graphql(self, max_pages: Optional[int] = None, page_size: int = 15) -> pd.DataFrame:
         self._fetch_shop_context_graphql("orders")
         if self.read_all_orders_status != "granted":
             self._warn("Order history is limited to the last 60 days unless the token has read_all_orders access.")
@@ -1738,7 +1738,7 @@ class ShopifyConnector(Connector):
         max_pages: Optional[int] = None,
         pull_metafields: bool = False,
         metafield_mapping: Optional[Dict[str, str]] = None,
-        page_size: int = 50,
+        page_size: int = 20,
     ) -> pd.DataFrame:
         self._fetch_shop_context_graphql("products")
         product_nodes: List[Dict[str, Any]] = []

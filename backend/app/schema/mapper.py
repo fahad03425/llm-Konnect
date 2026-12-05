@@ -13,6 +13,7 @@ from typing import Dict, List, Optional, Any, Tuple
 from pydantic import BaseModel
 from app.schema.domain import DomainPack
 from app.schema.canonical import CORE_FIELDS
+from app.schema.normalize import apply_mapping
 
 
 # ---------------------------------------------------------------------------

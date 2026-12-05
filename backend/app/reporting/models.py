@@ -687,12 +687,21 @@ class ReportData:
             ground_truth.append(("anomaly_count", float(len(self.anomalies)), UNIT_COUNT))
 
         # 7. Payment mix numbers
+        tot_pm = sum(
+            float(p.get("revenue") or p.get("amount") or 0.0)
+            for p in self.payment_mix
+            if isinstance(p.get("revenue") or p.get("amount"), (int, float))
+        )
         for pm in self.payment_mix:
             m_name = str(pm.get("payment_method") or pm.get("client_type") or pm.get("method") or pm.get("name", "payment"))
             for col, v in pm.items():
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
                     unit = UNIT_PERCENT if any(w in col for w in ("pct", "percent", "share")) else (UNIT_COUNT if "count" in col else active_curr)
                     ground_truth.append((f"payment_mix:{m_name}:{col}", float(v), unit))
+            if tot_pm > 0 and not any(k in pm for k in ("share_pct", "pct", "percent", "share")):
+                pm_rev = pm.get("revenue") or pm.get("amount")
+                if isinstance(pm_rev, (int, float)) and not isinstance(pm_rev, bool):
+                    ground_truth.append((f"payment_mix:{m_name}:share_pct", round((float(pm_rev) / tot_pm) * 100.0, 2), UNIT_PERCENT))
 
         # 8. Supplier payables numbers
         for sp in self.supplier_payables:

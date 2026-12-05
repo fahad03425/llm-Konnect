@@ -105,6 +105,78 @@ def answer_drap_question(
         if re.search(r"\b(?:today|yesterday|(?:last|this|previous|current)\s+(?:\d+\s+)?(?:days?|weeks?|months?|years?)|20\d{2})\b", question, re.I):
             return "This check uses the sale dates in the selected records. Select records for the period you want audited so I don't compare rows outside that period.", [], {"drap_intent": intent, "status": "needs_clarification"}
         answer, references, values = compare_prices(file_ids, source_files, DRAP_DB_PATH)
+        if values.get("status") == "unsupported":
+            # POS tables without DRAPRegistrationNumber cannot pass exact legal
+            # registration-number matching, so provide a transparent product-name
+            # cross-check and official DRAP MRP reference lookup when records exist.
+            mrp_hits = search_mrp(question, limit=6)
+            fallback_lines: List[str] = []
+            if mrp_hits:
+                fallback_lines.append(f"**Official DRAP MRP Reference** (from `{status['mrp_count']}` cached entries):")
+                for m in mrp_hits:
+                    price_str = f"PKR {m['mrp_pkr']:,.2f}" if m.get("mrp_pkr") is not None else (m.get("mrp_raw") or "N/A")
+                    fallback_lines.append(
+                        f"- **{m['product_name']}** ({m.get('pack_size') or 'Standard pack'}) — **{price_str}** "
+                        f"· Reg# `{m.get('reg_no') or 'N/A'}` · Effective: {m.get('effective_from') or 'N/A'}"
+                    )
+                    references.append({"title": m["product_name"], "url": m.get("source_url", ""), "date": m.get("effective_from", ""), "type": "drap_mrp"})
+            if records is not None and hasattr(records, "columns") and not records.empty:
+                prod_col = next((c for c in ("product", "product_name", "item_name", "medicine_name", "name") if c in records.columns), None)
+                price_col = next((c for c in ("unit_price", "sale_price", "selling_price", "mrp", "price", "rate") if c in records.columns), None)
+                if prod_col and price_col:
+                    pos_prices = (
+                        records[[prod_col, price_col]]
+                        .dropna()
+                        .assign(_p=lambda d: d[prod_col].astype(str).str.strip(), _v=lambda d: d[price_col].astype(float))
+                    )
+                    pos_prices = pos_prices[pos_prices["_v"] > 0]
+                    if not pos_prices.empty:
+                        pos_by_prod = pos_prices.groupby("_p")["_v"].max().to_dict()
+                        # If specific product(s) matched in DRAP, compare POS prices for those names
+                        compared_rows = []
+                        if mrp_hits:
+                            for m in mrp_hits:
+                                if m.get("mrp_pkr") is None:
+                                    continue
+                                m_tok = re.split(r"[\s(\[]+", str(m["product_name"]).strip())[0].casefold()
+                                if len(m_tok) < 3:
+                                    continue
+                                for p_name, p_val in pos_by_prod.items():
+                                    if m_tok in p_name.casefold():
+                                        diff = p_val - float(m["mrp_pkr"])
+                                        compared_rows.append((p_name, p_val, m["product_name"], float(m["mrp_pkr"]), diff))
+                                        break
+                        else:
+                            # Broad catalog check: sample top POS products against DRAP MRP index
+                            for p_name, p_val in list(pos_by_prod.items())[:80]:
+                                first_tok = re.split(r"[\s(\[]+", p_name.strip())[0]
+                                if len(first_tok) < 4:
+                                    continue
+                                hits = search_mrp(first_tok, limit=1)
+                                if hits and hits[0].get("mrp_pkr") is not None:
+                                    mrp_v = float(hits[0]["mrp_pkr"])
+                                    compared_rows.append((p_name, p_val, hits[0]["product_name"], mrp_v, p_val - mrp_v))
+                        if compared_rows:
+                            overpriced = [r for r in compared_rows if r[4] > 0.01]
+                            fallback_lines.append("")
+                            fallback_lines.append(
+                                f"**POS Selling Price vs. DRAP MRP (Name-Based Check):** "
+                                f"Matched {len(compared_rows)} product(s); **{len(overpriced)}** priced above the cached DRAP MRP."
+                            )
+                            fallback_lines.append("")
+                            fallback_lines.append("| POS Product | POS Price | DRAP Reference | DRAP MRP | Difference |")
+                            fallback_lines.append("| --- | ---: | --- | ---: | ---: |")
+                            for p_name, p_val, d_name, mrp_v, diff in sorted(compared_rows, key=lambda x: -x[4])[:10]:
+                                status_tag = f"+PKR {diff:,.2f} (Above MRP)" if diff > 0.01 else f"PKR {diff:,.2f} (Within MRP)"
+                                fallback_lines.append(f"| {p_name} | PKR {p_val:,.2f} | {d_name} | PKR {mrp_v:,.2f} | {status_tag} |")
+                            values["name_matched_count"] = len(compared_rows)
+                            values["name_matched_overpriced"] = len(overpriced)
+            if fallback_lines:
+                fallback_lines.append("")
+                fallback_lines.append(
+                    f"*Audit note: {answer} Name-based comparisons above are informational until DRAP registration numbers and pack units are recorded on sales rows.*"
+                )
+                return "\n".join(fallback_lines) + footer, references, values
         return answer + footer, references, values
 
     if intent == "recall":

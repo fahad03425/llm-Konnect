@@ -884,34 +884,9 @@ def list_watcher_files(req: WatcherConfigRequest):
 
 @router.get("/sql/local-instances")
 def detect_local_sql_instances():
-    """Auto-detect running local MS SQL Server instances and databases."""
+    """Find local SQLite files and databases accessible through local SQL engines."""
     try:
-        from app.connectors.sql import get_best_odbc_driver, get_local_mssql_instances
-        import pyodbc
-        driver = get_best_odbc_driver()
-        candidates = get_local_mssql_instances()
-        detected = []
-        seen = set()
-        for inst in candidates:
-            try:
-                conn_str = f"DRIVER={{{driver}}};SERVER={inst};Trusted_Connection=yes;TrustServerCertificate=yes;Encrypt=optional;"
-                conn = pyodbc.connect(conn_str, timeout=1)
-                cur = conn.cursor()
-                cur.execute("SELECT name FROM sys.databases WHERE database_id > 4 AND state_desc = 'ONLINE'")
-                dbs = [r[0] for r in cur.fetchall()]
-                conn.close()
-                for db in dbs:
-                    key = (inst.lower(), db.lower())
-                    if key not in seen:
-                        seen.add(key)
-                        detected.append({
-                            "database_name": db,
-                            "server": inst,
-                            "driver": driver,
-                            "connection_string": f"{inst}/{db}"
-                        })
-            except Exception:
-                continue
-        return {"instances": detected}
+        from app.connectors.local_discovery import discover_local_databases
+        return {"instances": discover_local_databases()}
     except Exception as e:
         return {"instances": [], "error": str(e)}

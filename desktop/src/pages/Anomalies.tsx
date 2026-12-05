@@ -95,7 +95,7 @@ export default function Anomalies() {
 
     // Sync ?domain= URL parameter into UserContext cleanly
     useEffect(() => {
-        if ((urlDomain === 'pharmacy' || urlDomain === 'ecommerce') && urlDomain !== user.domain) {
+        if ((urlDomain === 'pharmacy' || urlDomain === 'ecommerce' || urlDomain === 'finance') && urlDomain !== user.domain) {
             setDomain(urlDomain);
         }
     }, [urlDomain, user.domain, setDomain]);
@@ -111,7 +111,7 @@ export default function Anomalies() {
             return;
         }
         let cancelled = false;
-        const targetDom = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce') ? urlDomain : user.domain;
+        const targetDom = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce' || urlDomain === 'finance') ? urlDomain : user.domain;
         setActiveReportId(urlReportId);
         setLoading(true);
         setError(null);
@@ -375,7 +375,7 @@ export default function Anomalies() {
             return;
         }
         if (!loading) {
-            const targetDom = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce') ? urlDomain : user.domain;
+            const targetDom = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce' || urlDomain === 'finance') ? urlDomain : user.domain;
             const qs = new URLSearchParams();
             qs.set('domain', targetDom);
             if (sourcePath) qs.set('source_path', sourcePath);
@@ -688,14 +688,14 @@ export default function Anomalies() {
                     </label>
 
                     <label className="anomalies-field">
-                        <span>{user.domain === 'pharmacy' ? 'Transaction type' : 'Order / store filter'}</span>
+                        <span>{user.domain !== 'ecommerce' ? 'Transaction type' : 'Order / store filter'}</span>
                         <input
                             type="text"
-                            placeholder={user.domain === 'pharmacy' ? 'sale, purchase, return' : 'Store ID or status'}
-                            value={user.domain === 'pharmacy' ? txnTypeFilter : storeFilter}
+                            placeholder={user.domain !== 'ecommerce' ? 'sale, expense, purchase, refund' : 'Store ID or status'}
+                            value={user.domain !== 'ecommerce' ? txnTypeFilter : storeFilter}
                             disabled={Boolean(activeReportId)}
                             onChange={(e) => {
-                                if (user.domain === 'pharmacy') {
+                                if (user.domain !== 'ecommerce') {
                                     setTxnTypeFilter(e.target.value);
                                 } else {
                                     setStoreFilter(e.target.value);

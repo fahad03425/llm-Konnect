@@ -7,11 +7,12 @@ from collections import defaultdict
 from app.core.config import settings, get_default_domain
 
 class SessionManager:
-    def __init__(self):
+    def __init__(self, storage_dir: Optional[str] = None):
         self._sessions: Dict[str, Dict[str, Any]] = {}
         self._meta_cache: Optional[List[Dict[str, Any]]] = None
         self.max_history_size = settings.llm_chat_history_size
-        self.storage_path = os.path.join(settings.storage_dir, "sessions")
+        base_dir = storage_dir or settings.storage_dir
+        self.storage_path = os.path.join(base_dir, "sessions")
         os.makedirs(self.storage_path, exist_ok=True)
         
     def _get_file_path(self, session_id: str) -> str:

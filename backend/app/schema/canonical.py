@@ -264,6 +264,8 @@ def validate_core_dataframe(df: pd.DataFrame, table_kind: str = "auto") -> List[
     # 6. INVALID_DATE_RANGE (warning)
     if "date" in valid_df.columns:
         parsed_dates = pd.to_datetime(valid_df["date"], errors="coerce")
+        if getattr(parsed_dates.dt, "tz", None) is not None:
+            parsed_dates = parsed_dates.dt.tz_localize(None)
         today = pd.Timestamp(datetime.date.today() + datetime.timedelta(days=1))
         old_cutoff = pd.Timestamp("1990-01-01")
 

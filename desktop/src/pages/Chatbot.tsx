@@ -253,7 +253,9 @@ function ProChatbot() {
                                 <Bot size={24} />
                             </div>
                             <h3>Query your knowledge base</h3>
-                            <p>Ask questions across your connected datasets and documents with local AI.</p>
+                            <p>
+                                Ask questions across your connected datasets and documents with local AI.
+                            </p>
                             <SuggestionChips
                                 chips={effectiveChips}
                                 onSelect={handleSuggestionClick}

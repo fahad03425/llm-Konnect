@@ -1,16 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import {
     CalendarDays,
     Download,
     Clock,
     CheckCircle2,
     AlertCircle,
-    AlertTriangle,
     FileText,
     ExternalLink,
     RefreshCw,
-    ArrowRight,
     Eye,
     Trash2,
     Cloud,
@@ -25,10 +22,6 @@ import AnomalyDetailDrawer from '../anomaly/AnomalyDetailDrawer';
 import {
     type AnomalyFinding,
     type AnomalyScanResponse,
-    formatAnomalyType,
-    formatFindingValue,
-    formatSeverityLabel,
-    formatShortProvenance,
     sortFindingsBySeverity,
 } from '../../types/anomaly';
 
@@ -728,66 +721,6 @@ export const LiteReport: React.FC = () => {
                             </div>
                             <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Verified stock ledger' : 'Report period'}</span>
                         </div>
-                    </div>
-
-                    {/* Interactive Flagged Anomalies in Report */}
-                    <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <AlertTriangle size={16} color="#b45309" aria-hidden="true" />
-                                <strong style={{ fontSize: 'var(--text-size-body)', color: 'var(--ink-primary)' }}>
-                                    Flagged anomalies in this report ({reportAnomalies.length})
-                                </strong>
-                            </div>
-                            {activeStem && (
-                                <Link
-                                    to={`/anomalies?domain=${encodeURIComponent(weeklyResult.domain || user.domain)}&report_id=${encodeURIComponent(activeStem)}${reportMeta?.source_path ? `&source=${encodeURIComponent(reportMeta.source_path)}` : ''}`}
-                                    style={{ fontSize: 'var(--text-size-label)', fontWeight: 600, color: 'var(--accent, #0f9d58)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                >
-                                    Review in dashboard <ArrowRight size={13} aria-hidden="true" />
-                                </Link>
-                            )}
-                        </div>
-                        {reportAnomalies.length === 0 ? (
-                            <p style={{ margin: 0, fontSize: 'var(--text-size-control)', color: 'var(--ink-secondary)' }}>
-                                No anomalies were flagged for this report snapshot.
-                            </p>
-                        ) : (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                {reportAnomalies.map((finding, idx) => {
-                                    const sev = (finding.severity || 'medium').toLowerCase();
-                                    const obsVal = formatFindingValue(
-                                        finding.observed_value ?? finding.metric_value,
-                                        finding.unit,
-                                        isPharmacy ? 'PKR' : 'USD'
-                                    );
-                                    return (
-                                        <button
-                                            key={finding.id || idx}
-                                            type="button"
-                                            className="lite-anomaly-row"
-                                            onClick={() => setDrawerFinding(finding)}
-                                        >
-                                            <div className="lite-anomaly-row-main">
-                                                <div className="lite-anomaly-row-top">
-                                                    <span className={`lite-anomaly-sev sev-${sev}`}>
-                                                        {formatSeverityLabel(finding.severity)}
-                                                    </span>
-                                                    <span className="lite-anomaly-title">
-                                                        {finding.title || formatAnomalyType(finding.anomaly_type)}
-                                                    </span>
-                                                </div>
-                                                <div className="lite-anomaly-ref">{formatShortProvenance(finding)}</div>
-                                            </div>
-                                            <div className="lite-anomaly-row-right">
-                                                {obsVal !== 'N/A' && <span className="lite-anomaly-value">{obsVal}</span>}
-                                                <ArrowRight size={14} aria-hidden="true" className="lite-anomaly-arrow" />
-                                            </div>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
                     </div>
                 </div>
             )}

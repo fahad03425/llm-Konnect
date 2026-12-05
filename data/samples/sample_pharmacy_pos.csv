@@ -1,0 +1,13 @@
+date,invoice_id,product_id,generic_name,category,batch_no,expiry_date,manufacturer,supplier_id,customer_id,quantity,unit_price,amount,cost,tax,discount,txn_type,payment_method,stock_qty,reorder_level
+2026-11-01,INV-1001,Panadol Extra,Paracetamol + Caffeine,Analgesics,BAT-201,2026-12-20,GSK Pakistan,Muller & Phipps,Walk-In,12,85.00,1020.00,60.00,51.00,0.00,sale,Cash,45,30
+2026-11-02,INV-1002,Augmentin 625mg,Co-Amoxiclav,Antibiotics,BAT-202,2027-06-30,GSK Pakistan,Muller & Phipps,CUST-01,6,420.00,2520.00,320.00,126.00,0.00,sale,Card,18,25
+2026-11-03,INV-1003,Brufen 400mg Syrup,Ibuprofen,Analgesics,BAT-203,2026-10-15,Abbott Lab,Premier Distributors,Walk-In,5,190.00,950.00,135.00,47.50,0.00,sale,Cash,14,20
+2026-11-05,INV-1004,Risek 40mg Caps,Omeprazole,Gastrointestinal,BAT-204,2027-11-30,Getz Pharma,UDL Distribution,CUST-02,10,360.00,3600.00,275.00,180.00,100.00,sale,Cash,60,25
+2026-11-07,INV-1005,Glucophage 500mg,Metformin,Antidiabetics,BAT-205,2027-08-31,Martin Dow,UDL Distribution,CUST-03,15,150.00,2250.00,110.00,112.50,0.00,sale,Card,85,40
+2026-11-09,BILL-301,Cold Chain Electricity,Store Utility,Utilities,NA,,IESCO,IESCO Utility,,1,14500.00,14500.00,0.00,0.00,0.00,expense,Bank Transfer,0,0
+2026-11-11,INV-1006,Lipiget 20mg,Atorvastatin,Cardiovascular,BAT-206,2027-01-10,Getz Pharma,UDL Distribution,CUST-01,8,540.00,4320.00,410.00,216.00,0.00,sale,Card,22,20
+2026-11-13,INV-1007,Concor 5mg,Bisoprolol,Cardiovascular,BAT-207,2027-04-30,Merck Marker,Premier Distributors,CUST-04,10,310.00,3100.00,235.00,155.00,0.00,sale,Cash,9,20
+2026-11-15,INV-1008,Flagyl 400mg,Metronidazole,Antibiotics,BAT-208,2027-03-31,Sanofi Aventis,Muller & Phipps,Walk-In,20,95.00,1900.00,70.00,95.00,0.00,sale,Cash,70,30
+2026-11-18,RET-501,Augmentin 625mg,Co-Amoxiclav,Antibiotics,BAT-202,2027-06-30,GSK Pakistan,Muller & Phipps,CUST-01,1,420.00,420.00,320.00,21.00,0.00,refund,Card,19,25
+2026-11-20,INV-1009,Arinac Forte,Ibuprofen + Pseudoephedrine,Cold & Flu,BAT-209,2027-01-25,Abbott Lab,Premier Distributors,Walk-In,14,160.00,2240.00,120.00,112.00,0.00,sale,Cash,12,25
+2026-11-24,INV-1010,Surbex Z,Multivitamin + Zinc,Supplements,BAT-210,2027-12-31,Abbott Lab,Premier Distributors,CUST-02,8,450.00,3600.00,340.00,180.00,0.00,sale,Card,50,20

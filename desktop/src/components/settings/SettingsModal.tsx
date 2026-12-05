@@ -61,6 +61,7 @@ const SETTINGS_TABS: {
 const SHORT_DOMAIN_DESC: Record<DomainType, string> = {
     pharmacy: 'Stock expiry, medicines, prescriptions & counter sales.',
     ecommerce: 'Orders, products, customers & online store sales.',
+    finance: 'Tally ledgers, invoices, expenses, payroll & SME bookkeeping.',
 };
 
 export default function SettingsModal() {

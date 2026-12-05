@@ -64,9 +64,12 @@ interface DetectedSqlDb {
 
 interface LocalSqlInstance {
     database_name: string;
+    db_type: 'sqlite' | 'mssql' | 'postgresql' | 'mysql';
     server: string;
-    driver: string;
+    driver?: string;
     connection_string: string;
+    is_pharmacy?: boolean;
+    match_reason?: string | null;
 }
 
 // Helper delay for smooth auto-transition between steps
@@ -296,12 +299,10 @@ function ConnectSourceContent() {
 
     // ── Guard domain-specific source types ─────────────────────────
     useEffect(() => {
-        if (domain === 'pharmacy' && sourceType === 'shopify') {
+        if ((domain === 'pharmacy' || domain === 'finance') && sourceType === 'shopify') {
             resetConnectSession('file');
         } else if (domain === 'ecommerce' && sourceType === 'tally') {
             resetConnectSession('file');
-
-
         }
     }, [domain, sourceType]);
 
@@ -662,10 +663,15 @@ function ConnectSourceContent() {
         }
     };
 
-    const handleConnectDetectedSql = async (targetConn?: string) => {
+    const handleConnectDetectedSql = async (targetConn?: string, targetDbType?: string) => {
         const connToUse = targetConn || detectedSqlDb?.file_path || detectedSqlDb?.connection_string || watchDir;
+        const resolvedDbType = targetDbType || (
+            connToUse.toLowerCase().startsWith('postgres') ? 'postgresql' :
+                (connToUse.toLowerCase().startsWith('mysql') || connToUse.toLowerCase().startsWith('mariadb')) ? 'mysql' :
+                    (connToUse.toLowerCase().endsWith('.stardb') || connToUse.toLowerCase().endsWith('.db') || connToUse.toLowerCase().endsWith('.sqlite') || connToUse.toLowerCase().endsWith('.sqlite3') || (detectedSqlDb?.server || '').toLowerCase().includes('sqlite')) ? 'sqlite' : 'mssql'
+        );
         setSourceType('sql');
-        setDbType(connToUse.toLowerCase().endsWith('.stardb') || connToUse.toLowerCase().endsWith('.db') || connToUse.toLowerCase().endsWith('.sqlite') || connToUse.toLowerCase().endsWith('.sqlite3') || (detectedSqlDb?.server || '').toLowerCase().includes('sqlite') ? 'sqlite' : 'mssql');
+        setDbType(resolvedDbType);
         setConnString(connToUse);
         setIsDiscovering(true);
         setUploadSt({ loading: true, error: null });
@@ -675,7 +681,7 @@ function ConnectSourceContent() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     connection_string: connToUse,
-                    db_type: (connToUse.toLowerCase().endsWith('.stardb') || connToUse.toLowerCase().endsWith('.db') || connToUse.toLowerCase().endsWith('.sqlite') || connToUse.toLowerCase().endsWith('.sqlite3') || (detectedSqlDb?.server || '').toLowerCase().includes('sqlite')) ? 'sqlite' : 'mssql',
+                    db_type: resolvedDbType,
                     domain: domain,
                     sample_n: 5
                 })
@@ -859,7 +865,7 @@ function ConnectSourceContent() {
             setTableOrQuery(null);
             const nextOpts = {
                 ...sourceOptions,
-                record_kind: shopifyResource,
+                record_kind: shopifyResource === 'products' ? 'catalog' : shopifyResource,
                 record_grain: shopifyResource === 'orders'
                     ? shopifyOrderGrain
                     : (shopifyResource === 'reviews' ? 'review' : (shopifyResource === 'products' ? 'product_variant' : 'unspecified')),
@@ -1400,7 +1406,7 @@ function ConnectSourceContent() {
                                 else setSourceType('file');
                             }}
                         >
-                            <FileText size={14} /> File Upload (CSV / Excel / JSON)
+                            <FileText size={14} /> File Upload
                         </button>
                         <button
                             type="button"
@@ -1410,7 +1416,7 @@ function ConnectSourceContent() {
                                 else setSourceType('sql');
                             }}
                         >
-                            <HardDrive size={14} /> SQL Database Connection
+                            <HardDrive size={14} /> SQL Database
                         </button>
                         <button
                             type="button"
@@ -1420,9 +1426,9 @@ function ConnectSourceContent() {
                                 else setSourceType('watcher');
                             }}
                         >
-                            <Folder size={14} /> Folder Auto-Sync Watcher
+                            <Folder size={14} /> Folder Sync
                         </button>
-                        {domain === 'pharmacy' && (
+                        {(domain === 'pharmacy' || domain === 'finance') && (
                             <button
                                 type="button"
                                 className={`source-tab-btn ${sourceType === 'tally' ? 'active' : ''}`}
@@ -1431,7 +1437,7 @@ function ConnectSourceContent() {
                                     else setSourceType('tally');
                                 }}
                             >
-                                <RefreshCw size={14} /> Tally Prime / ERP 9 (Live XML)
+                                <RefreshCw size={14} /> Tally Prime
                             </button>
                         )}
                         {domain === 'ecommerce' && (
@@ -1443,7 +1449,7 @@ function ConnectSourceContent() {
                                     else setSourceType('shopify');
                                 }}
                             >
-                                <ShoppingBag size={14} /> Shopify Store Connection
+                                <ShoppingBag size={14} /> Shopify
                             </button>
                         )}
                     </div>
@@ -1502,14 +1508,14 @@ function ConnectSourceContent() {
                                     className={`db-mode-tab ${sqlMode === 'all_tables' ? 'active' : ''}`}
                                     onClick={() => setSqlMode('all_tables')}
                                 >
-                                    <Sparkles size={15} /> ⚡ 1-Click Auto-Discover &amp; Ingest All Tables (POS / DB)
+                                    <Sparkles size={15} /> Auto-Discover All Tables
                                 </button>
                                 <button
                                     type="button"
                                     className={`db-mode-tab ${sqlMode === 'custom_query' ? 'active' : ''}`}
                                     onClick={() => setSqlMode('custom_query')}
                                 >
-                                    <HardDrive size={15} /> ⚙️ Single Table / Custom Query
+                                    <HardDrive size={15} /> Custom Query
                                 </button>
                             </div>
 
@@ -1529,34 +1535,49 @@ function ConnectSourceContent() {
 
                             <div className="sql-form-group">
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <label>Connection String or File Path:</label>
+                                    <label>Connection / File Path:</label>
                                     {isScanningLocalSql && (
                                         <span style={{ fontSize: 'var(--text-size-label)', color: '#64748B' }}>
-                                            <span className="spinner" style={{ width: 10, height: 10 }} /> Scanning local SQL instances…
+                                            <span className="spinner" style={{ width: 10, height: 10 }} /> Scanning…
                                         </span>
                                     )}
                                 </div>
 
-                                {localSqlInstances.length > 0 && (
-                                    <div className="local-sql-suggestions">
-                                        <span style={{ fontSize: 'var(--text-size-label)', color: '#64748B', fontWeight: 600 }}>⚡ Detected Local Databases:</span>
-                                        {localSqlInstances.map(inst => (
-                                            <button
-                                                key={`${inst.server}-${inst.database_name}`}
-                                                type="button"
-                                                className="local-sql-chip"
-                                                onClick={() => {
-                                                    setDbType('mssql');
-                                                    setConnString(inst.connection_string);
-                                                    void handleConnectDetectedSql(inst.connection_string);
-                                                }}
-                                                title={`Click to connect to ${inst.database_name} on ${inst.server}`}
-                                            >
-                                                <Sparkles size={12} /> {inst.database_name} ({inst.server})
-                                            </button>
-                                        ))}
+                                <div className="local-sql-suggestions" style={{ width: '100%' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', width: '100%' }}>
+                                        <span style={{ fontSize: 'var(--text-size-label)', color: '#64748B', fontWeight: 600 }}>
+                                            {isScanningLocalSql ? 'Scanning local databases…' : 'Local Databases'}
+                                        </span>
+                                        <button type="button" className="btn-secondary" style={{ padding: '0.35rem 0.65rem', fontSize: 'var(--text-size-label)' }} disabled={isScanningLocalSql} onClick={() => void fetchLocalSqlInstances()}>
+                                            <RefreshCw size={13} /> Scan
+                                        </button>
                                     </div>
-                                )}
+                                    {localSqlInstances.length > 0 ? localSqlInstances.map(inst => (
+                                        <button
+                                            key={`${inst.db_type}-${inst.server}-${inst.database_name}`}
+                                            type="button"
+                                            className="local-sql-chip"
+                                            onClick={() => {
+                                                setDbType(inst.db_type);
+                                                setConnString(inst.connection_string);
+                                                void handleConnectDetectedSql(inst.connection_string, inst.db_type);
+                                            }}
+                                            title={`${inst.database_name} (${inst.db_type})${inst.server ? ` · ${inst.server}` : ''}${inst.match_reason ? ` — ${inst.match_reason}` : ''}`}
+                                        >
+                                            <Database size={12} /> {inst.database_name} ({inst.db_type === 'mssql' ? 'SQL Server' : inst.db_type === 'postgresql' ? 'PostgreSQL' : inst.db_type === 'mysql' ? 'MySQL' : 'SQLite'})
+                                            {inst.is_pharmacy && <strong style={{ marginLeft: 4 }}>Pharmacy</strong>}
+                                        </button>
+                                    )) : !isScanningLocalSql ? (
+                                        <span style={{ fontSize: 'var(--text-size-label)', color: '#64748B' }}>
+                                            No local databases found. Enter a file path or server credentials below.
+                                        </span>
+                                    ) : null}
+                                    {localSqlInstances.length > 0 && !isScanningLocalSql && (
+                                        <span style={{ width: '100%', fontSize: 'var(--text-size-label)', color: '#64748B' }}>
+                                            Pharmacy matches shown first. Click a database to connect.
+                                        </span>
+                                    )}
+                                </div>
 
                                 <input
                                     type="text"
@@ -1606,8 +1627,8 @@ function ConnectSourceContent() {
                                                 disabled={!connString || isDiscovering || uploadSt.loading}
                                             >
                                                 {isDiscovering
-                                                    ? <><span className="spinner" /> Scanning Database Schema…</>
-                                                    : <><Search size={15} /> 🔍 Scan &amp; Discover All Tables</>}
+                                                    ? <><span className="spinner" /> Scanning…</>
+                                                    : <><Search size={15} /> Discover Tables</>}
                                             </button>
                                         </div>
                                     )}
@@ -2451,7 +2472,7 @@ function ConnectSourceContent() {
                                             { key: 'timezone', label: 'Reporting timezone', options: [['UTC', 'UTC'], ['Asia/Karachi', 'Pakistan (Asia/Karachi)'], ['America/New_York', 'US Eastern (America/New_York)'], ['Europe/London', 'UK (Europe/London)']] },
                                             { key: 'delimiter', label: 'CSV delimiter', options: [['auto', 'Auto-detect'], [',', 'Comma (,)'], [';', 'Semicolon (;)'], ['\t', 'Tab'], ['|', 'Pipe (|)']] },
                                             { key: 'encoding', label: 'Text encoding', options: [['auto', 'Auto-detect (UTF-8 / BOM)'], ['utf-8', 'UTF-8'], ['utf-8-sig', 'UTF-8 with BOM'], ['cp1252', 'Windows-1252'], ['latin-1', 'ISO-8859-1 (Latin-1)']] },
-                                            { key: 'record_kind', label: 'What do these records represent?', options: [['unspecified', 'Auto-detect from columns'], ['orders', 'Orders / Sales'], ['refunds', 'Refund events / Returns'], ['products', 'Product / Variant catalog'], ['inventory', 'Inventory observations'], ['reviews', 'Product reviews & ratings']] },
+                                            { key: 'record_kind', label: 'What do these records represent?', options: [['unspecified', 'Auto-detect from columns'], ['orders', 'Orders / Sales'], ['refunds', 'Refund events / Returns'], ['catalog', 'Product / Variant catalog'], ['inventory', 'Inventory observations'], ['reviews', 'Product reviews & ratings']] },
                                             { key: 'record_grain', label: 'One row represents', options: [['unspecified', 'Auto-detect grain'], ['order_header', 'One order header'], ['order_line', 'One order line item'], ['refund_event', 'One refund event'], ['refund_line', 'One refunded line item'], ['product_variant', 'One product / variant'], ['inventory_observation', 'One inventory observation'], ['review', 'One customer review']] }
                                         ] : [
                                             { key: 'date_format', label: 'Dates', options: [['auto', 'ISO or unambiguous dates'], ['day_first', 'Day / Month / Year'], ['month_first', 'Month / Day / Year'], ['iso', 'Year-Month-Day (ISO)'], ['excel_serial', 'Excel serial dates (e.g. 45000)']] },

@@ -13,7 +13,7 @@ def legacy_file_domain(filename: str) -> str:
     for domain, hints in (
         ("ecommerce", ("ecom", "order", "shopify", "retail")),
         ("home_finance", ("personal", "home", "budget")),
-        ("finance", ("pl_ledger", "vendor_invoice", "accounting")),
+        ("finance", ("pl_ledger", "vendor_invoice", "accounting", "finance_ledger", "sample_finance")),
     ):
         if any(hint in name for hint in hints):
             return domain

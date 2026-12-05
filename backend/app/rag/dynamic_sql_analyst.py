@@ -6,6 +6,7 @@ import re
 import sqlite3
 import time
 import urllib.request
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -184,8 +185,9 @@ def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, 
 def has_tabular_file_scope(
     file_ids: Optional[Sequence[str]],
     source_files: Optional[Sequence[str]] = None,
+    domain: Optional[str] = None,
 ) -> bool:
-    """Return True when the selected scope resolves to local CSV/Excel files (and no sql:// DBs)."""
+    """Return True when the selected scope (or active domain fallback) resolves to local CSV/Excel files (and no sql:// DBs)."""
     from app.ingestion.registry import file_registry
 
     selected_records = []
@@ -199,6 +201,11 @@ def has_tabular_file_scope(
         for sp in source_files:
             if sp in by_path:
                 selected_records.append(by_path[sp])
+    elif domain:
+        selected_records = [
+            f for f in file_registry.list_files(domain=domain)
+            if getattr(f, "status", "active") == "active"
+        ]
 
     if not selected_records:
         return False
@@ -215,8 +222,9 @@ def has_tabular_file_scope(
 def _resolve_db_tables(
     file_ids: Optional[Sequence[str]],
     source_files: Optional[Sequence[str]],
+    domain: Optional[str] = None,
 ) -> Tuple[Dict[str, Path], Dict[str, List[str]]]:
-    """Resolve selected file_ids/source_files to {db_name: sqlite_path} and {db_name: [tables]}."""
+    """Resolve selected file_ids/source_files (or active registered files if empty) to {db_name: sqlite_path} and {db_name: [tables]}."""
     from app.core.config import settings
     from app.ingestion.registry import file_registry
 
@@ -232,6 +240,11 @@ def _resolve_db_tables(
         for sp in source_files:
             if sp in by_path:
                 selected_records.append(by_path[sp])
+    else:
+        selected_records = [
+            f for f in file_registry.list_files(domain=domain)
+            if getattr(f, "status", "active") == "active"
+        ]
 
     db_tables: Dict[str, List[str]] = {}
     db_paths: Dict[str, Path] = {}
@@ -630,8 +643,21 @@ def _call_ollama(prompt: str, model: str, num_predict: int = 320, timeout: float
             options={"temperature": 0, "num_predict": max(int(num_predict), 512)},
         ).strip()
 
+    resolved_model = model
+    try:
+        client = llm._get_client()
+        installed = llm._installed_names(client)
+        if installed and model not in installed:
+            matched = llm._match_model(model, installed)
+            if matched:
+                resolved_model = matched
+            else:
+                resolved_model = llm._resolve_model(client, active_model=model, installed=installed)
+    except Exception:
+        resolved_model = model
+
     body = {
-        "model": model,
+        "model": resolved_model,
         "prompt": prompt,
         "stream": False,
         "keep_alive": "15m",
@@ -813,7 +839,8 @@ def answer_with_dynamic_sql(
         return None
 
     schema_meta = inspect_schema_metadata(db_paths, db_tables)
-    _cite = lambda q_sql, period=None: build_source_citations(q_sql, db_paths, db_tables, file_ids, source_files, period_hint=period)
+    cite_file_ids = file_ids or ([k.removeprefix("tab_") for k in db_paths if k.startswith("tab_")] or None)
+    _cite = lambda q_sql, period=None: build_source_citations(q_sql, db_paths, db_tables, cite_file_ids, source_files, period_hint=period)
 
     if is_stock_growth:
         missing = check_missing_schema_concepts(question, schema_meta)
@@ -833,10 +860,13 @@ def answer_with_dynamic_sql(
         }
 
     if interactive:
-        schema_text = "\n".join(
-            f'{table["fq_plain"]} [role: {table["role"]}]: {", ".join(table["cols"])}'
-            for table in schema_meta.get("tables", [])
-        )
+        schema_lines = []
+        for table in schema_meta.get("tables", []):
+            date_hint = ""
+            if table.get("date_col") and (table.get("date_min") or table.get("date_max")):
+                date_hint = f' ({table["date_col"]}:[{table.get("date_min")}..{table.get("date_max")}])'
+            schema_lines.append(f'{table["fq_plain"]} [role: {table["role"]}]{date_hint}: {", ".join(table["cols"])}')
+        schema_text = "\n".join(schema_lines)
         relationships = schema_meta.get("relationships", [])
         if relationships:
             schema_text += "\nKnown join candidates: " + "; ".join(relationships)
@@ -893,11 +923,14 @@ def answer_with_dynamic_sql(
         r"\b(?:per|by|each|every|for each|breakdown|compare|versus|between)\b", question, re.I
     )
     needs_relative_date_rules = bool(re.search(
-        r"\b(latest(?:\s+recorded)?\s+(?:day|date|sales\s+day)|last\s+\d+|today|yesterday|zero\s+transactions|7[\s-]+day|seven\s+calendar|30[\s-]+day)\b",
+        r"\b(latest(?:\s+recorded)?\s+(?:day|date|sales\s+day)|last\s+\d+|tod[ae]y|yest[ae]r?day|aaj|kal|this\s+(?:week|month)|last\s+(?:week|month)|zero\s+transactions|7[\s-]+day|seven\s+calendar|30[\s-]+day)\b",
         str(question or ""),
         re.IGNORECASE,
     ))
+    _today_iso = date.today().isoformat()
+    _yesterday_iso = (date.today() - timedelta(days=1)).isoformat()
     date_cte_rules = (
+        f"- Current local date (today) is '{_today_iso}'; yesterday is '{_yesterday_iso}'. For 'today' / 'aaj', filter `DATE(<date_col>) = '{_today_iso}'` (single scalar aggregate, NO GROUP BY). For 'yesterday' / 'kal', filter `DATE(<date_col>) = '{_yesterday_iso}'` (single scalar aggregate, NO GROUP BY).\n"
         "- For 'latest recorded sales day', define a CTE using the sales header table/date column from the schema: WITH latest AS (SELECT MAX(DATE(<date_col>)) AS d FROM <headers_table>) and compare DATE(<date_col>) = DATE(latest.d).\n"
         "- For 'seven calendar days ending on the latest recorded sales day': DATE(<date_col>) BETWEEN DATE(latest.d, '-6 days') AND DATE(latest.d). For '30 calendar days': DATE(latest.d, '-29 days') AND DATE(latest.d).\n"
         "- For 'Include days with zero transactions', use: WITH RECURSIVE dates(d) AS (SELECT DATE(MAX(DATE(<date_col>)), '-6 days') FROM <headers_table> UNION ALL SELECT DATE(d, '+1 day') FROM dates WHERE d < (SELECT MAX(DATE(<date_col>)) FROM <headers_table>)) SELECT dates.d, COALESCE(SUM(...), 0), COUNT(DISTINCT ...) FROM dates LEFT JOIN <headers_table> ON DATE(<date_col>) = dates.d GROUP BY dates.d ORDER BY dates.d.\n"
@@ -1026,8 +1059,15 @@ def answer_with_dynamic_sql(
             + "Otherwise return one SQLite SELECT or WITH statement only. Use exact selected names and joins, descriptive aliases, and literals rather than parameters. "
             "Use only alias.column when a table has an alias. Preserve the requested metric, entity, filters, period, and grouping. "
             "For rankings, return the named entity and its measure. Purchase orders, payments, stock, sales units and revenue are distinct. "
-            "For the number of different values in a field use COUNT(DISTINCT physical_column) and return a single row without GROUP BY, unless the user explicitly requests a per-group breakdown.\n\n"
-            f"Selected schema:\n{schema_text}\n\nUser question: {question}\nDecision:"
+            "For the number of different values in a field use COUNT(DISTINCT physical_column) and return a single row without GROUP BY, unless the user explicitly requests a per-group breakdown.\n"
+            + (
+                f"Current local date: today is '{_today_iso}', yesterday is '{_yesterday_iso}'. "
+                f"For 'today'/'aaj', filter DATE(<date_col>) = '{_today_iso}' with NO GROUP BY. "
+                f"For 'yesterday'/'kal', filter DATE(<date_col>) = '{_yesterday_iso}' with NO GROUP BY. "
+                f"For counting sales/orders/transactions on a date, use COUNT(DISTINCT <id_col>) or COUNT(*) (never COUNT(DISTINCT <date_col>)).\n"
+                if needs_relative_date_rules else ""
+            )
+            + f"\nSelected schema:\n{schema_text}\n\nUser question: {question}\nDecision:"
         )
 
     model_started = time.monotonic()
@@ -1212,10 +1252,28 @@ def answer_with_dynamic_sql(
                 bool(re.search(r"\b(how many|number of|count)\b", ql))
                 and bool(re.search(r"\bSUM\s*\(\s*[A-Za-z_]*ID\b", sql, re.IGNORECASE))
             )
+            if (
+                is_scalar_q
+                and not distinct_scalar
+                and not rows
+                and "WITH " not in sql.upper()
+                and re.search(r"\bCOUNT\s*\(", sql, re.IGNORECASE)
+                and re.search(r"\bGROUP\s+BY\b", sql, re.IGNORECASE)
+            ):
+                stripped_sql = re.sub(r"\s+GROUP\s+BY\s+[^;]+$", "", sql, flags=re.IGNORECASE).strip()
+                if stripped_sql and stripped_sql != sql:
+                    try:
+                        cols2, rows2 = _execute_readonly_sql(db_paths, stripped_sql, selected_tables=db_tables)
+                        if rows2:
+                            sql, cols, rows = stripped_sql, cols2, rows2
+                            is_empty_or_null = False
+                    except Exception:
+                        pass
             needs_scalar_groupby_repair = (
                 is_scalar_q
                 and "WITH " not in sql.upper()
                 and bool(re.search(r"\bGROUP\s+BY\b", sql, re.IGNORECASE))
+                and not (not distinct_scalar and len(rows) == 1 and len(cols) == 1)
             )
             needs_per_group_repair = (
                 bool(re.search(r"\bfor\s+each\b", ql))

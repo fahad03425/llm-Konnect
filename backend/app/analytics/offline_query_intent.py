@@ -261,6 +261,9 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
     if (re.search(r"\b(expir\w*|expired|near[- ]?expiry|expiring)\b", q)
             and re.search(r"\b(how many|count|number of|units?|quantity|value|worth|cost|purchase value|retail value|largest|highest|most)\b", q)):
         return None
+    if (re.search(r"\b(expenses?|operating expenses?|ebitda|operating balance|net profit|gross profit|gross margin|refunds?|refund rate|tax collected|total tax|savings rate|net savings|expense ratio)\b", q)
+            and not re.search(r"\b(?:by|per|each|every)\s+(?:supplier|vendor|product|medicine|branch|store|cashier)\b", q)):
+        return None
     if re.search(r"\b(inventory|stock)\b", q) and re.search(r"\b(money|capital|value|worth|cost)\b", q) and re.search(r"\b(category|categories|supplier|vendor|rank|most|highest|top|by)\b", q):
         return None
     if re.search(r"\bcurrent follow-up:\s*(?:same one|same|that|it|those)\b", q) and re.search(r"\b(batch|lot|expiry|date|stock|quantity|status|total|supplier)\b", q):
@@ -331,7 +334,7 @@ def plan_and_answer_offline(question: str, frame: pd.DataFrame) -> dict[str, Any
     cross_domain_question = bool(re.search(r"\b(inventory|stock|reorder|expir\w*|near[- ]?expiry|batches?|supply|days? of stock)\b", q))
     if sales_question and not cross_domain_question and "txn_type" in frame.columns:
         kinds = frame["txn_type"].fillna("").astype(str).str.casefold()
-        sale_rows = kinds.str.contains(r"\b(sale|sales|return|refund|invoice|transaction)\b", regex=True)
+        sale_rows = kinds.str.contains(r"\b(?:sale|sales|return|refund|invoice|transaction)\b", regex=True)
         if sale_rows.any():
             frame = frame.loc[sale_rows].copy()
     purchase_cost_question = bool(re.search(r"\b(purchase cost|cost per (?:tablet|unit|capsule|dose)|purchase price|purchases? from|purchase orders?)\b", q))

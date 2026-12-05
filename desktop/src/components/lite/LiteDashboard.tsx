@@ -150,8 +150,9 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
 }) => {
     const { user } = useUser();
     const isPharmacy = user.domain === 'pharmacy';
+    const isEcommerce = user.domain === 'ecommerce';
     const normalizedCurr = (currency || '').trim().toUpperCase();
-    const currencyPrefix = normalizedCurr === 'PKR' || (isPharmacy && !normalizedCurr)
+    const currencyPrefix = normalizedCurr === 'PKR' || (!isEcommerce && !normalizedCurr)
         ? 'Rs '
         : normalizedCurr === 'USD'
             ? '$'
@@ -180,21 +181,33 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
 
     // Friendly name of active source
     const rawName = homeSourcePath.replace(/^db:\/\//, '').split(/[\\/]/).pop() || '';
-    const activeSourceName = rawName || (allDatasets[0]?.name) || (isPharmacy ? 'Pharmacy POS' : 'Online Store Orders');
+    const activeSourceName =
+        rawName ||
+        (allDatasets[0]?.name) ||
+        (isPharmacy ? 'Pharmacy POS' : isEcommerce ? 'Online Store Orders' : 'Financial Ledger');
 
     // Real KPI Values
-    const totalSalesNum = isPharmacy
+    const totalSalesNum = !isEcommerce
         ? Number(kpis?.['total_revenue']?.value ?? kpis?.['rev']?.value ?? 0)
         : kpis?.['ecommerce_net_sales']?.value;
-    const totalBillsNum = isPharmacy
+    const totalBillsNum = !isEcommerce
         ? Number(kpis?.['transaction_count']?.value ?? kpis?.['total_orders']?.value ?? kpis?.['tx']?.value ?? 0)
         : kpis?.['total_orders']?.value;
-    const grossProfitNum = isPharmacy
-        ? Number(kpis?.['gross_profit']?.value ?? kpis?.['gp']?.value ?? 0)
+    const grossProfitNum = !isEcommerce
+        ? Number(kpis?.['gross_profit']?.value ?? kpis?.['operating_balance']?.value ?? kpis?.['gp']?.value ?? 0)
         : kpis?.['ecom_gross_profit']?.value;
-    const grossMarginNum = isPharmacy
-        ? Number(kpis?.['gross_margin_pct']?.value ?? kpis?.['gm']?.value ?? 0)
+    const rawGrossMargin = !isEcommerce
+        ? (kpis?.['gross_margin_pct']?.value ?? kpis?.['gross_margin']?.value ?? kpis?.['savings_rate']?.value ?? kpis?.['gm']?.value)
         : kpis?.['ecom_gross_margin_pct']?.value;
+    const grossMarginNum = rawGrossMargin != null ? Number(rawGrossMargin) : null;
+    const rawAvgTicket = !isEcommerce
+        ? (kpis?.['average_transaction_value']?.value ?? kpis?.['avg_transaction_value']?.value ?? kpis?.['atv']?.value)
+        : kpis?.['average_order_value_ecom']?.value;
+    const avgTicketNum = rawAvgTicket != null
+        ? Number(rawAvgTicket)
+        : (totalSalesNum != null && totalBillsNum != null && totalBillsNum > 0
+            ? totalSalesNum / totalBillsNum
+            : null);
     const refundRateNum = kpis?.['refund_rate_pct_ecom']?.value;
     const repeatRateNum = kpis?.['repeat_customer_rate_pct']?.value;
     const highRefundRate = refundRateNum != null && refundRateNum > 5;
@@ -378,7 +391,7 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                     </div>
                 </div>
 
-                {/* 3 Metric Cards Grid */}
+                {/* 5 Metric Cards Grid */}
                 <div className="home-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
                     {/* Sales Card */}
                     <div className="card pad metric-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>
@@ -390,6 +403,32 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                         </div>
                         <small className="subtle" style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
                             {isPharmacy ? 'Total prescription & counter sales' : 'Verified net sales after returns'}
+                        </small>
+                    </div>
+
+                    {/* Gross Profit Card */}
+                    <div className="card pad metric-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>
+                        <span style={{ fontSize: 'var(--text-size-label)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-secondary)' }}>
+                            Gross Profit
+                        </span>
+                        <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--accent, #0f9d58)', marginTop: '8px', fontVariantNumeric: 'tabular-nums' }}>
+                            {loadingKpis ? '...' : grossProfitNum == null ? 'Unavailable' : `${currencyPrefix}${grossProfitNum.toLocaleString('en-PK')}${currencySuffix}`}
+                        </div>
+                        <small className="subtle" style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
+                            {isPharmacy ? 'Sales minus medicine cost' : 'Sales minus cost of goods'}
+                        </small>
+                    </div>
+
+                    {/* Gross Margin Card */}
+                    <div className="card pad metric-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>
+                        <span style={{ fontSize: 'var(--text-size-label)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-secondary)' }}>
+                            Gross Margin
+                        </span>
+                        <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '8px', fontVariantNumeric: 'tabular-nums' }}>
+                            {loadingKpis ? '...' : grossMarginNum == null ? 'Unavailable' : `${grossMarginNum.toFixed(1)}%`}
+                        </div>
+                        <small className="subtle" style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
+                            {isPharmacy ? 'Profit share on sold stock' : 'Profit share on sales'}
                         </small>
                     </div>
 
@@ -406,16 +445,16 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                         </small>
                     </div>
 
-                    {/* Gross Profit Card */}
+                    {/* Average Bill / Order Card */}
                     <div className="card pad metric-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>
                         <span style={{ fontSize: 'var(--text-size-label)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-secondary)' }}>
-                            Gross Profit
+                            {isPharmacy ? 'Average Bill' : 'Average Order'}
                         </span>
-                        <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--accent, #0f9d58)', marginTop: '8px', fontVariantNumeric: 'tabular-nums' }}>
-                            {loadingKpis ? '...' : grossProfitNum == null ? 'Unavailable' : `${currencyPrefix}${grossProfitNum.toLocaleString('en-PK')}${currencySuffix}`}
+                        <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '8px', fontVariantNumeric: 'tabular-nums' }}>
+                            {loadingKpis ? '...' : avgTicketNum == null ? 'Unavailable' : `${currencyPrefix}${avgTicketNum.toLocaleString('en-PK', { maximumFractionDigits: 2 })}${currencySuffix}`}
                         </div>
                         <small className="subtle" style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block' }}>
-                            {(isPharmacy ? Boolean(grossMarginNum) : grossMarginNum != null) ? `${grossMarginNum}% margin on sold stock` : 'Calculated on sold stock'}
+                            {isPharmacy ? 'Average spend per customer' : 'Average spend per order'}
                         </small>
                     </div>
                 </div>

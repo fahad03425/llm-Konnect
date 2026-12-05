@@ -412,3 +412,84 @@ def test_offline_dynamic_router_passes_rag_classification_past_sql_hijack():
         )
     assert res == {"action": "rag", "passthrough_to_rag": True}
 
+
+# ---------------------------------------------------------------------------
+# 7. Online SQL Q12 Customer Join Guard & Finance Domain End-to-End
+# ---------------------------------------------------------------------------
+
+def test_online_router_strips_redundant_customer_join_on_tbl_21():
+    """When `sales.tbl_21.CUSTOMER` already holds customer names, redundant `inventory.tbl_8` joins are stripped."""
+    from app.core.online_router import _strip_redundant_customer_join
+
+    schema_meta = {
+        "tables": {
+            "sales.tbl_21": {"columns": ["ID", "DATE", "CUSTOMER", "GRAND_TOTAL", "RETURNED"]},
+            "inventory.tbl_8": {"columns": ["ID", "NAME", "BALANCE", "PHONE"]},
+        }
+    }
+    raw_sql = (
+        "SELECT c.NAME AS customer_name, SUM(s.GRAND_TOTAL) AS total_sales "
+        "FROM sales.tbl_21 s LEFT JOIN inventory.tbl_8 c ON s.CUSTOMER = c.ID "
+        "WHERE COALESCE(s.RETURNED, 0) = 0 GROUP BY c.NAME ORDER BY total_sales DESC LIMIT 10"
+    )
+    cleaned = _strip_redundant_customer_join(raw_sql, schema_meta)
+    assert "inventory.tbl_8" not in cleaned
+    assert "s.CUSTOMER" in cleaned
+
+    # Keep JOIN when tbl_8-exclusive BALANCE column is queried
+    balance_sql = (
+        "SELECT c.NAME, c.BALANCE, SUM(s.GRAND_TOTAL) "
+        "FROM sales.tbl_21 s JOIN inventory.tbl_8 c ON s.CUSTOMER = c.NAME GROUP BY c.NAME, c.BALANCE"
+    )
+    preserved = _strip_redundant_customer_join(balance_sql, schema_meta)
+    assert "inventory.tbl_8" in preserved
+
+
+def test_finance_domain_end_to_end_kpis_anomalies_and_report(tmp_path):
+    """Verify General Finance & Accounting domain pack maps ledgers, computes EBITDA/KPIs, flags duplicates, and generates verified reports."""
+    from app.analytics.engine import engine
+    from app.analytics.filters import KPIFilters
+    from app.anomaly.detectors import detect_all_anomalies
+    from app.core.config import PROJECT_ROOT
+    from app.schema.domain import get_domain_pack
+    from app.schema.mapper import map_headers, apply_mapping
+
+    sample_csv = Path(PROJECT_ROOT) / "data" / "samples" / "sample_finance_ledger.csv"
+    raw_df = pd.read_csv(sample_csv)
+    mapping = map_headers(list(raw_df.columns), get_domain_pack("finance"))
+    norm_df = apply_mapping(raw_df, mapping, domain="finance")
+
+    filters = KPIFilters()
+    rev = engine.compute("total_revenue", norm_df, filters, domain="finance")
+    exp = engine.compute("total_expenses", norm_df, filters, domain="finance")
+    ebitda = engine.compute("ebitda", norm_df, filters, domain="finance")
+    op_bal = engine.compute("operating_balance", norm_df, filters, domain="finance")
+    tax = engine.compute("tax_collected", norm_df, filters, domain="finance")
+
+    assert rev.status == STATUS_OK and rev.value == pytest.approx(1375000.0)
+    assert exp.status == STATUS_OK and exp.value == pytest.approx(523500.0)
+    assert op_bal.status == STATUS_OK and op_bal.value == pytest.approx(833500.0)
+    assert ebitda.status == STATUS_OK and ebitda.value == pytest.approx(463500.0)
+    assert tax.status == STATUS_OK and tax.value > 0
+
+    scan = detect_all_anomalies(norm_df, domain="finance")
+    assert any(
+        "4092" in str(a.to_dict())
+        for a in scan.anomalies
+    )
+
+    with patch("app.core.llm.llm.is_online_mode", return_value=False), \
+         patch("app.core.llm.llm.is_ollama_alive", return_value=False), \
+         patch.object(settings, "reports_dir", str(tmp_path)):
+        rep = generate_report(
+            source_df=norm_df,
+            domain="finance",
+            business_name="Crescent Ledger & Advisory",
+            report_type="dynamic",
+            formats=("html", "pdf"),
+        )
+    assert rep.verification_passed is True
+    assert rep.html_path and Path(rep.html_path).is_file()
+    assert rep.pdf_path and Path(rep.pdf_path).is_file()
+
+

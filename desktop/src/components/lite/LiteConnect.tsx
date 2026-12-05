@@ -39,7 +39,7 @@ export const LiteConnect: React.FC = () => {
         setShopifyMetaobjectType: setProShopifyMetaobjectType,
     } = useConnectSession();
 
-    const isPharmacy = user.domain === 'pharmacy';
+    const isPharmacy = user.domain !== 'ecommerce';
     const domain = user.domain || 'pharmacy';
 
     const [step, setStep] = useState<1 | 2 | 3>(1);

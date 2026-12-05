@@ -170,7 +170,11 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         try { return sessionStorage.getItem(SESSION_KEY_WEEKLY_SOURCE) || ''; } catch { return ''; }
     });
     const [weeklyBusinessName, setWeeklyBusinessName] = useState<string>(() =>
-        user?.domain === 'ecommerce' ? 'Urban Stitch Outfitters' : 'Fazal Din & Sons Pharmacy'
+        user?.domain === 'ecommerce'
+            ? 'Urban Stitch Outfitters'
+            : user?.domain === 'finance'
+                ? 'Crescent Ledger & Advisory'
+                : 'Fazal Din & Sons Pharmacy'
     );
     const [weeklyFormatPdf, setWeeklyFormatPdf] = useState<boolean>(true);
     const [weeklyFormatHtml, setWeeklyFormatHtml] = useState<boolean>(true);
@@ -238,10 +242,15 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     // Sync default business name when switching domain
     useEffect(() => {
-        if (user?.domain === 'ecommerce' && weeklyBusinessName === 'Fazal Din & Sons Pharmacy') {
-            setWeeklyBusinessName(user?.organization || 'Urban Stitch Outfitters');
-        } else if (user?.domain === 'pharmacy' && weeklyBusinessName === 'Urban Stitch Outfitters') {
-            setWeeklyBusinessName('Fazal Din & Sons Pharmacy');
+        const defaults = ['Fazal Din & Sons Pharmacy', 'Urban Stitch Outfitters', 'Crescent Ledger & Advisory'];
+        if (defaults.includes(weeklyBusinessName)) {
+            if (user?.domain === 'ecommerce') {
+                setWeeklyBusinessName(user?.organization || 'Urban Stitch Outfitters');
+            } else if (user?.domain === 'finance') {
+                setWeeklyBusinessName(user?.organization || 'Crescent Ledger & Advisory');
+            } else {
+                setWeeklyBusinessName('Fazal Din & Sons Pharmacy');
+            }
         }
     }, [user?.domain]);
 
@@ -266,9 +275,11 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
         try {
             const currentDomain = user?.domain || 'pharmacy';
-            const defaultBiz = currentDomain === 'ecommerce' 
+            const defaultBiz = currentDomain === 'ecommerce'
                 ? (user?.organization ? `${user.organization} - E-Commerce Weekly Report` : 'E-Commerce Weekly Store Performance Report')
-                : (weeklyBusinessName || 'Pharmacy Weekly Executive Report');
+                : currentDomain === 'finance'
+                    ? (user?.organization ? `${user.organization} - Financial Audit Report` : 'SME Financial & Ledger Audit Report')
+                    : (weeklyBusinessName || 'Pharmacy Weekly Executive Report');
 
             const payload = {
                 file_path: fileToUse,

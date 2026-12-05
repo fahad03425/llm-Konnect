@@ -42,15 +42,39 @@ def parse_report(path: Path):
         if section:
             dataset = {"1": "sales", "2": "inventory", "3": "purchases"}[section.group(1)]
             continue
-        qid = re.match(r"(D[123]-Q\d+)\s+—", text)
+        if re.search(r"\bMulti[- ]Turn\b", text, re.I) and "—" in text:
+            dataset = "multi_turn"
+            continue
+        if re.search(r"\bCross[- ]Dataset\b", text, re.I) and "—" in text:
+            dataset = "cross_dataset"
+            continue
+        qid = re.match(r"((?:D[123]|MT|CD)-Q\d+)\s+—", text, re.I)
         if qid:
-            current = {"id": qid.group(1), "dataset": dataset}
+            code = qid.group(1).upper()
+            eff_dataset = (
+                "multi_turn" if code.startswith("MT-")
+                else "cross_dataset" if code.startswith("CD-")
+                else dataset
+            )
+            current = {"id": code, "dataset": eff_dataset, "turns": []}
             cases.append(current)
             continue
         if current is None:
             continue
-        if text.startswith("Question:"):
-            current["question"] = text.split(":", 1)[1].strip()
+        turn_m = re.match(r"Turn\s+\d+\s*:\s*(.+)", text, re.I)
+        if turn_m:
+            t_val = turn_m.group(1).strip()
+            current.setdefault("turns", []).append(t_val)
+            current["question"] = t_val
+        elif text.startswith("Question:"):
+            q_val = text.split(":", 1)[1].strip()
+            current["question"] = q_val
+            if not current.get("turns"):
+                current["turns"] = [q_val]
+        elif text.startswith("Follow-up:") or text.startswith("Follow Up:"):
+            f_val = text.split(":", 1)[1].strip()
+            current.setdefault("turns", []).append(f_val)
+            current["question"] = f_val
         elif text.startswith("Expected Answer:"):
             current["expected_answer"] = text.split(":", 1)[1].strip()
         elif text.startswith("Source:"):
@@ -112,7 +136,15 @@ def main():
     for index, case in enumerate(cases, 1):
         session_id = f"report-benchmark-{case['id']}"
         session_manager.delete_session(session_id)
-        response = chat.ask(ChatRequest(question=case["question"], session_id=session_id, domain="pharmacy", file_ids=[sources[case["dataset"]]]))
+        ds_key = case.get("dataset") or "sales"
+        if ds_key in ("multi_turn", "cross_dataset"):
+            scoped_fids = list(sources.values())
+        else:
+            scoped_fids = [sources[ds_key]]
+        turns = case.get("turns") or [case["question"]]
+        response = None
+        for turn_q in turns:
+            response = chat.ask(ChatRequest(question=turn_q, session_id=session_id, domain="pharmacy", file_ids=scoped_fids))
         actual_nums = number_tokens(response.answer)
         # Parenthetical notes in this QA sheet often state excluded boundary
         # values (e.g. "exactly 5 is NOT included"); those are predicates, not
@@ -133,11 +165,17 @@ def main():
         actual_answer_ids = set(re.findall(r"\b(?:SALE|PUR|INV|SKU|RX)-\d+[A-Z0-9-]*\b", response.answer, re.I))
         expected_rows = []
         if expected_ids:
-            raw = pd.read_csv(source_records[case["dataset"]].file_path, dtype=str)
-            id_col = next((c for c in raw.columns if re.sub(r"[^a-z0-9]", "", c.casefold()) in {"saleid", "purchaseid", "productid", "sku", "rxid"}), None)
-            if id_col:
-                row_map = {str(value).casefold(): int(index) + 2 for index, value in raw[id_col].items()}
-                expected_rows = [row_map[item.casefold()] for item in expected_ids if item.casefold() in row_map]
+            candidate_records = (
+                list(source_records.values())
+                if ds_key in ("multi_turn", "cross_dataset")
+                else [source_records[ds_key]]
+            )
+            for srec in candidate_records:
+                raw = pd.read_csv(srec.file_path, dtype=str)
+                id_col = next((c for c in raw.columns if re.sub(r"[^a-z0-9]", "", c.casefold()) in {"saleid", "purchaseid", "productid", "sku", "rxid"}), None)
+                if id_col:
+                    row_map = {str(value).casefold(): int(index) + 2 for index, value in raw[id_col].items()}
+                    expected_rows.extend([row_map[item.casefold()] for item in expected_ids if item.casefold() in row_map])
         cited_rows = [int(s.source_row) for s in response.sources if s.source_row is not None]
         expected_missing = bool(re.search(r"\bnot found|not available|no (?:matching )?records?\b", case.get("expected_answer", ""), re.I))
         abstention_markers = bool(re.search(r"\bno\b.{0,40}\brecords?\b|not (?:provided|recorded|available|found)|does not contain|cannot (?:provide|determine)|can.t determine\b", response.answer, re.I))
@@ -145,7 +183,7 @@ def main():
         exact_lookup = len(set(question_ids)) == 1
         expected_route = "rag" if exact_lookup else "analytics"
         case.update({
-            "file_id": sources[case["dataset"]],
+            "file_id": scoped_fids[0] if len(scoped_fids) == 1 else scoped_fids,
             "route": response.route,
             "answer": response.answer,
             "computed_values": response.computed_values,

@@ -1,6 +1,5 @@
 import { apiFetch, API_BASE } from '../utils/api';
 import { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import {
     CalendarDays,
     Download,
@@ -11,7 +10,6 @@ import {
     AlertCircle,
     TrendingUp,
     AlertTriangle,
-    ArrowRight,
     CreditCard,
     PackageX,
     Percent,
@@ -31,10 +29,6 @@ import AnomalyDetailDrawer from '../components/anomaly/AnomalyDetailDrawer';
 import {
     type AnomalyFinding,
     type AnomalyScanResponse,
-    formatAnomalyType,
-    formatFindingValue,
-    formatSeverityLabel,
-    formatShortProvenance,
     sortFindingsBySeverity,
 } from '../types/anomaly';
 import './ReportExport.css';
@@ -104,6 +98,17 @@ const WEEKLY_SECTIONS_ECOMMERCE = [
     { id: 'weekly_seasonal_trend', label: '8. Weekly Trajectory & Growth', icon: TrendingUp, desc: 'Week-over-week sales trajectory & forward forecast' },
 ];
 
+const WEEKLY_SECTIONS_FINANCE = [
+    { id: 'revenue_inflows', label: '1. Revenue & Inflows', icon: TrendingUp, desc: 'Gross billed revenue, receipts & customer invoicing' },
+    { id: 'operating_expenses', label: '2. Operating Expenses', icon: Layers, desc: 'Expense breakdown across payroll, rent, SaaS & vendors' },
+    { id: 'ebitda_margins', label: '3. EBITDA & Net Margin', icon: Percent, desc: 'Operating surplus, gross margin & expense ratio' },
+    { id: 'duplicate_invoice_audit', label: '4. Duplicate Invoice Audit', icon: AlertTriangle, desc: 'Statistical collision & duplicate billing flags' },
+    { id: 'tax_compliance', label: '5. Tax & GST Summary', icon: CreditCard, desc: 'Recorded GST/VAT & withholding ledger totals' },
+    { id: 'refunds_credit_notes', label: '6. Refunds & Credit Notes', icon: RotateCcw, desc: 'Sales returns, reversals & credit note exposure' },
+    { id: 'payment_mode_mix', label: '7. Settlement & Bank Mix', icon: BellRing, desc: 'Bank transfer, cheque, corporate card & cash mix' },
+    { id: 'cashflow_trajectory', label: '8. Cash-Flow Trajectory', icon: Sparkles, desc: 'Period-over-period cash-flow & forward forecast' },
+];
+
 function ProWeeklyReport() {
     const { user, activeDomainMeta } = useUser();
     const { activePath } = useFilePath();
@@ -160,7 +165,12 @@ function ProWeeklyReport() {
         };
     }, [user.domain]);
 
-    const weeklySections = user.domain === 'ecommerce' ? WEEKLY_SECTIONS_ECOMMERCE : WEEKLY_SECTIONS_PHARMACY;
+    const weeklySections =
+        user.domain === 'ecommerce'
+            ? WEEKLY_SECTIONS_ECOMMERCE
+            : user.domain === 'finance'
+                ? WEEKLY_SECTIONS_FINANCE
+                : WEEKLY_SECTIONS_PHARMACY;
 
     // Local list of files from backend
     const [availableFiles, setAvailableFiles] = useState<FileOption[]>([]);
@@ -458,7 +468,9 @@ function ProWeeklyReport() {
                                 ? `Online AI (${onlineModelName || 'Cloud LLM'}) dynamically structures sections, cross-metric diagnostics, and strategic owner action plans from verified figures.`
                                 : user.domain === 'ecommerce'
                                     ? 'Schema-adaptive local BI across gross-to-net waterfall, SKU refund offenders, retention, fulfillment, and merchandising.'
-                                    : 'Schema-adaptive local BI prioritizing expiry action queues, stockouts, ABC working capital, category margins, and receivables.'}
+                                    : user.domain === 'finance'
+                                        ? 'Schema-adaptive local BI across revenue inflows, operating expenses, EBITDA margins, duplicate invoice audits, and Tally ledgers.'
+                                        : 'Schema-adaptive local BI prioritizing expiry action queues, stockouts, ABC working capital, category margins, and receivables.'}
                         </p>
                     </div>
                 </div>
@@ -615,11 +627,23 @@ function ProWeeklyReport() {
                     )}
 
                     <div className="re-form-group">
-                        <label className="re-label">{user.domain === 'ecommerce' ? 'Store / Brand Name' : 'Pharmacy Name'}</label>
+                        <label className="re-label">
+                            {user.domain === 'ecommerce'
+                                ? 'Store / Brand Name'
+                                : user.domain === 'finance'
+                                    ? 'Company / Firm Name'
+                                    : 'Pharmacy Name'}
+                        </label>
                         <input
                             type="text"
                             className="re-input"
-                            placeholder={user.domain === 'ecommerce' ? 'e.g. Urban Stitch Outfitters' : 'e.g. Fazal Din & Sons Pharmacy'}
+                            placeholder={
+                                user.domain === 'ecommerce'
+                                    ? 'e.g. Urban Stitch Outfitters'
+                                    : user.domain === 'finance'
+                                        ? 'e.g. Crescent Ledger & Advisory'
+                                        : 'e.g. Fazal Din & Sons Pharmacy'
+                            }
                             value={businessName}
                             onChange={(e) => setBusinessName(e.target.value)}
                             disabled={isGenerating}
@@ -811,145 +835,6 @@ function ProWeeklyReport() {
                 <div className="re-results-panel">
                     {result ? (
                         <>
-                            {/* Verification Verdict Banner */}
-                            <div className={`re-verdict-card ${result.report.verification_passed ? 'verified' : 'unverified'}`}>
-                                <div className="re-verdict-icon">
-                                    {result.report.verification_passed ? '🛡️' : '⚠️'}
-                                </div>
-                                <div className="re-verdict-content" style={{ flex: 1 }}>
-                                    <h3>
-                                        {result.report.verification_passed
-                                            ? (result.report.generation_mode === 'online_dynamic'
-                                                ? 'Online AI Dynamic Report Ready'
-                                                : 'Verified Dynamic Report Ready')
-                                            : 'Verification Notice — Check Metrics'}
-                                    </h3>
-                                    {result.report.executive_headline && (
-                                        <p style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
-                                            {result.report.executive_headline}
-                                        </p>
-                                    )}
-                                    <p>
-                                        {result.report.verification_passed
-                                            ? `All executive claims (${result.report.verification.verified_count} verified numbers) cross-checked against the deterministic ledger with 0 hallucinations.`
-                                            : `Notice: ${result.report.verification.mismatch_count} claim mismatch detected.`}
-                                    </p>
-                                    <div className="re-verdict-stats">
-                                        <span className="re-verdict-pill">
-                                            {result.report.generation_mode === 'online_dynamic'
-                                                ? `☁️ Online AI (${result.report.model_used || 'Cloud'})`
-                                                : result.report.generation_mode === 'offline_fallback'
-                                                    ? '⚡ Offline Fallback'
-                                                    : '🔒 Offline Dynamic'}
-                                        </span>
-                                        <span className="re-verdict-pill">
-                                            ✓ {result.report.verification.verified_count} Verified Claims
-                                        </span>
-                                        {Array.isArray(result.report.sections_included) && result.report.sections_included.length > 0 && (
-                                            <span className="re-verdict-pill">
-                                                ☰ {result.report.sections_included.length} Dynamic Sections
-                                            </span>
-                                        )}
-                                        {result.report.verification.mismatch_count > 0 && (
-                                            <span className="re-verdict-pill" style={{ color: '#b91c1c' }}>
-                                                ✕ {result.report.verification.mismatch_count} Mismatches
-                                            </span>
-                                        )}
-                                        {result.report.regenerated && (
-                                            <span className="re-verdict-pill" style={{ color: '#0369a1' }}>
-                                                ⟳ Self-Corrected on Retry
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Flagged Anomalies Panel for Interactive Report Inspection */}
-                            <div
-                                style={{
-                                    background: 'var(--surface-bg)',
-                                    border: '1px solid var(--border-color)',
-                                    borderRadius: '12px',
-                                    padding: '1rem 1.25rem',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '0.75rem',
-                                }}
-                            >
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                        <AlertTriangle size={16} color="#d97706" aria-hidden="true" />
-                                        <strong style={{ fontSize: 'var(--text-size-body)', color: 'var(--text-primary)' }}>
-                                            Flagged Anomalies in This Report ({reportAnomalies.length})
-                                        </strong>
-                                        {reportMeta?.source_revision && (
-                                            <span style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
-                                                Rev {String(reportMeta.source_revision).slice(0, 8)}
-                                            </span>
-                                        )}
-                                    </div>
-                                    {activeStem && (
-                                        <Link
-                                            to={`/anomalies?domain=${encodeURIComponent(result.domain || user.domain)}&report_id=${encodeURIComponent(activeStem)}${reportMeta?.source_path ? `&source=${encodeURIComponent(reportMeta.source_path)}` : ''}`}
-                                            style={{ fontSize: 'var(--text-size-label)', fontWeight: 600, color: 'var(--brand-teal)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                        >
-                                            Open in Anomalies Review <ArrowRight size={13} aria-hidden="true" />
-                                        </Link>
-                                    )}
-                                </div>
-
-                                {reportAnomalies.length === 0 ? (
-                                    <div style={{ fontSize: 'var(--text-size-control)', color: 'var(--text-secondary)' }}>
-                                        No anomalies were flagged for this report snapshot.
-                                    </div>
-                                ) : (
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.6rem' }}>
-                                        {reportAnomalies.map((finding, idx) => {
-                                            const sev = (finding.severity || 'medium').toLowerCase();
-                                            const obsVal = formatFindingValue(
-                                                finding.observed_value ?? finding.metric_value,
-                                                finding.unit,
-                                                (result.domain || user.domain) === 'pharmacy' ? 'PKR' : 'USD'
-                                            );
-                                            return (
-                                                <button
-                                                    key={finding.id || idx}
-                                                    type="button"
-                                                    onClick={() => setDrawerFinding(finding)}
-                                                    style={{
-                                                        textAlign: 'left',
-                                                        padding: '0.75rem 0.9rem',
-                                                        borderRadius: '10px',
-                                                        border: '1px solid var(--border-color)',
-                                                        background: 'var(--surface-container-low)',
-                                                        color: 'var(--text-primary)',
-                                                        cursor: 'pointer',
-                                                        display: 'flex',
-                                                        flexDirection: 'column',
-                                                        gap: '0.3rem',
-                                                    }}
-                                                >
-                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                                                        <span className={`anomaly-sev-tag ${sev}`} style={{ fontSize: 'var(--text-size-meta)' }}>
-                                                            {formatSeverityLabel(finding.severity)}
-                                                        </span>
-                                                        {obsVal !== 'N/A' && (
-                                                            <strong style={{ fontSize: 'var(--text-size-label)' }}>{obsVal}</strong>
-                                                        )}
-                                                    </div>
-                                                    <span style={{ fontWeight: 600, fontSize: 'var(--text-size-control)' }}>
-                                                        {finding.title || formatAnomalyType(finding.anomaly_type)}
-                                                    </span>
-                                                    <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--text-secondary)' }}>
-                                                        {formatShortProvenance(finding)}
-                                                    </span>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                            </div>
-
                             {/* Document Viewer Container */}
                             <div className="re-doc-viewer-card">
                                 {/* Viewer Top Toolbar */}
@@ -1078,6 +963,59 @@ function ProWeeklyReport() {
                                             )}
                                         </div>
                                     )}
+                                </div>
+                            </div>
+
+                            {/* Verification Verdict Banner */}
+                            <div className={`re-verdict-card ${result.report.verification_passed ? 'verified' : 'unverified'}`}>
+                                <div className="re-verdict-icon">
+                                    {result.report.verification_passed ? '🛡️' : '⚠️'}
+                                </div>
+                                <div className="re-verdict-content" style={{ flex: 1 }}>
+                                    <h3>
+                                        {result.report.verification_passed
+                                            ? (result.report.generation_mode === 'online_dynamic'
+                                                ? 'Online AI Dynamic Report Ready'
+                                                : 'Verified Dynamic Report Ready')
+                                            : 'Verification Notice — Check Metrics'}
+                                    </h3>
+                                    {result.report.executive_headline && (
+                                        <p style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                                            {result.report.executive_headline}
+                                        </p>
+                                    )}
+                                    <p>
+                                        {result.report.verification_passed
+                                            ? `All executive claims (${result.report.verification.verified_count} verified numbers) cross-checked against the deterministic ledger with 0 hallucinations.`
+                                            : `Notice: ${result.report.verification.mismatch_count} claim mismatch detected.`}
+                                    </p>
+                                    <div className="re-verdict-stats">
+                                        <span className="re-verdict-pill">
+                                            {result.report.generation_mode === 'online_dynamic'
+                                                ? `☁️ Online AI (${result.report.model_used || 'Cloud'})`
+                                                : result.report.generation_mode === 'offline_fallback'
+                                                    ? '⚡ Offline Fallback'
+                                                    : '🔒 Offline Dynamic'}
+                                        </span>
+                                        <span className="re-verdict-pill">
+                                            ✓ {result.report.verification.verified_count} Verified Claims
+                                        </span>
+                                        {Array.isArray(result.report.sections_included) && result.report.sections_included.length > 0 && (
+                                            <span className="re-verdict-pill">
+                                                ☰ {result.report.sections_included.length} Dynamic Sections
+                                            </span>
+                                        )}
+                                        {result.report.verification.mismatch_count > 0 && (
+                                            <span className="re-verdict-pill" style={{ color: '#b91c1c' }}>
+                                                ✕ {result.report.verification.mismatch_count} Mismatches
+                                            </span>
+                                        )}
+                                        {result.report.regenerated && (
+                                            <span className="re-verdict-pill" style={{ color: '#0369a1' }}>
+                                                ⟳ Self-Corrected on Retry
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         </>

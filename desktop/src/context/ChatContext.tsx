@@ -200,6 +200,9 @@ interface ChatContextType {
     models: string[];
     activeModel: string;
     setActiveModel: (m: string) => void;
+    inferenceMode: 'offline' | 'online';
+    onlineProviderLabel: string;
+    onlineModel: string;
     fetchSources: () => Promise<ScopeFile[]>;
     fetchModels: () => Promise<void>;
     fetchSessions: () => Promise<void>;
@@ -229,6 +232,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const [isLoadingSessions, setIsLoadingSessions] = useState(false);
     const [models, setModels] = useState<string[]>(ORDERED_PRESETS);
     const [activeModel, setActiveModel] = useState<string>('qwen2.5:1.5b');
+    const [inferenceMode, setInferenceMode] = useState<'offline' | 'online'>('offline');
+    const [onlineProviderLabel, setOnlineProviderLabel] = useState<string>('Cloud');
+    const [onlineModel, setOnlineModel] = useState<string>('');
 
     // References to keep active state accessible in async callbacks and race-free
     const activeSessionIdRef = useRef<string>(sessionId);
@@ -281,7 +287,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const fetchModels = async () => {
         try {
-            const res = await apiFetch(`/api/chat/models?domain=${encodeURIComponent(user.domain)}`);
+            const [res, onlineRes] = await Promise.all([
+                apiFetch(`/api/chat/models?domain=${encodeURIComponent(user.domain)}`),
+                apiFetch('/api/models/online').catch(() => null),
+            ]);
+            if (onlineRes && onlineRes.ok) {
+                const onlineData = await onlineRes.json().catch(() => null);
+                if (onlineData && (onlineData.mode === 'online' || onlineData.mode === 'offline')) {
+                    setInferenceMode(onlineData.mode);
+                    const prov = onlineData.provider_label
+                        || (onlineData.provider
+                            ? onlineData.provider.charAt(0).toUpperCase() + onlineData.provider.slice(1)
+                            : 'Cloud');
+                    setOnlineProviderLabel(prov);
+                    setOnlineModel(onlineData.model || '');
+                }
+            }
             if (res.ok) {
                 const data = await res.json();
                 const backendModels = (data.models || []).filter((m: string) => !isReasoningModel(m));
@@ -788,8 +809,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             fetchSources();
         };
 
+        const handleModelsUpdated = () => {
+            fetchModels();
+        };
+
         window.addEventListener('focus', handleFocus);
         window.addEventListener('kb:sources-updated', handleSourcesUpdated);
+        window.addEventListener('models:updated', handleModelsUpdated);
 
         // Lightweight background poll (every 8 seconds) to detect newly ingested files
         const pollInterval = setInterval(() => {
@@ -799,6 +825,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         return () => {
             window.removeEventListener('focus', handleFocus);
             window.removeEventListener('kb:sources-updated', handleSourcesUpdated);
+            window.removeEventListener('models:updated', handleModelsUpdated);
             clearInterval(pollInterval);
         };
     }, [user.domain]);
@@ -824,6 +851,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 models,
                 activeModel,
                 setActiveModel,
+                inferenceMode,
+                onlineProviderLabel,
+                onlineModel,
                 fetchSources,
                 fetchModels,
                 fetchSessions,

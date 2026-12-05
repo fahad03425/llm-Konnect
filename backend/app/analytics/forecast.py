@@ -606,3 +606,222 @@ def top_rising_products(df: pd.DataFrame, filters: KPIFilters, domain: str = "")
 def top_declining_products(df: pd.DataFrame, filters: KPIFilters, domain: str = "") -> KPIResult:
     """Products shrinking fastest between the last two windows."""
     return _movers_kpi(df, filters, rising=False)
+
+
+# ---------------------------------------------------------------------------
+# Dynamic offline sales forecasting across ANY selected file or SQL database
+# ---------------------------------------------------------------------------
+
+import json
+import re
+from typing import Sequence
+
+_FORECAST_Q_RE = re.compile(
+    r"\b("
+    r"for[ae]?cast\w*|predict\w*|project(?:ed|ion)?|"
+    r"expected\s+(?:sales|revenue|income)|future\s+(?:sales|revenue)|"
+    r"sales\s+(?:of|for)\s+(?:the\s+)?next\s+(?:month|week|\d+\s+(?:days?|weeks?|months?))|"
+    r"revenue\s+(?:of|for)\s+(?:the\s+)?next\s+(?:month|week|\d+\s+(?:days?|weeks?|months?))|"
+    r"ag(?:l[aeiy]|lay)\s+(?:mah\w*|haft\w*)\s+.*(?:sales?|revenue|kitni)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def is_sales_forecast_question(question: str) -> bool:
+    """Return True when the user is asking for a sales/revenue forecast."""
+    return bool(_FORECAST_Q_RE.search(str(question or "")))
+
+
+def _parse_forecast_window(question: str) -> Tuple[str, int, str]:
+    """Infer `(granularity, horizon, label)` from the question."""
+    q = str(question or "").casefold()
+    m_days = re.search(r"\bnext\s+(\d{1,2})\s+days?\b", q)
+    if m_days:
+        n = max(1, min(30, int(m_days.group(1))))
+        return "daily", n, f"Next {n} Days"
+    if re.search(r"\b(next\s+week|ag(?:l[aeiy]|lay)\s+haft\w*|7\s+days?)\b", q):
+        return "daily", 7, "Next 7 Days"
+    m_weeks = re.search(r"\bnext\s+(\d{1,2})\s+weeks?\b", q)
+    if m_weeks:
+        n = max(1, min(12, int(m_weeks.group(1))))
+        return "weekly", n, f"Next {n} Weeks"
+    m_months = re.search(r"\bnext\s+(\d{1,2})\s+months?\b", q)
+    if m_months:
+        n = max(1, min(6, int(m_months.group(1))))
+        return "monthly", n, f"Next {n} Months"
+    return "monthly", 1, "Next Month"
+
+
+def _pick_sales_table(schema_meta: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Select the best dated sales table from schema metadata (works for Excel, CSV, SQLite, SQL Server, etc.)."""
+    tables = schema_meta.get("tables") or []
+    candidates = [
+        t for t in tables
+        if t.get("date_col") and t.get("amount_col") and int(t.get("row_count") or 0) > 0
+    ]
+    if not candidates:
+        return None
+
+    def _score(t: Dict[str, Any]) -> Tuple[int, int, int]:
+        role = str(t.get("role") or "").lower()
+        name = str(t.get("table") or "").lower()
+        is_sales_header = 2 if role == "sales_headers" else (1 if ("sale" in name or "invoice" in name or "order" in name or "tbl_21" in name) else 0)
+        not_purchase = 0 if ("purchase" in role or "purchase" in name or "tbl_14" in name) else 1
+        return (is_sales_header, not_purchase, int(t.get("row_count") or 0))
+
+    candidates.sort(key=_score, reverse=True)
+    return candidates[0]
+
+
+def answer_dynamic_sales_forecast(
+    question: str,
+    file_ids: Optional[Sequence[str]],
+    source_files: Optional[Sequence[str]] = None,
+    *,
+    domain: str = "pharmacy",
+) -> Optional[Dict[str, Any]]:
+    """Run deterministic offline sales forecasting over ANY selected/active file or SQL database, returning text + chart JSON."""
+    from app.rag.dynamic_sql_analyst import _resolve_db_tables, _execute_readonly_sql
+    from app.analytics.sql_reasoning import inspect_schema_metadata, build_source_citations
+
+    db_paths, db_tables = _resolve_db_tables(file_ids, source_files, domain=domain)
+    if not db_paths:
+        return None
+
+    schema_meta = inspect_schema_metadata(db_paths, db_tables)
+    sales_tbl = _pick_sales_table(schema_meta)
+    if not sales_tbl:
+        return None
+
+    fq_table = sales_tbl["fq"]
+    date_col = sales_tbl["date_col"]
+    amount_col = sales_tbl["amount_col"]
+    cancel_col = sales_tbl.get("cancel_col")
+    cancel_clause = f' AND COALESCE("{cancel_col}", 0) = 0' if cancel_col else ""
+
+    sql = (
+        f'SELECT DATE("{date_col}") AS d, SUM(CAST("{amount_col}" AS REAL)) AS amt '
+        f'FROM {fq_table} '
+        f'WHERE "{date_col}" IS NOT NULL AND TRIM("{date_col}") != \'\'{cancel_clause} '
+        f'GROUP BY DATE("{date_col}") ORDER BY d'
+    )
+    try:
+        _, rows = _execute_readonly_sql(db_paths, sql, max_rows=2000, selected_tables=db_tables)
+    except Exception:
+        return None
+
+    if not rows:
+        return None
+
+    df = pd.DataFrame(
+        [(r[0], float(r[1] or 0.0)) for r in rows if r[0] is not None],
+        columns=["date", "amount"],
+    )
+    if df.empty:
+        return None
+
+    req_gran, req_horizon, window_label = _parse_forecast_window(question)
+
+    # Try requested granularity first; if history is too short (e.g. a 3-week POS DB asked for "next month"),
+    # automatically fall back to weekly or daily so short databases still produce an honest forecast.
+    attempts: List[Tuple[str, int, str]] = [(req_gran, req_horizon, window_label)]
+    if req_gran == "monthly":
+        attempts.append(("weekly", 4, "Next 4 Weeks (from short history)"))
+        attempts.append(("daily", 14, "Next 14 Days (from short history)"))
+    elif req_gran == "weekly":
+        attempts.append(("daily", 7, "Next 7 Days (from short history)"))
+
+    chosen_series: Optional[TimeSeries] = None
+    chosen_outcome: Optional[ForecastOutcome] = None
+    chosen_label = window_label
+    last_reason: Optional[str] = None
+
+    for gran, hor, lbl in attempts:
+        flt = KPIFilters(options={"granularity": gran, "horizon": hor})
+        ser = build_series(df, flt, METRIC_REVENUE)
+        if not ser.ok:
+            last_reason = ser.reason
+            continue
+        out = make_forecast(ser, hor)
+        if out.ok and out.points:
+            chosen_series = ser
+            chosen_outcome = out
+            chosen_label = lbl
+            break
+        last_reason = out.reason
+
+    cite_file_ids = file_ids or ([k.removeprefix("tab_") for k in db_paths if k.startswith("tab_")] or None)
+    citations = build_source_citations(sql, db_paths, db_tables, cite_file_ids, source_files, period_hint=None)
+    source_names = sorted({str(c.get("source_file") or c.get("label") or "").strip() for c in citations if c.get("source_file") or c.get("label")})
+    source_label = ", ".join(source_names) if source_names else sales_tbl.get("table", "selected data")
+
+    if chosen_series is None or chosen_outcome is None:
+        return {
+            "answer": (
+                f"Cannot generate a reliable sales forecast yet: {last_reason or 'insufficient dated sales history'}.\n\n"
+                f"*Source: {source_label}*"
+            ),
+            "values": {"status": "unavailable", "reason": "insufficient_forecast_history", "engine": "offline_forecast"},
+            "sources": citations,
+        }
+
+    # Build chart data (cap historical points to keep graph readable)
+    max_hist = 24 if chosen_series.granularity == "daily" else 12
+    hist_points = [
+        {"period": p["period"], "value": p["value"]}
+        for p in chosen_series.points()[-max_hist:]
+    ]
+    fc_points = chosen_outcome.points
+    total_projected = round(sum(float(p["value"]) for p in fc_points), 2)
+    total_low = round(sum(float(p["lower"]) for p in fc_points), 2)
+    total_high = round(sum(float(p["upper"]) for p in fc_points), 2)
+
+    chart_payload = {
+        "title": f"Sales Forecast — {chosen_label}",
+        "metric": "Sales",
+        "granularity": chosen_series.granularity,
+        "tier": chosen_outcome.tier,
+        "method": chosen_outcome.method,
+        "history": hist_points,
+        "forecast": fc_points,
+    }
+
+    headline_period = fc_points[0]["period"] if len(fc_points) == 1 else f"{fc_points[0]['period']} to {fc_points[-1]['period']}"
+    table_lines = [
+        "| Period | Forecasted Sales | Low Estimate | High Estimate |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for p in fc_points:
+        table_lines.append(
+            f"| {p['period']} | {p['value']:,.2f} | {p['lower']:,.2f} | {p['upper']:,.2f} |"
+        )
+
+    hist_start = chosen_series.labels[0]
+    hist_end = chosen_series.labels[-1]
+    tier_label = "Holt Exponential Smoothing (Tier 2)" if chosen_outcome.tier == TIER_SMOOTHING else "Moving-Average Baseline (Tier 1)"
+
+    answer_md = (
+        f"**Forecasted Sales ({headline_period})**: {total_projected:,.2f}\n\n"
+        f"Expected range: **{total_low:,.2f} – {total_high:,.2f}** (based on {chosen_series.total_periods} {chosen_series.granularity} periods using {tier_label}).\n\n"
+        f"```forecast-chart\n{json.dumps(chart_payload, separators=(',', ':'))}\n```\n\n"
+        + "\n".join(table_lines)
+        + f"\n\n*History: {hist_start} to {hist_end} | Source: {source_label}*"
+    )
+
+    return {
+        "answer": answer_md,
+        "values": {
+            "status": "ok",
+            "engine": "offline_forecast",
+            "tier": chosen_outcome.tier,
+            "granularity": chosen_series.granularity,
+            "forecast_total": total_projected,
+            "forecast_low": total_low,
+            "forecast_high": total_high,
+            "points": fc_points,
+            "history": hist_points,
+            "sql": sql,
+        },
+        "sources": citations,
+    }

@@ -11,7 +11,6 @@ import {
     X,
     Check,
     Layers,
-    Table2,
     FileSpreadsheet,
     Files,
     Square,
@@ -168,9 +167,8 @@ export const LiteChat: React.FC = () => {
     }, [user.domain]);
 
     // Group available files by database name
-    const { wholeDbGroups, dbTables, standaloneFiles } = useMemo(() => {
+    const { wholeDbGroups, standaloneFiles } = useMemo(() => {
         const wholeDbGroups: Record<string, typeof availableFiles> = {};
-        const dbTables: typeof availableFiles = [];
         const standaloneFiles: typeof availableFiles = [];
 
         availableFiles.forEach(f => {
@@ -178,13 +176,12 @@ export const LiteChat: React.FC = () => {
                 const grp = f.group_name || 'Database';
                 if (!wholeDbGroups[grp]) wholeDbGroups[grp] = [];
                 wholeDbGroups[grp].push(f);
-                dbTables.push(f);
             } else {
                 standaloneFiles.push(f);
             }
         });
 
-        return { wholeDbGroups, dbTables, standaloneFiles };
+        return { wholeDbGroups, standaloneFiles };
     }, [availableFiles]);
 
     // Compute friendly label for current source selection
@@ -258,11 +255,19 @@ export const LiteChat: React.FC = () => {
         };
     }, [user.domain, selectedFileIds]);
 
-    const starterPrompts = isPharmacy ? [
-        'Which medicines expire in the next 30 days?',
-        'How much did we sell last week?',
-        'Kaunsi dawa ka stock kam hai?'
-    ] : commerceStarterPrompts;
+    const starterPrompts = isPharmacy
+        ? [
+            'Which medicines expire in the next 30 days?',
+            'How much did we sell last week?',
+            'Kaunsi dawa ka stock kam hai?'
+        ]
+        : user.domain === 'finance'
+            ? [
+                'What is our total revenue, expenses, and EBITDA?',
+                'Are there any duplicate invoices in the ledger?',
+                'Break down operating expenses by category.'
+            ]
+            : commerceStarterPrompts;
 
     const handlePromptClick = (promptText: string) => {
         void handleSend(promptText);
@@ -490,48 +495,6 @@ export const LiteChat: React.FC = () => {
                                 </div>
                             )}
 
-                            {/* Section: Individual Database Tables */}
-                            {dbTables.length > 0 && (
-                                <div style={{ borderTop: '1px solid var(--border-light)', marginTop: '6px', paddingTop: '6px' }}>
-                                    <div style={{ padding: '6px 18px 4px', fontSize: 'var(--text-size-meta)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
-                                        Database Tables
-                                    </div>
-                                    {dbTables.map(tbl => {
-                                        const isSelected = selectedFileIds.length === 1 && selectedFileIds[0] === tbl.file_id;
-                                        return (
-                                            <button
-                                                key={tbl.file_id}
-                                                type="button"
-                                                onClick={() => {
-                                                    setSelectedFileIds([tbl.file_id]);
-                                                    setIsSourceMenuOpen(false);
-                                                }}
-                                                style={{
-                                                    width: '100%',
-                                                    textAlign: 'left',
-                                                    padding: '8px 18px 8px 24px',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'space-between',
-                                                    border: 'none',
-                                                    background: isSelected ? 'var(--accent-container)' : 'transparent',
-                                                    color: isSelected ? 'var(--accent-text)' : 'var(--ink-primary)',
-                                                    fontWeight: isSelected ? 700 : 400,
-                                                    fontSize: 'var(--text-size-control)',
-                                                    cursor: 'pointer'
-                                                }}
-                                            >
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                    <Table2 size={14} color="var(--ink-secondary)" />
-                                                    <span>{tbl.group_name ? `${tbl.group_name} — ` : ''}{tbl.table_name || tbl.filename}</span>
-                                                </div>
-                                                {isSelected && <Check size={14} color="var(--accent, #0f9d58)" />}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            )}
-
                             {/* Section: Standalone Uploaded Files (Excel / CSV) */}
                             {standaloneFiles.length > 0 && (
                                 <div style={{ borderTop: '1px solid var(--border-light)', marginTop: '6px', paddingTop: '6px' }}>
@@ -737,7 +700,13 @@ export const LiteChat: React.FC = () => {
                                 handleFormSubmit();
                             }
                         }}
-                        placeholder={isPharmacy ? "Ask about medicine expiry, sales, stock, or bills (English or Roman Urdu)..." : "Ask about orders, products, refunds, or dispatch..."}
+                        placeholder={
+                            isPharmacy
+                                ? "Ask about medicine expiry, sales, stock, or bills (English or Roman Urdu)..."
+                                : user.domain === 'finance'
+                                    ? "Ask about Tally ledgers, invoices, expenses, EBITDA, or duplicate bills..."
+                                    : "Ask about orders, products, refunds, or dispatch..."
+                        }
                         className="lite-chat-input"
                         style={{
                             flex: 1,

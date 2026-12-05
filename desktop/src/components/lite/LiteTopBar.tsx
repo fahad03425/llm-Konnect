@@ -24,7 +24,13 @@ export const LiteTopBar: React.FC = () => {
 
     const title = ROUTE_TITLES[location.pathname] || 'Home';
     const isPharmacy = user.domain === 'pharmacy';
-    const shopName = user.organization || (isPharmacy ? 'Rehman Pharmacy' : 'Gul Online Store');
+    const shopName =
+        user.organization ||
+        (isPharmacy
+            ? 'Rehman Pharmacy'
+            : user.domain === 'finance'
+                ? 'Crescent Ledger & Advisory'
+                : 'Gul Online Store');
 
     return (
         <header className="lite-topbar">

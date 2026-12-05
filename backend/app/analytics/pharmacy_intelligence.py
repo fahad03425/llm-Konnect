@@ -58,7 +58,7 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         re.search(r"\b(expir\w*|expiry|due to expire)\b", q)
         and horizon_in_expiry
         and re.search(r"\b(distinct|different|how many|which products|which medicines|what medicines|how many inventory units|number of)\b", q)
-        and not re.search(r"\b(value|worth|money|invested|cost|purchase value|selling price|retail|lost|loss)\b", q)
+        and not re.search(r"\b(value|worth|money|invested|cost|purchase value|selling price|retail|price|lost|loss)\b", q)
         and not re.search(r"\b(unsold|selling slowly|too slowly|slowly|clear|remaining stock|prioriti[sz]e)\b", q)
     ):
         h_amount, h_unit = horizon_in_expiry.group(2), horizon_in_expiry.group(3)
@@ -106,13 +106,13 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         return "tax_collected_total"
     if re.search(r"\b(cash|non[- ]?cash)\b", q) and re.search(r"\b(sales?|revenue|versus|vs|compare|breakdown)\b", q):
         return "payment_method_breakdown"
-    if re.search(r"\b(customer returns?|returned units?|items returned|product returns?|products.*returned|returned items)\b", q):
+    if re.search(r"\b(customer returns?|returned units?|items? returned|product returns?|products?.*returned|medicines?.*returned|returned items?)\b", q):
         return "returns_summary"
     if re.search(r"\b(below.*reorder|below.*threshold|need to be reordered|reorder.*now|reordered now)\b", q):
         return "quick_selling_below_reorder"
     if re.search(r"\b(hidden|hide|inactive)\b", q) and re.search(r"\b(pos|system|inventory|items?|products?)\b", q):
         return "hidden_pos_items"
-    if re.search(r"\b(total|overall|worth|value)\b", q) and re.search(r"\b(retail value|mrp value|selling value)\b", q) and re.search(r"\b(current )?(inventory|stock)\b", q):
+    if re.search(r"\b(total|overall|worth|value)\b", q) and re.search(r"\b(retail value|mrp value|selling value)\b", q) and re.search(r"\b(current )?(inventory|stock)\b", q) and not re.search(r"\b(expir\w*|expiry)\b", q):
         return "inventory_retail_valuation"
     if re.search(r"\b(average|on average)\b", q) and re.search(r"\b(gross profit|profit)\b", q) and re.search(r"\b(transaction|sale|receipt|invoice|bill)\b", q):
         return "average_profit_per_transaction"
@@ -120,7 +120,7 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         return "product_discount_rank"
     if re.search(r"\b(combined|sum|total|together)\b", q) and re.search(r"\b(gross profit|profit)\b", q) and re.search(r"\b(products?|items?)\b", q) and re.search(r"\b(top|ten|10|leading)\b", q):
         return "top_profit_products_total"
-    if re.search(r"\b(expir\w*|expiry)\b", q) and re.search(r"\b(value|worth|money|invested|cost|purchase value|selling price|retail)\b", q) and re.search(r"\b(next|within|coming|month|30 days|month)\b", q):
+    if re.search(r"\b(expir\w*|expiry)\b", q) and re.search(r"\b(value|worth|money|invested|cost|purchase value|selling price|retail|price)\b", q) and re.search(r"\b(next|within|coming|month|\d+\s+days?)\b", q):
         return "expiry_inventory_value"
     if re.search(r"\b(expir\w*|expiry|due to expire)\b", q) and re.search(r"\b(units? could be lost|inventory units|expiry loss|units.*upcoming expiry)\b", q):
         return "expiry_units_at_risk"
@@ -208,7 +208,7 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         return "do_not_reorder_now"
     if re.search(r"\b(sales pace|selling pace|sell quickly|likely to run out|run out soon|most likely to run out|days of supply)\b", q) and re.search(r"\b(stock|inventory|medicines?|products?|quantity)\b", q):
         return "runout_risk"
-    if re.search(r"\b(high margin|high[- ]margin|strong margins?)\b", q) and re.search(r"\b(poor sales|don't sell|not selling|aren't selling|low volume|few units|not sell many)\b", q):
+    if re.search(r"\b(high margin|high[- ]margin|strong margins?)\b", q) and re.search(r"\b(poor sales|selling poorly|poorly|don't sell|not selling|aren't selling|low volume|low sales|weak sales|slow sales|few units|not sell many)\b", q):
         return "high_margin_low_sales"
     if re.search(r"\b(high[- ]revenue|revenue|sales|high[- ]selling|selling a lot)\b", q) and re.search(r"\b(poor margins?|low margins?|relatively poor margins?|little profit)\b", q):
         return "high_revenue_low_profit"
@@ -1441,11 +1441,44 @@ def _answer_pharmacy_business_question_impl(question: str, frame: pd.DataFrame, 
                 ret_val = float((pd.to_numeric(inventory[stock_col], errors="coerce").fillna(0) * pd.to_numeric(inventory[mrp_col], errors="coerce").fillna(0)).sum())
         return {"answer": f"Total retail value (MRP) of current inventory: **{curr_prefix}{ret_val:,.2f}**.", "values": {"status": "ok", "retail_value": ret_val}, "source_rows": inventory.index.tolist()}
     elif intent == "expiry_inventory_value":
-        horizon = 30 if re.search(r"\b(30 days?|month|one month|coming month)\b", q) else 90
-        cost_basis = not bool(re.search(r"\b(retail|selling prices?|mrp)\b", q))
-        eligible = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= horizon]
-        value = sum(b["stock"] * (b["unit_cost"] if cost_basis else b["unit_price"]) for b in eligible)
-        label = "purchase cost" if cost_basis else "retail value"
+        m_days = re.search(r"\b(\d{1,3})\s+days?\b", q)
+        horizon = int(m_days.group(1)) if m_days else (30 if re.search(r"\b(30 days?|month|one month|coming month)\b", q) else 90)
+        eligible = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= horizon and b["stock"] > 0]
+        purchase_val = sum(b["stock"] * (b.get("unit_cost") or 0.0) for b in eligible)
+        retail_val = sum(b["stock"] * (b.get("unit_price") or b.get("mrp") or b.get("unit_cost") or 0.0) for b in eligible)
+        asks_purchase = bool(re.search(r"\b(purchase|cost|invested)\b", q))
+        asks_retail = bool(re.search(r"\b(retail|selling|mrp)\b", q))
+        asks_both = (asks_purchase and asks_retail) or (not asks_purchase and not asks_retail)
+        distinct_prods = sorted({b["product"] for b in eligible})
+        if asks_both:
+            lines = [
+                f"**Stock Expiring Within {horizon} Days — Valuation Summary**",
+                "",
+                f"- **Distinct Expiring Products:** {len(distinct_prods)} ({len(eligible)} batch(es), {sum(b['stock'] for b in eligible):,.0f} units)",
+                f"- **Total Purchase (Cost) Value:** **{curr_prefix}{purchase_val:,.2f}**",
+                f"- **Total Retail (MRP) Value:** **{curr_prefix}{retail_val:,.2f}**",
+            ]
+            if eligible:
+                top_exp = sorted(eligible, key=lambda b: -(b["stock"] * (b.get("unit_price") or b.get("unit_cost") or 0.0)))[:10]
+                lines.extend(["", "| Product | Batch | Expiry Date | Stock | Purchase Value | Retail Value |", "| --- | --- | --- | ---: | ---: | ---: |"])
+                for b in top_exp:
+                    pv = b["stock"] * (b.get("unit_cost") or 0.0)
+                    rv = b["stock"] * (b.get("unit_price") or b.get("mrp") or b.get("unit_cost") or 0.0)
+                    lines.append(f"| {b['product']} | {b.get('batch_no') or '—'} | {b.get('expiry_date') or '—'} | {b['stock']:,.0f} | {curr_prefix}{pv:,.2f} | {curr_prefix}{rv:,.2f} |")
+            return {
+                "answer": "\n".join(lines),
+                "values": {
+                    "status": "ok",
+                    "intent": "expiry_inventory_value",
+                    "horizon_days": horizon,
+                    "distinct_products": len(distinct_prods),
+                    "purchase_value": purchase_val,
+                    "retail_value": retail_val,
+                },
+                "source_rows": [b["row_idx"] for b in eligible],
+            }
+        value = purchase_val if asks_purchase else retail_val
+        label = "purchase cost" if asks_purchase else "retail value"
         return {"answer": f"Inventory {label} for stock expiring within {horizon} days: {curr_prefix}{value:,.2f}.", "values": {"status": "ok", "horizon_days": horizon, "valuation_basis": label, "inventory_value": value}, "source_rows": [b["row_idx"] for b in eligible]}
     elif intent == "near_expiry_most_units":
         eligible = [b for b in batch_rows if 0 <= b["days_to_expiry"] <= 30 and b["stock"] > 0]
@@ -1493,20 +1526,59 @@ def _answer_pharmacy_business_question_impl(question: str, frame: pd.DataFrame, 
         body = "; ".join(f"{name}: {curr_prefix}{value:,.2f}" for name, value in totals.items())
         return {"answer": "Purchase totals by supplier: " + body + ".", "values": {"status": "ok", "purchase_totals_by_supplier": totals.to_dict()}, "source_rows": purchases.index.tolist()}
     elif intent == "supplier_payables":
+        asks_customers = bool(re.search(r"\b(customers?|receivables?|due from)\b", q))
+        sup_val: Optional[float] = None
+        sup_rows_idx: List[Any] = []
         sup_frame = frame
         if "table_name" in frame.columns:
             sup_only = frame.loc[frame["table_name"].fillna("").astype(str).str.casefold() == "suppliers"]
-            if sup_only.empty:
-                return None
-            sup_frame = sup_only
-        sup_bal_col = next((c for c in sup_frame.columns if norm_col(c) in {"balance", "supplierbalance", "vendorbalance", "payablebalance", "outstandingbalance", "amountdue"} and pd.to_numeric(sup_frame[c], errors="coerce").notna().any()), None)
-        if not sup_bal_col:
+            if not sup_only.empty:
+                sup_frame = sup_only
+            else:
+                sup_frame = pd.DataFrame()
+        if not sup_frame.empty:
+            sup_bal_col = next((c for c in sup_frame.columns if norm_col(c) in {"balance", "supplierbalance", "vendorbalance", "payablebalance", "outstandingbalance", "amountdue"} and pd.to_numeric(sup_frame[c], errors="coerce").notna().any()), None)
+            if sup_bal_col:
+                balances = pd.to_numeric(sup_frame[sup_bal_col], errors="coerce")
+                supplier_col = next((c for c in sup_frame.columns if norm_col(c) in {"supplierid", "vendorid", "distributorid", "suppliername", "vendorname"} and sup_frame[c].notna().any()), None)
+                supplier_rows = balances.notna()
+                sup_val = float(balances.loc[supplier_rows].sum()) if not supplier_col else float(sup_frame.loc[supplier_rows].assign(_bal=balances.loc[supplier_rows]).drop_duplicates(subset=[supplier_col])._bal.sum())
+                sup_rows_idx = sup_frame.index[supplier_rows].tolist()
+
+        cust_due: Optional[float] = None
+        cust_rows_idx: List[Any] = []
+        if asks_customers and not sales.empty:
+            due_col = next((c for c in sales.columns if norm_col(c) in {"balance", "balancedue", "amountdue", "dueamount", "remainingamount", "receivable"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+            if due_col:
+                cust_due = float(pd.to_numeric(sales[due_col], errors="coerce").fillna(0).clip(lower=0).sum())
+                cust_rows_idx = sales.index.tolist()
+            else:
+                tot_col = next((c for c in sales.columns if norm_col(c) in {"grandtotal", "netpayable", "totalamount", "invoicetotal", "amount", "revenue"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+                paid_col = next((c for c in sales.columns if norm_col(c) in {"paidamount", "amountpaid", "receivedamount", "cashpaid", "totalpaid"} and pd.to_numeric(sales[c], errors="coerce").notna().any()), None)
+                if tot_col and paid_col:
+                    inv_col = next((c for c in sales.columns if norm_col(c) in {"invoiceid", "saleid", "billno", "transactionid"} and sales[c].notna().any()), None)
+                    s_work = sales.drop_duplicates(subset=[inv_col]) if inv_col else sales
+                    cust_due = float((pd.to_numeric(s_work[tot_col], errors="coerce").fillna(0) - pd.to_numeric(s_work[paid_col], errors="coerce").fillna(0)).clip(lower=0).sum())
+                    cust_rows_idx = s_work.index.tolist()
+
+        if asks_customers:
+            lines = ["**Supplier Payables & Customer Receivables Summary**", ""]
+            if sup_val is not None:
+                lines.append(f"- **Amount Owed to Suppliers (Payables):** **{curr_prefix}{sup_val:,.2f}**")
+            else:
+                lines.append("- **Amount Owed to Suppliers (Payables):** Not recorded in the active sales/inventory tables (no supplier balance ledger found in the current scope).")
+            if cust_due is not None:
+                lines.append(f"- **Amount Due from Customers (Receivables):** **{curr_prefix}{cust_due:,.2f}**")
+            else:
+                lines.append("- **Amount Due from Customers (Receivables):** Not recorded in the active sales tables (no paid/balance columns found).")
+            return {
+                "answer": "\n".join(lines),
+                "values": {"status": "ok", "intent": "supplier_payables", "supplier_payables": sup_val, "customer_receivables": cust_due},
+                "source_rows": sup_rows_idx + cust_rows_idx,
+            }
+        if sup_val is None:
             return None
-        balances = pd.to_numeric(sup_frame[sup_bal_col], errors="coerce")
-        supplier_col = next((c for c in sup_frame.columns if norm_col(c) in {"supplierid", "vendorid", "distributorid", "suppliername", "vendorname"} and sup_frame[c].notna().any()), None)
-        supplier_rows = balances.notna()
-        value = float(balances.loc[supplier_rows].sum()) if not supplier_col else float(sup_frame.loc[supplier_rows].assign(_bal=balances.loc[supplier_rows]).drop_duplicates(subset=[supplier_col])._bal.sum())
-        return {"answer": f"Recorded supplier payable balances total {curr_prefix}{value:,.2f}.", "values": {"status": "ok", "supplier_payables": value}, "source_rows": sup_frame.index[supplier_rows].tolist()}
+        return {"answer": f"Recorded supplier payable balances total {curr_prefix}{sup_val:,.2f}.", "values": {"status": "ok", "supplier_payables": sup_val}, "source_rows": sup_rows_idx}
 
     # 1. Quick selling below reorder level (Q1)
     elif intent == "revenue_profit_contributors":

@@ -18,9 +18,11 @@
 | **Module 6.8** | Dual-Mode Dynamic Verified Report Generator (Offline Dynamic Planner + Online AI Dynamic Report Engine + Numeric Claim Verifier + HTML/PDF) | **Implemented** | `app/reporting/blueprint.py`, `planner.py`, `online_report.py`, `report.py`, `pdf_report.py`, `WeeklyReport.tsx`, `LiteReport.tsx` |
 | **Speech & Voice Mode** | Offline CPU `whisper.cpp` STT (English & Urdu) + Dual-Mode Neural TTS (Online `edge-tts` English & Pakistani Urdu with Roman Urdu transliteration; Offline `piper-tts` & Meta MMS-TTS `mms-tts-urd-latin`) + Hands-Free Voice Mode Dock | **Implemented** | `app/speech/*`, `app/api/speech.py`, `SpeechContext.tsx`, `VoiceControls.tsx`, `VoiceModeDock.tsx`, `SpeechSettings.tsx` |
 | **Regulatory & POS** | Pharmacy Expiry Analytics, Asaan POS Relational Integration, Local Fine-Tuned Planner Pilot, DRAP Recall & MRP Comparison Audit | **Implemented** | `app/regulatory/*`, `app/api/regulatory.py`, `DrapSafetyCard.tsx`, `app/analytics/asaan_pos.py`, `app/analytics/fine_tuned_chat.py` |
-| **Desktop Shell** | Tauri + React Desktop App with Pro & Lite Modes, Auth/Lock Screen, Onboarding | **Implemented** | `desktop/src/*` |
+| **Desktop Shell** | Tauri + React Desktop App with Pro & Lite Modes, Auth/Lock Screen, Onboarding, Multi-Domain (`pharmacy`, `ecommerce`, `finance`) | **Implemented** | `desktop/src/*`, `desktop/src-tauri/*` |
+| **Module 6.10 / Eval** | Paired Cloud-vs-Local Reproducible Benchmark Suite (`pharmacy`, `ecommerce`, `finance`) | **Implemented** | `scripts/run_paired_benchmark.py`, `evals/paired_cloud_vs_local_cases.json` |
 
-## Active Polish & Future Work
-- **Online SQL Q12 Customer Join Rule**: Prevent unnecessary `inventory.tbl_8` joins when `sales.tbl_21.CUSTOMER` already holds customer names (`app/core/online_router.py`).
-- **Chat UI Online Labels**: Display active cloud provider/model in the Chat page model dropdown and update the footer badge when Online Mode is active.
-- **Commercial Licensing / Multi-Branch Cloud Sync**: Deferred to future work.
+## Completed Polish & Hardening
+- **Online SQL Q12 Customer Join Rule**: Implemented prompt + deterministic `_strip_redundant_customer_join` guard in `app/core/online_router.py` when `sales.tbl_21.CUSTOMER` already holds customer names.
+- **Chat UI Online Labels**: Active cloud provider & model now display dynamically in the Chat page header and Composer footer badge when Online Mode is active (`ChatContext.tsx`, `Chatbot.tsx`, `Composer.tsx`).
+- **General Finance & Accounting Domain**: Exposed `finance` domain across backend KPIs (`app/analytics/domains/finance.py`), Tally/SME ledger mapping (`app/schema/finance.py`), and desktop UI (`UserContext.tsx`, `Dashboard.tsx`, `WeeklyReport.tsx`, `ConnectSource.tsx`).
+- **Future Work**: Commercial multi-branch cloud sync & enterprise SSO licensing (intentionally out of FYP offline-first scope).

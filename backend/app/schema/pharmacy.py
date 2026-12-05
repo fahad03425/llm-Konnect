@@ -564,6 +564,8 @@ class PharmacyDomainPack(DomainPack):
         # 3. EXPIRED_STOCK (warning: expiry_date in the past)
         if "expiry_date" in df.columns:
             exp_dates = pd.to_datetime(df["expiry_date"], errors="coerce")
+            if getattr(exp_dates.dt, "tz", None) is not None:
+                exp_dates = exp_dates.dt.tz_localize(None)
             today = pd.Timestamp(datetime.date.today())
             expired_mask = exp_dates.notna() & (exp_dates < today)
             if expired_mask.any():

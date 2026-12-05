@@ -12,6 +12,7 @@ RECORD_GRAINS={'unspecified','sales_invoice','sales_line','purchase_invoice','pu
 
 def validate_options(options):
     result=dict(options or {})
+    if result.get('record_kind')=='products':result['record_kind']='catalog'
     allowed={'date_format','number_format','record_kind','timezone','record_grain'} | {'encoding','delimiter','header_row','currency','store_id'}
     if set(result)-allowed:raise ValueError('Unknown source parsing setting')
     for key,choices in [('date_format',DATE_FORMATS),('number_format',NUMBER_FORMATS),('record_kind',KINDS),('record_grain',RECORD_GRAINS)]:

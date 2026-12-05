@@ -3133,12 +3133,25 @@ class RAGChat:
             return None
         records = None
         wants_inventory_check = bool(re.search(r"\b(inventory|stock|my|our|pos|store|warehouse|active)\b", question, re.I))
-        if intent == "recall" and wants_inventory_check:
+        eff_file_ids = request.file_ids
+        eff_source_files = request.source_files
+        if intent == "mrp_comparison" and not (eff_file_ids or eff_source_files):
+            try:
+                from app.ingestion.registry import file_registry
+                active_files = [
+                    f.file_id for f in file_registry.list_files(domain="pharmacy")
+                    if getattr(f, "status", "active") == "active"
+                ]
+                if active_files:
+                    eff_file_ids = active_files
+            except Exception:
+                pass
+        if (intent == "recall" and wants_inventory_check) or intent == "mrp_comparison":
             try:
                 records, _ = self._get_records_for_analytics(request, {})
             except Exception:
                 records = None
-        drap_out = answer_drap_question(question, records=records, file_ids=request.file_ids, source_files=request.source_files)
+        drap_out = answer_drap_question(question, records=records, file_ids=eff_file_ids, source_files=eff_source_files)
         if not drap_out:
             return None
         ans_text, raw_sources, computed_vals = drap_out
@@ -3165,6 +3178,63 @@ class RAGChat:
         return ChatResponse(
             answer=ans_text,
             route=route,
+            sources=sources,
+            computed_values=jsonable_encoder(computed_vals),
+            session_id=request.session_id,
+            timing=timing,
+        )
+
+    def _try_anomaly_answer(self, question: str, request: ChatRequest, start_time: float) -> Optional[ChatResponse]:
+        """Deterministic anomaly/fraud/shrinkage/spike audit routed directly to the unified anomaly engine."""
+        from app.anomaly.chat_adapter import detect_anomaly_chat_intent, answer_anomaly_chat_question
+
+        intent = detect_anomaly_chat_intent(question)
+        if not intent:
+            return None
+        try:
+            records, _ = self._get_records_for_analytics(request, {})
+        except Exception:
+            records = None
+        if records is None or (hasattr(records, "empty") and records.empty):
+            try:
+                from app.analytics.pharmacy_intelligence import load_asaan_pos_canonical_frame
+                records = load_asaan_pos_canonical_frame(request.file_ids, request.source_files)
+            except Exception:
+                records = None
+        source_path = (request.source_files[0] if request.source_files else None)
+        out = answer_anomaly_chat_question(
+            question,
+            records,
+            domain=str(request.domain or "pharmacy"),
+            source_path=source_path,
+        )
+        if not out:
+            return None
+        ans_text, raw_sources, computed_vals = out
+        sources = [
+            SourceReference(
+                source_file=str(s.get("source_file") or "Active Dataset"),
+                source_row=_valid_source_row(s.get("source_row")),
+                label=str(s.get("label") or "Anomaly Record"),
+            )
+            for s in raw_sources
+        ]
+        timing = round(time.time() - start_time, 3)
+        current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
+        session_manager.append_turn(request.session_id, "user", request.question, domain=request.domain, scope=current_scope)
+        session_manager.append_turn(
+            request.session_id,
+            "assistant",
+            ans_text,
+            domain=request.domain,
+            route=RouteType.ANALYTICS,
+            sources=[s.model_dump() for s in sources],
+            timing=timing,
+            scope=current_scope,
+        )
+        return ChatResponse(
+            answer=ans_text,
+            route=RouteType.ANALYTICS,
             sources=sources,
             computed_values=jsonable_encoder(computed_vals),
             session_id=request.session_id,
@@ -3325,7 +3395,21 @@ class RAGChat:
                     )
                 if is_dataset_overview_question(effective_q) or is_dataset_overview_question(request.question):
                     return None
-                if is_advice_question(effective_q):
+                from app.analytics.forecast import is_sales_forecast_question, answer_dynamic_sales_forecast
+                if is_sales_forecast_question(effective_q):
+                    fc_res = answer_dynamic_sales_forecast(
+                        effective_q,
+                        request.file_ids,
+                        request.source_files,
+                        domain=str(request.domain or "pharmacy"),
+                    )
+                    if fc_res and fc_res.get("answer"):
+                        return _emit_pilot_response(
+                            fc_res["answer"],
+                            fc_res.get("sources"),
+                            fc_res.get("values", {}),
+                        )
+                if is_advice_question(effective_q) and not detect_pharmacy_business_intent(effective_q):
                     from app.core.offline_router import build_offline_grounded_advice
                     advice_res = build_offline_grounded_advice(
                         request.question,
@@ -3374,13 +3458,22 @@ class RAGChat:
                 supplier_question = re.search(r"\b(suppliers?|vendors?|wholesalers?)\b", effective_q, re.I)
                 exact_id_lookup = bool(re.search(r"\b(?:bill|invoice|receipt|order|sale|pur|purchase|batch|lot)\s*(?:no\.?|number|#)?\s*[:#-]?\s*[a-z0-9-]*\d[a-z0-9-]*\b", effective_q, re.I))
                 is_english_q = self._detect_query_language(effective_q) == "english"
-                if (
+                is_forecast_like = bool(re.search(r"\b(forecast|predict|projection|next\s+month|next\s+week|agly\s+mah|agle\s+mah|ho\s+skti|ho\s+sakti)\b", effective_q, re.I))
+                has_explicit_scope = bool(request.file_ids or request.source_files)
+                implicit_tabular_scope = (
+                    not has_explicit_scope
+                    and is_english_q
+                    and not is_forecast_like
+                    and has_tabular_file_scope(None, None, domain=str(request.domain or "pharmacy"))
+                )
+                if not is_forecast_like and (
                     priority_sql
-                    or supplier_question
+                    or (supplier_question and not business_intent)
                     or (is_english_q and exact_id_lookup)
                     or (complex_query and not business_intent)
                     or (outside_analytics_route and route == RouteType.RAG)
-                    or has_tabular_file_scope(request.file_ids, request.source_files)
+                    or (has_tabular_file_scope(request.file_ids, request.source_files) and not business_intent)
+                    or (implicit_tabular_scope and not business_intent)
                 ):
                     sql_res = answer_with_dynamic_sql(effective_q, request.file_ids, request.source_files, interactive=True)
                     if sql_res and sql_res.get('answer'):
@@ -3461,6 +3554,18 @@ class RAGChat:
             return None
         if not (request.file_ids or request.source_files):
             return None
+        # Keep single explicit record/invoice/batch ID lookups on the instant O(1) deterministic lookup path
+        single_id_tokens = re.findall(
+            r"\b(?:INV|BILL|SALE|PUR|ORD|RX|BAT|SKU|TXN|CRN)[-_][A-Za-z0-9-]*\d[A-Za-z0-9-]*\b",
+            intent_question,
+            flags=re.IGNORECASE,
+        )
+        if len(set(t.upper() for t in single_id_tokens)) == 1 and not re.search(
+            r"\b(?:compare|vs\.?|versus|average|sum|group\s+by|across\s+all|percentage|percent)\b",
+            intent_question,
+            flags=re.IGNORECASE,
+        ):
+            return None
         if not self._is_direct_sql_priority_query(intent_question):
             if (
                 "pharmacy-planner" in str(getattr(llm, "model", "")).casefold()
@@ -3478,6 +3583,8 @@ class RAGChat:
             from app.rag.dynamic_sql_analyst import answer_with_dynamic_sql
             sql_res = answer_with_dynamic_sql(intent_question, request.file_ids, request.source_files, interactive=True)
             if not sql_res or not sql_res.get("answer"):
+                return None
+            if (sql_res.get("values") or {}).get("reason") in ("query_model_unavailable", "query_validation_failed"):
                 return None
             refs = self._build_scope_source_refs(sql_res.get("sources"), request)
             ans_text, refs = self._attach_mixed_text_evidence(intent_question, sql_res["answer"], refs, request)
@@ -3521,6 +3628,33 @@ class RAGChat:
         from app.analytics.planner_request_constraints import is_pure_greeting
         if has_pending_clarification(request.session_id) or is_pure_greeting(raw_question):
             return None, False
+
+        from app.analytics.forecast import is_sales_forecast_question, answer_dynamic_sales_forecast
+        if is_sales_forecast_question(intent_question):
+            fc_res = answer_dynamic_sales_forecast(
+                intent_question,
+                request.file_ids,
+                request.source_files,
+                domain=str(request.domain or "pharmacy"),
+            )
+            if fc_res and fc_res.get("answer"):
+                refs = self._build_scope_source_refs(fc_res.get("sources"), request)
+                timing = round(time.time() - start_time, 3)
+                current_scope = session_manager.scope_signature(request.file_ids, request.source_files)
+                ref_dicts = [r.model_dump() for r in refs]
+                session_manager.append_turn(request.session_id, "user", raw_question, domain=request.domain, scope=current_scope)
+                session_manager.append_turn(
+                    request.session_id, "assistant", fc_res["answer"], domain=request.domain,
+                    route=RouteType.ANALYTICS, sources=ref_dicts, timing=timing, scope=current_scope,
+                )
+                return ChatResponse(
+                    answer=fc_res["answer"],
+                    route=RouteType.ANALYTICS,
+                    sources=refs,
+                    computed_values=jsonable_encoder(fc_res.get("values", {})),
+                    session_id=request.session_id,
+                    timing=timing,
+                ), False
 
         # Keep unambiguous quantitative / SQL priority queries on the zero-overhead deterministic path.
         if (
@@ -3693,6 +3827,10 @@ class RAGChat:
         drap_res = self._try_drap_answer(question, request, start_time)
         if drap_res is not None:
             return drap_res
+
+        anomaly_res = self._try_anomaly_answer(question, request, start_time)
+        if anomaly_res is not None:
+            return anomaly_res
 
         protected_answer = self._protected_question_answer(question, lang)
         if protected_answer:
@@ -4035,7 +4173,7 @@ class RAGChat:
             session_manager.append_turn(request.session_id, "user", question, domain=request.domain)
             session_manager.append_turn(
                 request.session_id, "assistant", answer, domain=request.domain,
-                route=route, sources=[s.dict() if hasattr(s, "dict") else s for s in sources] if sources else None,
+                route=route, sources=[s.model_dump() if hasattr(s, "model_dump") else (s.dict() if hasattr(s, "dict") else s) for s in sources] if sources else None,
                 timing=timing,
             )
             return ChatResponse(
@@ -4119,7 +4257,7 @@ class RAGChat:
             answer,
             domain=request.domain,
             route=route,
-            sources=[s.dict() if hasattr(s, 'dict') else s for s in sources] if sources else None,
+            sources=[s.model_dump() if hasattr(s, "model_dump") else (s.dict() if hasattr(s, "dict") else s) for s in sources] if sources else None,
             timing=timing
         )
         
@@ -4188,6 +4326,11 @@ class RAGChat:
         drap_res = self._try_drap_answer(question, request, start_time)
         if drap_res is not None:
             yield json.dumps(jsonable_encoder({"chunk": drap_res.answer, "route": drap_res.route, "sources": [s.model_dump() for s in drap_res.sources], "computed_values": drap_res.computed_values}), allow_nan=False) + "\n"
+            return
+
+        anomaly_res = self._try_anomaly_answer(question, request, start_time)
+        if anomaly_res is not None:
+            yield json.dumps(jsonable_encoder({"chunk": anomaly_res.answer, "route": anomaly_res.route, "sources": [s.model_dump() for s in anomaly_res.sources], "computed_values": anomaly_res.computed_values}), allow_nan=False) + "\n"
             return
 
         protected_answer = self._protected_question_answer(question, lang)

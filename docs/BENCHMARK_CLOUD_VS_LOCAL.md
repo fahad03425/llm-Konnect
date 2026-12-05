@@ -56,7 +56,7 @@ The benchmark evaluated real transactional retail data structured into the LLM-K
    - `tbl_Customers` (Credit customers, running balance, contact details)
 
 ### 2.3 Evaluation Test Suite
-The evaluation utilized the standardized **91-question evaluation suite** defined in [`pharmacy_pos_rag_chatbot_questions.xlsx`](file:///c:/Users/User/Downloads/llm-Konnect%20(3)/llm-konnect/pharmacy_pos_rag_chatbot_questions.xlsx) and executed via [`scripts/test_excel_questions.py`](file:///c:/Users/User/Downloads/llm-Konnect%20(3)/llm-konnect/scripts/test_excel_questions.py), spanning 16 operational domains:
+The evaluation utilized the standardized **91-question evaluation suite** executed via [`scripts/test_excel_questions.py`](../scripts/test_excel_questions.py) alongside the **30-case held-out multi-domain paired suite** at [`evals/paired_cloud_vs_local_cases.json`](../evals/paired_cloud_vs_local_cases.json) (executed via [`scripts/run_paired_benchmark.py`](../scripts/run_paired_benchmark.py)), spanning 16 operational domains:
 - **Inventory Intelligence** (Reorder points, fast-movers, stockouts, dead stock)
 - **Expiry Intelligence** (Near-expiry batches, 30/60/90-day risk liquidation)
 - **Profit & Margin Intelligence** (Gross profit, low-margin high-volume detection)
@@ -103,7 +103,7 @@ The following table contrasts empirical testbed results for LLM-Konnect's local 
 ### 4.1 The Deterministic Seam: Why "Code Computes, LLM Narrates" Matters
 In standard AI benchmarks, small language models (1B to 3B parameters) perform poorly on financial calculation tasks, often exhibiting arithmetic error rates exceeding 30%. LLM-Konnect bypasses this fundamental LLM weakness via an architectural decoupling known as the **Deterministic Seam**:
 
-1. **Intent Routing**: When an evaluation question asks for aggregations (e.g., Q16: *"How much did I make today?"*, Q20: *"What was my profit this month compared with last month?"*, or Q83: *"Aaj kitni sale hui?"*), the query is intercepted by the [`AnalyticsRouter`](file:///c:/Users/User/Downloads/llm-Konnect%20(3)/llm-konnect/backend/app/api/analytics.py).
+1. **Intent Routing**: When an evaluation question asks for aggregations (e.g., Q16: *"How much did I make today?"*, Q20: *"What was my profit this month compared with last month?"*, or Q83: *"Aaj kitni sale hui?"*), the query is intercepted by the [`AnalyticsRouter`](../backend/app/api/analytics.py).
 2. **Vectorized Computation**: The KPI engine executes compiled Pandas / DuckDB vector operations across the canonical dataset in **1.8ms to 4.2ms**.
 3. **Fact Injection**: The exact arithmetic result (e.g., `total_revenue = 59,495,608.03`, `transaction_count = 11,501`) is injected into the small model's prompt as an unalterable ground truth.
 4. **Natural Language Narration**: The 1B/3B model only performs linguistic synthesis, rendering:

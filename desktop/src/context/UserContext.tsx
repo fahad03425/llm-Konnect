@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-export type DomainType = 'pharmacy' | 'ecommerce';
+export type DomainType = 'pharmacy' | 'ecommerce' | 'finance';
 
 export interface DomainMeta {
     id: DomainType;
@@ -38,6 +38,19 @@ export const DOMAIN_METAS: Record<DomainType, DomainMeta> = {
             'What is the average order value and return rate?',
             'Show recent orders with pending fulfillment status.'
         ]
+    },
+    finance: {
+        id: 'finance',
+        name: 'Finance & Accounting',
+        icon: '',
+        description: 'Tally ledgers, SME invoices, expenses, payroll, tax & P&L audits.',
+        color: '#10b981',
+        exampleFiles: ['sample_finance_ledger.csv', 'tally_daybook.xml'],
+        suggestedQueries: [
+            'What is our total revenue, operating expenses, and EBITDA?',
+            'Are there any duplicate invoices or unusual expense spikes?',
+            'Break down expenses by ledger category and payment mode.'
+        ]
     }
 };
 
@@ -73,6 +86,7 @@ interface UserContextType {
 
 const STORAGE_KEY = 'llm_konnect_user_profile';
 const THEME_STORAGE_KEY = 'llm_konnect_theme';
+const THEME_USER_SELECTED_KEY = 'llm_konnect_theme_user_selected';
 const APP_MODE_STORAGE_KEY = 'llm_konnect_app_mode';
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -92,7 +106,12 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             const saved = localStorage.getItem(STORAGE_KEY);
             if (saved) {
                 const parsed = JSON.parse(saved);
-                const validDomain: DomainType = parsed.domain === 'ecommerce' ? 'ecommerce' : 'pharmacy';
+                const validDomain: DomainType =
+                    parsed.domain === 'ecommerce'
+                        ? 'ecommerce'
+                        : parsed.domain === 'finance'
+                            ? 'finance'
+                            : 'pharmacy';
                 return { ...DEFAULT_PROFILE, ...parsed, domain: validDomain };
             }
         } catch (e) {
@@ -104,10 +123,9 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     const [theme, setThemeState] = useState<ThemeMode>(() => {
         try {
             const saved = localStorage.getItem(THEME_STORAGE_KEY);
-            if (saved === 'dark' || saved === 'light') return saved;
-            if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                return 'dark';
-            }
+            const wasExplicitlySelected = localStorage.getItem(THEME_USER_SELECTED_KEY) === 'true';
+            if (saved === 'light') return 'light';
+            if (saved === 'dark' && wasExplicitlySelected) return 'dark';
         } catch {}
         return 'light';
     });
@@ -148,11 +166,19 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         }
     }, [user]);
 
+    const rememberThemeChoice = () => {
+        try {
+            localStorage.setItem(THEME_USER_SELECTED_KEY, 'true');
+        } catch {}
+    };
+
     const toggleTheme = () => {
+        rememberThemeChoice();
         setThemeState(prev => (prev === 'dark' ? 'light' : 'dark'));
     };
 
     const setTheme = (newTheme: ThemeMode) => {
+        rememberThemeChoice();
         setThemeState(newTheme);
     };
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Bot, AlertCircle, FileText, ChevronDown, Volume2, Square, Loader2, RotateCcw } from 'lucide-react';
 import { useSpeech } from '../../context/SpeechContext';
+import { ForecastChart, type ForecastChartData } from './ForecastChart';
 
 interface Message {
     id: string;
@@ -152,6 +153,22 @@ export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean; isStr
         return blocks.map((block, bIdx) => {
             const lines = block.split(/\n/).filter(l => l.trim().length > 0);
             if (lines.length === 0) return null;
+
+            const trimmedBlock = block.trim();
+            if (trimmedBlock.startsWith('```forecast-chart')) {
+                const jsonBody = trimmedBlock
+                    .replace(/^```forecast-chart\s*/i, '')
+                    .replace(/\s*```$/, '')
+                    .trim();
+                try {
+                    const parsed = JSON.parse(jsonBody) as ForecastChartData;
+                    if (parsed && (Array.isArray(parsed.history) || Array.isArray(parsed.forecast))) {
+                        return <ForecastChart key={bIdx} data={parsed} />;
+                    }
+                } catch {
+                    return null;
+                }
+            }
 
             const isMarkdownTable = lines.length >= 2
                 && lines[0].includes('|')
@@ -330,7 +347,7 @@ export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean; isStr
                                         <button
                                             type="button"
                                             className="read-aloud-btn"
-                                            onClick={() => void readAloud(msg.id, msg.content)}
+                                            onClick={() => void readAloud(msg.id, msg.content.replace(/```forecast-chart[\s\S]*?```/gi, '').trim())}
                                             title="Read this response aloud offline"
                                             aria-label="Read aloud"
                                         >

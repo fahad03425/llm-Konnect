@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "LLM-Konnect Desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "com.llmkonnect.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -29,6 +29,11 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "resources": [
+      "../../backend/app/**/*",
+      "../../backend/requirements.txt",
+      "../../data/samples/**/*"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

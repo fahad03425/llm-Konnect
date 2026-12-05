@@ -24,7 +24,9 @@ from app.security.crypto import encrypt_string, decrypt_string, blind_index
 
 _BLIND_INDEX_ID_FIELDS = (
     "invoice_id",
+    "invoice_number",
     "transaction_id",
+    "account_number",
     "product_code",
     "sku",
     "product_id",

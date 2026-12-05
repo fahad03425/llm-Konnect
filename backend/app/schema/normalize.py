@@ -440,6 +440,15 @@ def normalize(
             df['payment_status'] = df['_extra.financial_status']
         if 'financial_status' not in df and 'payment_status' in df:
             df['financial_status'] = df['payment_status']
+    elif domain in ('finance', 'home_finance'):
+        if 'date' not in df and 'transaction_date' in df:
+            df['date'] = df['transaction_date']
+        if 'txn_type' not in df and 'transaction_type' in df:
+            df['txn_type'] = df['transaction_type']
+        if 'invoice_id' not in df and 'invoice_number' in df:
+            df['invoice_id'] = df['invoice_number']
+        if 'tax' not in df and 'tax_amount' in df:
+            df['tax'] = pd.to_numeric(df['tax_amount'], errors='coerce')
 
     # Some pharmaceutical price-list exports contain row-level column shifts:
     # the Availability status is stored in Pack_Size and the pack description

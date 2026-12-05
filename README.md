@@ -1,6 +1,6 @@
 # LLM-Konnect
 
-A **privacy-first, hybrid-AI Business Intelligence desktop application** (FastAPI + Python backend, React/TypeScript + Tauri desktop frontend) built for **Pharmacy POS** and **E-Commerce** domains.
+A **privacy-first, hybrid-AI Business Intelligence desktop application** (FastAPI + Python backend, React/TypeScript + Tauri desktop frontend) built for **Pharmacy POS**, **E-Commerce**, and **SME Finance & Accounting** domains.
 
 > **Core Architecture Invariant**: **Code computes. The LLM narrates. A verifier checks.**  
 > Every financial total, count, margin, forecast, expiry bucket, and KPI is computed deterministically via Python/Pandas or local read-only SQLite — never by LLM mental math.
@@ -21,8 +21,8 @@ A **privacy-first, hybrid-AI Business Intelligence desktop application** (FastAP
   - **Dual-Mode Neural Text-to-Speech**:
     - *Online Mode*: Conversational neural voices via `edge-tts` — English (`en-US-AvaMultilingualNeural`, `en-US-AndrewMultilingualNeural`, `en-GB-SoniaNeural`) and Pakistani Urdu (`ur-PK-UzmaNeural`, `ur-PK-AsadNeural`) with Roman Urdu → Urdu script transliteration that preserves English medicine/brand names and numbers.
     - *Offline Mode*: Local neural English via `piper-tts` (`en_US-lessac-medium.onnx`, fallback Windows SAPI5) and local neural Roman Urdu via Meta MMS-TTS (`mms-tts-urd-latin`, fallback `eSpeak NG`).
-- **Domain-Isolated Pharmacy & E-Commerce Analytics**:
-  - Strict domain isolation (`pharmacy` vs. `ecommerce`) across files, chat sessions, ChromaDB partitions, and reports.
+- **Domain-Isolated Pharmacy, E-Commerce & Finance Analytics**:
+  - Strict domain isolation (`pharmacy`, `ecommerce`, and `finance`) across files, chat sessions, ChromaDB partitions, and reports.
   - Universal connectors: CSV, Excel (`.xlsx`/`.xls`), JSON, SQLite, PostgreSQL, MySQL, MSSQL, Shopify, and Tally.
   - Deterministic schema mapping, validation, anomaly detection, forecasting, Home v2 materialized overview, and **DRAP (`dra.gov.pk`)** regulatory recall cross-checking & MRP overpricing audits.
 - **Pro & Lite Desktop Modes**: Full analytical workspace (Pro Mode) and simplified owner interface (Lite Mode) with local auth/lock screen and AES-256-GCM encrypted storage.
@@ -325,9 +325,20 @@ Remove-Item Env:KONNECT_TEST_OLLAMA_LIVE, Env:KONNECT_TEST_MODEL
 
 ## Sample Data & Bundled Fixtures
 
-- `data/samples/sample_pharmacy.db` — Sample Pharmacy POS relational SQLite database.
+- `data/samples/sample_pharmacy.db` & `data/samples/sample_pharmacy_pos.csv` — Sample Pharmacy POS SQLite & transactional CSV datasets.
 - `data/samples/sample_ecommerce_orders.csv` — Sample E-Commerce orders dataset.
+- `data/samples/sample_finance_ledger.csv` — Sample SME Finance & Tally accounting ledger dataset.
 - `backend/app/regulatory/seed/drap_seed.sqlite3` — Pre-packaged DRAP recall & MRP seed database for out-of-the-box offline pharmacy regulatory checks.
+
+### Native Desktop Packaging & Paired Cloud-vs-Local Benchmark
+
+```powershell
+# Compile production frontend + native Tauri desktop binary (desktop/src-tauri/target/release/app.exe)
+powershell -ExecutionPolicy Bypass -File .\scripts\package_desktop.ps1
+
+# Run reproducible 30-case Paired Cloud-vs-Local Benchmark (writes evals/paired_benchmark_report.md)
+.\backend\venv\Scripts\python.exe scripts\run_paired_benchmark.py --mode both
+```
 
 ---
 

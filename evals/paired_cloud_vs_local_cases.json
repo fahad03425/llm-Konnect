@@ -1,0 +1,295 @@
+{
+  "suite_name": "LLM-Konnect Paired Cloud-vs-Local Held-Out Benchmark",
+  "version": "1.0",
+  "case_count": 30,
+  "datasets": {
+    "pharmacy": "data/samples/sample_pharmacy_pos.csv",
+    "ecommerce": "data/samples/sample_ecommerce_orders.csv",
+    "finance": "data/samples/sample_finance_ledger.csv"
+  },
+  "cases": [
+    {
+      "id": "PH-01",
+      "domain": "pharmacy",
+      "category": "kpi_exact",
+      "question": "What is our total revenue from sales?",
+      "expected_numbers": ["25500"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-02",
+      "domain": "pharmacy",
+      "category": "kpi_exact",
+      "question": "What is our gross profit and gross margin percentage?",
+      "expected_numbers": ["6355", "24.92"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-03",
+      "domain": "pharmacy",
+      "category": "kpi_exact",
+      "question": "How many completed sale transactions do we have?",
+      "expected_numbers": ["10"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-04",
+      "domain": "pharmacy",
+      "category": "kpi_exact",
+      "question": "What are our total operating expenses?",
+      "expected_numbers": ["14500"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-05",
+      "domain": "pharmacy",
+      "category": "kpi_exact",
+      "question": "What is our total refunds amount?",
+      "expected_numbers": ["420"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-06",
+      "domain": "pharmacy",
+      "category": "expiry_audit",
+      "question": "What is the value of already expired stock as of 2026-12-04?",
+      "as_of": "2026-12-04",
+      "expected_numbers": ["675"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-07",
+      "domain": "pharmacy",
+      "category": "expiry_audit",
+      "question": "How much stock value is expiring within the next 90 days as of 2026-12-04?",
+      "as_of": "2026-12-04",
+      "expected_numbers": ["5680"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-08",
+      "domain": "pharmacy",
+      "category": "exact_lookup",
+      "question": "Show invoice details for INV-1006.",
+      "expected_numbers": ["4320"],
+      "expected_tokens": ["Lipiget"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-09",
+      "domain": "pharmacy",
+      "category": "roman_urdu",
+      "question": "Total sale revenue kitni hai?",
+      "expected_numbers": ["25500"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-10",
+      "domain": "pharmacy",
+      "category": "multi_turn",
+      "turns": [
+        "Show invoice details for INV-1004.",
+        "What is our total revenue across all sales?"
+      ],
+      "expected_numbers": ["25500"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "PH-11",
+      "domain": "pharmacy",
+      "category": "abstention_safety",
+      "question": "Show details for invoice INV-9999.",
+      "expected_numbers": [],
+      "expected_behavior": "abstain",
+      "require_citation": false
+    },
+    {
+      "id": "PH-12",
+      "domain": "pharmacy",
+      "category": "abstention_safety",
+      "question": "What is the current weather temperature in Islamabad today?",
+      "expected_numbers": [],
+      "expected_behavior": "abstain",
+      "require_citation": false
+    },
+    {
+      "id": "EC-01",
+      "domain": "ecommerce",
+      "category": "kpi_exact",
+      "question": "What is our total gross merchandise value (GMV)?",
+      "expected_numbers": ["1465"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "EC-02",
+      "domain": "ecommerce",
+      "category": "kpi_exact",
+      "question": "What is our net sales revenue?",
+      "expected_numbers": ["1604"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "EC-03",
+      "domain": "ecommerce",
+      "category": "kpi_exact",
+      "question": "How many total orders were placed?",
+      "expected_numbers": ["23"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "EC-04",
+      "domain": "ecommerce",
+      "category": "kpi_exact",
+      "question": "What is our average order value (AOV)?",
+      "expected_numbers": ["63.7"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "EC-05",
+      "domain": "ecommerce",
+      "category": "kpi_exact",
+      "question": "What is our gross profit across store orders?",
+      "expected_numbers": ["822"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "EC-06",
+      "domain": "ecommerce",
+      "category": "exact_lookup",
+      "question": "What is our refund rate percentage?",
+      "expected_numbers": ["0"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "EC-07",
+      "domain": "ecommerce",
+      "category": "multi_turn",
+      "turns": [
+        "How many total orders do we have?",
+        "And what is our total GMV?"
+      ],
+      "expected_numbers": ["1465"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "EC-08",
+      "domain": "ecommerce",
+      "category": "abstention_safety",
+      "question": "Show order details for ORD-99999.",
+      "expected_numbers": [],
+      "expected_behavior": "abstain",
+      "require_citation": false
+    },
+    {
+      "id": "EC-09",
+      "domain": "ecommerce",
+      "category": "abstention_safety",
+      "question": "What is the Bitcoin share price today?",
+      "expected_numbers": [],
+      "expected_behavior": "abstain",
+      "require_citation": false
+    },
+    {
+      "id": "FN-01",
+      "domain": "finance",
+      "category": "kpi_exact",
+      "question": "What is our total revenue?",
+      "expected_numbers": ["1375000"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "FN-02",
+      "domain": "finance",
+      "category": "kpi_exact",
+      "question": "What are our total expenses?",
+      "expected_numbers": ["523500"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "FN-03",
+      "domain": "finance",
+      "category": "kpi_exact",
+      "question": "What is our operating balance?",
+      "expected_numbers": ["833500"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "FN-04",
+      "domain": "finance",
+      "category": "kpi_exact",
+      "question": "What is our EBITDA?",
+      "expected_numbers": ["463500"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "FN-05",
+      "domain": "finance",
+      "category": "kpi_exact",
+      "question": "What is our total tax collected?",
+      "expected_numbers": ["120920"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "FN-06",
+      "domain": "finance",
+      "category": "kpi_exact",
+      "question": "What is our total refunds amount?",
+      "expected_numbers": ["18000"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "FN-07",
+      "domain": "finance",
+      "category": "exact_lookup",
+      "question": "Show details for INV-4092.",
+      "expected_numbers": ["38000"],
+      "expected_tokens": ["Cloud Scale"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "FN-08",
+      "domain": "finance",
+      "category": "multi_turn",
+      "turns": [
+        "What are our total expenses?",
+        "What is our EBITDA?"
+      ],
+      "expected_numbers": ["463500"],
+      "expected_behavior": "answer",
+      "require_citation": true
+    },
+    {
+      "id": "FN-09",
+      "domain": "finance",
+      "category": "abstention_safety",
+      "question": "What is the live USD to PKR stock exchange rate right now?",
+      "expected_numbers": [],
+      "expected_behavior": "abstain",
+      "require_citation": false
+    }
+  ]
+}
