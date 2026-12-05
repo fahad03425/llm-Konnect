@@ -82,7 +82,6 @@ export default function SettingsModal() {
     const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
     const [accountName, setAccountName] = useState(user.accountName);
     const [organization, setOrganization] = useState(user.organization);
-    const [email, setEmail] = useState(user.email);
     const [activeDomain, setActiveDomain] = useState<DomainType>(user.domain);
     const [savedMsg, setSavedMsg] = useState(false);
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -93,11 +92,10 @@ export default function SettingsModal() {
         if (isSettingsOpen) {
             setAccountName(user.accountName);
             setOrganization(user.organization);
-            setEmail(user.email);
             setActiveDomain(user.domain);
             setSavedMsg(false);
         }
-    }, [isSettingsOpen, user.accountName, user.organization, user.email, user.domain]);
+    }, [isSettingsOpen, user.accountName, user.organization, user.domain]);
 
     useEffect(() => {
         if (!isSettingsOpen) return;
@@ -113,14 +111,12 @@ export default function SettingsModal() {
     const hasGeneralChanges =
         accountName.trim() !== user.accountName ||
         organization.trim() !== user.organization ||
-        email.trim() !== user.email ||
         activeDomain !== user.domain;
 
     const handleSave = () => {
         updateProfile({
             accountName: accountName.trim() || 'Admin User',
             organization: organization.trim() || 'My Workspace',
-            email: email.trim() || 'admin@konnect.ai',
             domain: activeDomain,
         });
         setDomain(activeDomain);
@@ -344,16 +340,6 @@ export default function SettingsModal() {
                                                 placeholder="e.g. City Pharmacy"
                                             />
                                         </div>
-                                    </div>
-                                    <div className="settings-form-group">
-                                        <label className="settings-label">Email</label>
-                                        <input
-                                            type="email"
-                                            className="settings-input"
-                                            value={email}
-                                            onChange={e => setEmail(e.target.value)}
-                                            placeholder="e.g. admin@konnect.ai"
-                                        />
                                     </div>
                                 </div>
 

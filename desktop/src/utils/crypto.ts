@@ -447,6 +447,63 @@ export async function rotatePasswordWithDek(dek: CryptoKey, newPassword: string)
     return updatedMeta;
 }
 
+export function generateSessionToken(): string {
+    const bytes = new Uint8Array(24);
+    window.crypto.getRandomValues(bytes);
+    return `sess_${arrayBufferToHex(bytes)}`;
+}
+
+/**
+ * Atomically re-wraps the DEK with BOTH a new password and a new recovery key
+ * in a single localStorage commit (prevents partial credential rotation).
+ */
+export async function rotatePasswordAndRecoveryKeyWithDek(
+    dek: CryptoKey,
+    newPassword: string,
+    newRecoveryKey: string
+): Promise<VaultMetadata> {
+    const meta = getVaultMetadata();
+    if (!meta) throw new Error('NO_VAULT_FOUND');
+
+    const normPassword = normalizePassword(newPassword);
+    const normRecovery = normalizeRecoveryKey(newRecoveryKey);
+    const aad = computeAad(meta.vault_id, meta.account_id);
+
+    const newPwdSalt = new Uint8Array(16);
+    window.crypto.getRandomValues(newPwdSalt);
+    const newPwdNonce = new Uint8Array(12);
+    window.crypto.getRandomValues(newPwdNonce);
+    const kekPwd = await deriveKek(normPassword, newPwdSalt);
+    const newWrappedDekPwd = await wrapDek(dek, kekPwd, newPwdNonce, aad);
+
+    const newRecSalt = new Uint8Array(16);
+    window.crypto.getRandomValues(newRecSalt);
+    const newRecNonce = new Uint8Array(12);
+    window.crypto.getRandomValues(newRecNonce);
+    const kekRec = await deriveKek(normRecovery, newRecSalt);
+    const newWrappedDekRec = await wrapDek(dek, kekRec, newRecNonce, aad);
+
+    const updatedMeta: VaultMetadata = {
+        ...meta,
+        pwd_slot: {
+            salt_hex: arrayBufferToHex(newPwdSalt),
+            nonce_hex: arrayBufferToHex(newPwdNonce),
+            wrapped_dek_hex: newWrappedDekPwd
+        },
+        rec_slot: {
+            salt_hex: arrayBufferToHex(newRecSalt),
+            nonce_hex: arrayBufferToHex(newRecNonce),
+            wrapped_dek_hex: newWrappedDekRec
+        }
+    };
+
+    const tempKey = `${VAULT_STORAGE_KEY}_tmp_${Date.now()}`;
+    localStorage.setItem(tempKey, JSON.stringify(updatedMeta));
+    localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(updatedMeta));
+    localStorage.removeItem(tempKey);
+    return updatedMeta;
+}
+
 /**
  * Rotates recovery key and commits atomically.
  */

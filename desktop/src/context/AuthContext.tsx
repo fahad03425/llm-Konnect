@@ -7,6 +7,9 @@ import {
     authenticateWithRecoveryKey,
     rotatePasswordWithDek,
     rotateRecoveryKeyWithDek,
+    rotatePasswordAndRecoveryKeyWithDek,
+    generateRecoveryKey,
+    generateSessionToken,
     archiveAndResetVault,
     getRemainingLockoutSeconds,
     exportDekToHex,
@@ -33,7 +36,8 @@ export interface AuthContextType {
     signOut: (force?: boolean) => void;
     openRecovery: () => void;
     closeRecovery: () => void;
-    resetWithRecoveryKey: (recoveryKey: string, newPassword: string, newRecoveryKey: string) => Promise<void>;
+    resetWithRecoveryKey: (recoveryKey: string, newPassword: string) => Promise<string>;
+    completeRecoveryReset: () => void;
     changeMasterPassword: (currentPassword: string, newPassword: string) => Promise<void>;
     replaceRecoveryKey: (currentPassword: string, newRecoveryKey: string) => Promise<void>;
     performCleanStart: () => void;
@@ -64,10 +68,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!hasExistingVault()) return 'uninitialized';
         try {
             const savedToken = sessionStorage.getItem(SESSION_TOKEN_KEY);
+            const isExplicitlyLocked = sessionStorage.getItem(SESSION_LOCKED_KEY) === 'true';
+            if (savedToken && isExplicitlyLocked) return 'locked';
+
             const savedDekHex = sessionStorage.getItem(SESSION_DEK_KEY);
             if (savedToken && savedDekHex) {
-                const isExplicitlyLocked = sessionStorage.getItem(SESSION_LOCKED_KEY) === 'true';
-                if (isExplicitlyLocked) return 'locked';
 
                 const savedIdle = localStorage.getItem(IDLE_STORAGE_KEY);
                 const idleMins = savedIdle !== null ? parseInt(savedIdle, 10) : DEFAULT_IDLE_MINS;
@@ -140,12 +145,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, []);
 
     // -------------------------------------------------------------------------
-    // Lock Application
+    // Lock Application (Wipe in-memory and sessionStorage DEK immediately)
     // -------------------------------------------------------------------------
     const lockApp = useCallback(() => {
         if (authState !== 'signed_in') return;
+        dekRef.current = null;
         setIsPreLockWarningVisible(false);
         try {
+            sessionStorage.removeItem(SESSION_DEK_KEY);
             sessionStorage.setItem(SESSION_LOCKED_KEY, 'true');
         } catch { }
         setAuthState('locked');
@@ -174,7 +181,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lastActivityRef.current = Date.now();
         const savedToken = sessionStorage.getItem(SESSION_TOKEN_KEY);
         const savedDekHex = sessionStorage.getItem(SESSION_DEK_KEY);
-        if (savedToken && savedDekHex && (authState === 'signed_in' || authState === 'locked')) {
+        if (savedToken && savedDekHex && authState === 'signed_in') {
             importDekFromHex(savedDekHex)
                 .then(dek => {
                     dekRef.current = dek;
@@ -183,6 +190,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     console.error('Error re-hydrating session DEK on reload', err);
                     signOut();
                 });
+        } else if (authState === 'locked') {
+            dekRef.current = null;
         }
     }, [authState, signOut]);
 
@@ -293,7 +302,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const result = await initializeVault(password, recoveryKey);
         dekRef.current = result.dek;
         setVaultMeta(result.meta);
-        const token = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const token = generateSessionToken();
         setSessionToken(token);
         await saveActiveSession(token, result.dek);
         setAuthState('signed_in');
@@ -301,13 +310,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     const signIn = async (password: string) => {
-        if (rateLimitCountdown > 0) {
-            throw new Error(`THROTTLED:${rateLimitCountdown}`);
+        const remaining = getRemainingLockoutSeconds();
+        if (remaining > 0) {
+            setRateLimitCountdown(remaining);
+            throw new Error(`THROTTLED:${remaining}`);
         }
         const dek = await authenticateWithPassword(password);
         dekRef.current = dek;
         setVaultMeta(getVaultMetadata());
-        const token = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const token = generateSessionToken();
         setSessionToken(token);
         await saveActiveSession(token, dek);
         setAuthState('signed_in');
@@ -315,12 +326,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     const unlockApp = async (password: string) => {
-        if (rateLimitCountdown > 0) {
-            throw new Error(`THROTTLED:${rateLimitCountdown}`);
+        const remaining = getRemainingLockoutSeconds();
+        if (remaining > 0) {
+            setRateLimitCountdown(remaining);
+            throw new Error(`THROTTLED:${remaining}`);
         }
         const dek = await authenticateWithPassword(password);
         dekRef.current = dek;
-        const token = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const token = generateSessionToken();
         setSessionToken(token);
         await saveActiveSession(token, dek);
         setAuthState('signed_in');
@@ -335,43 +348,73 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setAuthState(hasExistingVault() ? 'signed_out' : 'uninitialized');
     };
 
+    /**
+     * Verifies the existing recovery key, atomically rotates BOTH the master
+     * password and recovery key, invalidates any prior session, and returns
+     * the newly issued recovery key while keeping the recovery screen open
+     * so the user MUST copy it before proceeding to Sign In.
+     */
     const resetWithRecoveryKey = async (
         recoveryKey: string,
-        newPassword: string,
-        newRecoveryKey: string
-    ) => {
-        if (rateLimitCountdown > 0) {
-            throw new Error(`THROTTLED:${rateLimitCountdown}`);
+        newPassword: string
+    ): Promise<string> => {
+        const remaining = getRemainingLockoutSeconds();
+        if (remaining > 0) {
+            setRateLimitCountdown(remaining);
+            throw new Error(`THROTTLED:${remaining}`);
         }
-        // 1. Authenticate with recovery key to obtain DEK
+        // 1. Cryptographically verify recovery key and unwrap DEK
         const dek = await authenticateWithRecoveryKey(recoveryKey);
-        // 2. Rotate password on DEK
-        await rotatePasswordWithDek(dek, newPassword);
-        // 3. Rotate recovery key on DEK
-        const updatedMeta = await rotateRecoveryKeyWithDek(dek, newRecoveryKey);
+        // 2. Generate replacement recovery key and atomically re-wrap both slots
+        const newRecoveryKey = generateRecoveryKey();
+        const updatedMeta = await rotatePasswordAndRecoveryKeyWithDek(dek, newPassword, newRecoveryKey);
+        // 3. Invalidate any prior session/DEK without leaving the recovery screen yet
         dekRef.current = null;
+        setSessionToken(null);
+        setIsPreLockWarningVisible(false);
+        try {
+            sessionStorage.removeItem(SESSION_TOKEN_KEY);
+            sessionStorage.removeItem(SESSION_DEK_KEY);
+            sessionStorage.removeItem(SESSION_ACTIVITY_KEY);
+            sessionStorage.removeItem(SESSION_LOCKED_KEY);
+        } catch { }
         setVaultMeta(updatedMeta);
+        return newRecoveryKey;
+    };
+
+    const completeRecoveryReset = () => {
         signOut();
     };
 
     const changeMasterPassword = async (currentPassword: string, newPassword: string) => {
+        const remaining = getRemainingLockoutSeconds();
+        if (remaining > 0) {
+            setRateLimitCountdown(remaining);
+            throw new Error(`THROTTLED:${remaining}`);
+        }
         // Authenticate with current password to get fresh DEK
         const dek = await authenticateWithPassword(currentPassword);
         dekRef.current = dek;
         const updatedMeta = await rotatePasswordWithDek(dek, newPassword);
         setVaultMeta(updatedMeta);
         // Rotate session token
-        const token = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const token = generateSessionToken();
         setSessionToken(token);
         await saveActiveSession(token, dek);
     };
 
     const replaceRecoveryKey = async (currentPassword: string, newRecoveryKey: string) => {
+        const remaining = getRemainingLockoutSeconds();
+        if (remaining > 0) {
+            setRateLimitCountdown(remaining);
+            throw new Error(`THROTTLED:${remaining}`);
+        }
         const dek = await authenticateWithPassword(currentPassword);
         dekRef.current = dek;
         const updatedMeta = await rotateRecoveryKeyWithDek(dek, newRecoveryKey);
         setVaultMeta(updatedMeta);
-        const token = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const token = generateSessionToken();
+        setSessionToken(token);
         await saveActiveSession(token, dek);
     };
 
@@ -409,6 +452,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 openRecovery,
                 closeRecovery,
                 resetWithRecoveryKey,
+                completeRecoveryReset,
                 changeMasterPassword,
                 replaceRecoveryKey,
                 performCleanStart

@@ -93,7 +93,6 @@ export default function OnboardingModal() {
     const [step, setStep] = useState<number>(1);
     const [accountName, setAccountName] = useState(user.accountName || '');
     const [organization, setOrganization] = useState(user.organization || '');
-    const [email, setEmail] = useState(user.email || '');
     const [selectedDomain, setSelectedDomain] = useState<DomainType>(user.domain || 'pharmacy');
     const [error, setError] = useState<string | null>(null);
 
@@ -299,7 +298,6 @@ export default function OnboardingModal() {
             completeOnboarding({
                 accountName: accountName.trim(),
                 organization: organization.trim() || 'My Enterprise',
-                email: email.trim() || 'admin@konnect.ai',
                 domain: selectedDomain,
             });
         }
@@ -389,17 +387,6 @@ export default function OnboardingModal() {
                                     placeholder="e.g. Apex HealthCare / Global Retail Ltd."
                                     value={organization}
                                     onChange={e => setOrganization(e.target.value)}
-                                />
-                            </div>
-
-                            <div className="onboarding-form-group">
-                                <label className="onboarding-label">Email Address (Optional)</label>
-                                <input
-                                    type="email"
-                                    className="onboarding-input"
-                                    placeholder="e.g. admin@company.com"
-                                    value={email}
-                                    onChange={e => setEmail(e.target.value)}
                                 />
                             </div>
 

@@ -357,6 +357,12 @@
     color: #d1fae5;
 }
 
+[data-theme="light"] .auth-callout-info {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+
 /* Checkbox Row */
 .auth-checkbox-row {
     display: flex;
@@ -430,6 +436,18 @@
     background: rgba(255, 255, 255, 0.05);
     color: #ffffff;
     border-color: #64748b;
+}
+
+[data-theme="light"] .auth-secondary-btn {
+    border-color: #cbd5e1;
+    color: #334155;
+    background: #f8fafc;
+}
+
+[data-theme="light"] .auth-secondary-btn:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+    border-color: #94a3b8;
 }
 
 .auth-destructive-btn {

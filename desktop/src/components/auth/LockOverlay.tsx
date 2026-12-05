@@ -134,7 +134,7 @@ export const LockOverlay: React.FC = () => {
                             <button
                                 type="submit"
                                 className="auth-submit-btn"
-                                disabled={!password.trim() || isSubmitting || isThrottled}
+                                disabled={!password || isSubmitting || isThrottled}
                             >
                                 {isSubmitting ? (
                                     <>

@@ -17,7 +17,6 @@ import { useAuth } from '../../context/AuthContext';
 import {
     validatePasswordInput,
     generateRecoveryKey,
-    normalizeRecoveryKey,
 } from '../../utils/crypto';
 import { AdvancedSection } from '../settings/AdvancedSection';
 import './AuthStyles.css';
@@ -49,8 +48,7 @@ export const SecuritySettingsTab: React.FC = () => {
     const [rotateCurrPassword, setRotateCurrPassword] = useState('');
     const [newIssuedKey, setNewIssuedKey] = useState('');
     const [isKeyCopied, setIsKeyCopied] = useState(false);
-    const [hasConfirmedKeySaved, setHasConfirmedKeySaved] = useState(false);
-    const [inputSeg, setInputSeg] = useState('');
+    const [hasSavedRotatedKey, setHasSavedRotatedKey] = useState(false);
     const [rotateSuccess, setRotateSuccess] = useState(false);
     const [rotateError, setRotateError] = useState<string | null>(null);
     const [isRotateSubmitting, setIsRotateSubmitting] = useState(false);
@@ -87,6 +85,8 @@ export const SecuritySettingsTab: React.FC = () => {
     const handleStartRotateKey = () => {
         const key = generateRecoveryKey();
         setNewIssuedKey(key);
+        setIsKeyCopied(false);
+        setHasSavedRotatedKey(false);
         setRotateStep(1);
         setIsRotatingKey(true);
         setRotateError(null);
@@ -94,11 +94,7 @@ export const SecuritySettingsTab: React.FC = () => {
     };
 
     const handleFinalizeKeyRotation = async () => {
-        const seg4 = normalizeRecoveryKey(newIssuedKey.split('-')[3]);
-        if (normalizeRecoveryKey(inputSeg) !== seg4) {
-            setRotateError('Segment #4 does not match. Please check and try again.');
-            return;
-        }
+        if (!rotateCurrPassword || !hasSavedRotatedKey || isRotateSubmitting) return;
 
         setIsRotateSubmitting(true);
         setRotateError(null);
@@ -109,13 +105,15 @@ export const SecuritySettingsTab: React.FC = () => {
                 setRotateSuccess(false);
                 setIsRotatingKey(false);
                 setRotateCurrPassword('');
-                setInputSeg('');
+                setHasSavedRotatedKey(false);
             }, 1800);
         } catch (err: any) {
             setRotateError(
-                err?.message === 'INVALID_CREDENTIALS'
-                    ? 'Current password is incorrect.'
-                    : 'Failed to replace recovery key.'
+                err?.message?.startsWith('THROTTLED:')
+                    ? `Too many failed attempts. Try again in ${err.message.split(':')[1]} seconds.`
+                    : err?.message === 'INVALID_CREDENTIALS'
+                        ? 'Current password is incorrect.'
+                        : 'Failed to replace recovery key.'
             );
         } finally {
             setIsRotateSubmitting(false);
@@ -323,6 +321,7 @@ export const SecuritySettingsTab: React.FC = () => {
                                         onClick={() => {
                                             navigator.clipboard.writeText(newIssuedKey);
                                             setIsKeyCopied(true);
+                                            setHasSavedRotatedKey(true);
                                             setTimeout(() => setIsKeyCopied(false), 2000);
                                         }}
                                     >
@@ -340,25 +339,23 @@ export const SecuritySettingsTab: React.FC = () => {
                                             a.download = `llm-konnect-recovery-key-${Date.now()}.txt`;
                                             a.click();
                                             URL.revokeObjectURL(url);
+                                            setHasSavedRotatedKey(true);
                                         }}
                                     >
                                         <Download size={14} />
                                         <span>Download .txt</span>
                                     </button>
                                 </div>
-                                <label className="settings-checkbox-label">
-                                    <input
-                                        type="checkbox"
-                                        checked={hasConfirmedKeySaved}
-                                        onChange={e => setHasConfirmedKeySaved(e.target.checked)}
-                                    />
-                                    <span>I have saved this key safely outside this device.</span>
-                                </label>
+                                {!hasSavedRotatedKey && (
+                                    <p className="settings-model-note">
+                                        Copy or download your new recovery key above before continuing.
+                                    </p>
+                                )}
                                 <div>
                                     <button
                                         type="button"
                                         className="settings-btn-save"
-                                        disabled={!hasConfirmedKeySaved}
+                                        disabled={!hasSavedRotatedKey}
                                         onClick={() => setRotateStep(2)}
                                     >
                                         Continue
@@ -378,19 +375,6 @@ export const SecuritySettingsTab: React.FC = () => {
                                         value={rotateCurrPassword}
                                         onChange={e => setRotateCurrPassword(e.target.value)}
                                         autoFocus
-                                    />
-                                </div>
-
-                                <div className="settings-form-group">
-                                    <label className="settings-label">Confirm 4th Segment of New Key</label>
-                                    <input
-                                        type="text"
-                                        className="settings-input"
-                                        placeholder="4 characters"
-                                        maxLength={4}
-                                        style={{ fontFamily: 'monospace', textTransform: 'uppercase', textAlign: 'center' }}
-                                        value={inputSeg}
-                                        onChange={e => setInputSeg(e.target.value.toUpperCase())}
                                     />
                                 </div>
 
@@ -419,7 +403,7 @@ export const SecuritySettingsTab: React.FC = () => {
                                     <button
                                         type="button"
                                         className="settings-btn-save"
-                                        disabled={!rotateCurrPassword || inputSeg.length < 4 || isRotateSubmitting}
+                                        disabled={!rotateCurrPassword || isRotateSubmitting}
                                         onClick={handleFinalizeKeyRotation}
                                     >
                                         {isRotateSubmitting ? 'Saving…' : 'Confirm Replacement'}

@@ -70,7 +70,7 @@ interface UserContextType {
     user: UserProfile;
     setDomain: (domain: DomainType) => void;
     updateProfile: (profile: Partial<UserProfile>) => void;
-    completeOnboarding: (data: { accountName: string; organization: string; email: string; domain: DomainType }) => void;
+    completeOnboarding: (data: { accountName: string; organization: string; email?: string; domain: DomainType }) => void;
     resetProfile: () => void;
     isSettingsOpen: boolean;
     openSettings: () => void;
@@ -198,11 +198,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         setUser(prev => ({ ...prev, ...fields }));
     };
 
-    const completeOnboarding = (data: { accountName: string; organization: string; email: string; domain: DomainType }) => {
+    const completeOnboarding = (data: { accountName: string; organization: string; email?: string; domain: DomainType }) => {
         setUser({
             accountName: data.accountName || 'Admin User',
             organization: data.organization || 'My Workspace',
-            email: data.email || 'admin@konnect.ai',
+            email: data.email || '',
             role: 'Administrator',
             domain: data.domain,
             isSetupComplete: true

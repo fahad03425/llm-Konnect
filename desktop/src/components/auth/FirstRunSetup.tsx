@@ -30,10 +30,10 @@ export const FirstRunSetup: React.FC = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    // Generated 128-bit key
+    // Generated 160-bit key
     const [recoveryKey, setRecoveryKey] = useState<string>('');
     const [isCopied, setIsCopied] = useState(false);
-    const [hasConfirmedSaved, setHasConfirmedSaved] = useState(false);
+    const [hasSavedKey, setHasSavedKey] = useState(false);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [setupError, setSetupError] = useState<string | null>(null);
@@ -47,13 +47,28 @@ export const FirstRunSetup: React.FC = () => {
         if (!validation.isValid) return;
         const key = generateRecoveryKey();
         setRecoveryKey(key);
+        setIsCopied(false);
+        setHasSavedKey(false);
         setSetupError(null);
         setStep(2);
     };
 
-    const handleCopyKey = () => {
-        navigator.clipboard.writeText(recoveryKey);
+    const handleCopyKey = async () => {
+        try {
+            await navigator.clipboard.writeText(recoveryKey);
+        } catch {
+            // Fallback copy for restricted contexts
+            const ta = document.createElement('textarea');
+            ta.value = recoveryKey;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
         setIsCopied(true);
+        setHasSavedKey(true);
         setTimeout(() => setIsCopied(false), 3000);
     };
 
@@ -75,10 +90,11 @@ export const FirstRunSetup: React.FC = () => {
         a.download = `llm-konnect-recovery-key-${Date.now()}.txt`;
         a.click();
         URL.revokeObjectURL(url);
+        setHasSavedKey(true);
     };
 
     const handleFinalizeSetup = async () => {
-        if (!hasConfirmedSaved || isSubmitting) return;
+        if (!hasSavedKey || isSubmitting) return;
         setIsSubmitting(true);
         setSetupError(null);
         try {
@@ -247,16 +263,11 @@ export const FirstRunSetup: React.FC = () => {
                             </div>
                         </div>
 
-                        <label className="auth-checkbox-row">
-                            <input
-                                type="checkbox"
-                                checked={hasConfirmedSaved}
-                                onChange={e => setHasConfirmedSaved(e.target.checked)}
-                            />
-                            <span>
-                                I have written down or safely exported this 128-bit recovery key outside of this device.
-                            </span>
-                        </label>
+                        {!hasSavedKey && (
+                            <div className="auth-callout auth-callout-info">
+                                <span>Copy or download your recovery key above to unlock the button below and finish setup.</span>
+                            </div>
+                        )}
 
                         {setupError && (
                             <div className="auth-callout auth-callout-error">
@@ -279,7 +290,7 @@ export const FirstRunSetup: React.FC = () => {
                                 type="button"
                                 className="auth-submit-btn"
                                 style={{ flex: 1 }}
-                                disabled={!hasConfirmedSaved || isSubmitting}
+                                disabled={!hasSavedKey || isSubmitting}
                                 onClick={handleFinalizeSetup}
                             >
                                 {isSubmitting ? (

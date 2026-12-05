@@ -116,7 +116,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onOpenCleanStart }) 
                     <button
                         type="submit"
                         className="auth-submit-btn"
-                        disabled={!password.trim() || isSubmitting || isThrottled}
+                        disabled={!password || isSubmitting || isThrottled}
                     >
                         {isSubmitting ? (
                             <>

@@ -50,4 +50,24 @@ assert.ok(unlockedWithPwd);
 const unlockedWithRec = await mod.authenticateWithRecoveryKey(recKey);
 assert.ok(unlockedWithRec);
 
+// 4. Atomic dual-slot rotation (password + recovery key) preserves DEK and invalidates old credentials
+const originalDekHex = await mod.exportDekToHex(init.dek);
+const newRecKey = keys[1];
+await mod.rotatePasswordAndRecoveryKeyWithDek(unlockedWithRec, 'NewPass!99', newRecKey);
+
+await assert.rejects(() => mod.authenticateWithPassword('MyPass#8'), /INVALID_CREDENTIALS/);
+await assert.rejects(() => mod.authenticateWithRecoveryKey(recKey), /INVALID_RECOVERY_KEY/);
+
+const unlockedNewPwd = await mod.authenticateWithPassword('NewPass!99');
+assert.equal(await mod.exportDekToHex(unlockedNewPwd), originalDekHex);
+
+const unlockedNewRec = await mod.authenticateWithRecoveryKey(newRecKey);
+assert.equal(await mod.exportDekToHex(unlockedNewRec), originalDekHex);
+
+// 5. CSPRNG session tokens
+const tok1 = mod.generateSessionToken();
+const tok2 = mod.generateSessionToken();
+assert.match(tok1, /^sess_[0-9a-f]{48}$/);
+assert.notEqual(tok1, tok2);
+
 console.log('ALL_AUTH_CRYPTO_CHECKS_PASSED');

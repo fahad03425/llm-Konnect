@@ -6,27 +6,31 @@ import {
     Eye,
     EyeOff,
     Check,
+    CheckCircle2,
     Copy,
     Download,
     AlertTriangle,
+    Clock,
     ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
     validateRecoveryKeyFormat,
-    generateRecoveryKey,
-    validatePasswordInput,
-    normalizeRecoveryKey
+    validatePasswordInput
 } from '../../utils/crypto';
 import './AuthStyles.css';
 
 export const ForgotPasswordModal: React.FC = () => {
-    const { closeRecovery, resetWithRecoveryKey, rateLimitCountdown } = useAuth();
+    const {
+        closeRecovery,
+        resetWithRecoveryKey,
+        completeRecoveryReset,
+        rateLimitCountdown
+    } = useAuth();
 
-    // 1: Enter recovery key
-    // 2: Set new password
-    // 3: Save & confirm replacement recovery key
-    const [step, setStep] = useState<1 | 2 | 3>(1);
+    // Step 1: Enter existing recovery key + new password (verifies & atomically rotates)
+    // Step 2: Password changed successfully — show newly generated key (must copy/download to proceed)
+    const [step, setStep] = useState<1 | 2>(1);
 
     const [recoveryKeyInput, setRecoveryKeyInput] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -34,21 +38,15 @@ export const ForgotPasswordModal: React.FC = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    // Newly generated replacement key
+    // Newly generated replacement key (issued only after vault key verification succeeds)
     const [replacementKey, setReplacementKey] = useState('');
     const [isCopied, setIsCopied] = useState(false);
-    const [hasConfirmedSaved, setHasConfirmedSaved] = useState(false);
-
-    // Segment confirmation for replacement key
-    const [challengeSegments, setChallengeSegments] = useState<[number, number]>([3, 7]);
-    const [inputSeg1, setInputSeg1] = useState('');
-    const [inputSeg2, setInputSeg2] = useState('');
-    const [challengeError, setChallengeError] = useState<string | null>(null);
+    const [hasSavedNewKey, setHasSavedNewKey] = useState(false);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-    const isKeyValid = useMemo(() => {
+    const isKeyFormatValid = useMemo(() => {
         return validateRecoveryKeyFormat(recoveryKeyInput);
     }, [recoveryKeyInput]);
 
@@ -56,31 +54,62 @@ export const ForgotPasswordModal: React.FC = () => {
         return validatePasswordInput(newPassword, confirmNewPassword);
     }, [newPassword, confirmNewPassword]);
 
-    const handleProceedToPassword = () => {
-        if (!isKeyValid) return;
+    const isThrottled = rateLimitCountdown > 0;
+    const canSubmitReset = isKeyFormatValid && passwordValidation.isValid && !isSubmitting && !isThrottled;
+
+    const handleResetPassword = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
+        if (!canSubmitReset) return;
+
+        setIsSubmitting(true);
         setErrorMessage(null);
-        setStep(2);
+
+        try {
+            const newlyIssuedKey = await resetWithRecoveryKey(recoveryKeyInput, newPassword);
+            setReplacementKey(newlyIssuedKey);
+            setIsCopied(false);
+            setHasSavedNewKey(false);
+            // Clear sensitive inputs from state
+            setRecoveryKeyInput('');
+            setNewPassword('');
+            setConfirmNewPassword('');
+            setStep(2);
+        } catch (err: any) {
+            if (err?.message?.startsWith('THROTTLED:')) {
+                // Handled by rateLimitCountdown alert
+            } else if (err?.message === 'INVALID_RECOVERY_KEY') {
+                setErrorMessage('The recovery key you provided is incorrect or does not match this vault.');
+            } else if (err?.message === 'NO_VAULT_FOUND') {
+                setErrorMessage('No encrypted vault was found on this installation.');
+            } else {
+                setErrorMessage(err?.message || 'Failed to reset password. Please try again.');
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
-    const handleProceedToReplacementKey = () => {
-        if (!passwordValidation.isValid) return;
-        const newKey = generateRecoveryKey();
-        setReplacementKey(newKey);
-        const segA = Math.floor(Math.random() * 4) + 1;
-        const segB = Math.floor(Math.random() * 4) + 5;
-        setChallengeSegments([segA, segB]);
-        setStep(3);
-    };
-
-    const handleCopyKey = () => {
-        navigator.clipboard.writeText(replacementKey);
+    const handleCopyKey = async () => {
+        try {
+            await navigator.clipboard.writeText(replacementKey);
+        } catch {
+            const ta = document.createElement('textarea');
+            ta.value = replacementKey;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
         setIsCopied(true);
+        setHasSavedNewKey(true);
         setTimeout(() => setIsCopied(false), 3000);
     };
 
     const handleDownloadKey = () => {
-        const content = `LLM KONNECT — REPLACEMENT OFFLINE RECOVERY KEY\n` +
-            `===============================================\n\n` +
+        const content = `LLM KONNECT — NEW OFFLINE RECOVERY KEY\n` +
+            `======================================\n\n` +
             `Account: Local Administrator\n` +
             `Issued: ${new Date().toISOString()}\n\n` +
             `NEW RECOVERY KEY:\n${replacementKey}\n\n` +
@@ -91,67 +120,42 @@ export const ForgotPasswordModal: React.FC = () => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `llm-konnect-replacement-key-${Date.now()}.txt`;
+        a.download = `llm-konnect-new-recovery-key-${Date.now()}.txt`;
         a.click();
         URL.revokeObjectURL(url);
+        setHasSavedNewKey(true);
     };
 
-    const handleFinalizeReset = async () => {
-        setChallengeError(null);
-        const segments = replacementKey.split('-');
-        const expected1 = normalizeRecoveryKey(segments[challengeSegments[0] - 1]);
-        const expected2 = normalizeRecoveryKey(segments[challengeSegments[1] - 1]);
-
-        if (normalizeRecoveryKey(inputSeg1) !== expected1 || normalizeRecoveryKey(inputSeg2) !== expected2) {
-            setChallengeError(`Segments do not match. Check Segment #${challengeSegments[0]} and Segment #${challengeSegments[1]}.`);
-            return;
-        }
-
-        setIsSubmitting(true);
-        setErrorMessage(null);
-
-        try {
-            await resetWithRecoveryKey(recoveryKeyInput, newPassword, replacementKey);
-        } catch (err: any) {
-            if (err?.message === 'INVALID_RECOVERY_KEY') {
-                setErrorMessage('The recovery key you provided is incorrect or does not match this vault.');
-                setStep(1);
-            } else {
-                setErrorMessage(err?.message || 'Failed to complete credential reset. Please try again.');
-            }
-        } finally {
-            setIsSubmitting(false);
-        }
+    const handleContinueToSignIn = () => {
+        if (!hasSavedNewKey) return;
+        setReplacementKey('');
+        completeRecoveryReset();
     };
-
-    const isThrottled = rateLimitCountdown > 0;
 
     return (
         <div className="auth-fullscreen-container">
-            <div className={`auth-card ${step === 3 ? 'auth-card-wide' : ''}`}>
+            <div className={`auth-card ${step === 2 ? 'auth-card-wide' : ''}`}>
                 {/* Header */}
                 <div className="auth-header">
-                    <div className="auth-badge warning">
-                        <KeyRound size={13} />
-                        OFFLINE RECOVERY • STEP {step} OF 3
+                    <div className={`auth-badge ${step === 1 ? 'warning' : ''}`}>
+                        {step === 1 ? <KeyRound size={13} /> : <CheckCircle2 size={13} />}
+                        {step === 1 ? 'OFFLINE PASSWORD RESET • STEP 1 OF 2' : 'PASSWORD UPDATED • STEP 2 OF 2'}
                     </div>
                     <h2 className="auth-title">
-                        {step === 1 && 'Enter Recovery Key'}
-                        {step === 2 && 'Set New Master Password'}
-                        {step === 3 && 'Save Replacement Recovery Key'}
+                        {step === 1 && 'Reset Master Password'}
+                        {step === 2 && 'Password Changed Successfully'}
                     </h2>
                     <p className="auth-subtitle">
-                        {step === 1 && 'This app works offline. Use the 128-bit recovery key you saved when you set up your account.'}
-                        {step === 2 && 'Choose a new strong passphrase for your local administrator account.'}
-                        {step === 3 && 'A new recovery key has been issued. Save and confirm it before completing credential reset.'}
+                        {step === 1 && 'Enter your saved recovery key and choose a new master password.'}
+                        {step === 2 && 'Your password has been updated and a new recovery key has been issued. Copy or save this new key before continuing.'}
                     </p>
                 </div>
 
-                {/* Step 1: Input Recovery Key */}
+                {/* Step 1: Enter Recovery Key + New Password */}
                 {step === 1 && (
-                    <div className="auth-body">
+                    <form className="auth-body" onSubmit={handleResetPassword}>
                         <div className="auth-form-group">
-                            <label className="auth-label">128-bit Recovery Key</label>
+                            <label className="auth-label">Recovery Key</label>
                             <input
                                 type="text"
                                 className="auth-input"
@@ -159,52 +163,14 @@ export const ForgotPasswordModal: React.FC = () => {
                                 value={recoveryKeyInput}
                                 onChange={e => setRecoveryKeyInput(e.target.value.toUpperCase())}
                                 style={{ fontFamily: 'Roboto Mono', letterSpacing: '0.04em' }}
+                                disabled={isSubmitting || isThrottled}
                                 autoFocus
                             />
                             <span style={{ fontSize: 'var(--text-size-label)', color: '#94a3b8' }}>
-                                Format: 8 groups of 4 characters. Spaces and hyphens are automatically handled.
+                                8 groups of 4 characters (hyphens and spaces are handled automatically).
                             </span>
                         </div>
 
-                        {errorMessage && (
-                            <div className="auth-callout auth-callout-error">
-                                <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-                                <span>{errorMessage}</span>
-                            </div>
-                        )}
-
-                        <div className="auth-callout auth-callout-info">
-                            <div>
-                                <strong>Authorization Note:</strong> Verifying this recovery key authorizes credential reset only. Workspace content remains locked until a new password is set.
-                            </div>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
-                            <button
-                                type="button"
-                                className="auth-secondary-btn"
-                                onClick={closeRecovery}
-                            >
-                                <ArrowLeft size={16} />
-                                <span>Cancel</span>
-                            </button>
-                            <button
-                                type="button"
-                                className="auth-submit-btn"
-                                style={{ flex: 1 }}
-                                disabled={!isKeyValid || isThrottled}
-                                onClick={handleProceedToPassword}
-                            >
-                                <span>Verify Recovery Key</span>
-                                <ArrowRight size={18} />
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {/* Step 2: Set New Password */}
-                {step === 2 && (
-                    <div className="auth-body">
                         <div className="auth-form-group">
                             <label className="auth-label">New Master Password</label>
                             <div className="auth-input-wrapper">
@@ -214,12 +180,13 @@ export const ForgotPasswordModal: React.FC = () => {
                                     placeholder="Enter at least 8 characters..."
                                     value={newPassword}
                                     onChange={e => setNewPassword(e.target.value)}
-                                    autoFocus
+                                    disabled={isSubmitting || isThrottled}
                                 />
                                 <button
                                     type="button"
                                     className="auth-toggle-btn"
                                     onClick={() => setShowPassword(p => !p)}
+                                    aria-label="Toggle new password visibility"
                                 >
                                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                 </button>
@@ -235,11 +202,13 @@ export const ForgotPasswordModal: React.FC = () => {
                                     placeholder="Re-enter new password..."
                                     value={confirmNewPassword}
                                     onChange={e => setConfirmNewPassword(e.target.value)}
+                                    disabled={isSubmitting || isThrottled}
                                 />
                                 <button
                                     type="button"
                                     className="auth-toggle-btn"
                                     onClick={() => setShowConfirmPassword(p => !p)}
+                                    aria-label="Toggle confirm password visibility"
                                 >
                                     {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                 </button>
@@ -247,6 +216,10 @@ export const ForgotPasswordModal: React.FC = () => {
                         </div>
 
                         <div className="auth-checklist">
+                            <div className={`auth-check-item ${isKeyFormatValid ? 'passed' : ''}`}>
+                                {isKeyFormatValid ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
+                                <span>Valid 32-character recovery key format</span>
+                            </div>
                             <div className={`auth-check-item ${passwordValidation.hasMinLength ? 'passed' : ''}`}>
                                 {passwordValidation.hasMinLength ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
                                 <span>Minimum 8 characters long</span>
@@ -261,32 +234,64 @@ export const ForgotPasswordModal: React.FC = () => {
                             </div>
                         </div>
 
+                        {isThrottled && (
+                            <div className="auth-callout auth-callout-warning" role="alert" aria-live="polite">
+                                <Clock size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                                <div>
+                                    <strong>Rate Limit Active:</strong> Too many failed attempts. Try again in <strong>{rateLimitCountdown} seconds</strong>.
+                                </div>
+                            </div>
+                        )}
+
+                        {!isThrottled && errorMessage && (
+                            <div className="auth-callout auth-callout-error" role="alert">
+                                <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+                                <span>{errorMessage}</span>
+                            </div>
+                        )}
+
                         <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
                             <button
                                 type="button"
                                 className="auth-secondary-btn"
-                                onClick={() => setStep(1)}
+                                onClick={closeRecovery}
+                                disabled={isSubmitting}
                             >
                                 <ArrowLeft size={16} />
-                                <span>Back</span>
+                                <span>Cancel</span>
                             </button>
                             <button
-                                type="button"
+                                type="submit"
                                 className="auth-submit-btn"
                                 style={{ flex: 1 }}
-                                disabled={!passwordValidation.isValid}
-                                onClick={handleProceedToReplacementKey}
+                                disabled={!canSubmitReset}
                             >
-                                <span>Issue Replacement Key</span>
-                                <ArrowRight size={18} />
+                                {isSubmitting ? (
+                                    <>
+                                        <div className="auth-spinner" />
+                                        <span>Verifying Key &amp; Updating Vault...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span>Reset Password</span>
+                                        <ArrowRight size={18} />
+                                    </>
+                                )}
                             </button>
                         </div>
-                    </div>
+                    </form>
                 )}
 
-                {/* Step 3: Save & Confirm Replacement Key */}
-                {step === 3 && (
+                {/* Step 2: Password Changed Successfully — Must Copy New Key to Proceed */}
+                {step === 2 && (
                     <div className="auth-body">
+                        <div className="auth-callout auth-callout-info">
+                            <CheckCircle2 size={18} color="#10b981" style={{ flexShrink: 0, marginTop: 2 }} />
+                            <div>
+                                <strong>Password changed successfully.</strong> Your old recovery key is now permanently invalidated. Save this new recovery key before continuing.
+                            </div>
+                        </div>
+
                         <div className="auth-key-display">
                             {replacementKey}
                         </div>
@@ -298,7 +303,7 @@ export const ForgotPasswordModal: React.FC = () => {
                                 onClick={handleCopyKey}
                             >
                                 {isCopied ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
-                                <span>{isCopied ? 'Copied to Clipboard!' : 'Copy Key'}</span>
+                                <span>{isCopied ? 'New Key Copied!' : 'Copy New Key'}</span>
                             </button>
                             <button
                                 type="button"
@@ -310,95 +315,28 @@ export const ForgotPasswordModal: React.FC = () => {
                             </button>
                         </div>
 
-                        <label className="auth-checkbox-row">
-                            <input
-                                type="checkbox"
-                                checked={hasConfirmedSaved}
-                                onChange={e => setHasConfirmedSaved(e.target.checked)}
-                            />
-                            <span>
-                                I have safely saved this replacement recovery key. (My old key is now invalidated).
-                            </span>
-                        </label>
-
-                        {hasConfirmedSaved && (
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '0.25rem' }}>
-                                <div className="auth-form-group">
-                                    <label className="auth-label">Confirm Segment #{challengeSegments[0]}</label>
-                                    <input
-                                        type="text"
-                                        className="auth-input"
-                                        maxLength={4}
-                                        style={{ fontFamily: 'Roboto Mono', textAlign: 'center', textTransform: 'uppercase' }}
-                                        value={inputSeg1}
-                                        onChange={e => setInputSeg1(e.target.value.toUpperCase())}
-                                        placeholder="4 chars"
-                                        autoFocus
-                                    />
-                                </div>
-                                <div className="auth-form-group">
-                                    <label className="auth-label">Confirm Segment #{challengeSegments[1]}</label>
-                                    <input
-                                        type="text"
-                                        className="auth-input"
-                                        maxLength={4}
-                                        style={{ fontFamily: 'Roboto Mono', textAlign: 'center', textTransform: 'uppercase' }}
-                                        value={inputSeg2}
-                                        onChange={e => setInputSeg2(e.target.value.toUpperCase())}
-                                        placeholder="4 chars"
-                                    />
+                        {!hasSavedNewKey && (
+                            <div className="auth-callout auth-callout-warning">
+                                <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                                <div>
+                                    <strong>Action Required:</strong> You must copy or download your new recovery key above before you can proceed to Sign In.
                                 </div>
                             </div>
                         )}
 
-                        {challengeError && (
-                            <div className="auth-callout auth-callout-error">
-                                <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-                                <span>{challengeError}</span>
-                            </div>
-                        )}
-
-                        {errorMessage && (
-                            <div className="auth-callout auth-callout-error">
-                                <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-                                <span>{errorMessage}</span>
-                            </div>
-                        )}
-
-                        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
-                            <button
-                                type="button"
-                                className="auth-secondary-btn"
-                                onClick={() => setStep(2)}
-                                disabled={isSubmitting}
-                            >
-                                <ArrowLeft size={16} />
-                                <span>Back</span>
-                            </button>
-                            <button
-                                type="button"
-                                className="auth-submit-btn"
-                                style={{ flex: 1 }}
-                                disabled={!hasConfirmedSaved || inputSeg1.length < 4 || inputSeg2.length < 4 || isSubmitting}
-                                onClick={handleFinalizeReset}
-                            >
-                                {isSubmitting ? (
-                                    <>
-                                        <div className="auth-spinner" />
-                                        <span>Rewrapping Vault...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <ShieldCheck size={18} />
-                                        <span>Commit Credentials &amp; Return to Sign In</span>
-                                    </>
-                                )}
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            className="auth-submit-btn"
+                            style={{ width: '100%', marginTop: '0.25rem' }}
+                            disabled={!hasSavedNewKey}
+                            onClick={handleContinueToSignIn}
+                        >
+                            <ShieldCheck size={18} />
+                            <span>Continue to Sign In</span>
+                        </button>
                     </div>
                 )}
             </div>
         </div>
     );
 };
-
