@@ -1,3 +1,4 @@
+
 import pandas as pd
 import chardet
 import csv
@@ -6,23 +7,25 @@ import os
 from typing import Optional, List, Dict, Any
 from app.connectors.base import Connector
 
+
+# Detect CSV encoding, delimiter, and the actual header row.
 def _sniff_csv_format(file_path: str) -> tuple[str, str, int]:
     """Detects encoding, delimiter, and the likely header row."""
-    # 1. Sniff encoding
+    # Read binary data to identify the file's character encoding.
     with open(file_path, 'rb') as f:
         raw_data = f.read(10000)
     result = chardet.detect(raw_data)
     encoding = result['encoding'] or 'utf-8'
 
-    # 2. Sniff delimiter and header
+    # Read file lines to detect the delimiter and header position.
     with open(file_path, 'r', encoding=encoding, errors='replace') as f:
         lines = f.readlines()
         
     if not lines:
         return encoding, ',', 0
         
-    # Find the first row that actually looks like a header (most columns, no fully empty cells)
-    # This skips branding/title rows.
+    # Detect the delimiter from a sample of the CSV content.
+    # This also helps handle files with different separator formats.
     sniffer = csv.Sniffer()
     sample = "".join(lines[:min(20, len(lines))])
     
@@ -35,13 +38,13 @@ def _sniff_csv_format(file_path: str) -> tuple[str, str, int]:
     header_idx = 0
     max_cols = 0
     
-    # Use csv.reader to correctly handle quoted commas
+    # Use csv.reader to correctly handle quoted values containing commas.
     reader = csv.reader(lines[:20], delimiter=delimiter, skipinitialspace=True)
     for i, cols in enumerate(reader):
         if not cols:
             continue
         cols = [c.strip() for c in cols]
-        # A good header row has multiple columns and few empty strings
+        # Identify the row with the highest number of non-empty columns.
         non_empty = len([c for c in cols if c])
         if non_empty > max_cols:
             max_cols = non_empty
@@ -50,12 +53,15 @@ def _sniff_csv_format(file_path: str) -> tuple[str, str, int]:
     return encoding, delimiter, header_idx
 
 
+# Handles reading and previewing CSV files.
 class CSVConnector(Connector):
     def __init__(self, file_path: str):
         self.file_path = file_path
+        # Store detected CSV settings for use during data loading.
         self.encoding, self.delimiter, self.header_idx = _sniff_csv_format(file_path)
 
     def fetch(self, **kwargs) -> pd.DataFrame:
+        # Read the complete CSV file using the detected format.
         df = pd.read_csv(
             self.file_path, 
             encoding=self.encoding, 
@@ -65,12 +71,14 @@ class CSVConnector(Connector):
             skipinitialspace=True,
             on_bad_lines='skip' # ragged rows handling
         )
+        # Identify the connector used to load the source data.
         df['source_connector'] = "csv"
-        # source_row: keep track of original row (1-indexed based on file, roughly)
+        # Keep track of the approximate original row number in the file.
         df['source_row'] = df.index + self.header_idx + 2 
         return df
 
     def preview(self, n: int = 5, **kwargs) -> pd.DataFrame:
+        # Load a limited number of rows to preview the CSV data.
         df = pd.read_csv(
             self.file_path, 
             encoding=self.encoding, 
@@ -81,17 +89,20 @@ class CSVConnector(Connector):
             on_bad_lines='skip',
             nrows=n
         )
+        # Add source information to the preview for data traceability.
         df['source_connector'] = "csv"
         df['source_row'] = df.index + self.header_idx + 2
         return df
 
     def describe(self) -> str:
+        # Provide a readable description of the connected CSV file.
         return f"CSV/Text Connector reading from {os.path.basename(self.file_path)}"
 
 
+# Find the actual header row in an Excel sheet, ignoring title or branding rows.
 def _find_excel_header(df: pd.DataFrame) -> int:
     """Heuristic to find the true header row in an Excel sheet to skip branding."""
-    # Look at first 20 rows. True header usually has the most non-null string values.
+    # Check the first 20 rows and identify the row with the most non-empty string values.
     max_non_null = 0
     header_idx = 0
     for i in range(min(20, len(df))):
@@ -102,39 +113,48 @@ def _find_excel_header(df: pd.DataFrame) -> int:
             header_idx = i
     return header_idx
 
+
+# Handles reading and previewing Excel workbook data.
 class ExcelConnector(Connector):
     def __init__(self, file_path: str):
         self.file_path = file_path
 
     def _read_sheet(self, sheet_name: Optional[str] = None, nrows: Optional[int] = None) -> pd.DataFrame:
-        # First read a chunk to find header
+        # Read the initial rows without headers to detect the actual header position.
         preview_df = pd.read_excel(self.file_path, sheet_name=sheet_name or 0, nrows=30, header=None)
         if preview_df.empty:
             return pd.DataFrame()
             
+        # Find the row containing the actual column names.
         header_idx = _find_excel_header(preview_df)
         
-        # Now read properly
+        # Read the selected sheet using the detected header row.
         df = pd.read_excel(self.file_path, sheet_name=sheet_name or 0, skiprows=header_idx, nrows=nrows)
-        # Drop columns that are completely unnamed and empty
+        # Remove columns that contain no data.
         df = df.dropna(axis=1, how='all')
         
+        # Add connector and original row information for source tracking.
         df['source_connector'] = "excel"
         df['source_row'] = df.index + header_idx + 2
         return df
 
     def fetch(self, sheet_name: Optional[str] = None, **kwargs) -> pd.DataFrame:
+        # Fetch all records from the requested Excel sheet.
         return self._read_sheet(sheet_name=sheet_name)
 
     def preview(self, n: int = 5, sheet_name: Optional[str] = None, **kwargs) -> pd.DataFrame:
+        # Return a limited preview of the requested Excel sheet.
         return self._read_sheet(sheet_name=sheet_name, nrows=n)
 
     def list_sheets(self) -> List[str]:
+        # Get the names of all available sheets in the Excel workbook.
         xls = pd.ExcelFile(self.file_path)
         return xls.sheet_names
 
     def capabilities(self) -> Dict[str, Any]:
+        # Indicate that this connector supports multiple Excel sheets.
         return {"multi_sheet": True}
 
     def describe(self) -> str:
+        # Provide a readable description of the connected Excel file.
         return f"Excel Connector reading from {os.path.basename(self.file_path)}"
