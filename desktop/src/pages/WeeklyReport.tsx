@@ -700,7 +700,15 @@ function ProWeeklyReport() {
                                 </>
                             ) : (
                                 <>
-                                    <Sparkles size={16} /> {result ? 'Regenerate Weekly Report' : 'Generate Weekly Report'}
+                                    <Sparkles size={16} />{' '}
+                                    {result ? 'Regenerate' : 'Generate'}{' '}
+                                    {rangePreset === '7d'
+                                        ? 'Weekly Report'
+                                        : rangePreset === '30d'
+                                            ? '30-Day Report'
+                                            : rangePreset === '90d'
+                                                ? '90-Day Report'
+                                                : 'Full Dynamic Report'}
                                 </>
                             )}
                         </button>
@@ -789,7 +797,7 @@ function ProWeeklyReport() {
 
                                                 {h.downloadPdfUrl && (
                                                     <a
-                                                        href={`${API_BASE}${h.downloadPdfUrl}`}
+                                                        href={`${API_BASE}${h.downloadPdfUrl}${h.downloadPdfUrl.includes('?') ? '&' : '?'}download=true`}
                                                         target="_blank"
                                                         rel="noreferrer"
                                                         className="re-btn-secondary"
@@ -802,7 +810,7 @@ function ProWeeklyReport() {
 
                                                 {h.downloadHtmlUrl && (
                                                     <a
-                                                        href={`${API_BASE}${h.downloadHtmlUrl}`}
+                                                        href={`${API_BASE}${h.downloadHtmlUrl}${h.downloadHtmlUrl.includes('?') ? '&' : '?'}download=true`}
                                                         target="_blank"
                                                         rel="noreferrer"
                                                         className="re-btn-secondary"
@@ -868,7 +876,7 @@ function ProWeeklyReport() {
                                     <div className="re-doc-actions">
                                         {result.download_url_pdf && (
                                             <a
-                                                href={`${API_BASE}${result.download_url_pdf}`}
+                                                href={`${API_BASE}${result.download_url_pdf}${result.download_url_pdf.includes('?') ? '&' : '?'}download=true`}
                                                 download
                                                 target="_blank"
                                                 rel="noreferrer"
@@ -880,7 +888,7 @@ function ProWeeklyReport() {
                                         )}
                                         {result.download_url_html && (
                                             <a
-                                                href={`${API_BASE}${result.download_url_html}`}
+                                                href={`${API_BASE}${result.download_url_html}${result.download_url_html.includes('?') ? '&' : '?'}download=true`}
                                                 download
                                                 target="_blank"
                                                 rel="noreferrer"
@@ -987,7 +995,7 @@ function ProWeeklyReport() {
                                     <p>
                                         {result.report.verification_passed
                                             ? `All executive claims (${result.report.verification.verified_count} verified numbers) cross-checked against the deterministic ledger with 0 hallucinations.`
-                                            : `Notice: ${result.report.verification.mismatch_count} claim mismatch detected.`}
+                                            : `Notice: ${result.report.verification.mismatch_count} mismatched and ${result.report.verification.unmatched_count || 0} unmatched claim(s) flagged.`}
                                     </p>
                                     <div className="re-verdict-stats">
                                         <span className="re-verdict-pill">
@@ -1008,6 +1016,11 @@ function ProWeeklyReport() {
                                         {result.report.verification.mismatch_count > 0 && (
                                             <span className="re-verdict-pill" style={{ color: '#b91c1c' }}>
                                                 ✕ {result.report.verification.mismatch_count} Mismatches
+                                            </span>
+                                        )}
+                                        {(result.report.verification.unmatched_count || 0) > 0 && (
+                                            <span className="re-verdict-pill" style={{ color: '#b45309' }}>
+                                                ? {result.report.verification.unmatched_count} Unmatched
                                             </span>
                                         )}
                                         {result.report.regenerated && (
@@ -1042,7 +1055,11 @@ function ProWeeklyReport() {
                 rangePreset={reportMeta?.range_preset || '7d'}
                 filters={reportMeta?.filters || null}
                 reportId={activeStem}
-                currency={(result?.domain || user.domain) === 'pharmacy' ? 'PKR' : 'USD'}
+                currency={
+                    (result?.domain || user.domain) === 'ecommerce'
+                        ? (result?.report?.kpi_snapshot?.ecommerce_net_sales?.unit || result?.report?.kpi_snapshot?.gmv?.unit || 'USD')
+                        : 'PKR'
+                }
                 onClose={() => setDrawerFinding(null)}
             />
         </div>

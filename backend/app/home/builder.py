@@ -117,6 +117,7 @@ class HomeBuilder:
                     cdf = apply_mapping(tbl_df, clean_m, domain=dom, keep_extras=True)
                     cdf["table_name"] = tbl_name
                     cdf["database_name"] = db_name
+                    cdf["source_file"] = f"sql://{db_name}/{tbl_name}"
                     frames.append(cdf)
 
             if not frames:
@@ -152,6 +153,7 @@ class HomeBuilder:
             cdf = apply_mapping(tbl_df, clean_m, domain=dom, keep_extras=True)
             cdf["table_name"] = tbl_name
             cdf["database_name"] = db_name
+            cdf["source_file"] = clean_path
             canonical = _build_canonical_database(cdf)
             cls._store_cached_canonical(cache_key, canonical, clean_m, None)
             return canonical, clean_m, None

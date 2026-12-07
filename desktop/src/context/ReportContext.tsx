@@ -204,6 +204,38 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     const [exportAllowRetry, setExportAllowRetry] = useState<boolean>(true);
     const [exportPreviewMode, setExportPreviewMode] = useState<'html' | 'pdf' | 'audit'>('pdf');
 
+    // Reload cached report state whenever the user switches domains
+    useEffect(() => {
+        try {
+            const cachedWeekly = sessionStorage.getItem(SESSION_KEY_WEEKLY);
+            setWeeklyResult(cachedWeekly ? JSON.parse(cachedWeekly) : null);
+        } catch {
+            setWeeklyResult(null);
+        }
+        try {
+            const cachedExport = sessionStorage.getItem(SESSION_KEY_EXPORT);
+            setExportResult(cachedExport ? JSON.parse(cachedExport) : null);
+        } catch {
+            setExportResult(null);
+        }
+        try {
+            const cachedSource = sessionStorage.getItem(SESSION_KEY_WEEKLY_SOURCE);
+            setWeeklySelectedFile(cachedSource || '');
+        } catch {
+            setWeeklySelectedFile('');
+        }
+        setExportSelectedFile('');
+        setWeeklyError(null);
+        setExportError(null);
+        setWeeklyBusinessName(
+            user?.domain === 'ecommerce'
+                ? 'Urban Stitch Outfitters'
+                : user?.domain === 'finance'
+                    ? 'Crescent Ledger & Advisory'
+                    : 'Fazal Din & Sons Pharmacy'
+        );
+    }, [user.domain, SESSION_KEY_WEEKLY, SESSION_KEY_EXPORT, SESSION_KEY_WEEKLY_SOURCE]);
+
     // Sync results with session storage
     useEffect(() => {
         try {
@@ -213,7 +245,7 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 sessionStorage.removeItem(SESSION_KEY_WEEKLY);
             }
         } catch {}
-    }, [weeklyResult]);
+    }, [weeklyResult, SESSION_KEY_WEEKLY]);
 
     useEffect(() => {
         try {
@@ -223,14 +255,14 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 sessionStorage.removeItem(SESSION_KEY_EXPORT);
             }
         } catch {}
-    }, [exportResult]);
+    }, [exportResult, SESSION_KEY_EXPORT]);
 
     useEffect(() => {
         try {
             if (weeklySelectedFile) sessionStorage.setItem(SESSION_KEY_WEEKLY_SOURCE, weeklySelectedFile);
             else sessionStorage.removeItem(SESSION_KEY_WEEKLY_SOURCE);
         } catch {}
-    }, [weeklySelectedFile]);
+    }, [weeklySelectedFile, SESSION_KEY_WEEKLY_SOURCE]);
 
     // Keep selected file aligned with activePath if present
     useEffect(() => {

@@ -80,6 +80,11 @@ def token_windows(text, embedder, prefix, size, overlap=0.0):
 
 
 def pages(collection, where=None):
+    try:
+        if hasattr(collection, "count") and collection.count() == 0:
+            return
+    except Exception:
+        pass
     offset = 0
     while True:
         page = collection.get(where=where, include=["documents", "metadatas", "embeddings"],
@@ -102,7 +107,11 @@ def replace_source(kb, method_name, args, kwargs):
     memory bounded, and the collection lock hides publication from app readers.
     """
     from app.ingestion.store import KnowledgeBase
-    collection = kb._get_chroma()
+    domain = kwargs.get("domain")
+    if not domain:
+        from app.core.config import get_default_domain
+        domain = get_default_domain()
+    collection = kb._get_chroma(domain=domain)
     client = kb._chroma_client
     name = "stage_" + uuid.uuid4().hex
     backup_name = "backup_" + uuid.uuid4().hex
@@ -117,10 +126,6 @@ def replace_source(kb, method_name, args, kwargs):
     source_meta = kwargs["source_meta"]
     source = source_meta.get("source_file", "unknown")
     file_id = kwargs.get("file_id")
-    domain = kwargs.get("domain")
-    if not domain:
-        from app.core.config import get_default_domain
-        domain = get_default_domain()
     source_conditions = [{"source_file": source}]
     normalized = source.replace("\\", "/")
     if normalized != source:
@@ -138,7 +143,8 @@ def replace_source(kb, method_name, args, kwargs):
             for page in pages(collection, where):
                 copy_page(backup, page)
             try:
-                for page in pages(stage._get_chroma()):
+                stage_collection = stage._get_chroma(domain=domain)
+                for page in pages(stage_collection):
                     if cancel and cancel():
                         raise InterruptedError("Ingestion cancelled during publication")
                     copy_page(collection, page)
@@ -146,13 +152,13 @@ def replace_source(kb, method_name, args, kwargs):
                     raise InterruptedError("Ingestion cancelled during publication")
                 # Prune stale IDs only after every replacement vector is stored.
                 for page in pages(backup):
-                    present = stage._get_chroma().get(ids=page["ids"], include=[])["ids"]
+                    present = stage_collection.get(ids=page["ids"], include=[])["ids"]
                     stale = list(set(page["ids"]) - set(present))
                     if stale:
                         collection.delete(ids=stale)
             except BaseException:
                 try:
-                    for page in pages(stage._get_chroma()):
+                    for page in pages(stage._get_chroma(domain=domain)):
                         collection.delete(ids=page["ids"])
                     for page in pages(backup):
                         copy_page(collection, page)
@@ -162,17 +168,20 @@ def replace_source(kb, method_name, args, kwargs):
                 raise
         return summary
     finally:
-        for cleanup_name in (name, None if preserve_backup else backup_name):
-            if cleanup_name:
-                try:
-                    client.delete_collection(cleanup_name)
-                except Exception:
-                    pass
+        stage_target = stage._collection_name_for_domain(domain)
+        cleanup_names = list(dict.fromkeys(
+            n for n in (stage_target, name, None if preserve_backup else backup_name) if n
+        ))
+        for cleanup_name in cleanup_names:
+            try:
+                client.delete_collection(cleanup_name)
+            except Exception:
+                pass
 
 
-def publish_delta(kb, prepared, deleted_ids, cancel=None):
+def publish_delta(kb, prepared, deleted_ids, cancel=None, domain=None):
     """Publish only changed SQL chunks with a disk-backed rollback snapshot."""
-    collection = kb._get_chroma()
+    collection = kb._get_chroma(domain=domain)
     client = kb._chroma_client
     backup_name = "backup_" + uuid.uuid4().hex
     touched = set(deleted_ids)

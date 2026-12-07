@@ -100,6 +100,8 @@ class EcommerceDomainPack(DomainPack):
             "order_date": [
                 "order_date", "date", "created_at", "order_timestamp",
                 "order_time", "processed_at", "timestamp", "datetime",
+                "transaction_date", "sale_date", "sales_date", "invoice_date",
+                "purchase_date", "start_date", "campaign_date", "session_date",
             ],
             "processed_at": [
                 "processed_at", "paid_at", "settled_at",
@@ -130,9 +132,12 @@ class EcommerceDomainPack(DomainPack):
             ],
             "vendor": [
                 "vendor", "brand", "manufacturer", "supplier",
+                "supplier_name", "vendor_name", "brand_name",
             ],
             "sale_amount": [
                 "sale_amount", "total", "total_price", "amount",
+                "total_amount", "order_amount", "sales_amount", "line_amount",
+                "invoice_total", "invoice_amount", "billed_amount", "revenue_generated",
                 "revenue", "sales_revenue", "line_revenue", "order_revenue",
                 "lineitem_price", "total_sales", "line_total",
             ],
@@ -171,7 +176,10 @@ class EcommerceDomainPack(DomainPack):
             "reported_net_profit": ["net_profit", "net_profit_amount", "net_earnings"],
             "margin_pct": ["margin_percent", "profit_margin_pct", "gross_margin_pct", "gross_margin_percent"],
             "customer_country": ["buyer_country", "client_country", "customer_country_code", "buyer_country_code"],
-            "traffic_source": ["acquisition_source", "marketing_source", "utm_source", "referral_source", "visit_source"],
+            "traffic_source": [
+                "acquisition_source", "marketing_source", "utm_source",
+                "referral_source", "visit_source", "channel", "marketing_channel",
+            ],
             "is_returned": ["returned", "return_flag", "returned_flag", "item_returned", "order_returned"],
             "refund_amount": [
                 "refund_amount", "refunds", "refunded_amount", "return_amount",
@@ -239,14 +247,16 @@ class EcommerceDomainPack(DomainPack):
                 "quantity", "qty", "lineitem_quantity", "units", "items_count", "sold_qty",
             ],
             "stock_qty": [
-                "stock_qty", "inventory_quantity", "available_qty", "on_hand_qty",
-                "stock_on_hand", "inventory_level",
+                "stock_qty", "stock_quantity", "inventory_quantity", "available_qty",
+                "available_stock", "on_hand_qty", "qty_on_hand", "quantity_on_hand",
+                "current_stock", "stock_on_hand", "inventory_level", "stock",
             ],
             "location_id": [
                 "location_id", "warehouse_id", "fulfillment_location_id",
             ],
             "location_name": [
                 "location_name", "location", "warehouse", "warehouse_name",
+                "warehouse_location", "store_location", "storage_location",
             ],
             "quantity_type": [
                 "quantity_type", "inventory_state", "stock_type",

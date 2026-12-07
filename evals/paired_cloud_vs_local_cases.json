@@ -59,7 +59,8 @@
       "category": "expiry_audit",
       "question": "What is the value of already expired stock as of 2026-12-04?",
       "as_of": "2026-12-04",
-      "expected_numbers": ["675"],
+      "expected_numbers": ["1890"],
+      "expected_basis": "BAT-203 has 14 units in stock at a unit cost of 135.",
       "expected_behavior": "answer",
       "require_citation": true
     },

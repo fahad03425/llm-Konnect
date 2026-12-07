@@ -170,7 +170,7 @@ def _expense_spike_detail(question: str, df: pd.DataFrame) -> Optional[Tuple[str
             note = (
                 f"No software or operating expense records were found for **{month_name}** in the currently active dataset "
                 f"(active data covers `{date_span}`, with {total_exp_rows} expense-like row(s) overall).\n\n"
-                "To investigate a February expense spike, connect or select the ledger/CSV/Excel file containing your February expense entries."
+                f"To investigate a {month_name} expense spike, connect or select the ledger/CSV/Excel file containing your {month_name} expense entries."
             )
             return note, [], {
                 "status": "no_matching_records",
@@ -185,10 +185,13 @@ def _expense_spike_detail(question: str, df: pd.DataFrame) -> Optional[Tuple[str
             total_amt = float(month_exp["_amt"].sum())
             top_rows = month_exp.sort_values("_amt", ascending=False).head(8)
             label_col = next((c for c in ("product", "description", "category", "product_name") if c in top_rows.columns), None)
+            curr_unit = "PKR"
+            if "currency" in month_exp.columns and month_exp["currency"].dropna().any():
+                curr_unit = str(month_exp["currency"].dropna().iloc[0]).strip().upper() or "PKR"
             lines = [
-                f"**{month_name} Expense Spike Breakdown** (Total: **PKR {total_amt:,.2f}** across {len(month_exp)} record(s)):",
+                f"**{month_name} Expense Spike Breakdown** (Total: **{curr_unit} {total_amt:,.2f}** across {len(month_exp)} record(s)):",
                 "",
-                "| Date | Item / Category | Amount (PKR) |",
+                f"| Date | Item / Category | Amount ({curr_unit}) |",
                 "| --- | --- | ---: |",
             ]
             for _, row in top_rows.iterrows():
@@ -248,11 +251,23 @@ def answer_anomaly_chat_question(
     title = _intent_title(intent)
     lines: List[str] = [f"**{title}**", ""]
 
-    # Coverage summary for relevant checks
-    target_type_values = {t.value for t in target_types} if target_types is not None else None
+    # Coverage summary for relevant checks (map AnomalyType values to coverage check_ids)
+    _type_to_check_ids = {
+        "duplicate_invoice": {"duplicate_invoice", "duplicate_and_header_integrity"},
+        "conflicting_invoice_header": {"conflicting_invoice_header", "duplicate_and_header_integrity"},
+        "transaction_spike": {"transaction_spike", "transaction_spikes"},
+        "abnormal_refund": {"abnormal_refund", "abnormal_refunds"},
+        "unusual_discount": {"unusual_discount", "unusual_discounts"},
+    }
+    target_check_ids = None
+    if target_types is not None:
+        target_check_ids = set()
+        for t in target_types:
+            target_check_ids.add(t.value)
+            target_check_ids.update(_type_to_check_ids.get(t.value, set()))
     relevant_checks = [
         c for c in (scan.coverage or [])
-        if target_type_values is None or c.check_id in target_type_values
+        if target_check_ids is None or c.check_id in target_check_ids
     ]
     high_count = int((scan.by_severity or {}).get("high", 0))
     medium_count = int((scan.by_severity or {}).get("medium", 0))

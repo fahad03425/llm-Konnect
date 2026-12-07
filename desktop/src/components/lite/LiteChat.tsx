@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState, useMemo } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
     Sparkles,
     Send,
@@ -17,7 +18,7 @@ import {
     Trash2
 } from 'lucide-react';
 import { useUser } from '../../context/UserContext';
-import { useChat } from '../../context/ChatContext';
+import { useChat, findMatchingFileIds } from '../../context/ChatContext';
 import { useFilePath } from '../../context/FileContext';
 import { apiFetch } from '../../utils/api';
 import { MessageBubble } from '../chat/MessageBubble';
@@ -29,9 +30,10 @@ import { VoiceRecordControls, VoiceStatusBanner } from '../chat/VoiceControls';
 import { VoiceModeDock } from '../chat/VoiceModeDock';
 
 export const LiteChat: React.FC = () => {
-    const { user, openSettings } = useUser();
+    const { user, openSettings, setDomain } = useUser();
     const { activePath } = useFilePath();
     const isPharmacy = user.domain === 'pharmacy';
+    const isEcommerce = user.domain === 'ecommerce';
     const [chatModelReady, setChatModelReady] = useState<boolean>(true);
     const [recommendedModel, setRecommendedModel] = useState<string>('phi4-mini');
 
@@ -47,6 +49,10 @@ export const LiteChat: React.FC = () => {
         sessionId,
         sessions,
         isLoadingSessions,
+        inferenceMode,
+        onlineProviderLabel,
+        onlineModel,
+        fetchSources,
         fetchSessions,
         handleResumeSession,
         handleDeleteSession,
@@ -55,6 +61,10 @@ export const LiteChat: React.FC = () => {
         handleStopGeneration,
         handleNewChat
     } = useChat();
+
+    const location = useLocation();
+    const [searchParams] = useSearchParams();
+    const lastAppliedNavKey = useRef<string | null>(null);
 
     const [isSourceMenuOpen, setIsSourceMenuOpen] = useState(false);
     const [isPastChatsOpen, setIsPastChatsOpen] = useState(false);
@@ -110,10 +120,41 @@ export const LiteChat: React.FC = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages, isGenerating, isLoading]);
 
-    // Focus input on load
+    // Focus input on load and refresh sources
     useEffect(() => {
         inputRef.current?.focus();
-    }, []);
+        void fetchSources();
+    }, [user.domain]);
+
+    // Handle deep-link navigation from Upload/Connect/Dashboard matching Pro Chatbot
+    useEffect(() => {
+        const state = (location.state as any) || {};
+        const navTarget = {
+            fileId: state.fileId || searchParams.get('fileId') || searchParams.get('file_id'),
+            filePath: state.filePath || searchParams.get('filePath') || searchParams.get('file_path'),
+            fileName: state.fileName || searchParams.get('fileName') || searchParams.get('file_name'),
+            tableName: state.tableName || searchParams.get('table') || searchParams.get('table_name'),
+            groupName: state.groupName,
+            dbName: state.dbName || searchParams.get('db') || searchParams.get('database'),
+            domain: state.domain || searchParams.get('domain'),
+        };
+        const hasTarget = Boolean(
+            navTarget.fileId || navTarget.filePath || navTarget.fileName || navTarget.tableName || navTarget.dbName
+        );
+        if (!hasTarget) return;
+        if (navTarget.domain && navTarget.domain !== user.domain) {
+            setDomain(navTarget.domain as any);
+        }
+        if (lastAppliedNavKey.current === location.key) return;
+        if (availableFiles.length > 0) {
+            const matched = findMatchingFileIds(availableFiles, navTarget);
+            if (matched.length > 0) {
+                lastAppliedNavKey.current = location.key;
+                handleNewChat(matched);
+                setTimeout(() => inputRef.current?.focus(), 100);
+            }
+        }
+    }, [location.key, location.state, searchParams, availableFiles, user.domain, setDomain, handleNewChat]);
 
     useEffect(() => {
         let cancelled = false;
@@ -285,7 +326,7 @@ export const LiteChat: React.FC = () => {
     return (
         <div className="lite-chat-layout" style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: 0, flex: 1, boxSizing: 'border-box' }}>
             <div style={{ width: '100%', maxWidth: 960, margin: '0 auto', padding: '18px 32px 0', boxSizing: 'border-box', flexShrink: 0 }}>
-            {!chatModelReady && (
+            {!chatModelReady && inferenceMode !== 'online' && (
                 <div
                     style={{
                         display: 'flex',
@@ -323,6 +364,28 @@ export const LiteChat: React.FC = () => {
                     >
                         Set Up Model
                     </button>
+                </div>
+            )}
+            {inferenceMode === 'online' && (
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '8px 14px',
+                        marginBottom: '10px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(16, 185, 129, 0.3)',
+                        background: 'rgba(16, 185, 129, 0.08)',
+                        fontSize: 'var(--text-size-label)',
+                        color: 'var(--ink-primary)',
+                    }}
+                >
+                    <span>
+                        <strong>Online Cloud AI Active:</strong> {onlineProviderLabel}
+                        {onlineModel ? ` (${onlineModel})` : ''}
+                    </span>
                 </div>
             )}
             {/* Top Bar Actions: Sleek Unified Source Picker on left, Past Chats + New Question on right */}
@@ -372,37 +435,39 @@ export const LiteChat: React.FC = () => {
                                 zIndex: 60
                             }}
                         >
-                            {/* Option 1: Entire Knowledge Base */}
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setSelectedFileIds([]);
-                                    setIsSourceMenuOpen(false);
-                                }}
-                                style={{
-                                    width: '100%',
-                                    textAlign: 'left',
-                                    padding: '10px 18px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    border: 'none',
-                                    background: selectedFileIds.length === 0 ? 'var(--accent-container)' : 'transparent',
-                                    color: selectedFileIds.length === 0 ? 'var(--accent-text)' : 'var(--ink-primary)',
-                                    fontWeight: selectedFileIds.length === 0 ? 700 : 500,
-                                    fontSize: 'var(--text-size-control)',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <Files size={16} color="var(--accent, #0f9d58)" />
-                                    <div>
-                                        <div>All Knowledge Base</div>
-                                        <small style={{ color: 'var(--ink-secondary)', fontSize: 'var(--text-size-meta)' }}>Query all connected sources</small>
+                            {/* Option 1: Entire Knowledge Base (hidden in e-commerce where explicit scope is required) */}
+                            {!isEcommerce && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedFileIds([]);
+                                        setIsSourceMenuOpen(false);
+                                    }}
+                                    style={{
+                                        width: '100%',
+                                        textAlign: 'left',
+                                        padding: '10px 18px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        border: 'none',
+                                        background: selectedFileIds.length === 0 ? 'var(--accent-container)' : 'transparent',
+                                        color: selectedFileIds.length === 0 ? 'var(--accent-text)' : 'var(--ink-primary)',
+                                        fontWeight: selectedFileIds.length === 0 ? 700 : 500,
+                                        fontSize: 'var(--text-size-control)',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <Files size={16} color="var(--accent, #0f9d58)" />
+                                        <div>
+                                            <div>All Knowledge Base</div>
+                                            <small style={{ color: 'var(--ink-secondary)', fontSize: 'var(--text-size-meta)' }}>Query all connected sources</small>
+                                        </div>
                                     </div>
-                                </div>
-                                {selectedFileIds.length === 0 && <Check size={15} color="var(--accent, #0f9d58)" />}
-                            </button>
+                                    {selectedFileIds.length === 0 && <Check size={15} color="var(--accent, #0f9d58)" />}
+                                </button>
+                            )}
 
                             {/* Section: Custom Database Groups */}
                             {customDbGroups.length > 0 && (
@@ -499,17 +564,27 @@ export const LiteChat: React.FC = () => {
                             {standaloneFiles.length > 0 && (
                                 <div style={{ borderTop: '1px solid var(--border-light)', marginTop: '6px', paddingTop: '6px' }}>
                                     <div style={{ padding: '6px 18px 4px', fontSize: 'var(--text-size-meta)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-tertiary)', letterSpacing: '0.04em' }}>
-                                        Spreadsheets &amp; CSV Files
+                                        {isEcommerce ? 'Store Exports (Select One or More)' : 'Spreadsheets & CSV Files'}
                                     </div>
                                     {standaloneFiles.map(fl => {
-                                        const isSelected = selectedFileIds.length === 1 && selectedFileIds[0] === fl.file_id;
+                                        const isSelected = isEcommerce
+                                            ? selectedFileIds.includes(fl.file_id)
+                                            : selectedFileIds.length === 1 && selectedFileIds[0] === fl.file_id;
                                         return (
                                             <button
                                                 key={fl.file_id}
                                                 type="button"
                                                 onClick={() => {
-                                                    setSelectedFileIds([fl.file_id]);
-                                                    setIsSourceMenuOpen(false);
+                                                    if (isEcommerce) {
+                                                        setSelectedFileIds(prev =>
+                                                            prev.includes(fl.file_id)
+                                                                ? prev.filter(id => id !== fl.file_id)
+                                                                : [...prev, fl.file_id]
+                                                        );
+                                                    } else {
+                                                        setSelectedFileIds([fl.file_id]);
+                                                        setIsSourceMenuOpen(false);
+                                                    }
                                                 }}
                                                 style={{
                                                     width: '100%',

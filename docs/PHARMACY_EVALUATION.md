@@ -1,5 +1,7 @@
 # Pharmacy owner intent evaluation
 
+The [Pharmacy Planner v13 intent evaluation](V13_INTENT_EVALUATION.md) reports precision, recall, and F1 for generated intent labels on the v13 Kaggle validation set.
+
 ## What was measured
 
 `backend/tests/fixtures/pharmacy_owner_holdout.json` is the owner-question holdout. It has 57 cases covering inventory, purchasing, sales/finance, customers/prescriptions, operations, product attributes, compliance, and multi-part or adversarial requests. Each row records intended concept(s), route, expected evidence, and answer behavior. Keep this file out of routing anchors and prompt examples.

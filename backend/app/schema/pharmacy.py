@@ -367,6 +367,7 @@ class PharmacyDomainPack(DomainPack):
                 "product", "drug name", "medicine name", "drug",
                 "item", "product desc", "product_name", "item_name", "drug_name", "product title",
                 "stock item name", "stockitemname",
+                "medication prescribed", "prescribed medication", "medication", "medication name",
             ],
             "supplier_id": [
                 "supplier id", "vendor", "vendor id", "distributor id", "party", "party id", "party name",
@@ -431,7 +432,7 @@ class PharmacyDomainPack(DomainPack):
                 "sale date", "sales date", "sales_date", "order date", "order_date",
                 "purchase date", "purchase_date", "purchased date",
                 "created at", "created_at", "timestamp", "time stamp", "entry time date", "dated", "receipt date", "receipt_date",
-                "vch date", "vchdate",
+                "vch date", "vchdate", "prescription date", "prescription_date", "rx date",
             ],
             "invoice_id": [
                 "invoice", "reference number", "bill no", "receipt no", "invoice no",

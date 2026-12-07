@@ -182,7 +182,12 @@ def normalize_roman_urdu_intent(question: str) -> str:
     q = re.sub(r"\b(?:bill bane|bills bane|bills banay|kitne bill|kitne bills)\b", "sales invoices count", q)
     q = re.sub(r"\b(?:sab se bara bill|bara bill|biggest bill)\b", "highest value sales invoice", q)
     q = re.sub(r"\b(?:sab se choti sale|choti sale|smallest sale)\b", "lowest value sales invoice", q)
-    q = re.sub(r"\b(?:ausatan|average|daily average|rozana ausatan)\b", "average daily sales", q)
+    q = re.sub(r"\b(?:daily average|rozana ausatan)\b", "average daily sales", q)
+    q = re.sub(
+        r"\b(?:ausatan|average)\b(?!\s+(?:daily|price|cost|margin|profit|discount|quantity|qty|units?|stock|order|bill|invoice|rating|value|spend|transaction|ticket|lead|delivery|expiry))",
+        "average daily sales",
+        q,
+    )
     q = re.sub(r"\b(?:percent|percentage|feesad)\b", "percentage", q)
     q = re.sub(r"\b(?:compare|farq|muqabla|muqable)\b", "compare", q)
     q = re.sub(r"\b(?:trend|surat-e-haal|karobar ki halat|stock ki halat|sales ka haal|karobar ka haal)\b", "trend performance", q)

@@ -38,6 +38,7 @@ export interface AnomalyDetailDrawerProps {
     currency?: string;
     onClose: () => void;
     onRescan?: () => void;
+    onTriageUpdated?: (findingId: string, status: string, note?: string) => void;
 }
 
 function getSourceIcon(sourceType?: string | null) {
@@ -86,6 +87,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
     currency,
     onClose,
     onRescan,
+    onTriageUpdated,
 }) => {
     const { appMode, user } = useUser();
     const isLite = appMode === 'lite';
@@ -110,9 +112,48 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
     const [explainLoading, setExplainLoading] = useState(false);
     const [explainResult, setExplainResult] = useState<AnomalyExplainResponse | null>(null);
     const [explainError, setExplainError] = useState<string | null>(null);
+    const [triageSaving, setTriageSaving] = useState(false);
+    const [triageStatus, setTriageStatus] = useState<string>('open');
+    const [triageError, setTriageError] = useState<string | null>(null);
 
     const activeFinding: AnomalyFinding | null = detailData?.finding || finding;
     const activeScope = detailData?.scope || activeFinding?.scope || finding?.scope;
+
+    useEffect(() => {
+        setTriageStatus(String(activeFinding?.triage_status || 'open').toLowerCase());
+        setTriageError(null);
+    }, [activeFinding?.id, activeFinding?.triage_status]);
+
+    const handleUpdateTriage = async (nextStatus: 'open' | 'acknowledged' | 'dismissed' | 'resolved') => {
+        if (!activeFinding?.id || triageSaving) return;
+        setTriageSaving(true);
+        setTriageError(null);
+        try {
+            const res = await apiFetch('/api/anomaly/triage', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    finding_id: activeFinding.id,
+                    status: nextStatus,
+                    domain: effDomain,
+                    source_path: sourcePath ?? activeFinding.scope?.source_path ?? null,
+                }),
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => null);
+                throw new Error(err?.detail || `Failed to save triage status (${res.status})`);
+            }
+            setTriageStatus(nextStatus);
+            setDetailData((prev) =>
+                prev ? { ...prev, finding: { ...prev.finding, triage_status: nextStatus } } : prev
+            );
+            onTriageUpdated?.(activeFinding.id, nextStatus);
+        } catch (err: any) {
+            setTriageError(err?.message || 'Could not update triage status.');
+        } finally {
+            setTriageSaving(false);
+        }
+    };
 
     // Focus entry, focus restoration, Escape handling, and Tab trapping
     useEffect(() => {
@@ -380,6 +421,11 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                             {reportId && (
                                 <span className="anomaly-scope-pill">Report Scope</span>
                             )}
+                            {triageStatus && triageStatus !== 'open' && (
+                                <span className="anomaly-scope-pill" style={{ textTransform: 'capitalize' }}>
+                                    {triageStatus}
+                                </span>
+                            )}
                         </div>
                         <h2 id="anomaly-drawer-title" className="anomaly-drawer-title">
                             {title}
@@ -569,9 +615,51 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                         )}
                     </section>
 
+                    <section className="anomaly-section-card">
+                        <div className="anomaly-section-head">
+                            <h3>Review Triage Status</h3>
+                            <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'capitalize', color: 'var(--ink-secondary)' }}>
+                                Current: {triageStatus}
+                            </span>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
+                            {(['acknowledged', 'resolved', 'dismissed', 'open'] as const).map((st) => {
+                                const isActive = triageStatus === st;
+                                const label =
+                                    st === 'acknowledged'
+                                        ? 'Acknowledge'
+                                        : st === 'resolved'
+                                            ? 'Mark Resolved'
+                                            : st === 'dismissed'
+                                                ? 'Dismiss'
+                                                : 'Reopen';
+                                return (
+                                    <button
+                                        key={st}
+                                        type="button"
+                                        disabled={triageSaving || isActive}
+                                        onClick={() => void handleUpdateTriage(st)}
+                                        className="anomaly-inline-btn"
+                                        style={{
+                                            opacity: isActive ? 0.65 : 1,
+                                            fontWeight: isActive ? 700 : 600,
+                                        }}
+                                    >
+                                        {label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {triageError && (
+                            <p className="anomaly-subtle-note" style={{ color: '#b91c1c', marginTop: '6px' }}>
+                                {triageError}
+                            </p>
+                        )}
+                    </section>
+
                     <section className="anomaly-section-card ai-explain-card">
                         <div className="anomaly-section-head">
-                            <h3>Local AI Explanation</h3>
+                            <h3>AI Explanation</h3>
                             <button
                                 type="button"
                                 className="anomaly-ai-btn"
@@ -586,7 +674,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                                 ) : (
                                     <>
                                         <Sparkles size={14} aria-hidden="true" />
-                                        {explainResult ? 'Regenerate AI explanation' : 'Explain with local AI'}
+                                        {explainResult ? 'Regenerate AI explanation' : 'Explain with AI'}
                                     </>
                                 )}
                             </button>
@@ -599,7 +687,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                             <div className="anomaly-banner warning" role="alert">
                                 <AlertTriangle size={16} aria-hidden="true" />
                                 <div>
-                                    <strong>Local AI unavailable:</strong> {explainError}
+                                    <strong>AI explanation unavailable:</strong> {explainError}
                                 </div>
                             </div>
                         )}
@@ -613,7 +701,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                                 <div className="anomaly-ai-output-head">
                                     {explainResult.status === 'llm_generated' ? (
                                         <span className="anomaly-ai-badge llm">
-                                            <CheckCircle2 size={13} aria-hidden="true" /> Local AI explanation
+                                            <CheckCircle2 size={13} aria-hidden="true" /> {explainResult.label || 'AI explanation'}
                                             {explainResult.model ? ` · ${explainResult.model}` : ''}
                                         </span>
                                     ) : (

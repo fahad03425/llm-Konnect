@@ -17,6 +17,7 @@ Matches executive pharmacy performance report aesthetics:
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -179,10 +180,17 @@ def render_payment_mix_donut(report_data: ReportData, out_path: Path) -> Optiona
     if not mix:
         return None
 
-    labels = [str(m.get("client_type") or m.get("payment_method") or m.get("name") or "Other") for m in mix]
-    values = [float(m.get("revenue") or m.get("amount") or 0.0) for m in mix]
+    pairs = [
+        (str(m.get("client_type") or m.get("payment_method") or m.get("name") or "Other"), float(m.get("revenue") or m.get("amount") or 0.0))
+        for m in mix
+    ]
+    pairs = [(lbl, val) for lbl, val in pairs if math.isfinite(val) and val > 0]
+    if not pairs:
+        return None
+    labels = [p[0] for p in pairs]
+    values = [p[1] for p in pairs]
     total_val = sum(values) if sum(values) > 0 else 1.0
-    colors = ["#1e3a5f", "#0d7377", "#d97706", "#f97316", "#64748b"]
+    colors = ["#1e3a5f", "#0d7377", "#d97706", "#f97316", "#64748b", "#6366f1", "#10b981"]
 
     fig, ax = plt.subplots(figsize=(6.4, 3.2), dpi=250)
     fig.patch.set_facecolor("#ffffff")
@@ -632,12 +640,19 @@ def render_category_margin_chart(report_data: ReportData, out_path: Path) -> Opt
     if not margins:
         return None
 
+    is_share_only = all(
+        bool(cm.get("is_revenue_share")) or (cm.get("margin_pct") is None and cm.get("gross_margin_pct") is None and cm.get("margin") is None)
+        for cm in margins
+    )
     items = []
     for cm in margins:
         c_name = str(cm.get("category") or cm.get("name") or "Category")
         if len(c_name) > 26:
             c_name = c_name[:23] + "..."
-        m_pct = float(cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
+        raw_val = cm.get("share_pct") if is_share_only else (cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
+        m_pct = float(raw_val or 0.0)
+        if not math.isfinite(m_pct):
+            m_pct = 0.0
         items.append((c_name, m_pct))
 
     if not items:
@@ -650,30 +665,37 @@ def render_category_margin_chart(report_data: ReportData, out_path: Path) -> Opt
     categories = [it[0] for it in top_items]
     pcts = [it[1] for it in top_items]
 
-    fig, ax = plt.subplots(figsize=(6.8, max(2.6, len(categories) * 0.38 + 0.8)), dpi=250)
+    fig, ax = plt.subplots(figsize=(6.8, max(2.6, len(categories) * 0.38 + 0.8)), dpi=200)
     fig.patch.set_facecolor("#ffffff")
     ax.set_facecolor("#ffffff")
 
-    bars = ax.barh(categories, pcts, color="#059669", height=0.55)
-    ax.set_xlabel("Gross Margin (%)", fontsize=8.2, color="#475569")
+    min_p = min(pcts) if pcts else 0.0
+    max_p = max(pcts) if pcts else 20.0
+    lo_x = min(0.0, min_p * 1.15)
+    hi_x = max(max_p * 1.25, 20.0)
+    if hi_x - lo_x < 1.0:
+        hi_x = lo_x + 20.0
+    ax.set_xlim(lo_x, hi_x)
+
+    bars = ax.barh(categories, pcts, color="#0d7377" if is_share_only else "#059669", height=0.55)
+    ax.set_xlabel("Revenue Share (%)" if is_share_only else "Gross Margin (%)", fontsize=8.2, color="#475569")
     ax.grid(True, axis="x", linestyle="--", alpha=0.45, color="#e2e8f0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.set_title("Gross Margin by Category", fontsize=10.5, fontweight="bold", color="#0f172a", pad=10)
+    ax.set_title("Revenue Share by Category" if is_share_only else "Gross Margin by Category", fontsize=10.5, fontweight="bold", color="#0f172a", pad=10)
 
+    span_x = hi_x - lo_x
     for bar in bars:
         w = bar.get_width()
-        ax.text(w + 0.8, bar.get_y() + bar.get_height() / 2, f" {w:.1f}%", ha="left", va="center", fontsize=7.6, color="#0f172a")
-
-    if pcts:
-        ax.set_xlim(0, max(max(pcts) * 1.25, 20.0))
+        tx = min(hi_x - span_x * 0.02, max(lo_x + span_x * 0.02, w + span_x * 0.015 if w >= 0 else w - span_x * 0.015))
+        ax.text(tx, bar.get_y() + bar.get_height() / 2, f" {w:.1f}%", ha="left" if w >= 0 else "right", va="center", fontsize=7.6, color="#0f172a", clip_on=True)
 
     try:
         plt.tight_layout()
     except Exception:
         pass
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(out_path, dpi=250, bbox_inches="tight")
+    plt.savefig(out_path, dpi=200, bbox_inches="tight")
     plt.close(fig)
     return out_path
 
@@ -852,11 +874,20 @@ def render_category_margin_vs_revenue_chart(report_data: ReportData, out_path: P
     if not margins:
         return None
     curr = report_data.get_currency() if hasattr(report_data, "get_currency") else "PKR"
+    is_share_only = all(
+        bool(cm.get("is_revenue_share")) or (cm.get("margin_pct") is None and cm.get("gross_margin_pct") is None and cm.get("margin") is None)
+        for cm in margins
+    )
     rows = []
     for cm in margins:
         name = str(cm.get("category") or cm.get("name") or "Category")[:22]
         rev = float(cm.get("revenue") or cm.get("amount") or 0.0)
-        mp = float(cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
+        raw_mp = cm.get("share_pct") if is_share_only else (cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
+        mp = float(raw_mp or 0.0)
+        if not math.isfinite(rev):
+            rev = 0.0
+        if not math.isfinite(mp):
+            mp = 0.0
         rows.append((name, rev, mp))
     if not rows:
         return None
@@ -866,7 +897,7 @@ def render_category_margin_vs_revenue_chart(report_data: ReportData, out_path: P
     revs = [r[1] for r in top]
     pcts = [r[2] for r in top]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, max(2.8, len(names) * 0.36 + 0.9)), sharey=True, dpi=250)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, max(2.8, len(names) * 0.36 + 0.9)), sharey=True, dpi=200)
     fig.patch.set_facecolor("#ffffff")
     ax1.set_facecolor("#ffffff")
     ax2.set_facecolor("#ffffff")
@@ -879,24 +910,32 @@ def render_category_margin_vs_revenue_chart(report_data: ReportData, out_path: P
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
 
-    bars2 = ax2.barh(names, pcts, color="#059669", height=0.55)
-    ax2.set_xlabel("Gross Margin (%)", fontsize=8.0, color="#475569")
-    ax2.set_title("Gross Margin %", fontsize=9.8, fontweight="bold", color="#0f172a")
+    min_p = min(pcts) if pcts else 0.0
+    max_p = max(pcts) if pcts else 20.0
+    lo_x = min(0.0, min_p * 1.15)
+    hi_x = max(max_p * 1.25, 20.0)
+    if hi_x - lo_x < 1.0:
+        hi_x = lo_x + 20.0
+    ax2.set_xlim(lo_x, hi_x)
+
+    bars2 = ax2.barh(names, pcts, color="#0d7377" if is_share_only else "#059669", height=0.55)
+    ax2.set_xlabel("Revenue Share (%)" if is_share_only else "Gross Margin (%)", fontsize=8.0, color="#475569")
+    ax2.set_title("Revenue Share %" if is_share_only else "Gross Margin %", fontsize=9.8, fontweight="bold", color="#0f172a")
     ax2.grid(True, axis="x", linestyle="--", alpha=0.4, color="#e2e8f0")
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
+    span_x = hi_x - lo_x
     for bar in bars2:
         w = bar.get_width()
-        ax2.text(w + 0.6, bar.get_y() + bar.get_height() / 2, f"{w:.1f}%", va="center", ha="left", fontsize=7.4, color="#0f172a")
-    if pcts:
-        ax2.set_xlim(0, max(max(pcts) * 1.25, 20.0))
+        tx = min(hi_x - span_x * 0.02, max(lo_x + span_x * 0.02, w + span_x * 0.015 if w >= 0 else w - span_x * 0.015))
+        ax2.text(tx, bar.get_y() + bar.get_height() / 2, f"{w:.1f}%", va="center", ha="left" if w >= 0 else "right", fontsize=7.4, color="#0f172a", clip_on=True)
 
     try:
         fig.tight_layout()
     except Exception:
         pass
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=250, bbox_inches="tight")
+    fig.savefig(out_path, dpi=200, bbox_inches="tight")
     plt.close(fig)
     return out_path
 
@@ -912,7 +951,12 @@ def render_charts(
     When `required_keys` is provided, renders only the charts requested by the
     active `ReportBlueprint` (plus standard aliases).
     """
-    base_dir = output_dir or (Path(settings.reports_dir) / "charts" / report_data.generated_at.strftime("%Y%m%d_%H%M%S"))
+    import uuid
+    base_dir = output_dir or (
+        Path(settings.reports_dir)
+        / "charts"
+        / f"{report_data.generated_at.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+    )
     base_dir.mkdir(parents=True, exist_ok=True)
 
     charts: Dict[str, Path] = {}
@@ -940,7 +984,6 @@ def render_charts(
     aliases = {"monthly_trend": "trend", "top_products": "breakdown", "expiry": "expiry_risk"}
     if required_keys is not None:
         req_set = set(required_keys)
-        # Always include monthly_trend if trend is requested, etc.
         for primary, alias in aliases.items():
             if alias in req_set:
                 req_set.add(primary)
@@ -951,10 +994,13 @@ def render_charts(
     total = max(1, len(active_tasks))
     for index, (key, filename, renderer) in enumerate(active_tasks, start=1):
         path = base_dir / filename
-        if renderer(report_data, path):
-            charts[key] = path
-            if key in aliases:
-                charts[aliases[key]] = path
+        try:
+            if renderer(report_data, path):
+                charts[key] = path
+                if key in aliases:
+                    charts[aliases[key]] = path
+        except Exception:
+            plt.close("all")
         if progress_callback:
             progress_callback(index / total, f"Rendering report charts ({index}/{total})")
 

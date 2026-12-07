@@ -753,6 +753,8 @@ class ReportData:
                 if isinstance(rv, (int, float)) and not isinstance(rv, bool):
                     ru = UNIT_PERCENT if "pct" in rk else active_curr
                     ground_truth.append((f"revenue_bridge:{rk}", float(rv), ru))
+                    if float(rv) < 0:
+                        ground_truth.append((f"revenue_bridge:{rk}_abs", abs(float(rv)), ru))
 
         if self.expiry_buckets:
             for ek, ev in self.expiry_buckets.items():

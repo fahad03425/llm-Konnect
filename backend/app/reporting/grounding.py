@@ -151,8 +151,12 @@ _NON_CLAIM_PATTERNS = (
     # Priority codes P1 / P2 / P3, Q1..Q4
     re.compile(r"\b[PQ][1-4]\b"),
     # Horizon / bucket descriptors (24-48h, 7-day, 30-day, 60-day, 90-day, 30/60/90-day, 30d, 60d, 90d, 0-30d, 31-60d, 61-90d)
-    re.compile(r"\b\d{1,2}\s*[-–/]\s*\d{1,2}(?:\s*[-–/]\s*\d{1,2})?\s*(?:h|hr|hrs|hours?|d|days?|weeks?|months?)\b", re.IGNORECASE),
+    re.compile(r"\b\d{1,2}\s*[-–/]\s*\d{1,2}(?:\s*[-–/]\s*\d{1,2})?[-\s]*(?:h|hr|hrs|hours?|d|days?|weeks?|months?)\b", re.IGNORECASE),
     re.compile(r"\b(?:7|14|24|28|30|48|60|90)[-\s]?(?:day|days|d|hour|hours|hr|hrs|month|months)\b", re.IGNORECASE),
+    # GraphQL / URI identifiers (e.g. gid://shopify/Product/301)
+    re.compile(r"\bgid://[^\s,;)]+", re.IGNORECASE),
+    # Review rating tier descriptors ("1-star", "2-star", "5-star")
+    re.compile(r"\b[1-5]-star\b", re.IGNORECASE),
     # SKU / Batch / Invoice / Product codes containing digits attached to letters or hyphens (e.g. SKU-101, INV-1001, B101, 500mg, 625mg, F-8)
     re.compile(r"\b[A-Za-z]{1,6}[-_#]\d+[A-Za-z0-9-]*\b"),
     re.compile(r"\b\d+(?:\.\d+)?\s*(?:mg|ml|mcg|gm|g|iu|tab|tabs|cap|caps|pack|packs)\b", re.IGNORECASE),
@@ -245,6 +249,13 @@ _CLAUSE_YEAR_RE = re.compile(r"\b(20[1-3]\d)\b")
 
 def _classify_fact_family(fact_id: str, display_name: str = "", unit: str = "") -> Optional[str]:
     """Infer canonical metric family for a ground-truth catalog fact."""
+    leaf = str(fact_id or "").rsplit(":", 1)[-1].strip().lower()
+    if leaf in ("revenue", "sales_amount", "amount", "sales", "gmv", "net_sales", "gross_sales", "share_pct"):
+        return "revenue"
+    if leaf in ("margin_pct", "gross_margin_pct", "margin"):
+        return "margin"
+    if leaf in ("refund_amount", "refund_rate_pct", "return_rate_pct"):
+        return "refunds"
     probe = f"{fact_id} {display_name}".lower()
     # Order matters: check more specific metrics before generic 'revenue'/'sales'
     if any(k in probe for k in ("margin", "margin_pct")):

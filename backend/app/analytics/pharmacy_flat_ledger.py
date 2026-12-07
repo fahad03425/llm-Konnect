@@ -14,6 +14,7 @@ import pandas as pd
 
 ALIASES = {
     "transaction": ("invoiceid", "invoiceno", "billno", "billnumber", "transactionid", "receiptid", "receiptno", "orderid"),
+    "transaction_type": ("txntype", "transactiontype", "vouchertype"),
     "date": ("date", "billdate", "invoicedate", "transactiondate", "saledate", "receiptdate"),
     "branch": ("branch", "branchname", "pharmacybranch", "store", "storename", "location"),
     "customer": ("customername", "customer", "clientname", "customerid", "clientid"),
@@ -102,6 +103,12 @@ def answer_flat_pharmacy_ledger(question: str, frame: pd.DataFrame) -> Optional[
             numeric[role] = pd.to_numeric(df[cols[role]], errors="coerce")
     sales_amount = numeric["amount"].fillna(0)
     quantity = numeric.get("quantity", pd.Series(0.0, index=df.index)).fillna(0)
+    sale_rows = pd.Series(True, index=df.index)
+    if cols["transaction_type"]:
+        types = df[cols["transaction_type"]].astype("string").str.strip().str.casefold()
+        sale_rows = types.isin({"sale", "sales", "sales invoice", "sale invoice", "pos sale"})
+        sales_amount = sales_amount.where(sale_rows, 0)
+        quantity = quantity.where(sale_rows, 0)
     # Transaction headers are de-duplicated by the transaction key. Line-level
     # sales, discounts, and quantities remain additive.
     bills = df.loc[df[transaction].notna()].copy()
@@ -202,7 +209,7 @@ def answer_flat_pharmacy_ledger(question: str, frame: pd.DataFrame) -> Optional[
                 top = grouped.idxmax() if re.search(r"\b(highest|most)\b", q) else grouped.idxmin()
                 return {"answer": f"{top}: {_money(grouped.loc[top])}.", "values": {"status": "ok", "leader": str(top), "sales_revenue": float(grouped.loc[top])}, "source_rows": row_ids.tolist()}
         if re.search(r"\b(total|overall|across all|all pharmacy)\b", q):
-            return {"answer": f"Total recorded sales are {_money(total_sales)}.", "values": {"status": "ok", "total_sales": total_sales}, "source_rows": row_ids.tolist()}
+            return {"answer": f"Total recorded sales are {_money(total_sales)}.", "values": {"status": "ok", "total_sales": total_sales}, "source_rows": row_ids.loc[sale_rows].tolist()}
 
     # General product sales/stock demand joins use the shared product key.
     if re.search(r"\b(transactions?|bills?)\b", q) and re.search(r"\b(each|by|per|count|how many|most|highest)\b", q):

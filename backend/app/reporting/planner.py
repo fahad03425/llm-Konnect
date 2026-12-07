@@ -510,7 +510,9 @@ _FOCUS_BOOSTS: Dict[str, Dict[str, float]] = {
 
 
 def _build_kpi_cards(report_data: ReportData, currency: str) -> List[KPICard]:
-    is_ecom = str(report_data.domain or "").strip().lower() == "ecommerce"
+    dom = str(report_data.domain or "").strip().lower()
+    is_ecom = dom == "ecommerce"
+    is_fin = dom in ("finance", "home_finance")
     comp = report_data.period_comparison or {}
 
     def _delta_for(key: str) -> Optional[float]:
@@ -531,6 +533,19 @@ def _build_kpi_cards(report_data: ReportData, currency: str) -> List[KPICard]:
             ("repeat_customer_rate_pct", "Repeat Customer Rate", "percent", True),
             ("avg_customer_rating", "Avg Customer Rating", "stars", True),
             ("slow_moving_skus_count", "Slow-Moving SKUs", "count", False),
+        ]
+    elif is_fin:
+        specs = [
+            ("total_income", "Total Income", "currency", True),
+            ("total_revenue", "Total Revenue", "currency", True),
+            ("total_expenses", "Total Expenses", "currency", False),
+            ("operating_balance", "Operating Balance", "currency", True),
+            ("ebitda", "EBITDA", "currency", True),
+            ("net_savings", "Net Savings", "currency", True),
+            ("savings_rate", "Savings Rate", "percent", True),
+            ("expense_ratio_pct", "Expense Ratio", "percent", False),
+            ("tax_collected", "Tax Collected", "currency", True),
+            ("transaction_count", "Transactions", "count", True),
         ]
     else:
         specs = [
@@ -612,7 +627,9 @@ def build_offline_dynamic_blueprint(
     compute_domain_enrichments(report_data, source_df=source_df, raw_df=raw_df)
     caps = detect_capabilities(report_data, source_df=source_df, raw_df=raw_df)
     curr = caps.currency or "PKR"
-    is_ecom = str(report_data.domain or "").strip().lower() == "ecommerce"
+    dom_l = str(report_data.domain or "").strip().lower()
+    is_ecom = dom_l == "ecommerce"
+    is_fin = dom_l in ("finance", "home_finance")
     focus = (report_focus or "auto").strip().lower()
     boosts = _FOCUS_BOOSTS.get(focus, {})
 
@@ -625,8 +642,88 @@ def build_offline_dynamic_blueprint(
     primary_rev = (
         _kpi_val(report_data, "ecommerce_net_sales") or _kpi_val(report_data, "gmv")
         if is_ecom
-        else _kpi_val(report_data, "total_revenue")
+        else (
+            _kpi_val(report_data, "total_income") or _kpi_val(report_data, "total_revenue")
+            if is_fin
+            else _kpi_val(report_data, "total_revenue")
+        )
     ) or report_data.executive_metrics.total_revenue or 0.0
+
+    # =========================================================================
+    # SECTION CANDIDATES — FINANCE / ACCOUNTING
+    # =========================================================================
+    if is_fin:
+        fin_income = _kpi_val(report_data, "total_income") or _kpi_val(report_data, "total_revenue")
+        fin_expenses = _kpi_val(report_data, "total_expenses")
+        fin_op_bal = _kpi_val(report_data, "operating_balance") or _kpi_val(report_data, "net_savings")
+        fin_ebitda = _kpi_val(report_data, "ebitda")
+        fin_sav_rate = _kpi_val(report_data, "savings_rate")
+        fin_exp_ratio = _kpi_val(report_data, "expense_ratio_pct")
+        if any(v is not None for v in (fin_income, fin_expenses, fin_op_bal, fin_ebitda)):
+            fin_rows = []
+            cited_fin = []
+            if fin_income is not None:
+                fin_rows.append(["Total Income / Inflows", _fmt_exact_money(fin_income, curr), "100.0%"])
+                cited_fin.append("total_income" if "total_income" in report_data.kpis else "total_revenue")
+            if fin_expenses is not None:
+                exp_share = f"{(fin_expenses / fin_income * 100.0):.1f}%" if fin_income else "—"
+                fin_rows.append(["Total Operating Expenses", _fmt_exact_money(fin_expenses, curr), exp_share])
+                cited_fin.append("total_expenses")
+            if fin_op_bal is not None:
+                bal_share = f"{(fin_op_bal / fin_income * 100.0):.1f}%" if fin_income else "—"
+                fin_rows.append(["Net Operating Balance / Savings", _fmt_exact_money(fin_op_bal, curr), bal_share])
+                cited_fin.append("operating_balance" if "operating_balance" in report_data.kpis else "net_savings")
+            if fin_ebitda is not None:
+                eb_share = f"{(fin_ebitda / fin_income * 100.0):.1f}%" if fin_income else "—"
+                fin_rows.append(["EBITDA", _fmt_exact_money(fin_ebitda, curr), eb_share])
+                cited_fin.append("ebitda")
+            is_deficit = fin_op_bal is not None and fin_op_bal < 0
+            high_burn = fin_exp_ratio is not None and fin_exp_ratio >= 85.0
+            prio = PRIORITY_CRITICAL if is_deficit else (PRIORITY_WATCH if high_burn else PRIORITY_HEALTHY)
+            urg = 90.0 if is_deficit else (72.0 if high_burn else 62.0)
+            hl_fin = (
+                f"Operating deficit of {_fmt_exact_money(abs(fin_op_bal), curr)} as expenses exceeded inflows."
+                if is_deficit and fin_op_bal is not None
+                else (
+                    f"Recorded {_fmt_exact_money(fin_income or 0.0, curr)} in inflows against {_fmt_exact_money(fin_expenses or 0.0, curr)} in expenses"
+                    + (f", yielding {_fmt_exact_money(fin_op_bal, curr)} net balance." if fin_op_bal is not None else ".")
+                )
+            )
+            narr_fin = "Ledger-grounded cash-flow summary comparing verified inflows, outflows, and operating surplus."
+            if fin_sav_rate is not None:
+                narr_fin += f" Net savings rate stands at {fin_sav_rate:.1f}%."
+            elif fin_exp_ratio is not None:
+                narr_fin += f" Expense-to-income ratio stands at {fin_exp_ratio:.1f}%."
+            sections.append(BlueprintSection(
+                section_id="finance_cashflow_summary",
+                title="Income, Expense Structure & Operating Cash Flow",
+                subtitle="Verified inflows, operating outflows, and net operating surplus/deficit",
+                priority=prio,
+                urgency_score=urg + boosts.get("finance_cashflow_summary", 0.0),
+                headline_insight=hl_fin,
+                narrative=narr_fin,
+                recommended_actions=[
+                    "Audit largest recurring expense categories and eliminate non-essential cash leakage." if (is_deficit or high_burn)
+                    else "Maintain expense discipline and allocate operating surplus toward reserves or high-return operations.",
+                    "Reconcile accounts receivable, payable maturities, and tax accruals before period close.",
+                ],
+                chart_keys=["monthly_trend", "payment_mix"],
+                tables=[TableBlock(title="Cash-Flow & Operating Summary", headers=["Line Item", "Amount", "% of Inflows"], rows=fin_rows)],
+                cited_fact_ids=cited_fin,
+                callout_tone="red" if is_deficit else ("orange" if high_burn else "green"),
+            ))
+            if is_deficit:
+                actions.append(ActionItem(
+                    priority="P0",
+                    horizon="Immediate (24-48h)",
+                    focus_area="Cash Flow & Solvency",
+                    title="Close operating cash-flow deficit",
+                    evidence=hl_fin,
+                    quantified_impact=f"Reversing {_fmt_exact_money(abs(fin_op_bal or 0.0), curr)} deficit restores positive cash flow",
+                    recommended_action="Freeze discretionary spend, accelerate receivable collections, and renegotiate top vendor outflows.",
+                    cited_fact_ids=cited_fin[:3],
+                ))
+                risks.append(hl_fin)
 
     # =========================================================================
     # SECTION CANDIDATES — E-COMMERCE
@@ -1229,57 +1326,97 @@ def build_offline_dynamic_blueprint(
                 evidence=hl_rev,
                 quantified_impact=f"Closing the {abs(rev_chg):.1f}% gap restores prior-period run rate",
                 recommended_action=f"Audit {rb['primary_driver']} across top categories and check for stockouts or pricing friction.",
-                cited_fact_ids=["total_revenue" if not is_ecom else "ecommerce_net_sales"],
+                cited_fact_ids=["total_revenue" if not is_ecom else "ecommerce_net_sales", "revenue_bridge:revenue_change_pct", "revenue_bridge:revenue_change_pct_abs"],
             ))
 
-    # S2. Category Profitability & Margin Matrix
+    # S2. Category Profitability & Margin Matrix (or Revenue Share Mix when unit cost is unavailable)
     if report_data.category_margins:
-        ranked_cm = sorted(
-            report_data.category_margins,
-            key=lambda r: float(r.get("margin_pct") or r.get("gross_margin_pct") or r.get("margin") or 0.0),
-            reverse=True,
-        )
-        best_c, worst_c = ranked_cm[0], ranked_cm[-1]
-        best_m = float(best_c.get("margin_pct") or best_c.get("gross_margin_pct") or best_c.get("margin") or 0.0)
-        worst_m = float(worst_c.get("margin_pct") or worst_c.get("gross_margin_pct") or worst_c.get("margin") or 0.0)
-        spread = best_m - worst_m
-        cm_rows = []
-        med_rev = sorted([float(r.get("revenue") or r.get("amount") or 0.0) for r in ranked_cm])[len(ranked_cm) // 2]
-        med_m = sorted([float(r.get("margin_pct") or r.get("gross_margin_pct") or r.get("margin") or 0.0) for r in ranked_cm])[len(ranked_cm) // 2]
-        for cm in ranked_cm[:10]:
-            rev = float(cm.get("revenue") or cm.get("amount") or 0.0)
-            mp = float(cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
-            if rev >= med_rev and mp >= med_m:
-                quad = "Star (Protect & Grow)"
-            elif rev >= med_rev and mp < med_m:
-                quad = "Traffic Driver (Optimize Cost)"
-            elif rev < med_rev and mp >= med_m:
-                quad = "Hidden Gem (Promote)"
-            else:
-                quad = "Margin Drag (Rationalize)"
-            cm_rows.append([str(cm.get("category") or cm.get("name") or "Category"), _fmt_exact_money(rev, curr), f"{mp:.1f}%", quad])
-        sections.append(BlueprintSection(
-            section_id="category_profitability",
-            title="Category Profitability & Margin Quadrant",
-            subtitle="Balancing revenue scale against gross margin retention across product lines",
-            priority=PRIORITY_WATCH if spread >= 15.0 else PRIORITY_INFO,
-            urgency_score=65.0 + boosts.get("category_profitability", 0.0),
-            headline_insight=(
-                f"{best_c.get('category') or best_c.get('name')} leads at {best_m:.1f}% margin, "
-                f"while {worst_c.get('category') or worst_c.get('name')} trails at {worst_m:.1f}%."
-            ),
-            narrative=(
-                "Classifying categories by both revenue volume and margin reveals where shelf space and promotional spend yield the highest gross profit dollars."
-            ),
-            recommended_actions=[
-                f"Protect full stock availability and prime placement for high-margin leaders like {best_c.get('category') or best_c.get('name')}.",
-                f"Renegotiate supplier pricing or trim discounting on low-margin lines such as {worst_c.get('category') or worst_c.get('name')}.",
-            ],
-            chart_keys=["category_margin_vs_revenue", "category_margin"],
-            tables=[TableBlock(title="Category Margin vs. Volume Matrix", headers=["Category", "Revenue", "Margin %", "Strategic Role"], rows=cm_rows)],
-            cited_fact_ids=[k for k in ("gross_margin_pct", "ecom_gross_margin_pct") if k in report_data.kpis],
-            callout_tone="green",
-        ))
+        is_share_only = all(bool(r.get("is_revenue_share")) for r in report_data.category_margins)
+        if is_share_only:
+            ranked_cm = sorted(
+                report_data.category_margins,
+                key=lambda r: float(r.get("revenue") or r.get("amount") or 0.0),
+                reverse=True,
+            )
+            best_c, worst_c = ranked_cm[0], ranked_cm[-1]
+            best_s = float(best_c.get("share_pct") or best_c.get("margin_pct") or 0.0)
+            worst_s = float(worst_c.get("share_pct") or worst_c.get("margin_pct") or 0.0)
+            cm_rows = []
+            for cm in ranked_cm[:10]:
+                rev = float(cm.get("revenue") or cm.get("amount") or 0.0)
+                sp = float(cm.get("share_pct") or cm.get("margin_pct") or 0.0)
+                role = "Core Revenue Driver" if sp >= 25.0 else ("Mid-Tier Contributor" if sp >= 10.0 else "Long-Tail Category")
+                cm_rows.append([str(cm.get("category") or cm.get("name") or "Category"), _fmt_exact_money(rev, curr), f"{sp:.1f}%", role])
+            sections.append(BlueprintSection(
+                section_id="category_profitability",
+                title="Category Revenue Mix & Concentration",
+                subtitle="Revenue distribution across product categories (cost-level gross margin not provided in source)",
+                priority=PRIORITY_WATCH if best_s >= 50.0 else PRIORITY_INFO,
+                urgency_score=65.0 + boosts.get("category_profitability", 0.0),
+                headline_insight=(
+                    f"{best_c.get('category') or best_c.get('name')} accounts for {best_s:.1f}% of category revenue, "
+                    f"while {worst_c.get('category') or worst_c.get('name')} contributes {worst_s:.1f}%."
+                ),
+                narrative=(
+                    "Revenue concentration across categories shows where demand is anchored. "
+                    "Add unit cost / COGS fields to unlock category-level gross margin quadrants."
+                ),
+                recommended_actions=[
+                    f"Protect stock availability and merchandising focus on lead category {best_c.get('category') or best_c.get('name')}.",
+                    f"Evaluate cross-sell bundles or assortment curation for lower-share categories such as {worst_c.get('category') or worst_c.get('name')}.",
+                ],
+                chart_keys=["category_margin_vs_revenue", "category_margin"],
+                tables=[TableBlock(title="Category Revenue Share Breakdown", headers=["Category", "Revenue", "Revenue Share %", "Portfolio Role"], rows=cm_rows)],
+                cited_fact_ids=[k for k in ("category_revenue_mix_ecom", "ecommerce_net_sales", "gmv") if k in report_data.kpis],
+                callout_tone="green",
+            ))
+        else:
+            ranked_cm = sorted(
+                report_data.category_margins,
+                key=lambda r: float(r.get("margin_pct") or r.get("gross_margin_pct") or r.get("margin") or 0.0),
+                reverse=True,
+            )
+            best_c, worst_c = ranked_cm[0], ranked_cm[-1]
+            best_m = float(best_c.get("margin_pct") or best_c.get("gross_margin_pct") or best_c.get("margin") or 0.0)
+            worst_m = float(worst_c.get("margin_pct") or worst_c.get("gross_margin_pct") or worst_c.get("margin") or 0.0)
+            spread = best_m - worst_m
+            cm_rows = []
+            med_rev = sorted([float(r.get("revenue") or r.get("amount") or 0.0) for r in ranked_cm])[len(ranked_cm) // 2]
+            med_m = sorted([float(r.get("margin_pct") or r.get("gross_margin_pct") or r.get("margin") or 0.0) for r in ranked_cm])[len(ranked_cm) // 2]
+            for cm in ranked_cm[:10]:
+                rev = float(cm.get("revenue") or cm.get("amount") or 0.0)
+                mp = float(cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
+                if rev >= med_rev and mp >= med_m:
+                    quad = "Star (Protect & Grow)"
+                elif rev >= med_rev and mp < med_m:
+                    quad = "Traffic Driver (Optimize Cost)"
+                elif rev < med_rev and mp >= med_m:
+                    quad = "Hidden Gem (Promote)"
+                else:
+                    quad = "Margin Drag (Rationalize)"
+                cm_rows.append([str(cm.get("category") or cm.get("name") or "Category"), _fmt_exact_money(rev, curr), f"{mp:.1f}%", quad])
+            sections.append(BlueprintSection(
+                section_id="category_profitability",
+                title="Category Profitability & Margin Quadrant",
+                subtitle="Balancing revenue scale against gross margin retention across product lines",
+                priority=PRIORITY_WATCH if spread >= 15.0 else PRIORITY_INFO,
+                urgency_score=65.0 + boosts.get("category_profitability", 0.0),
+                headline_insight=(
+                    f"{best_c.get('category') or best_c.get('name')} leads at {best_m:.1f}% margin, "
+                    f"while {worst_c.get('category') or worst_c.get('name')} trails at {worst_m:.1f}%."
+                ),
+                narrative=(
+                    "Classifying categories by both revenue volume and margin reveals where shelf space and promotional spend yield the highest gross profit dollars."
+                ),
+                recommended_actions=[
+                    f"Protect full stock availability and prime placement for high-margin leaders like {best_c.get('category') or best_c.get('name')}.",
+                    f"Renegotiate supplier pricing or trim discounting on low-margin lines such as {worst_c.get('category') or worst_c.get('name')}.",
+                ],
+                chart_keys=["category_margin_vs_revenue", "category_margin"],
+                tables=[TableBlock(title="Category Margin vs. Volume Matrix", headers=["Category", "Revenue", "Margin %", "Strategic Role"], rows=cm_rows)],
+                cited_fact_ids=[k for k in ("gross_margin_pct", "ecom_gross_margin_pct") if k in report_data.kpis],
+                callout_tone="green",
+            ))
 
     # S3. Product Portfolio & ABC Pareto Concentration
     if report_data.top_products:
@@ -1433,6 +1570,17 @@ def build_offline_dynamic_blueprint(
         shrinkage = [a for a in report_data.anomalies if isinstance(a, dict) and (a.get("metric_name") == "stock_movement_mismatch" or a.get("anomaly_type") == "stock_movement_mismatch")]
         prio = PRIORITY_CRITICAL if (high_anoms or shrinkage) else PRIORITY_WATCH
         urg = 88.0 if (high_anoms or shrinkage) else 66.0
+        kpi_anom = report_data.kpis.get("anomaly_count")
+        kpi_anom_val = getattr(kpi_anom, "value", None) if kpi_anom is not None else None
+        anom_total = int(
+            kpi_anom_val
+            if isinstance(kpi_anom_val, (int, float)) and kpi_anom_val > 0
+            else (
+                (report_data.anomaly_scan or {}).get("total_anomalies")
+                or (report_data.anomaly_scan or {}).get("total_count")
+                or len(report_data.anomalies)
+            )
+        )
         sections.append(BlueprintSection(
             section_id="shrinkage_and_anomalies",
             title="Integrity Audit, Shrinkage & Flagged Exceptions",
@@ -1440,7 +1588,7 @@ def build_offline_dynamic_blueprint(
             priority=prio,
             urgency_score=urg + boosts.get("shrinkage_and_anomalies", 0.0),
             headline_insight=(
-                f"Audit detected {len(report_data.anomalies)} flagged exceptions across the active reporting scope"
+                f"Audit detected {anom_total} flagged exceptions across the active reporting scope"
                 + (" including high-severity stock or ledger flags." if (high_anoms or shrinkage) else ".")
             ),
             narrative="Each flagged exception below includes observed vs. expected baselines and exact source record provenance for immediate reconciliation.",
@@ -1459,12 +1607,41 @@ def build_offline_dynamic_blueprint(
                 horizon="Immediate (24-48h)",
                 focus_area="Risk & Integrity",
                 title="Reconcile high-severity audit flags",
-                evidence=f"{len(report_data.anomalies)} total exceptions flagged by deterministic detectors",
+                evidence=f"{anom_total} total exceptions flagged by deterministic detectors",
                 quantified_impact="Prevents recurring leakage, shrinkage, or billing errors",
                 recommended_action="Inspect the Flagged Anomalies evidence table and verify source rows against POS/ERP logs.",
                 cited_fact_ids=["anomaly_count"],
             ))
-            risks.append(f"{len(report_data.anomalies)} operational/data exceptions require audit reconciliation.")
+            risks.append(f"{anom_total} operational/data exceptions require audit reconciliation.")
+
+    # S8. Forward Demand & Revenue Forecast Outlook (when deterministic forecast KPI succeeded)
+    fc_kpi = report_data.get_forecast_kpi()
+    if fc_kpi is not None and getattr(fc_kpi, "value", None) is not None:
+        fc_val = float(fc_kpi.value)
+        fc_method = getattr(getattr(fc_kpi, "provenance", None), "method", None) or "time-series projection"
+        fc_rows = []
+        for row in (getattr(fc_kpi, "breakdown", None) or [])[:6]:
+            if isinstance(row, dict):
+                p_lbl = str(row.get("period") or row.get("month") or row.get("date") or "Next Period")
+                p_val = float(row.get("forecast") or row.get("predicted") or row.get("value") or 0.0)
+                fc_rows.append([p_lbl, _fmt_exact_money(p_val, curr)])
+        sections.append(BlueprintSection(
+            section_id="forecast_outlook",
+            title="Forward Demand & Revenue Forecast Outlook",
+            subtitle=f"Deterministic baseline projection ({fc_method})",
+            priority=PRIORITY_INFO,
+            urgency_score=54.0 + boosts.get("forecast_outlook", 0.0),
+            headline_insight=f"Baseline next-period projection is {_fmt_exact_money(fc_val, curr)} based on historical ledger trajectory.",
+            narrative="Projection is computed strictly from recorded time-series history and serves as a planning baseline subject to seasonality and stock availability.",
+            recommended_actions=[
+                "Align upcoming purchase orders and working capital reserves with the projected baseline.",
+                "Monitor weekly run-rate variance against forecast to catch demand shifts early.",
+            ],
+            chart_keys=["forecast", "monthly_trend"],
+            tables=[TableBlock(title="Projected Periods", headers=["Period", "Forecast"], rows=fc_rows)] if fc_rows else [],
+            cited_fact_ids=[k for k in ("revenue_forecast", "expense_forecast") if k in report_data.kpis],
+            callout_tone="navy",
+        ))
 
     # Dynamically sort sections by urgency_score descending
     sections.sort(key=lambda s: s.urgency_score, reverse=True)
@@ -1530,7 +1707,7 @@ def build_offline_dynamic_blueprint(
         )
 
     focus_label = focus.replace("_", " ").title() if focus != "auto" else "Dynamic Executive"
-    domain_label = "E-Commerce" if is_ecom else "Pharmacy"
+    domain_label = "E-Commerce" if is_ecom else ("Finance & Accounting" if is_fin else "Pharmacy")
     subtitle = f"{domain_label} {focus_label} Intelligence Report"
 
     methodology_notes = list(report_data.coverage_notes or [])

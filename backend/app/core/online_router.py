@@ -24,8 +24,10 @@ from app.speech.transliterate import contains_urdu_or_devanagari, transliterate_
 logger = logging.getLogger(__name__)
 
 
-def _ensure_roman_urdu_output(text: str) -> str:
-    """Convert any accidental Urdu/Arabic script in online output to Roman Urdu."""
+def _ensure_roman_urdu_output(text: str, *, allow_urdu_script: bool = False) -> str:
+    """Convert accidental Urdu/Arabic script to Roman Urdu unless the user wrote in Urdu script."""
+    if allow_urdu_script:
+        return text
     if text and contains_urdu_or_devanagari(text):
         return transliterate_to_roman_urdu(text).strip() or text
     return text
@@ -34,7 +36,14 @@ def _ensure_roman_urdu_output(text: str) -> str:
 def _synthesize_sql_insight(question: str, verified_table: str, *, domain: str) -> Optional[str]:
     """Generate concise, strictly grounded trend analysis & actionable recommendations from verified SQL output."""
     try:
-        snippet = verified_table[:1800]
+        from app.core.online_llm import redact_pii_text
+        user_wants_urdu_script = contains_urdu_or_devanagari(question or "")
+        snippet = redact_pii_text(verified_table[:1800])
+        lang_rule = (
+            "- Match the user's language: reply in clear Urdu script (اردو)."
+            if user_wants_urdu_script
+            else "- Match the user's language: reply in English for English, and ALWAYS in Roman Urdu (Latin alphabet, NEVER Urdu/Arabic script) for Roman Urdu. Do NOT repeat the full table."
+        )
         raw = llm.chat(
             messages=[
                 {
@@ -46,17 +55,17 @@ def _synthesize_sql_insight(question: str, verified_table: str, *, domain: str) 
                         "- Reference exact numbers/periods from the table (never invent figures or external causes).\n"
                         "- Note partial periods if the Period range ends early in a month (e.g. only a few days recorded).\n"
                         "- Give concrete, practical adjustments directly tied to the observed peaks, dips, or rankings.\n"
-                        "- Match the user's language: reply in English for English, and ALWAYS in Roman Urdu (Latin alphabet, NEVER Urdu/Arabic script) for Urdu or Roman Urdu. Do NOT repeat the full table."
+                        f"{lang_rule}"
                     ),
                 },
                 {
                     "role": "user",
-                    "content": f"User Request: {question}\n\nVerified Data:\n{snippet}",
+                    "content": f"User Request: {redact_pii_text(question)}\n\nVerified Data:\n{snippet}",
                 },
             ],
             options={"temperature": 0.2, "num_predict": 340},
         )
-        cleaned = _ensure_roman_urdu_output((raw or "").strip())
+        cleaned = _ensure_roman_urdu_output((raw or "").strip(), allow_urdu_script=user_wants_urdu_script)
         if cleaned and not cleaned.startswith("**Key Insights"):
             cleaned = f"**Key Insights & Recommendations**\n{cleaned}"
         return cleaned or None
@@ -86,13 +95,14 @@ def _parse_json_decision(raw: str) -> Optional[Dict[str, Any]]:
 
 
 def _build_history_block(history: List[Dict[str, Any]], max_turns: int = 4) -> str:
+    from app.core.online_llm import redact_pii_text
     recent = [m for m in (history or []) if m.get("role") in ("user", "assistant")][-max_turns:]
     if not recent:
         return "(none)"
     lines = []
     for m in recent:
         role = "User" if m.get("role") == "user" else "Assistant"
-        content = str(m.get("content", "")).strip()
+        content = redact_pii_text(str(m.get("content", "")).strip())
         if len(content) > 500:
             content = content[:500] + "..."
         lines.append(f"{role}: {content}")
@@ -227,7 +237,7 @@ def route_and_answer_online(
         sanitize_sqlite_syntax,
     )
 
-    db_paths, db_tables = _resolve_db_tables(file_ids, source_files)
+    db_paths, db_tables = _resolve_db_tables(file_ids, source_files, domain=domain)
     has_structured = bool(db_paths)
     has_unstructured = _has_unstructured_files(file_ids, source_files)
 
@@ -259,6 +269,19 @@ def route_and_answer_online(
     _last10_start = (_today - timedelta(days=9)).isoformat()
     _last30_start = (_today - timedelta(days=29)).isoformat()
 
+    user_wants_urdu_script = contains_urdu_or_devanagari(question or "")
+    pharmacy_pos_hint = (
+        "- For sales/purchase totals, use the `(amount)` column on `[role: headers ...]` / `[role: purchase_headers ...]`. For suppliers, query `inventory.tbl_14` (purchase orders, `VENDOR_ID`, `TOTAL`) and join `[role: suppliers ...]` (`inventory.tbl_5` on `VENDOR_ID = ID`) if present to show supplier names.\n"
+        "- Customer single-table rule: NEVER join `inventory.tbl_8` (or any customer lookup table) when `sales.tbl_21` (or `[role: headers ...]`) already has a `CUSTOMER` name column — select/group/filter `sales.tbl_21.CUSTOMER` directly unless credit/khata balance fields exclusive to `inventory.tbl_8` are requested.\n"
+        if str(domain or "").casefold() == "pharmacy" and any("tbl_" in t for tbls in db_tables.values() for t in tbls)
+        else "- For totals, use the exact amount/revenue/expense columns shown in Schema.\n"
+    )
+    lang_answer_rule = (
+        "- Match the user's language for `answer`: reply in clear Urdu script (اردو)."
+        if user_wants_urdu_script
+        else "- Match the user's language for `answer`: reply in English for English, and ALWAYS in Roman Urdu (Latin alphabet, NEVER Urdu/Arabic script) for Roman Urdu."
+    )
+
     system_prompt = (
         f"You are the intelligent router and SQL analyst for LLM-Konnect ({domain} business intelligence).\n"
         "Respond with ONLY a valid JSON object with keys: `action`, `sql`, `answer`, `needs_insight`.\n\n"
@@ -272,12 +295,11 @@ def route_and_answer_online(
         "- Use ONLY exact `<db>.<table>` and column names from Schema (never backticks or invented columns).\n"
         "- Resolve multi-turn follow-ups using History (e.g. if Assistant showed a numbered table and User replied '1', execute the SQL for option 1 immediately; NEVER ask to clarify again!).\n"
         "- Filter `COALESCE(RETURNED, 0) = 0` or `COALESCE(IsCancelled, 0) = 0` when that column exists.\n"
-        "- For sales/purchase totals, use the `(amount)` column on `[role: headers ...]` / `[role: purchase_headers ...]`. For suppliers, query `inventory.tbl_14` (purchase orders, `VENDOR_ID`, `TOTAL`) and join `[role: suppliers ...]` (`inventory.tbl_5` on `VENDOR_ID = ID`) if present to show supplier names.\n"
-        "- Customer single-table rule: NEVER join `inventory.tbl_8` (or any customer lookup table) when `sales.tbl_21` (or `[role: headers ...]`) already has a `CUSTOMER` name column — select/group/filter `sales.tbl_21.CUSTOMER` directly unless credit/khata balance fields exclusive to `inventory.tbl_8` are requested.\n"
+        f"{pharmacy_pos_hint}"
         f"- Relative date rules (current local date is '{_today_iso}', yesterday is '{_yesterday_iso}'): ALWAYS use explicit bounded ISO date literals (`BETWEEN 'YYYY-MM-DD' AND 'YYYY-MM-DD'`) and NEVER use an unbounded `>= DATE('now', '-N days')` (datasets can include future dates). Specifically, when '{_today_iso}' falls within the table's date range: 'today'/'aaj' => `DATE(<date_col>) = '{_today_iso}'`; 'yesterday'/'kal' => `DATE(<date_col>) = '{_yesterday_iso}'`; 'last 7 days' => `DATE(<date_col>) BETWEEN '{_last7_start}' AND '{_today_iso}'`; 'last 10 days' => `DATE(<date_col>) BETWEEN '{_last10_start}' AND '{_today_iso}'`; 'last 30 days' => `DATE(<date_col>) BETWEEN '{_last30_start}' AND '{_today_iso}'`; for any 'last N days' => `DATE(<date_col>) BETWEEN DATE('{_today_iso}', '-(N-1) days') AND '{_today_iso}'`. If the table's max date is earlier than '{_today_iso}' (historical dataset), anchor 'last N days' to `MAX(DATE(<date_col>))` instead (`WITH latest AS (SELECT MAX(DATE(<date_col>)) AS d FROM <tbl>) ... WHERE DATE(<date_col>) BETWEEN DATE(latest.d, '-(N-1) days') AND latest.d`).\n"
         "- Use `strftime('%Y-%m', <date_col>)` for months ('8th month' = '08', '9th month' = '09' in the schema's year range). For comparisons, return one row per group (`GROUP BY`).\n"
         "- Use `LOWER(<col>) LIKE '%<term>%'` for product/entity name filters and `ORDER BY ... DESC/ASC LIMIT N` for top/bottom N.\n"
-        "- Match the user's language for `answer`: reply in English for English, and ALWAYS in Roman Urdu (Latin alphabet, NEVER Urdu/Arabic script) for Urdu or Roman Urdu."
+        f"{lang_answer_rule}"
     )
 
     user_prompt = (
@@ -318,7 +340,7 @@ def route_and_answer_online(
             return None
 
     action = str(decision.get("action") or "").strip().lower()
-    ans_text = _ensure_roman_urdu_output(str(decision.get("answer") or "").strip())
+    ans_text = _ensure_roman_urdu_output(str(decision.get("answer") or "").strip(), allow_urdu_script=user_wants_urdu_script)
 
     if action == "rag":
         return None

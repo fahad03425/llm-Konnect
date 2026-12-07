@@ -7,7 +7,7 @@ export interface Message {
     role: 'user' | 'assistant' | 'error';
     content: string;
     route?: string;
-    sources?: { source_file: string; source_row: number; label: string }[];
+    sources?: { source_file: string; source_row?: number | null; label: string }[];
     timing?: number;
     timestamp?: string;
 }
@@ -262,10 +262,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }, [user.domain]);
 
     const fetchSources = async () => {
+        const requestedDomain = user.domain;
         try {
-            const res = await apiFetch(`/api/kb/sources?domain=${encodeURIComponent(user.domain)}`);
+            const res = await apiFetch(`/api/kb/sources?domain=${encodeURIComponent(requestedDomain)}`);
             if (res.ok) {
                 const data = await res.json();
+                if (currentDomainRef.current !== requestedDomain) return [];
                 const files: ScopeFile[] = (data.files || []).map((f: any) => ({
                     file_id: f.file_id,
                     filename: f.filename,
@@ -286,13 +288,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     };
 
     const fetchModels = async () => {
+        const requestedDomain = user.domain;
         try {
             const [res, onlineRes] = await Promise.all([
-                apiFetch(`/api/chat/models?domain=${encodeURIComponent(user.domain)}`),
+                apiFetch(`/api/chat/models?domain=${encodeURIComponent(requestedDomain)}`),
                 apiFetch('/api/models/online').catch(() => null),
             ]);
+            if (currentDomainRef.current !== requestedDomain) return;
             if (onlineRes && onlineRes.ok) {
                 const onlineData = await onlineRes.json().catch(() => null);
+                if (currentDomainRef.current !== requestedDomain) return;
                 if (onlineData && (onlineData.mode === 'online' || onlineData.mode === 'offline')) {
                     setInferenceMode(onlineData.mode);
                     const prov = onlineData.provider_label
@@ -305,7 +310,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             }
             if (res.ok) {
                 const data = await res.json();
-                const backendModels = (data.models || []).filter((m: string) => !isReasoningModel(m));
+                if (currentDomainRef.current !== requestedDomain) return;
+                const backendModels = (data.models || []).filter((m: string) => {
+                    if (isReasoningModel(m)) return false;
+                    if (requestedDomain !== 'pharmacy' && m.toLowerCase().startsWith('pharmacy-planner')) {
+                        return false;
+                    }
+                    return true;
+                });
                 if (backendModels.length > 0) {
                     const uniqueInstalled = Array.from(new Set<string>(backendModels));
                     const sorted = uniqueInstalled.sort((a, b) => {
@@ -350,17 +362,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     };
 
     const fetchSessions = async () => {
+        const requestedDomain = user.domain;
         setIsLoadingSessions(true);
         try {
-            const res = await apiFetch(`/api/chat/sessions?domain=${encodeURIComponent(user.domain)}`);
+            const res = await apiFetch(`/api/chat/sessions?domain=${encodeURIComponent(requestedDomain)}`);
             if (res.ok) {
                 const data = await res.json();
+                if (currentDomainRef.current !== requestedDomain) return;
                 setSessions(data.sessions || []);
             }
         } catch (e) {
             console.error('Failed to load past chat sessions', e);
         } finally {
-            setIsLoadingSessions(false);
+            if (currentDomainRef.current === requestedDomain) {
+                setIsLoadingSessions(false);
+            }
         }
     };
 
@@ -555,10 +571,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setMessages(updatedMsgs);
         sessionMessagesCacheRef.current[currentSessionForRequest] = updatedMsgs;
 
-        // CRITICAL: Immediately persist the user question so it will NEVER disappear
-        // even if cancelled before assistant responds or user navigates/refreshes.
-        saveCurrentSession(updatedMsgs, currentSessionForRequest);
-
         // Abort previous request if still running
         if (abortControllerRef.current) {
             abortControllerRef.current.abort();
@@ -633,7 +645,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                     }
                     if (parsed.route) route = parsed.route;
                     if (Array.isArray(parsed.sources)) sources = parsed.sources;
-                    if (parsed.active_model) setActiveModel(prev => prev || parsed.active_model);
+                    // Never overwrite the user's selected model dropdown from an internal
+                    // fallback generation model; only backfill if no active model is set yet.
+                    if (parsed.active_model && !activeModel) setActiveModel(String(parsed.active_model));
 
                     const currentAssistantMsg: Message = {
                         id: botMsgId,

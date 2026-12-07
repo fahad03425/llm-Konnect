@@ -14,6 +14,7 @@ import math
 import os
 import threading
 from collections import OrderedDict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -337,6 +338,84 @@ def _record_from_dict(raw: Dict[str, Any], default_scope: Optional[AnomalyScanSc
     return rec
 
 
+_MAX_DISK_CACHE_ITEMS = 64
+_VALID_TRIAGE_STATUSES = frozenset({"open", "acknowledged", "dismissed", "resolved"})
+
+
+def _triage_file_path() -> Path:
+    d = _cache_dir().parent
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "anomaly_triage.enc.json"
+
+
+def load_triage_map(domain: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
+    """Load persisted encrypted anomaly triage statuses (open/acknowledged/dismissed/resolved)."""
+    path = _triage_file_path()
+    if not path.is_file():
+        return {}
+    try:
+        from app.security.crypto import decrypt_bytes
+        raw = decrypt_bytes(path.read_bytes(), allow_passthrough=True)
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict):
+            return {}
+        if domain:
+            eff = str(domain).strip().lower()
+            return {k: v for k, v in data.items() if isinstance(v, dict) and str(v.get("domain") or "").lower() in ("", eff)}
+        return data
+    except Exception:
+        return {}
+
+
+def save_finding_triage(
+    *,
+    finding_id: str,
+    domain: str,
+    status: str,
+    note: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Persist review/triage status for a finding encrypted at rest."""
+    eff_status = str(status or "open").strip().lower()
+    if eff_status not in _VALID_TRIAGE_STATUSES:
+        raise ValueError(f"Invalid triage status '{status}'. Must be one of: {sorted(_VALID_TRIAGE_STATUSES)}")
+    eff_domain = str(domain or get_default_domain()).strip().lower()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with _CACHE_LOCK:
+        all_triage = load_triage_map()
+        entry = {
+            "finding_id": str(finding_id),
+            "domain": eff_domain,
+            "triage_status": eff_status,
+            "triage_note": str(note).strip() if note is not None else None,
+            "triage_updated_at": now_iso,
+        }
+        if eff_status == "open" and not entry["triage_note"]:
+            all_triage.pop(str(finding_id), None)
+        else:
+            all_triage[str(finding_id)] = entry
+        try:
+            from app.security.crypto import encrypt_bytes
+            from app.core.config import settings as _cfg
+            raw_bytes = json.dumps(all_triage, ensure_ascii=False).encode("utf-8")
+            payload = encrypt_bytes(raw_bytes) if getattr(_cfg, "encryption_enabled", True) else raw_bytes
+            _triage_file_path().write_bytes(payload)
+        except Exception:
+            pass
+    return entry
+
+
+def apply_triage_to_finding(finding: Dict[str, Any], triage_map: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    fid = str(finding.get("id") or "")
+    entry = triage_map.get(fid)
+    if entry:
+        finding["triage_status"] = entry.get("triage_status", "open")
+        finding["triage_note"] = entry.get("triage_note")
+        finding["triage_updated_at"] = entry.get("triage_updated_at")
+    else:
+        finding.setdefault("triage_status", "open")
+    return finding
+
+
 def _save_scan_to_archive(cache_key: str, scan_dict: Dict[str, Any]) -> None:
     clean = _sanitize_for_json(scan_dict)
     with _CACHE_LOCK:
@@ -346,8 +425,20 @@ def _save_scan_to_archive(cache_key: str, scan_dict: Dict[str, Any]) -> None:
             _MEMORY_SCAN_CACHE.popitem(last=False)
 
     try:
-        fpath = _cache_dir() / f"{cache_key}.json"
-        fpath.write_text(json.dumps(clean), encoding="utf-8")
+        from app.security.crypto import encrypt_bytes
+        from app.core.config import settings as _cfg
+        cdir = _cache_dir()
+        fpath = cdir / f"{cache_key}.json"
+        raw_bytes = json.dumps(clean).encode("utf-8")
+        to_write = encrypt_bytes(raw_bytes) if getattr(_cfg, "encryption_enabled", True) else raw_bytes
+        fpath.write_bytes(to_write)
+        # Bound disk cache size to prevent unbounded growth
+        files = sorted(cdir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for stale_file in files[_MAX_DISK_CACHE_ITEMS:]:
+            try:
+                stale_file.unlink(missing_ok=True)
+            except Exception:
+                pass
     except Exception:
         pass
 
@@ -360,7 +451,9 @@ def _load_scan_from_archive(cache_key: str) -> Optional[Dict[str, Any]]:
     fpath = _cache_dir() / f"{cache_key}.json"
     if fpath.is_file():
         try:
-            data = json.loads(fpath.read_text(encoding="utf-8"))
+            from app.security.crypto import decrypt_bytes
+            raw = decrypt_bytes(fpath.read_bytes(), allow_passthrough=True)
+            data = json.loads(raw.decode("utf-8"))
             with _CACHE_LOCK:
                 _MEMORY_SCAN_CACHE[cache_key] = data
             return data
@@ -383,10 +476,12 @@ def _find_in_archived_revision(
 
     candidates: List[Dict[str, Any]] = list(mem_items)
     try:
+        from app.security.crypto import decrypt_bytes
         files = sorted(_cache_dir().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
         for p in files[:40]:
             try:
-                candidates.append(json.loads(p.read_text(encoding="utf-8")))
+                raw = decrypt_bytes(p.read_bytes(), allow_passthrough=True)
+                candidates.append(json.loads(raw.decode("utf-8")))
             except Exception:
                 continue
     except Exception:
@@ -490,18 +585,39 @@ def run_unified_anomaly_scan(
     work_df.attrs = attrs
 
     if not already_filtered and not base_filters.is_empty():
+        # Preserve dateless inventory/stock snapshot rows when date filters are active
+        # so relational POS stock anomalies aren't dropped by default 28d/7d presets.
+        dateless_inv = None
+        has_date_bound = any(
+            getattr(base_filters, attr, None) is not None
+            for attr in ("date_from", "date_to", "month", "year", "day")
+        )
+        if has_date_bound and "txn_type" in work_df.columns and "date" in work_df.columns:
+            t_low = work_df["txn_type"].fillna("").astype(str).str.strip().str.casefold()
+            inv_mask = t_low.isin({"inventory", "stock", "opening_stock", "closing_stock"}) & pd.to_datetime(work_df["date"], errors="coerce").isna()
+            if inv_mask.any():
+                dateless_inv = work_df.loc[inv_mask].copy()
         work_df, _ = apply_filters(work_df, base_filters)
+        if dateless_inv is not None and not dateless_inv.empty:
+            work_df = pd.concat([work_df, dateless_inv], ignore_index=True)
         work_df = work_df.copy()
         work_df.attrs = attrs
 
     scan_res = detect_all_anomalies(work_df, domain=eff_domain)
     scan_res.scope = scope
+    triage_map = load_triage_map(eff_domain)
     for rec in scan_res.anomalies:
         rec.scope = scope
+        t_entry = triage_map.get(str(rec.id))
+        if t_entry:
+            rec.triage_status = t_entry.get("triage_status", "open")
+            rec.triage_note = t_entry.get("triage_note")
+            rec.triage_updated_at = t_entry.get("triage_updated_at")
 
     if include_explanations and scan_res.anomalies:
         explain_all(scan_res.anomalies, max_items=max(50, len(scan_res.anomalies)), use_llm=False)
 
+    scan_payload = scan_res.to_dict()
     cache_key = _scope_cache_key(
         eff_domain,
         meta["source_path"],
@@ -509,7 +625,19 @@ def run_unified_anomaly_scan(
         scope.range_preset,
         base_filters.as_dict(),
     )
-    _save_scan_to_archive(cache_key, scan_res.to_dict())
+    _save_scan_to_archive(cache_key, scan_payload)
+    # Also index under business_filters (pre-range-resolution) so Detail Drawer lookups hit O(1) cache!
+    alt_key = _scope_cache_key(
+        eff_domain,
+        meta["source_path"],
+        meta["revision"],
+        scope.range_preset,
+        biz_filters,
+    )
+    if alt_key != cache_key:
+        with _CACHE_LOCK:
+            _MEMORY_SCAN_CACHE[alt_key] = _sanitize_for_json(scan_payload)
+            _MEMORY_SCAN_CACHE.move_to_end(alt_key)
     return scan_res
 
 
@@ -713,8 +841,8 @@ def _resolve_report_meta_finding(report_id: str, domain: str, finding_id: str) -
             source_label=meta.get("source_file") or rep_source,
             revision=rep_rev,
             range_preset=(saved_scan.get("scope") or {}).get("range_preset"),
-            date_from=(meta.get("period") or {}).get("date_from"),
-            date_to=(meta.get("period") or {}).get("date_to"),
+            date_from=(meta.get("period") or {}).get("start") or (meta.get("period") or {}).get("date_from"),
+            date_to=(meta.get("period") or {}).get("end") or (meta.get("period") or {}).get("date_to"),
             business_filters=rep_filters,
         )
         rec = _record_from_dict(matched, default_scope=default_scope)
@@ -841,6 +969,18 @@ def resolve_finding_detail(
         matched = next((a for a in cached_scan.get("anomalies") or [] if str(a.get("id") or "") == str(finding_id)), None)
 
     if matched is None:
+        # Fallback to archived scan matching live revision before rescanning
+        archived_hit = _find_in_archived_revision(
+            domain=eff_domain,
+            source_path=target_path,
+            revision=live_rev,
+            finding_id=finding_id,
+        )
+        if archived_hit:
+            matched = archived_hit["finding"]
+            scan_scope = matched.get("scope") or archived_hit["scan"].get("scope") or {}
+
+    if matched is None:
         df = _load_source_df(target_path, eff_domain)
         scan_res = run_unified_anomaly_scan(
             df,
@@ -860,6 +1000,7 @@ def resolve_finding_detail(
             detail=f"Anomaly finding '{finding_id}' was not found in domain '{eff_domain}' for source '{target_path}'.",
         )
 
+    matched = apply_triage_to_finding(dict(matched), load_triage_map(eff_domain))
     paged_rec, pagination = _paginate_finding_dict(matched, page=page, page_size=page_size)
     return _sanitize_for_json({
         "finding": paged_rec,

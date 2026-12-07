@@ -211,12 +211,17 @@ def build_fact_dossier(
             lines.append(f"- {pname}: {curr} {val:,.2f}")
 
     if report_data.category_margins:
-        lines.append("\n[CATEGORY MARGINS]")
+        is_share_only = all(bool(cm.get("is_revenue_share")) for cm in report_data.category_margins)
+        lines.append("\n[CATEGORY REVENUE SHARE]" if is_share_only else "\n[CATEGORY MARGINS]")
         for cm in report_data.category_margins[:8]:
             cat = cm.get("category") or cm.get("name")
-            mp = float(cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
             rev = float(cm.get("revenue") or cm.get("amount") or 0.0)
-            lines.append(f"- {cat}: margin={mp:.1f}%, revenue={curr} {rev:,.2f}")
+            if is_share_only or cm.get("is_revenue_share"):
+                sp = float(cm.get("share_pct") or cm.get("margin_pct") or 0.0)
+                lines.append(f"- {cat}: revenue_share={sp:.1f}%, revenue={curr} {rev:,.2f}")
+            else:
+                mp = float(cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
+                lines.append(f"- {cat}: margin={mp:.1f}%, revenue={curr} {rev:,.2f}")
 
     if report_data.top_products:
         lines.append("\n[TOP PRODUCTS]")
@@ -245,9 +250,13 @@ def build_fact_dossier(
             lines.append(f"- {name}: {curr} {float(pm.get('revenue') or pm.get('amount') or 0.0):,.2f}")
 
     if report_data.top_debtors:
-        lines.append("\n[TOP CUSTOMER DEBTORS]")
-        for d in report_data.top_debtors[:5]:
-            lines.append(f"- {d.get('customer')}: {curr} {float(d.get('balance') or 0.0):,.2f}")
+        lines.append("\n[TOP CUSTOMER DEBTORS (ANONYMIZED)]")
+        for d_idx, d in enumerate(report_data.top_debtors[:5], start=1):
+            raw_cust = str(d.get("customer") or "")
+            redacted_cust = _safe_text(raw_cust)
+            redacted_tags = re.findall(r"\[REDACTED_[A-Z_]+\]", redacted_cust)
+            tag_suffix = f" ({' '.join(redacted_tags)})" if redacted_tags else ""
+            lines.append(f"- Debtor #{d_idx}{tag_suffix}: {curr} {float(d.get('balance') or 0.0):,.2f}")
 
     if report_data.anomalies:
         lines.append(f"\n[FLAGGED ANOMALIES] total={len(report_data.anomalies)}")
@@ -308,7 +317,7 @@ def run_online_sql_drilldowns(
         return []
 
     try:
-        db_paths, db_tables = _resolve_db_tables(None, [source_path])
+        db_paths, db_tables = _resolve_db_tables(None, [source_path], domain=domain)
         if not db_paths:
             return []
         schema_ctx = _safe_text(_build_schema_context(db_paths, db_tables)[:5000])
@@ -391,18 +400,29 @@ def run_online_sql_drilldowns(
 
 
 def _build_online_system_prompt(domain: str, currency: str) -> str:
-    is_ecom = str(domain or "").strip().lower() == "ecommerce"
+    dom = str(domain or "").strip().lower()
+    is_ecom = dom == "ecommerce"
+    is_fin = dom in ("finance", "home_finance")
     domain_role = (
         "Chief E-Commerce Merchandising & Growth Strategist"
         if is_ecom
-        else "Senior Pharmacy Operations, Inventory & Retail Finance Director"
+        else (
+            "Chief Financial Officer (CFO) & SME Accounting Controller"
+            if is_fin
+            else "Senior Pharmacy Operations, Inventory & Retail Finance Director"
+        )
     )
     domain_focus_hints = (
         "Connect GMV, discount leakage, refund concentration on specific SKUs, fulfillment friction, "
         "repeat-buyer loyalty, product ratings, and SKU profitability into sharp commercial decisions."
         if is_ecom
-        else "Connect revenue/margin movement, near-expiry capital risk, stockout urgency, dead stock working capital, "
-        "supplier credit maturities, branch/cashier execution, and receivables into decisive pharmacy owner actions."
+        else (
+            "Connect income vs. operating expenses, EBITDA, net savings rate, cash-flow balance, "
+            "tax/GST exposure, vendor concentration, and ledger anomalies into decisive financial controller actions."
+            if is_fin
+            else "Connect revenue/margin movement, near-expiry capital risk, stockout urgency, dead stock working capital, "
+            "supplier credit maturities, branch/cashier execution, and receivables into decisive pharmacy owner actions."
+        )
     )
     return (
         f"You are a {domain_role} writing a high-impact, dynamic executive business report.\n"

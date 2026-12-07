@@ -46,7 +46,7 @@ _COMPLEX_QUERY_RE = re.compile(
 
 
 _EXTERNAL_WORLD_RE = re.compile(
-    r"\b(weather|temperature|rain|forecast|humidity|wind|stock\s+market|share\s+price|crypto|bitcoin|news|cricket|football|election)\b",
+    r"\b(weather|weather\s+forecast|temperature|rain|humidity|wind|stock\s+market|share\s+price|crypto|bitcoin|news|cricket|football|election)\b",
     re.IGNORECASE,
 )
 
@@ -102,8 +102,60 @@ def _normalize_dataframe_dates(df: Any) -> Any:
     return df
 
 
+def _normalize_dataframe_numbers(df: Any) -> Any:
+    """Safely convert currency/comma/percent-formatted numeric string columns into numeric types for SQLite."""
+    import pandas as pd
+    from app.connectors.csv_excel import _identifier_converters
+
+    if df is None or df.empty:
+        return df
+    df = df.copy()
+    protected = set(_identifier_converters(df.columns))
+    for col in df.columns:
+        col_str = str(col)
+        if col in protected or re.search(r"(?:^id$|_id$|code$|sku$|barcode$|phone|mobile|cnic|zip|postal|batch|lot|date|time|expir)", col_str, re.IGNORECASE):
+            continue
+        series = df[col]
+        if not (series.dtype == object or pd.api.types.is_string_dtype(series)):
+            continue
+        non_null = series.dropna().astype(str).str.strip()
+        non_null = non_null[non_null != ""]
+        if non_null.empty:
+            continue
+        # Never touch leading-zero codes or 16+ digit identifiers
+        if non_null.str.match(r"^0\d+").any() or non_null.str.match(r"^[+-]?\d{16,}$").any():
+            continue
+        # Strip common currency prefixes/symbols, commas, and trailing %
+        cleaned = (
+            non_null
+            .str.replace(r"^(?:PKR|Rs\.?|USD|EUR|GBP|AED|SAR|\$|£|€)\s*", "", regex=True, case=False)
+            .str.replace(",", "", regex=False)
+            .str.replace(r"%$", "", regex=True)
+            .str.strip()
+        )
+        parsed = pd.to_numeric(cleaned, errors="coerce")
+        if parsed.notna().mean() >= 0.9:
+            full_cleaned = (
+                series.astype(str).str.strip()
+                .str.replace(r"^(?:PKR|Rs\.?|USD|EUR|GBP|AED|SAR|\$|£|€)\s*", "", regex=True, case=False)
+                .str.replace(",", "", regex=False)
+                .str.replace(r"%$", "", regex=True)
+                .str.strip()
+            )
+            df[col] = pd.to_numeric(full_cleaned, errors="coerce").where(series.notna(), None)
+    return df
+
+
+_TABULAR_FILE_EXTS = {
+    ".csv", ".tsv", ".txt",
+    ".xlsx", ".xls", ".xlsm",
+    ".json", ".jsonl",
+    ".sqlite", ".db", ".sqlite3", ".stardb",
+}
+
+
 def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, Path, List[str]]]:
-    """Materialize a CSV/Excel file (all non-empty sheets) into an encrypted-at-rest cached SQLite file."""
+    """Materialize any tabular/semi-structured file (CSV, TSV, Excel multi-sheet, JSON/JSONL, SQLite, Tally) into a read-only SQLite source."""
     import io
     import pandas as pd
     from app.core.config import settings
@@ -115,19 +167,75 @@ def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, 
         open_readonly_sqlite,
     )
 
-    fp = Path(str(getattr(rec, "file_path", "") or ""))
+    raw_fp = str(getattr(rec, "file_path", "") or "")
+    fid = _sanitize_sql_ident(str(getattr(rec, "file_id", "") or "tab"), fallback="tab")
+    db_name = f"tab_{fid}"
+
+    # Support Tally cached snapshots (tally:// / tally+odbc://)
+    if raw_fp.startswith(("tally://", "tally+odbc://")):
+        try:
+            from app.connectors.tally import load_tally_snapshot
+            df = load_tally_snapshot(raw_fp, getattr(rec, "table_name", None))
+            if df is None or df.empty:
+                return None
+            df = _normalize_dataframe_numbers(_normalize_dataframe_dates(df))
+            tbl_name = _sanitize_sql_ident(str(getattr(rec, "filename", "") or "tally_ledger"), fallback="tally_ledger")
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            use_enc = bool(getattr(settings, "encryption_enabled", True))
+            suffix = ".sqlite3.enc" if use_enc else ".sqlite3"
+            sqlite_path = cache_dir / f"{fid}_tally_ms3{suffix}"
+            tmp_path = sqlite_path.with_suffix(".tmp")
+            if use_enc:
+                mem = sqlite3.connect(":memory:", timeout=5.0)
+                try:
+                    df.to_sql(tbl_name, mem, if_exists="replace", index=False)
+                    mem.commit()
+                    enc_bytes = encrypt_bytes(mem.serialize())
+                finally:
+                    mem.close()
+                tmp_path.write_bytes(enc_bytes)
+            else:
+                conn = sqlite3.connect(str(tmp_path), timeout=5.0)
+                try:
+                    df.to_sql(tbl_name, conn, if_exists="replace", index=False)
+                    conn.commit()
+                finally:
+                    conn.close()
+            tmp_path.replace(sqlite_path)
+            invalidate_sqlite_cache(sqlite_path)
+            return db_name, sqlite_path, [tbl_name]
+        except Exception:
+            return None
+
+    fp = Path(raw_fp)
     ext = fp.suffix.lower()
-    if ext not in {".csv", ".xlsx", ".xls"} or not fp.is_file():
+    if ext not in _TABULAR_FILE_EXTS or not fp.is_file():
+        return None
+
+    # Direct SQLite / StarDB file uploaded as a file: attach read-only without copying
+    if ext in {".sqlite", ".db", ".sqlite3", ".stardb"}:
+        try:
+            conn = open_readonly_sqlite(fp, timeout=2.0)
+            try:
+                tbls = [
+                    r[0] for r in conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                    ).fetchall()
+                ]
+            finally:
+                conn.close()
+            if tbls:
+                return db_name, fp, tbls
+        except Exception:
+            return None
         return None
 
     stat = fp.stat()
-    fid = _sanitize_sql_ident(str(getattr(rec, "file_id", "") or fp.stem), fallback="tab")
-    db_name = f"tab_{fid}"
     default_tbl = _sanitize_sql_ident(fp.stem, fallback="records")
     cache_dir.mkdir(parents=True, exist_ok=True)
     use_enc = bool(getattr(settings, "encryption_enabled", True))
     suffix = ".sqlite3.enc" if use_enc else ".sqlite3"
-    sqlite_path = cache_dir / f"{fid}_{stat.st_mtime_ns}_{stat.st_size}_ms2{suffix}"
+    sqlite_path = cache_dir / f"{fid}_{stat.st_mtime_ns}_{stat.st_size}_ms3{suffix}"
     if sqlite_path.exists():
         conn = open_readonly_sqlite(sqlite_path, timeout=2.0)
         try:
@@ -137,20 +245,51 @@ def _materialize_tabular_file(rec: Any, cache_dir: Path) -> Optional[Tuple[str, 
         if tbls:
             return db_name, sqlite_path, tbls
 
-    raw = decrypt_file_to_bytes(str(fp)) if is_encrypted_file(str(fp)) else fp.read_bytes()
-    if ext == ".csv":
-        df = pd.read_csv(io.BytesIO(raw))
-        sheets = {default_tbl: _normalize_dataframe_dates(df)} if df is not None and not df.empty else {}
-    else:
-        book = pd.read_excel(io.BytesIO(raw), sheet_name=None)
-        non_empty = [(k, v) for k, v in (book or {}).items() if v is not None and not v.empty]
+    sheets: Dict[str, Any] = {}
+    if ext in {".csv", ".tsv", ".txt"}:
+        df = None
+        try:
+            from app.connectors.csv_excel import CSVConnector
+            df = CSVConnector(str(fp)).fetch()
+        except Exception:
+            raw = decrypt_file_to_bytes(str(fp)) if is_encrypted_file(str(fp)) else fp.read_bytes()
+            sep = "\t" if ext == ".tsv" else ","
+            df = pd.read_csv(io.BytesIO(raw), sep=sep)
+        if df is not None and not df.empty:
+            sheets = {default_tbl: _normalize_dataframe_numbers(_normalize_dataframe_dates(df))}
+    elif ext in {".xlsx", ".xls", ".xlsm"}:
+        try:
+            from app.connectors.csv_excel import ExcelConnector
+            xl_conn = ExcelConnector(str(fp))
+            sheet_names = xl_conn.list_sheets()
+            non_empty = []
+            for sname in sheet_names:
+                try:
+                    sdf = xl_conn.fetch(sheet_name=sname)
+                    if sdf is not None and not sdf.empty:
+                        non_empty.append((sname, sdf))
+                except Exception:
+                    continue
+        except Exception:
+            raw = decrypt_file_to_bytes(str(fp)) if is_encrypted_file(str(fp)) else fp.read_bytes()
+            book = pd.read_excel(io.BytesIO(raw), sheet_name=None)
+            non_empty = [(k, v) for k, v in (book or {}).items() if v is not None and not v.empty]
         if len(non_empty) == 1:
-            sheets = {default_tbl: _normalize_dataframe_dates(non_empty[0][1])}
+            sheets = {default_tbl: _normalize_dataframe_numbers(_normalize_dataframe_dates(non_empty[0][1]))}
         else:
             sheets = {
-                _sanitize_sql_ident(k, fallback=f"sheet_{idx}"): _normalize_dataframe_dates(v)
+                _sanitize_sql_ident(k, fallback=f"sheet_{idx}"): _normalize_dataframe_numbers(_normalize_dataframe_dates(v))
                 for idx, (k, v) in enumerate(non_empty, start=1)
             }
+    elif ext in {".json", ".jsonl"}:
+        try:
+            from app.connectors.json import JSONConnector
+            df = JSONConnector(str(fp)).fetch()
+            if df is not None and not df.empty:
+                sheets = {default_tbl: _normalize_dataframe_numbers(_normalize_dataframe_dates(df))}
+        except Exception:
+            return None
+
     if not sheets:
         return None
 
@@ -187,7 +326,7 @@ def has_tabular_file_scope(
     source_files: Optional[Sequence[str]] = None,
     domain: Optional[str] = None,
 ) -> bool:
-    """Return True when the selected scope (or active domain fallback) resolves to local CSV/Excel files (and no sql:// DBs)."""
+    """Return True when the selected scope (or active domain fallback) resolves to local files (and no sql:// DBs)."""
     from app.ingestion.registry import file_registry
 
     selected_records = []
@@ -212,9 +351,11 @@ def has_tabular_file_scope(
     has_tab = False
     for rec in selected_records:
         fp = str(getattr(rec, "file_path", "") or "")
-        if fp.startswith("sql://"):
+        if fp.startswith(("sql://", "db://")):
             return False
-        if Path(fp).suffix.lower() in {".csv", ".xlsx", ".xls"} and Path(fp).is_file():
+        if fp.startswith(("tally://", "tally+odbc://")):
+            has_tab = True
+        elif Path(fp).suffix.lower() in _TABULAR_FILE_EXTS and Path(fp).is_file():
             has_tab = True
     return has_tab
 
@@ -229,25 +370,78 @@ def _resolve_db_tables(
     from app.ingestion.registry import file_registry
 
     facts_dir = Path(settings.storage_dir) / "home_facts"
+    norm_domain = str(domain).strip().casefold() if domain else None
     selected_records = []
     if file_ids:
         for fid in file_ids:
             rec = file_registry.get_file_by_id(fid)
             if rec:
+                rec_dom = str(getattr(rec, "domain", None) or "").strip().casefold()
+                if norm_domain and rec_dom and rec_dom != norm_domain:
+                    continue
                 selected_records.append(rec)
     elif source_files:
-        by_path = {f.file_path: f for f in file_registry.list_files()}
+        registered = file_registry.list_files(domain=domain)
+        by_path = {f.file_path: f for f in registered}
+        seen_ids = set()
         for sp in source_files:
-            if sp in by_path:
-                selected_records.append(by_path[sp])
+            sp_str = str(sp or "").strip()
+            if sp_str.startswith("db://"):
+                db_names = {
+                    part.strip().casefold()
+                    for part in sp_str[len("db://"):].split(",")
+                    if part.strip()
+                }
+                for rec in registered:
+                    fp = str(getattr(rec, "file_path", "") or "")
+                    rec_db = str(getattr(rec, "database_name", "") or "").strip().casefold()
+                    rec_grp = str(getattr(rec, "group_name", "") or "").strip().casefold()
+                    fp_db = fp[len("sql://"):].split("/", 1)[0].strip().casefold() if fp.startswith("sql://") else ""
+                    if (
+                        fp.startswith("sql://")
+                        and getattr(rec, "status", "active") == "active"
+                        and (rec_db in db_names or rec_grp in db_names or fp_db in db_names)
+                    ):
+                        fid_key = getattr(rec, "file_id", fp)
+                        if fid_key not in seen_ids:
+                            seen_ids.add(fid_key)
+                            selected_records.append(rec)
+            elif sp_str in by_path:
+                rec = by_path[sp_str]
+                fid_key = getattr(rec, "file_id", sp_str)
+                if fid_key not in seen_ids:
+                    seen_ids.add(fid_key)
+                    selected_records.append(rec)
     else:
+        from app.core.config import get_default_domain
+        effective_domain = domain or get_default_domain()
         selected_records = [
-            f for f in file_registry.list_files(domain=domain)
+            f for f in file_registry.list_files(domain=effective_domain)
             if getattr(f, "status", "active") == "active"
         ]
 
     db_tables: Dict[str, List[str]] = {}
     db_paths: Dict[str, Path] = {}
+    fallback_db_names: List[str] = []
+
+    # Collect explicit db:// or bare connected DB names in case file_registry has no table rows yet
+    for sp in source_files or []:
+        sp_str = str(sp or "").strip()
+        if sp_str.startswith("db://"):
+            for part in sp_str[len("db://"):].split(","):
+                if part.strip():
+                    fallback_db_names.append(part.strip())
+    for fid in file_ids or []:
+        fid_str = str(fid or "").strip()
+        if fid_str.startswith("db://"):
+            for part in fid_str[len("db://"):].split(","):
+                if part.strip():
+                    fallback_db_names.append(part.strip())
+        elif file_registry.get_file_by_id(fid_str) is None:
+            conn_rec = file_registry.get_db_connection(fid_str)
+            if conn_rec and (not norm_domain or str(conn_rec.domain or "").strip().casefold() == norm_domain):
+                fallback_db_names.append(conn_rec.database_name)
+
     for rec in selected_records:
         fp = str(getattr(rec, "file_path", "") or "")
         if fp.startswith("sql://"):
@@ -267,6 +461,37 @@ def _resolve_db_tables(
                 for tbl_name in tbl_names:
                     if tbl_name not in db_tables[db_name]:
                         db_tables[db_name].append(tbl_name)
+
+    # Resolve any connected DB names (e.g. db://PharmacyPOS) directly from home_facts SQLite cache
+    for raw_db in fallback_db_names:
+        if any(k.casefold() == raw_db.casefold() for k in db_tables):
+            continue
+        safe_name = "".join(c for c in raw_db if c.isalnum() or c in ("_", "-")).lower()
+        candidates = [
+            facts_dir / f"{safe_name}.sqlite3.enc",
+            facts_dir / f"{raw_db}.sqlite3.enc",
+            facts_dir / f"{safe_name}.sqlite3",
+            facts_dir / f"{raw_db}.sqlite3",
+        ]
+        found = next((p for p in candidates if p.is_file()), None)
+        if found is not None:
+            try:
+                from app.security.crypto import open_readonly_sqlite
+                conn = open_readonly_sqlite(found, timeout=2.0)
+                try:
+                    tbls = [
+                        r[0] for r in conn.execute(
+                            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                        ).fetchall()
+                    ]
+                finally:
+                    conn.close()
+                if tbls:
+                    db_key = _sanitize_sql_ident(raw_db, fallback="db")
+                    db_paths[db_key] = found
+                    db_tables[db_key] = tbls
+            except Exception:
+                pass
 
     for db_name in list(db_tables.keys()):
         if db_name in db_paths:
@@ -322,7 +547,7 @@ def _role_hints_for_db(db_name: str, db_path: Optional[Path] = None, tables: Opt
                         cmap = {c.lower(): c for c in cnames}
                         amt = next((cmap[k] for k in ("nettotalamount", "grand_total", "grandtotal", "netpayable", "net_payable", "invoice_total", "total_amount", "totalamount", "bill_amount", "net_amount", "total_price", "totalprice", "total_revenue", "revenue", "sales_amount", "total_sales", "amount", "sub_total", "total") if k in cmap), None)
                         dt = next((cmap[k] for k in ("invoicedatetime", "invoicedate", "invoice_date", "bill_date", "billdate", "purchase_date", "sale_date", "time_stamp", "date", "transaction_date", "order_date", "expirydate", "expiry_date") if k in cmap), None)
-                        stock_c = next((cmap[k] for k in ("currentstockunits", "stockunits", "stock_units", "quantity_on_hand", "qty_on_hand", "on_hand", "available_stock", "stock") if k in cmap), None)
+                        stock_c = next((cmap[k] for k in ("currentstockunits", "stockunits", "stock_units", "stockquantity", "stock_quantity", "stock_qty", "quantity_on_hand", "qty_on_hand", "on_hand", "available_stock", "stock") if k in cmap), None)
                         if ("sales" in tl or "invoice" in tl) and ("header" in tl or "bill" in tl or "nettotalamount" in cmap or "grand_total" in cmap):
                             paid_c = next((cmap[k] for k in ("paidamount", "paid_amount", "paid", "amountpaid") if k in cmap), None)
                             bal_c = next((cmap[k] for k in ("balanceamount", "balance_amount", "amount_due", "balance") if k in cmap), None)
@@ -374,6 +599,13 @@ def _role_hints_for_db(db_name: str, db_path: Optional[Path] = None, tables: Opt
             links = spec.get("links") or []
             l_str = f" | links={links}" if links else ""
             hints[str(tbl)] = f"{role_name}: {f_str}{l_str}" if f_str else str(role_name)
+        if db_name.casefold() == "inventory":
+            hints.setdefault("tbl_2", "categories: id=ID, name=NAME")
+            hints.setdefault("tbl_16", "expense_categories: id=ID, name=NAME")
+            hints.setdefault("tbl_17", "expenses: id=ID, date=DATED, amount=AMOUNT, category_id=CATEGORY_ID, description=DESCRIPTION")
+            hints.setdefault("tbl_25", "shifts: user=USER_NAME, start=START_TIME, stop=STOP_TIME, end_cash=END_CASH_BALANCE, diff=DIFFERENCE")
+        elif db_name.casefold() == "sales":
+            hints.setdefault("tbl_23", "payments: transaction_id=TRANSACTION_ID, payment_method=PAYMENT_NAME")
         return hints
     except Exception:
         return {}
@@ -403,7 +635,10 @@ def _build_schema_context(
         tables = db_tables.get(db_name, [])
         hints = _role_hints_for_db(db_name, db_path, tables)
         if hints and db_name in ("inventory", "sales"):
-            ordered_tables = [t for t in tables if t in hints or t == "tbl_2"]
+            # Keep hinted business tables first, followed by other non-empty tables
+            hinted = [t for t in tables if t in hints]
+            others = [t for t in tables if t not in hints]
+            ordered_tables = hinted + others
         else:
             def _role_rank(t: str) -> tuple[int, str]:
                 h = hints.get(t, "")
@@ -564,7 +799,7 @@ def _prune_schema_for_question(
     # Map common domain terms to structural table roles
     role_boosts = {
         "sales_headers": {"sale", "sales", "revenue", "bill", "bills", "invoice", "invoices", "cashier", "client", "doctor", "patient", "paid", "balance", "discount", "total", "average", "transaction", "transactions", "month", "daily", "monthly"},
-        "sales_lines": {"product", "products", "medicine", "medicines", "drug", "drugs", "item", "items", "unit", "units", "qty", "quantity", "salt", "generic", "batch", "loose", "sold", "top", "bottom"},
+        "sales_lines": {"product", "products", "medicine", "medicines", "drug", "drugs", "item", "items", "unit", "units", "qty", "quantity", "salt", "generic", "batch", "loose", "sold", "top", "bottom", "dawai", "dawaiyan", "bikne", "bikri", "ziada", "zyada", "konsi", "konse"},
         "products": {"product", "products", "medicine", "medicines", "drug", "drugs", "stock", "inventory", "reorder", "mrp", "price", "manufacturer", "salt", "generic", "controlled", "category", "group", "location", "rack"},
         "inventory": {"stock", "inventory", "batch", "batches", "lot", "expir", "expiry", "expired", "reorder", "location", "warehouse", "rack", "cost", "purchase_price", "margin"},
         "purchase_headers": {"purchase", "purchases", "supplier", "suppliers", "vendor", "vendors", "payable", "procure", "grn", "order"},
@@ -572,6 +807,9 @@ def _prune_schema_for_question(
         "suppliers": {"supplier", "suppliers", "vendor", "vendors", "distributor", "payable", "city", "adda"},
         "customers": {"customer", "customers", "patient", "patients", "khata", "cnic", "mobile", "phone"},
         "doctors": {"doctor", "doctors", "prescriber", "clinic", "hospital", "specialization"},
+        "expenses": {"expense", "expenses", "kharcha", "spending", "overhead", "rent", "salary", "utilities", "cost"},
+        "prescriptions": {"prescription", "prescriptions", "patient", "patients", "diagnosis", "medication", "dosage", "adherence", "age", "gender"},
+        "categories": {"category", "categories", "group", "margin", "profit"},
     }
 
     scored: List[Tuple[float, str]] = []
@@ -811,6 +1049,7 @@ def answer_with_dynamic_sql(
     source_files: Optional[Sequence[str]] = None,
     *,
     interactive: bool = False,
+    domain: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Dynamically translate a question into read-only SQLite SQL over selected sources."""
     if _EXTERNAL_WORLD_RE.search(str(question or "")):
@@ -826,13 +1065,15 @@ def answer_with_dynamic_sql(
         stock_growth_horizon_days,
         try_compound_growth_and_stock_sql,
         try_period_comparison_sql,
+        try_single_period_total_sql,
+        try_entity_ranking_sql,
         try_multipart_summary_sql,
         sanitize_sqlite_syntax,
         build_source_citations,
         format_verified_sql_answer,
     )
 
-    db_paths, db_tables = _resolve_db_tables(file_ids, source_files)
+    db_paths, db_tables = _resolve_db_tables(file_ids, source_files, domain=domain)
     is_stock_growth = stock_growth_horizon_days(question) is not None
     if not db_paths and not is_stock_growth:
         print(f"[dynamic_sql] no db_paths for file_ids={file_ids} source_files={source_files}", flush=True)
@@ -859,7 +1100,8 @@ def answer_with_dynamic_sql(
             "sources": _cite(None),
         }
 
-    if interactive:
+    schema_text = _build_schema_context(db_paths, db_tables)
+    if not schema_text and interactive:
         schema_lines = []
         for table in schema_meta.get("tables", []):
             date_hint = ""
@@ -870,8 +1112,6 @@ def answer_with_dynamic_sql(
         relationships = schema_meta.get("relationships", [])
         if relationships:
             schema_text += "\nKnown join candidates: " + "; ".join(relationships)
-    else:
-        schema_text = _build_schema_context(db_paths, db_tables)
     if not schema_text:
         print(f"[dynamic_sql] empty schema_text for db_paths={db_paths}", flush=True)
         if interactive:
@@ -909,6 +1149,8 @@ def answer_with_dynamic_sql(
     # Schema-driven deterministic solvers for complex multi-step / comparison / multi-part queries
     for solver in (
         try_period_comparison_sql,
+        try_single_period_total_sql,
+        try_entity_ranking_sql,
         try_multipart_summary_sql,
     ):
         try:
@@ -1033,46 +1275,70 @@ def answer_with_dynamic_sql(
                 if fields:
                     mappings.append(f"{name} is {database} {role}: {', '.join(fields)}")
         if mappings:
-            schema_text = "Registered field meanings:\n" + "\n".join(mappings) + "\n\n" + schema_text
+            pruned_interactive = "Registered field meanings:\n" + "\n".join(mappings) + "\n\n" + _prune_schema_for_question(
+                question, schema_text, schema_meta, max_tables=12 if is_online_llm else 7
+            )
+        else:
+            pruned_interactive = _prune_schema_for_question(
+                question, schema_text, schema_meta, max_tables=12 if is_online_llm else 7
+            )
         mapped = ASAAN["inventory"]
         purchase, supplier = mapped["purchase_headers"], mapped["suppliers"]
         purchase_name, supplier_name = f'inventory.{purchase["table"]}', f'inventory.{supplier["table"]}'
         purchase_fields, supplier_fields = purchase["fields"], supplier["fields"]
         has_supplier_spend = (
-            {purchase_fields["supplier_id"], purchase_fields["amount"]} <= available.get(purchase_name, set())
+            bool(re.search(r"\b(?:suppliers?|vendors?|wholesalers?|distributors?)\b", question, re.I))
+            and bool(re.search(r"\b(?:rank|top|bottom|most|least|highest|lowest|largest|smallest|biggest|cheapest)\b", question, re.I))
+            and {purchase_fields["supplier_id"], purchase_fields["amount"]} <= available.get(purchase_name, set())
             and {supplier_fields["id"], supplier_fields["name"]} <= available.get(supplier_name, set())
         )
         if has_supplier_spend:
-            schema_text += (
+            pruned_interactive += (
                 f'\nPurchase order totals: {purchase_name}.{purchase_fields["amount"]}. '
                 f'Supplier join: {purchase_name}.{purchase_fields["supplier_id"]} = {supplier_name}.{supplier_fields["id"]}. '
                 "Order totals are not proof of supplier payments."
             )
+        distinct_line = (
+            "DISTINCT_COUNT: database.table.physical_column for an unfiltered count of different values across all rows of one selected table.\n"
+            if distinct_scalar else ""
+        )
+        age_group_rule = (
+            "- For 'age group', bucket ages using `CASE WHEN <age_col> <= 17 THEN '0-17' WHEN <age_col> <= 35 THEN '18-35' WHEN <age_col> <= 59 THEN '36-59' ELSE '60+' END AS Age_Group` and GROUP BY `Age_Group`.\n"
+            if re.search(r"\bage\s+group", str(question or ""), re.I) else ""
+        )
         base_prompt = (
             "You are a read-only SQLite query planner. Return exactly one decision for the question.\n"
             "CLARIFY: <one question> if the measure or meaning is ambiguous.\n"
             "UNSUPPORTED: <specific missing field or relationship> if the required facts cannot be computed.\n"
-            "DISTINCT_COUNT: database.table.physical_column for an unfiltered count of different values across all rows of one selected table.\n"
+            + distinct_line
             + ("SUPPLIER_SPEND: highest|lowest <integer> for ranking suppliers by total purchase order amount across all selected records, with no extra filters. "
                "Use highest for most spend and lowest for least spend. Examples: SUPPLIER_SPEND: highest 1 or SUPPLIER_SPEND: lowest 1. "
                "Never choose it for actual payments, balances, an explicit percentage, or a selected period.\n" if has_supplier_spend else "")
-            + "Otherwise return one SQLite SELECT or WITH statement only. Use exact selected names and joins, descriptive aliases, and literals rather than parameters. "
-            "Use only alias.column when a table has an alias. Preserve the requested metric, entity, filters, period, and grouping. "
-            "For rankings, return the named entity and its measure. Purchase orders, payments, stock, sales units and revenue are distinct. "
-            "For the number of different values in a field use COUNT(DISTINCT physical_column) and return a single row without GROUP BY, unless the user explicitly requests a per-group breakdown.\n"
+            + "Otherwise return ONE SQLite SELECT or WITH statement ONLY (no markdown prose).\n"
+            "Rules:\n"
+            "- Use exact `<db>.<table>` and exact column names from Selected schema (never invent columns or use backticks).\n"
+            "- For sales/revenue/purchase/expense totals (including phrasing like 'sale of September', 'September sales', 'sales in August', 'aaj ki sale'), ALWAYS aggregate with `SUM(...)` on the table's exact bill/line total column from Selected schema — NEVER invent column names, NEVER return raw individual invoice rows unless the user explicitly asks to 'list' or 'show all' invoices/transactions, and NEVER sum an unpaid/due/balance column unless the user explicitly asks for unpaid/due balance.\n"
+            "- Do NOT add extra `WHERE` filters (such as `IsControlledDrug = 1` or `discount > 0`) that the user did not ask for.\n"
+            "- Prefer a single clean `SELECT ... JOIN ... GROUP BY ... ORDER BY ...` query; never reference a CTE column name on a different base table alias.\n"
+            "- Use `COALESCE(IsCancelled, 0) = 0` or `COALESCE(RETURNED, 0) = 0` when that column exists.\n"
+            "- If a table has a `txn_type` column containing mixed types (e.g. `['sale', 'purchase', 'refund']`), filter `LOWER(txn_type) = 'sale'` for sales/revenue questions (or `'purchase'` for purchases) WITHOUT grouping by `txn_type` unless asked.\n"
+            "- For overall totals/counts/averages (without 'by'/'per'/'each'), return a single aggregate row WITHOUT `GROUP BY`.\n"
+            "- For breakdowns (`by ...`, `each ...`) and rankings (`top N`, `which ...`, Roman Urdu `sab se ziada bikne wali` = top-selling products), ALWAYS include `GROUP BY` and `ORDER BY <metric> DESC` (with `LIMIT N` or `LIMIT 10` for rankings). When ranking entities (customers, doctors, suppliers, products, invoices), ALWAYS select the human-readable Name/BillNo column alongside the metric and return `LIMIT 5` (or `LIMIT 10` for invoices) rather than `= (SELECT MAX(...))`.\n"
+            "- When joining across two tables/sheets, use the exact matching column listed in Relationships (e.g. `Product_Name = Product_Name` or `ProductCode = Code`) — NEVER join a Name column to an ID column.\n"
+            "- For expenses / kharcha questions, query the expenses table (e.g. `inventory.tbl_17`) using `SUM(AMOUNT)`.\n"
+            + age_group_rule
             + (
-                f"Current local date: today is '{_today_iso}', yesterday is '{_yesterday_iso}'. "
+                f"- Current local date: today is '{_today_iso}', yesterday is '{_yesterday_iso}'. "
                 f"For 'today'/'aaj', filter DATE(<date_col>) = '{_today_iso}' with NO GROUP BY. "
-                f"For 'yesterday'/'kal', filter DATE(<date_col>) = '{_yesterday_iso}' with NO GROUP BY. "
-                f"For counting sales/orders/transactions on a date, use COUNT(DISTINCT <id_col>) or COUNT(*) (never COUNT(DISTINCT <date_col>)).\n"
+                f"For 'yesterday'/'kal', filter DATE(<date_col>) = '{_yesterday_iso}' with NO GROUP BY.\n"
                 if needs_relative_date_rules else ""
             )
-            + f"\nSelected schema:\n{schema_text}\n\nUser question: {question}\nDecision:"
+            + f"\nSelected schema:\n{pruned_interactive}\n\nUser question: {question}\nDecision:"
         )
 
     model_started = time.monotonic()
     try:
-        raw = _call_ollama(base_prompt, model=model, num_predict=320 if interactive else 450, timeout=25.0 if interactive else 60.0)
+        raw = _call_ollama(base_prompt, model=model, num_predict=360 if interactive else 450, timeout=40.0 if interactive else 60.0)
     except Exception as exc:
         print(f"[dynamic_sql] base _call_ollama failed: {exc}", flush=True)
         if is_online_llm:
@@ -1139,8 +1405,10 @@ def answer_with_dynamic_sql(
     )
     last_err: Optional[str] = None
     all_tbl_map: Dict[str, str] = {}
+    all_real_tbls: Dict[str, str] = {}
     for _tlist in db_tables.values():
         for _t in _tlist:
+            all_real_tbls[_t.casefold()] = _t
             if _t.lower().startswith("tbl_"):
                 all_tbl_map[_t[4:].lower()] = _t
     attempts = 2 if interactive else 3
@@ -1149,18 +1417,32 @@ def answer_with_dynamic_sql(
             for _short, _full in all_tbl_map.items():
                 if not re.search(rf"\b(?:WITH|,)\s+{re.escape(_short)}\s+AS\b", sql, re.IGNORECASE):
                     sql = re.sub(rf"(\b(?:FROM|JOIN)\s+(?:[A-Za-z_][A-Za-z0-9_]*\.)?){re.escape(_short)}\b", rf"\g<1>{_full}", sql, flags=re.IGNORECASE)
+            # Heal stray hyphens models sometimes insert inside unquoted table names (e.g. e-commerce_... -> ecommerce_...)
+            def _heal_hyphen_tbl(m):
+                raw_ident = m.group(2)
+                if "-" in raw_ident:
+                    cand = raw_ident.replace("-", "").casefold()
+                    if cand in all_real_tbls:
+                        return m.group(1) + all_real_tbls[cand]
+                return m.group(0)
+            sql = re.sub(r"(\b(?:FROM|JOIN)\s+(?:[A-Za-z_][A-Za-z0-9_]*\.)?)([A-Za-z_][A-Za-z0-9_-]*)", _heal_hyphen_tbl, sql, flags=re.IGNORECASE)
             sql = re.sub(r"\b([A-Za-z_][A-Za-z0-9_]*\.)?(IsCancelled|RETURNED|SERVICE_ITEM)\s*=\s*(?:'false'|false\b)", r"COALESCE(\1\2, 0) = 0", sql, flags=re.IGNORECASE)
             cols, rows = _execute_readonly_sql(db_paths, sql, selected_tables=db_tables)
             top_n_match = re.search(r"\b(?:top|bottom|first|which)\s+(\d+)\b", str(question or ""), re.IGNORECASE)
             want_n = int(top_n_match.group(1)) if top_n_match else (
-                5 if re.search(r"\bwhich\s+(?:doctors|products|customers|suppliers|cashiers|items)\b", str(question or ""), re.IGNORECASE) else 0
+                10 if re.search(r"\bwhich\s+(?:invoices|bills|orders)\b", str(question or ""), re.IGNORECASE) else (
+                    5 if re.search(r"\bwhich\s+(?:doctors|products|customers|suppliers|cashiers|items)\b", str(question or ""), re.IGNORECASE) else 0
+                )
             )
-            if not interactive and want_n > 1 and len(rows) == 1 and re.search(r"\bLIMIT\s+1\b", sql, re.IGNORECASE):
+            if want_n > 1 and len(rows) == 1 and re.search(r"\bLIMIT\s+1\b", sql, re.IGNORECASE):
                 sql = re.sub(r"\bLIMIT\s+1\b", f"LIMIT {want_n}", sql, flags=re.IGNORECASE)
+                cols, rows = _execute_readonly_sql(db_paths, sql, selected_tables=db_tables)
+            elif want_n > 1 and len(rows) > want_n and not re.search(r"\bLIMIT\s+\d+\b", sql, re.IGNORECASE) and re.search(r"\bORDER\s+BY\b", sql, re.IGNORECASE):
+                sql = sql.rstrip("; \n\t") + f" LIMIT {want_n}"
                 cols, rows = _execute_readonly_sql(db_paths, sql, selected_tables=db_tables)
             needs_topn_repair = want_n > 1 and len(rows) == 1
             is_empty_or_null = not rows or (len(rows) == 1 and all(v is None for v in rows[0]))
-            if is_empty_or_null and not interactive:
+            if is_empty_or_null:
                 # Generalized deterministic fallback: if an exact string equality filter on a name/text column
                 # returned 0/NULL rows, broaden it to case-insensitive substring matching (`LOWER(col) LIKE '%val%'`).
                 like_sql = re.sub(
@@ -1178,7 +1460,7 @@ def answer_with_dynamic_sql(
                     except Exception:
                         pass
             q_for_scalar = re.sub(r"\bdeduplicated\s+by\s+[a-z0-9_]+\b", "", str(question or ""), flags=re.I)
-            is_scalar_q = bool(re.search(r"\b(total|average|avg|how many|count|projected?|retained|recover)\b", q_for_scalar, re.I)) and not bool(
+            is_scalar_q = bool(re.search(r"\b(total|average|avg|how many|count|projected?|retained|recover|sale\s+of|sales\s+(?:of|in)|revenue\s+(?:of|in)|expenses?\s+(?:of|in)|purchases?\s+(?:of|in))\b", q_for_scalar, re.I)) and not bool(
                 re.search(r"\b(by|per|each|every|break\s*down|breakdown|top|bottom|compare|trend|monthly|daily|weekly|which|who|highest|lowest|list|between|among|versus|vs\.?|prefer|different|80%|gender|age\s+group)\b", q_for_scalar, re.I)
             )
             needs_scalar_repair = is_scalar_q and len(rows) > 1
@@ -1218,8 +1500,12 @@ def answer_with_dynamic_sql(
             needs_agg_repair = (
                 not has_agg
                 and len(rows) > 5
-                and bool(re.search(r"\b(total|revenue|sales|spend|average|avg|count|compare|how much|how many)\b", str(question or ""), re.IGNORECASE))
-                and not bool(re.search(r"\b(list|show all|every|transactions|invoices|records)\b", str(question or ""), re.IGNORECASE))
+                and bool(re.search(
+                    r"\b(total|revenue|sales?|spend|purchases?|expenses?|profit|margin|average|avg|count|compare|how much|how many|bikri|farokht|kharch[ae]y?|munafa|nafa|kitni|kitna|kitne)\b",
+                    str(question or ""),
+                    re.IGNORECASE,
+                ))
+                and not bool(re.search(r"\b(list|show all|every|transactions|invoices|records|details|individual)\b", str(question or ""), re.IGNORECASE))
             )
             needs_pct_repair = (
                 bool(re.search(r"\b(percentage|percent|%)\b", ql))
@@ -1346,21 +1632,44 @@ def answer_with_dynamic_sql(
                 bool(re.search(r"!=\s*0\b", sql))
                 and not bool(re.search(r"\b(non[- ]?zero|not\s+zero|excluding\s+zero|above\s+zero|greater\s+than\s+zero)\b", ql))
             )
+            needs_zero_sales_col_repair = (
+                bool(re.search(r"\b(sales?|revenue|turnover|billed)\b", ql))
+                and not bool(re.search(r"\b(unpaid|due|balance|khata|credit|outstanding|remaining|receivable|payable)\b", ql))
+                and bool(re.search(r"\bSUM\s*\([^)]*(?:amount_due|balance|due_amount|unpaid)\b", sql, re.IGNORECASE))
+                and len(rows) >= 1
+                and all(
+                    all(
+                        (v in (0, 0.0, None))
+                        for v in row[1:]
+                        if isinstance(v, (int, float)) or v is None
+                    )
+                    for row in rows
+                )
+            )
             result_check_failed = (
                 needs_scalar_groupby_repair or needs_topn_repair or needs_pct_repair
                 or needs_pct_change_repair or needs_month_repair or needs_dow_repair
                 or needs_age_group_repair or needs_count_id_repair or needs_per_group_repair
                 or needs_zero_cmp_repair or needs_entity_groupby_repair or needs_null_group_repair
-                or needs_unrequested_nonzero
+                or needs_unrequested_nonzero or needs_zero_sales_col_repair
             )
             shape_check_failed = (
                 needs_agg_repair or needs_scalar_repair or needs_unrequested_join_repair
                 or needs_col_alignment_repair or needs_repeated_bill_col_repair
             )
-            if interactive and (result_check_failed or shape_check_failed):
+            if interactive and (result_check_failed or shape_check_failed) and attempt + 1 >= attempts:
                 return unavailable("I couldn't verify that the generated query uses the requested measure, grouping and filters.", "query_did_not_match_request")
-            if not interactive and (((is_empty_or_null or result_check_failed) and attempt == 0) or (shape_check_failed and attempt < 2)):
-                if needs_unrequested_nonzero:
+            should_repair = (
+                (((is_empty_or_null or result_check_failed) and attempt == 0) or (shape_check_failed and attempt < (1 if interactive else 2)))
+                and attempt + 1 < attempts
+            )
+            if should_repair:
+                if needs_zero_sales_col_repair:
+                    repair_reason = (
+                        f"Your previous query summed an unpaid/due column (`AMOUNT_DUE`/`BALANCE`) and returned 0 for every group:\n{sql}\n\n"
+                        "For sales/revenue totals, sum the bill/line total column (`GRAND_TOTAL`, `SUB_TOTAL`, `NetTotalAmount`, `Total_Amount`, or `TotalAmount`) instead:"
+                    )
+                elif needs_unrequested_nonzero:
                     repair_reason = (
                         f"Your previous query added an unrequested `!= 0` filter:\n{sql}\n\n"
                         "Zero (0) is a valid value (e.g. Stock = 0 is below reorder level). Remove all `!= 0` filters:"
@@ -1481,13 +1790,15 @@ def answer_with_dynamic_sql(
                     f"{repair_reason}"
                 )
                 try:
-                    raw2 = _call_ollama(repair_prompt, model=model, num_predict=480, timeout=45.0)
+                    raw2 = _call_ollama(repair_prompt, model=model, num_predict=360 if interactive else 480, timeout=25.0 if interactive else 45.0)
                     sql2 = sanitize_sqlite_syntax(_extract_sql(raw2))
                     if sql2 and sql2 != sql:
                         sql = sql2
                         continue
                 except Exception:
                     pass
+                if interactive and (result_check_failed or shape_check_failed):
+                    return unavailable("I couldn't verify that the generated query uses the requested measure, grouping and filters.", "query_did_not_match_request")
             citations = _cite(sql, None)
             formatted = format_verified_sql_answer(question, cols, rows, sql, schema_meta, citations)
             return {
@@ -1505,7 +1816,7 @@ def answer_with_dynamic_sql(
             if attempt + 1 < attempts:
                 repair_timeout = 45.0
                 if interactive:
-                    repair_timeout = min(8.0, 25.0 - (time.monotonic() - model_started))
+                    repair_timeout = min(25.0, max(12.0, 55.0 - (time.monotonic() - model_started)))
                     if repair_timeout <= 0 or not isinstance(exc, sqlite3.OperationalError) or "not authorized" in last_err.casefold():
                         break
                 repair_prompt = (
@@ -1536,128 +1847,169 @@ def answer_with_dynamic_sql(
 def summarize_tabular_scope_for_advice(
     file_ids: Optional[Sequence[str]],
     source_files: Optional[Sequence[str]] = None,
+    *,
+    domain: Optional[str] = None,
 ) -> Optional[str]:
     """Build a compact, verified SQLite statistical summary of the selected scope (SQL DBs or CSV/Excel) for advice/recommendation queries."""
-    db_paths, db_tables = _resolve_db_tables(file_ids, source_files)
+    db_paths, db_tables = _resolve_db_tables(file_ids, source_files, domain=domain)
     if not db_paths:
         return None
 
     def _q(ident: str) -> str:
         return '"' + str(ident).replace('"', '""') + '"'
 
-    lines: List[str] = []
+    # Globally prioritize business-critical tables across ALL selected databases
+    # so sales headers/lines always appear before inventory/purchases and never get truncated.
+    all_candidates: List[Tuple[int, str, str, Dict[str, str]]] = []
     for db_name, db_path in db_paths.items():
         tbls = db_tables.get(db_name) or []
-        # Prioritize business-critical tables (sales headers/lines, purchases, products/inventory)
-        # so multi-table databases like Asaan POS (31 tables) summarize real KPIs, not config tables.
         hints = _role_hints_for_db(db_name, db_path, tbls)
-
-        def _table_priority(t: str) -> Tuple[int, str]:
+        for t in tbls:
             h = hints.get(t, "").lower()
             if h.startswith("headers"):
-                return (0, t)
-            if h.startswith("lines"):
-                return (1, t)
-            if h.startswith("purchase_headers"):
-                return (2, t)
-            if h.startswith(("products", "inventory", "batches")):
-                return (3, t)
-            if h.startswith(("suppliers", "customers")):
-                return (4, t)
-            if h:
-                return (5, t)
-            return (6, t)
+                prio = 0
+            elif h.startswith("lines"):
+                prio = 1
+            elif h.startswith(("inventory", "batches")):
+                prio = 2
+            elif h.startswith("purchase_headers"):
+                prio = 3
+            elif h.startswith(("suppliers", "customers")):
+                prio = 4
+            elif h.startswith("expenses"):
+                prio = 5
+            elif h.startswith("products"):
+                prio = 6
+            elif h:
+                prio = 7
+            else:
+                prio = 8
+            all_candidates.append((prio, db_name, t, hints))
 
-        ordered_tbls = sorted(tbls, key=_table_priority)
-        summarized_for_db = 0
-        for tbl in ordered_tbls:
-            if summarized_for_db >= 4:
-                break
-            fq = f"{_q(db_name)}.{_q(tbl)}"
-            try:
-                _, cnt_rows = _execute_readonly_sql(db_paths, f"SELECT COUNT(*) FROM {fq}")
-                total_rows = cnt_rows[0][0] if cnt_rows else 0
-                if not total_rows:
-                    continue
-                col_names, sample_rows = _execute_readonly_sql(db_paths, f"SELECT * FROM {fq} LIMIT 1")
-                if not col_names:
-                    continue
-                summarized_for_db += 1
-                sample_row = sample_rows[0] if sample_rows else ()
-                cols = []
-                for idx, c in enumerate(col_names):
-                    val = sample_row[idx] if idx < len(sample_row) else None
-                    t = "NUM" if isinstance(val, (int, float)) else "TEXT"
-                    cols.append((str(c), t))
-                role_label = f" ({hints[tbl].split(':')[0]})" if tbl in hints else ""
-                lines.append(f"Table {db_name}.{tbl}{role_label}: {total_rows} rows")
+    all_candidates.sort(key=lambda item: (item[0], item[1], item[2]))
 
-                # Identify date column, numeric columns, and categorical/entity columns generically
-                date_col = next((c for c, _ in cols if re.search(r"date|time", c, re.I) and not re.search(r"update|create", c, re.I)), None)
-                if date_col:
-                    _, dr = _execute_readonly_sql(db_paths, f"SELECT MIN(DATE({_q(date_col)})), MAX(DATE({_q(date_col)})) FROM {fq} WHERE {_q(date_col)} IS NOT NULL")
-                    if dr and dr[0][0]:
-                        lines.append(f"  Date range ({date_col}): {dr[0][0]} to {dr[0][1]}")
+    _ROLE_DISPLAY = {
+        "headers": "Sales Invoices",
+        "lines": "Sales Line Items",
+        "purchase_headers": "Purchase Orders (NOT Sales)",
+        "purchase_lines": "Purchase Line Items (NOT Sales)",
+        "batches": "Inventory Batches / Stock",
+        "inventory": "Inventory Stock",
+        "products": "Product Catalog",
+        "suppliers": "Suppliers / Payables",
+        "customers": "Customers / Receivables",
+        "expenses": "Operating Expenses",
+    }
+    _NON_SUMMABLE_RE = re.compile(
+        r"(?:^id$|_id$|_no$|code$|price$|rate$|year$|month$|day$|disable_tax|items_per_unit|pack_?size|"
+        r"show_on_pos|service_item|is_cancelled|is_posted|is_loose|returned|active|role_id|module_id|"
+        r"button_index|item_index|db_version|config_?id|age$|items?_?count|bonus_?count|distinct_?items|"
+        r"percent$|pct$|total_?packs|previous_?balance)",
+        re.IGNORECASE,
+    )
 
-                id_col = next((c for c, _ in cols if re.search(r"(?:bill|invoice|order|txn|transaction)_?(?:no|id)$", c, re.I)), None)
-                if id_col:
-                    _, ir = _execute_readonly_sql(db_paths, f"SELECT COUNT(DISTINCT {_q(id_col)}) FROM {fq}")
-                    if ir and ir[0][0]:
-                        lines.append(f"  Distinct {id_col}: {ir[0][0]}")
-
-                num_cols = [
-                    c for c, t in cols
-                    if ("INT" in t or "REAL" in t or "NUM" in t or "FLOAT" in t or "DEC" in t)
-                    and not re.search(r"(?:^id$|_id$|_no$|code$|price$|rate$|year$|month$|day$)", c, re.I)
-                ]
-                primary_amt = next(
-                    (c for c in num_cols if re.search(r"total|net|revenue|amount|sales", c, re.I)),
-                    num_cols[0] if num_cols else None,
-                )
-                bal_col = next((c for c in num_cols if re.search(r"balance|due|unpaid|outstanding", c, re.I)), None)
-                if num_cols:
-                    agg_exprs = ", ".join(f"ROUND(SUM({_q(c)}), 2)" for c in num_cols[:6])
-                    _, nr = _execute_readonly_sql(db_paths, f"SELECT {agg_exprs} FROM {fq}")
-                    if nr and nr[0]:
-                        sums_str = ", ".join(f"SUM({c})={v}" for c, v in zip(num_cols[:6], nr[0]) if v is not None)
-                        lines.append(f"  Totals: {sums_str}")
-
-                # Monthly breakdown if date_col and primary_amt exist
-                if date_col and primary_amt:
-                    _, mr = _execute_readonly_sql(
-                        db_paths,
-                        f"SELECT strftime('%Y-%m', {_q(date_col)}) AS m, COUNT(*), ROUND(SUM({_q(primary_amt)}), 2) FROM {fq} WHERE {_q(date_col)} IS NOT NULL GROUP BY m ORDER BY m LIMIT 12",
-                    )
-                    if mr and len(mr) > 1:
-                        lines.append("  By month: " + "; ".join(f"{r[0]}: rows={r[1]}, {primary_amt}={r[2]}" for r in mr))
-
-                # Low-cardinality group columns (2..15 distinct values)
-                text_cols = [c for c, t in cols if ("CHAR" in t or "TEXT" in t or t == "") and c != date_col and c != id_col]
-                for tc in text_cols[:6]:
-                    _, dc = _execute_readonly_sql(db_paths, f"SELECT COUNT(DISTINCT {_q(tc)}) FROM {fq} WHERE {_q(tc)} IS NOT NULL AND TRIM({_q(tc)}) != ''")
-                    n_dist = dc[0][0] if dc and dc[0][0] else 0
-                    if 2 <= n_dist <= 15 and primary_amt:
-                        extra = f", ROUND(SUM({_q(bal_col)}), 2)" if bal_col else ""
-                        _, gr = _execute_readonly_sql(
-                            db_paths,
-                            f"SELECT {_q(tc)}, ROUND(SUM({_q(primary_amt)}), 2){extra} FROM {fq} WHERE {_q(tc)} IS NOT NULL AND TRIM({_q(tc)}) != '' GROUP BY {_q(tc)} ORDER BY 2 DESC LIMIT 10",
-                        )
-                        if gr:
-                            fmt = lambda r: f"{r[0]}({primary_amt}={r[1]}" + (f", {bal_col}={r[2]})" if bal_col else ")")
-                            lines.append(f"  By {tc}: " + "; ".join(fmt(r) for r in gr))
-                    elif n_dist > 15 and primary_amt and re.search(r"name|product|item|medicine|category|customer|supplier", tc, re.I):
-                        _, top_r = _execute_readonly_sql(
-                            db_paths,
-                            f"SELECT {_q(tc)}, ROUND(SUM({_q(primary_amt)}), 2) FROM {fq} WHERE {_q(tc)} IS NOT NULL GROUP BY {_q(tc)} ORDER BY 2 DESC LIMIT 5",
-                        )
-                        _, bot_r = _execute_readonly_sql(
-                            db_paths,
-                            f"SELECT {_q(tc)}, ROUND(SUM({_q(primary_amt)}), 2) FROM {fq} WHERE {_q(tc)} IS NOT NULL GROUP BY {_q(tc)} ORDER BY 2 ASC LIMIT 3",
-                        )
-                        if top_r:
-                            lines.append(f"  Top {tc} by {primary_amt}: " + "; ".join(f"{r[0]}={r[1]}" for r in top_r))
-                        if bot_r:
-                            lines.append(f"  Bottom {tc} by {primary_amt}: " + "; ".join(f"{r[0]}={r[1]}" for r in bot_r))
-            except Exception:
+    lines: List[str] = []
+    summarized_total = 0
+    for _prio, db_name, tbl, hints in all_candidates:
+        if summarized_total >= 5:
+            break
+        fq = f"{_q(db_name)}.{_q(tbl)}"
+        try:
+            _, cnt_rows = _execute_readonly_sql(db_paths, f"SELECT COUNT(*) FROM {fq}")
+            total_rows = cnt_rows[0][0] if cnt_rows else 0
+            if not total_rows:
                 continue
+            col_names, sample_rows = _execute_readonly_sql(db_paths, f"SELECT * FROM {fq} LIMIT 1")
+            if not col_names:
+                continue
+            summarized_total += 1
+            sample_row = sample_rows[0] if sample_rows else ()
+            cols = []
+            for idx, c in enumerate(col_names):
+                val = sample_row[idx] if idx < len(sample_row) else None
+                t = "NUM" if isinstance(val, (int, float)) else "TEXT"
+                cols.append((str(c), t))
+            raw_role = hints[tbl].split(":")[0].strip().lower() if tbl in hints else ""
+            role_human = _ROLE_DISPLAY.get(raw_role, raw_role)
+            role_label = f" ({role_human})" if role_human else ""
+            lines.append(f"Table {db_name}.{tbl}{role_label}: {total_rows} rows")
+
+            # Identify date column, numeric columns, and categorical/entity columns generically
+            date_col = next((c for c, _ in cols if re.search(r"date|time", c, re.I) and not re.search(r"update|create|expir", c, re.I)), None)
+            if date_col:
+                _, dr = _execute_readonly_sql(db_paths, f"SELECT MIN(DATE({_q(date_col)})), MAX(DATE({_q(date_col)})) FROM {fq} WHERE {_q(date_col)} IS NOT NULL")
+                if dr and dr[0][0]:
+                    lines.append(f"  Date range ({date_col}): {dr[0][0]} to {dr[0][1]}")
+
+            id_col = next((c for c, _ in cols if re.search(r"(?:bill|invoice|order|txn|transaction)_?(?:no|id)$", c, re.I)), None)
+            if id_col:
+                _, ir = _execute_readonly_sql(db_paths, f"SELECT COUNT(DISTINCT {_q(id_col)}) FROM {fq}")
+                if ir and ir[0][0]:
+                    lines.append(f"  Distinct {id_col}: {ir[0][0]}")
+
+            num_cols = [
+                c for c, t in cols
+                if ("INT" in t or "REAL" in t or "NUM" in t or "FLOAT" in t or "DEC" in t)
+                and not _NON_SUMMABLE_RE.search(c)
+            ]
+            # Prioritize financial revenue/payable/balance totals ahead of raw quantity/count columns
+            def _num_prio(col_name: str) -> int:
+                cl = col_name.casefold()
+                if re.search(r"grand_?total|net_?total|net_?payable|total_?sales|total_?amount|revenue", cl):
+                    return 0
+                if re.search(r"paid_?amount|paid|sub_?total|amount$", cl):
+                    return 1
+                if re.search(r"balance|due|unpaid|outstanding|discount", cl):
+                    return 2
+                if re.search(r"stock|quantity|qty", cl):
+                    return 3
+                return 4
+            num_cols.sort(key=_num_prio)
+            primary_amt = num_cols[0] if num_cols else None
+            bal_col = next((c for c in num_cols if re.search(r"balance|due|unpaid|outstanding", c, re.I)), None)
+            if num_cols:
+                agg_exprs = ", ".join(f"ROUND(SUM({_q(c)}), 2)" for c in num_cols[:5])
+                _, nr = _execute_readonly_sql(db_paths, f"SELECT {agg_exprs} FROM {fq}")
+                if nr and nr[0]:
+                    sums_str = ", ".join(f"SUM({c})={v}" for c, v in zip(num_cols[:5], nr[0]) if v is not None)
+                    lines.append(f"  Totals: {sums_str}")
+
+            # Monthly breakdown if date_col and primary_amt exist
+            if date_col and primary_amt:
+                _, mr = _execute_readonly_sql(
+                    db_paths,
+                    f"SELECT strftime('%Y-%m', {_q(date_col)}) AS m, COUNT(*), ROUND(SUM({_q(primary_amt)}), 2) FROM {fq} WHERE {_q(date_col)} IS NOT NULL GROUP BY m ORDER BY m LIMIT 12",
+                )
+                if mr and len(mr) > 1:
+                    lines.append("  By month: " + "; ".join(f"{r[0]}: rows={r[1]}, {primary_amt}={r[2]}" for r in mr))
+
+            # Low-cardinality group columns (2..15 distinct values)
+            text_cols = [c for c, t in cols if ("CHAR" in t or "TEXT" in t or t == "") and c != date_col and c != id_col]
+            for tc in text_cols[:6]:
+                _, dc = _execute_readonly_sql(db_paths, f"SELECT COUNT(DISTINCT {_q(tc)}) FROM {fq} WHERE {_q(tc)} IS NOT NULL AND TRIM({_q(tc)}) != ''")
+                n_dist = dc[0][0] if dc and dc[0][0] else 0
+                if 2 <= n_dist <= 15 and primary_amt:
+                    extra = f", ROUND(SUM({_q(bal_col)}), 2)" if bal_col else ""
+                    _, gr = _execute_readonly_sql(
+                        db_paths,
+                        f"SELECT {_q(tc)}, ROUND(SUM({_q(primary_amt)}), 2){extra} FROM {fq} WHERE {_q(tc)} IS NOT NULL AND TRIM({_q(tc)}) != '' GROUP BY {_q(tc)} ORDER BY 2 DESC LIMIT 10",
+                    )
+                    if gr:
+                        fmt = lambda r: f"{r[0]}({primary_amt}={r[1]}" + (f", {bal_col}={r[2]})" if bal_col else ")")
+                        lines.append(f"  By {tc}: " + "; ".join(fmt(r) for r in gr))
+                elif n_dist > 15 and primary_amt and re.search(r"name|product|item|medicine|category|customer|supplier", tc, re.I):
+                    _, top_r = _execute_readonly_sql(
+                        db_paths,
+                        f"SELECT {_q(tc)}, ROUND(SUM({_q(primary_amt)}), 2) FROM {fq} WHERE {_q(tc)} IS NOT NULL GROUP BY {_q(tc)} ORDER BY 2 DESC LIMIT 5",
+                    )
+                    _, bot_r = _execute_readonly_sql(
+                        db_paths,
+                        f"SELECT {_q(tc)}, ROUND(SUM({_q(primary_amt)}), 2) FROM {fq} WHERE {_q(tc)} IS NOT NULL GROUP BY {_q(tc)} ORDER BY 2 ASC LIMIT 3",
+                    )
+                    if top_r:
+                        lines.append(f"  Top {tc} by {primary_amt}: " + "; ".join(f"{r[0]}={r[1]}" for r in top_r))
+                    if bot_r:
+                        lines.append(f"  Bottom {tc} by {primary_amt}: " + "; ".join(f"{r[0]}={r[1]}" for r in bot_r))
+        except Exception:
+            continue
     return "\n".join(lines) if lines else None

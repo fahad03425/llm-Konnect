@@ -295,7 +295,10 @@ class KnowledgeBase:
         at rest; older indexed rows fall back to their available metadata and
         should be re-ingested to enable complete structured analysis.
         """
-        collection = self._get_chroma(domain=domain)
+        try:
+            collection = self._get_chroma(domain=domain)
+        except TypeError:
+            collection = self._get_chroma()
         is_commerce = str(domain or "").casefold() == "ecommerce"
         scope_chains = []
         registry_names = {}
@@ -476,7 +479,10 @@ class KnowledgeBase:
             progress_callback(15.0, f"Ingesting chunks: 0 / {total_records} (15%)...")
 
         pack = get_domain_pack(domain)
-        collection = self._get_chroma(domain=domain)
+        try:
+            collection = self._get_chroma(domain=domain)
+        except TypeError:
+            collection = self._get_chroma()
         embedder = self._get_embedder(progress_callback)
         
         # Clean canonical_df NaNs
@@ -794,7 +800,8 @@ class KnowledgeBase:
         start_time = time.time()
         effective_domain = domain or get_default_domain()
         pack = get_domain_pack(effective_domain)
-        collection = self._get_chroma()
+        collection = self._get_chroma(domain=effective_domain)
+        effective_collection_name = self._collection_name_for_domain(effective_domain)
 
         table_name = str(source_meta.get("table_name", "unknown"))
         database_name = str(source_meta.get("database_name", "unknown"))
@@ -807,8 +814,8 @@ class KnowledgeBase:
             existing = collection.get(where={"file_id": effective_file_id}, include=["metadatas"])
             prior_count = len(existing["ids"]) if existing and existing.get("ids") else 0
             if prior_count > 0:
-                self.delete_source(effective_file_id)
-                self.delete_source(table_path)
+                self.delete_source(effective_file_id, domain=effective_domain)
+                self.delete_source(table_path, domain=effective_domain)
             return {
                 "table_name": table_name,
                 "database_name": database_name,
@@ -825,7 +832,13 @@ class KnowledgeBase:
         existing_metas = {}
         try:
             from app.api.analytics import _fetch_metadatas_from_sqlite
-            metas = _fetch_metadatas_from_sqlite(self.chroma_dir, "file_id", [effective_file_id], collection_name=self.collection_name)
+            metas = _fetch_metadatas_from_sqlite(
+                self.chroma_dir,
+                "file_id",
+                [effective_file_id],
+                collection_name=effective_collection_name,
+                domain=effective_domain,
+            )
             for m in metas:
                 cid = m.get("chunk_id") or m.get("id")
                 if cid:
@@ -1033,7 +1046,10 @@ class KnowledgeBase:
         """
         start_time = time.time()
         
-        collection = self._get_chroma(domain=domain)
+        try:
+            collection = self._get_chroma(domain=domain)
+        except TypeError:
+            collection = self._get_chroma()
         embedder = self._get_embedder()
         
         chunk_size = settings.chunk_size
@@ -1121,7 +1137,10 @@ class KnowledgeBase:
         domain = domain or get_default_domain()
         is_commerce = str(domain).casefold() == "ecommerce"
         top_k = top_k or settings.retrieval_top_k
-        collection = self._get_chroma(domain=domain)
+        try:
+            collection = self._get_chroma(domain=domain)
+        except TypeError:
+            collection = self._get_chroma()
         embedder = self._get_embedder()
 
         # Guard: Chroma crashes if n_results > collection count
@@ -1165,6 +1184,7 @@ class KnowledgeBase:
             else:
                 expanded_fids = set()
                 matched_groups = set()
+                all_exact_fids = True
                 try:
                     from app.ingestion.registry import file_registry
                     all_registered = file_registry.list_files(domain=domain)
@@ -1172,28 +1192,34 @@ class KnowledgeBase:
                         fid_clean = str(fid).strip()
                         fid_lower = fid_clean.lower()
                         expanded_fids.add(fid_clean)
+                        exact_hit = False
                         for rec in all_registered:
                             rec_fid = getattr(rec, "file_id", "")
                             rec_fname = str(getattr(rec, "filename", "") or "").lower()
                             rec_gname = str(getattr(rec, "group_name", "") or "")
                             rec_dname = str(getattr(rec, "database_name", "") or "")
-                            if (
-                                rec_fid == fid_clean
-                                or fid_lower == rec_gname.lower()
+                            if rec_fid == fid_clean:
+                                exact_hit = True
+                                expanded_fids.add(rec_fid)
+                            elif (
+                                fid_lower == rec_gname.lower()
                                 or fid_lower == rec_dname.lower()
                                 or fid_lower in rec_fname
                                 or rec_fid.lower().startswith(f"db_{fid_lower}_")
                                 or rec_fid.lower().startswith(f"{fid_lower}_")
                             ):
                                 expanded_fids.add(rec_fid)
-                                if rec_gname:
+                                if rec_gname and fid_lower == rec_gname.lower():
                                     matched_groups.add(rec_gname)
-                                if rec_dname:
+                                if rec_dname and fid_lower == rec_dname.lower():
                                     matched_groups.add(rec_dname)
+                        if not exact_hit:
+                            all_exact_fids = False
                 except Exception:
                     expanded_fids = set(file_ids)
+                    all_exact_fids = False
 
-                if matched_groups:
+                if matched_groups and not all_exact_fids:
                     g_list = list(matched_groups)
                     if len(g_list) == 1:
                         clauses.append({"group_name": g_list[0]})
@@ -1486,13 +1512,24 @@ class KnowledgeBase:
             where = {"$and": [where, {"domain": domain}]}
         self._get_chroma(domain=domain).delete(where=where)
 
-    def reset(self):
-        """Delete and recreate the collection."""
+    def reset(self, domain: Optional[str] = None):
+        """Delete and recreate the collection(s)."""
         if self._chroma_client:
-            self._chroma_client.delete_collection(self.collection_name)
-            self._collection = None
+            targets = (
+                [self._collection_name_for_domain(domain)]
+                if domain is not None
+                else [self.collection_name, f"{self.collection_name}_ecommerce"]
+            )
+            for name in dict.fromkeys(targets):
+                try:
+                    self._chroma_client.delete_collection(name)
+                except Exception:
+                    pass
+                self._collections.pop(name, None)
+                if name == self.collection_name:
+                    self._collection = None
 
-    def stats(self) -> Dict[str, Any]:
+    def stats(self, domain: Optional[str] = None) -> Dict[str, Any]:
         """Status polling never initializes Chroma or waits on ingestion locks."""
         from app.ingestion.chroma_metadata import collection_stats
-        return collection_stats(self.chroma_dir,self.collection_name)
+        return collection_stats(self.chroma_dir, self._collection_name_for_domain(domain))

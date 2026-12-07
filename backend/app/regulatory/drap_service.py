@@ -21,9 +21,9 @@ def detect_drap_intent(question: str) -> Optional[str]:
     q = (question or "").casefold().strip()
     if not q:
         return None
-    if re.search(r"\b(recall(?:ed)?|spurious|falsified|substandard|adulterated|unregistered|rapid alert|banned\s+(?:drug|medicine|batch))\b", q):
+    if re.search(r"\b(recalls?|recalled|spurious|falsified|substandard|adulterated|unregistered|rapid alerts?|banned\s+(?:drugs?|medicines?|batches?))\b", q):
         return "recall"
-    if re.search(r"\b(drap)\b", q) and re.search(r"\b(batch|lot|safe|alert|warning|recall)\b", q) and not re.search(r"\b(guideline|guidelines|lot release|rule|rules|directive|policy)\b", q):
+    if re.search(r"\b(drap)\b", q) and re.search(r"\b(batch(?:es)?|lots?|safe|alerts?|warnings?|recalls?)\b", q) and not re.search(r"\b(guideline|guidelines|lot release|rule|rules|directive|policy)\b", q):
         return "recall"
     if re.search(r"\b(overpric(?:ed|ing)|overcharg(?:e|ed|ing))\b", q) or (
         re.search(r"\b(mrp|maximum retail price|price cap|drap)\b", q)
@@ -37,13 +37,23 @@ def detect_drap_intent(question: str) -> Optional[str]:
     return None
 
 
+def _is_batch_number_col(col_name: str) -> bool:
+    cl = re.sub(r"^_extra\.", "", str(col_name or ""), flags=re.I).strip().casefold()
+    if not any(k in cl for k in ("batch", "lot")):
+        return False
+    # Never treat surrogate primary/foreign keys (BatchID, batch_id, LotID) as pharmaceutical batch numbers
+    if re.search(r"(?:^|_)(?:batch|lot)_?id$", cl) or cl.endswith("_id"):
+        return False
+    return True
+
+
 def _extract_inventory_batches(records: Any) -> List[str]:
     """Extract unique batch/lot strings from a pharmacy inventory DataFrame."""
     if records is None:
         return []
     try:
         if hasattr(records, "columns"):
-            batch_cols = [c for c in records.columns if any(k in str(c).lower() for k in ("batch", "lot"))]
+            batch_cols = [c for c in records.columns if _is_batch_number_col(c)]
             seen = set()
             out: List[str] = []
             for col in batch_cols:
@@ -108,8 +118,13 @@ def answer_drap_question(
         if values.get("status") == "unsupported":
             # POS tables without DRAPRegistrationNumber cannot pass exact legal
             # registration-number matching, so provide a transparent product-name
-            # cross-check and official DRAP MRP reference lookup when records exist.
-            mrp_hits = search_mrp(question, limit=6)
+            # cross-check against the cached DRAP MRP index.
+            is_broad_catalog_compare = bool(re.search(
+                r"\b(our|my|all|store|inventory|pos|selling)\s+(?:prices?|products?|medicines?|drugs?|items?|catalog)\b",
+                question,
+                re.I,
+            ))
+            mrp_hits = [] if is_broad_catalog_compare else search_mrp(question, limit=6)
             fallback_lines: List[str] = []
             if mrp_hits:
                 fallback_lines.append(f"**Official DRAP MRP Reference** (from `{status['mrp_count']}` cached entries):")
@@ -120,57 +135,99 @@ def answer_drap_question(
                         f"· Reg# `{m.get('reg_no') or 'N/A'}` · Effective: {m.get('effective_from') or 'N/A'}"
                     )
                     references.append({"title": m["product_name"], "url": m.get("source_url", ""), "date": m.get("effective_from", ""), "type": "drap_mrp"})
+            pos_by_prod: Dict[str, float] = {}
             if records is not None and hasattr(records, "columns") and not records.empty:
-                prod_col = next((c for c in ("product", "product_name", "item_name", "medicine_name", "name") if c in records.columns), None)
-                price_col = next((c for c in ("unit_price", "sale_price", "selling_price", "mrp", "price", "rate") if c in records.columns), None)
+                norm_cols = {re.sub(r"^_extra\.", "", str(c), flags=re.I).casefold(): c for c in records.columns}
+                prod_col = next(
+                    (norm_cols[k] for k in ("product_name", "productname", "product", "medicine_name", "item_name", "name", "product_id") if k in norm_cols),
+                    None,
+                )
+                price_col = next(
+                    (norm_cols[k] for k in ("unit_price", "unitprice", "sale_price", "saleprice", "selling_price", "mrp", "price", "rate") if k in norm_cols),
+                    None,
+                )
                 if prod_col and price_col:
-                    pos_prices = (
-                        records[[prod_col, price_col]]
-                        .dropna()
-                        .assign(_p=lambda d: d[prod_col].astype(str).str.strip(), _v=lambda d: d[price_col].astype(float))
+                    import pandas as _pd
+                    tmp = records[[prod_col, price_col]].copy()
+                    tmp["_p"] = tmp[prod_col].astype(str).str.strip()
+                    tmp["_v"] = _pd.to_numeric(tmp[price_col], errors="coerce")
+                    tmp = tmp[tmp["_v"].notna() & (tmp["_v"] > 0) & (tmp["_p"] != "") & (tmp["_p"].str.lower() != "nan")]
+                    if not tmp.empty:
+                        pos_by_prod = tmp.groupby("_p")["_v"].max().to_dict()
+            # Fallback to direct SQLite/tabular tables when canonical frame lacked product/price pairs
+            if not pos_by_prod and (file_ids or source_files):
+                try:
+                    from app.rag.dynamic_sql_analyst import _resolve_db_tables, _execute_readonly_sql
+                    db_paths, db_tables = _resolve_db_tables(file_ids, source_files, domain="pharmacy")
+                    for db_n, tbls in db_tables.items():
+                        for tbl in tbls:
+                            cols_r, _ = _execute_readonly_sql(db_paths, f'SELECT * FROM "{db_n}"."{tbl}" LIMIT 1')
+                            nc = {str(c).casefold(): str(c) for c in cols_r}
+                            pc = next((nc[k] for k in ("productname", "product_name", "name", "drugname", "item_name", "medicine_name") if k in nc), None)
+                            prc = next((nc[k] for k in ("mrp", "unitprice", "unit_price", "saleprice", "sale_price", "selling_price", "price") if k in nc), None)
+                            if pc and prc:
+                                _, r_rows = _execute_readonly_sql(
+                                    db_paths,
+                                    f'SELECT "{pc}", MAX(CAST("{prc}" AS REAL)) FROM "{db_n}"."{tbl}" WHERE "{pc}" IS NOT NULL AND CAST("{prc}" AS REAL) > 0 GROUP BY "{pc}" LIMIT 150',
+                                )
+                                for pn, pv in r_rows:
+                                    if pn and pv and float(pv) > 0:
+                                        pos_by_prod[str(pn).strip()] = max(pos_by_prod.get(str(pn).strip(), 0.0), float(pv))
+                except Exception:
+                    pass
+            if pos_by_prod:
+                compared_rows = []
+                if mrp_hits:
+                    for m in mrp_hits:
+                        if m.get("mrp_pkr") is None:
+                            continue
+                        m_tok = re.split(r"[\s(\[]+", str(m["product_name"]).strip())[0].casefold()
+                        if len(m_tok) < 3:
+                            continue
+                        for p_name, p_val in pos_by_prod.items():
+                            if m_tok in p_name.casefold():
+                                diff = p_val - float(m["mrp_pkr"])
+                                compared_rows.append((p_name, p_val, m["product_name"], float(m["mrp_pkr"]), diff))
+                                break
+                else:
+                    for p_name, p_val in list(pos_by_prod.items())[:100]:
+                        first_tok = re.split(r"[\s(\[]+", p_name.strip())[0]
+                        if len(first_tok) < 4:
+                            continue
+                        hits = search_mrp(first_tok, limit=5)
+                        tok_re = re.compile(rf"\b{re.escape(first_tok.casefold())}\b")
+                        matched_hit = next(
+                            (
+                                h for h in (hits or [])
+                                if h.get("mrp_pkr") is not None
+                                and tok_re.search(str(h.get("product_name") or "").casefold())
+                            ),
+                            None,
+                        )
+                        if matched_hit is not None:
+                            mrp_v = float(matched_hit["mrp_pkr"])
+                            compared_rows.append((p_name, p_val, matched_hit["product_name"], mrp_v, p_val - mrp_v))
+                if compared_rows:
+                    overpriced = [r for r in compared_rows if r[4] > 0.01]
+                    if fallback_lines:
+                        fallback_lines.append("")
+                    fallback_lines.append(
+                        f"**POS Selling Price vs. DRAP MRP (Name-Based Check):** "
+                        f"Checked {len(pos_by_prod)} POS product(s); matched **{len(compared_rows)}** against cached DRAP MRP records — "
+                        f"**{len(overpriced)}** priced above cached DRAP MRP."
                     )
-                    pos_prices = pos_prices[pos_prices["_v"] > 0]
-                    if not pos_prices.empty:
-                        pos_by_prod = pos_prices.groupby("_p")["_v"].max().to_dict()
-                        # If specific product(s) matched in DRAP, compare POS prices for those names
-                        compared_rows = []
-                        if mrp_hits:
-                            for m in mrp_hits:
-                                if m.get("mrp_pkr") is None:
-                                    continue
-                                m_tok = re.split(r"[\s(\[]+", str(m["product_name"]).strip())[0].casefold()
-                                if len(m_tok) < 3:
-                                    continue
-                                for p_name, p_val in pos_by_prod.items():
-                                    if m_tok in p_name.casefold():
-                                        diff = p_val - float(m["mrp_pkr"])
-                                        compared_rows.append((p_name, p_val, m["product_name"], float(m["mrp_pkr"]), diff))
-                                        break
-                        else:
-                            # Broad catalog check: sample top POS products against DRAP MRP index
-                            for p_name, p_val in list(pos_by_prod.items())[:80]:
-                                first_tok = re.split(r"[\s(\[]+", p_name.strip())[0]
-                                if len(first_tok) < 4:
-                                    continue
-                                hits = search_mrp(first_tok, limit=1)
-                                if hits and hits[0].get("mrp_pkr") is not None:
-                                    mrp_v = float(hits[0]["mrp_pkr"])
-                                    compared_rows.append((p_name, p_val, hits[0]["product_name"], mrp_v, p_val - mrp_v))
-                        if compared_rows:
-                            overpriced = [r for r in compared_rows if r[4] > 0.01]
-                            fallback_lines.append("")
-                            fallback_lines.append(
-                                f"**POS Selling Price vs. DRAP MRP (Name-Based Check):** "
-                                f"Matched {len(compared_rows)} product(s); **{len(overpriced)}** priced above the cached DRAP MRP."
-                            )
-                            fallback_lines.append("")
-                            fallback_lines.append("| POS Product | POS Price | DRAP Reference | DRAP MRP | Difference |")
-                            fallback_lines.append("| --- | ---: | --- | ---: | ---: |")
-                            for p_name, p_val, d_name, mrp_v, diff in sorted(compared_rows, key=lambda x: -x[4])[:10]:
-                                status_tag = f"+PKR {diff:,.2f} (Above MRP)" if diff > 0.01 else f"PKR {diff:,.2f} (Within MRP)"
-                                fallback_lines.append(f"| {p_name} | PKR {p_val:,.2f} | {d_name} | PKR {mrp_v:,.2f} | {status_tag} |")
-                            values["name_matched_count"] = len(compared_rows)
-                            values["name_matched_overpriced"] = len(overpriced)
+                    fallback_lines.append("")
+                    fallback_lines.append("| POS Product | POS Price | DRAP Reference | DRAP MRP | Difference |")
+                    fallback_lines.append("| --- | ---: | --- | ---: | ---: |")
+                    for p_name, p_val, d_name, mrp_v, diff in sorted(compared_rows, key=lambda x: -x[4])[:12]:
+                        status_tag = f"+PKR {diff:,.2f} (Above MRP)" if diff > 0.01 else f"PKR {diff:,.2f} (Within MRP)"
+                        fallback_lines.append(f"| {p_name} | PKR {p_val:,.2f} | {d_name} | PKR {mrp_v:,.2f} | {status_tag} |")
+                    values["name_matched_count"] = len(compared_rows)
+                    values["name_matched_overpriced"] = len(overpriced)
+                elif is_broad_catalog_compare:
+                    fallback_lines.append(
+                        f"Checked **{len(pos_by_prod)}** product(s) from your selected POS data against `{status['mrp_count']}` cached DRAP MRP records — no direct brand-name matches were found."
+                    )
             if fallback_lines:
                 fallback_lines.append("")
                 fallback_lines.append(
@@ -182,6 +239,25 @@ def answer_drap_question(
     if intent == "recall":
         explicit_batches = extract_batches_from_text(question)
         inv_batches = _extract_inventory_batches(records)
+        if not inv_batches and (file_ids or source_files):
+            try:
+                from app.rag.dynamic_sql_analyst import _resolve_db_tables, _execute_readonly_sql
+                db_paths, db_tables = _resolve_db_tables(file_ids, source_files, domain="pharmacy")
+                seen_b = set()
+                for db_n, tbls in db_tables.items():
+                    for tbl in tbls:
+                        cols_r, _ = _execute_readonly_sql(db_paths, f'SELECT * FROM "{db_n}"."{tbl}" LIMIT 1')
+                        b_cols = [str(c) for c in cols_r if _is_batch_number_col(c)]
+                        for bc in b_cols:
+                            _, b_rows = _execute_readonly_sql(db_paths, f'SELECT DISTINCT "{bc}" FROM "{db_n}"."{tbl}" WHERE "{bc}" IS NOT NULL LIMIT 2000')
+                            for (val,) in b_rows:
+                                cleaned = str(val).strip()
+                                norm = normalize_batch(cleaned)
+                                if norm and norm not in seen_b:
+                                    seen_b.add(norm)
+                                    inv_batches.append(cleaned)
+            except Exception:
+                pass
         matched_explicit = find_recalls_by_batches(explicit_batches) if explicit_batches else []
         matched_inv = find_recalls_by_batches(inv_batches) if inv_batches else []
 

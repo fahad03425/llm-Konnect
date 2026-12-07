@@ -28,6 +28,9 @@ function ProChatbot() {
         isLoadingSessions,
         models,
         activeModel,
+        inferenceMode,
+        onlineProviderLabel,
+        onlineModel,
         handleModelChange,
         handleNewChat,
         handleResumeSession,
@@ -186,30 +189,41 @@ function ProChatbot() {
             <div className="chat-layout" ref={chatPanelRef}>
                 <div className="chat-header">
                     <div className="chat-model">
-                        <select
-                            className="model-select-dropdown"
-                            value={activeModel}
-                            onChange={handleModelChange}
-                            aria-label="Local AI model"
-                            title="Switch local AI model"
-                        >
-                            {models.map(m => {
-                                let label = m;
-                                if (m.includes('1.5b')) label = `${m} (Fast & Accurate 1.5B)`;
-                                else if (m.includes('0.5b')) label = `${m} (Ultra Fast 0.5B)`;
-                                else if (m.includes('llama3.2:1b')) label = `${m} (Lightweight 1.2B)`;
-                                else if (m.includes('gemma3')) label = `${m} (Fast 1B)`;
-                                else if (m.includes('qwen2.5') && m.includes('3b')) label = `${m} (Multilingual 3B)`;
-                                else if (m.includes('llama3.2') && m.includes('3b')) label = `${m} (Balanced 3B)`;
-                                else if (m.includes('phi4')) label = `${m} (CPU 3.8B)`;
-                                else if (m.includes('phi3')) label = `${m} (CPU 3.8B)`;
-                                return (
-                                    <option key={m} value={m}>
-                                        {label}
-                                    </option>
-                                );
-                            })}
-                        </select>
+                        {inferenceMode === 'online' ? (
+                            <span
+                                className="model-select-dropdown"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'default' }}
+                                title="Online Cloud AI Mode active"
+                            >
+                                ☁️ Cloud AI · {onlineProviderLabel}{onlineModel ? ` (${onlineModel})` : ''}
+                            </span>
+                        ) : (
+                            <select
+                                className="model-select-dropdown"
+                                value={activeModel}
+                                onChange={handleModelChange}
+                                aria-label="Local AI model"
+                                title="Switch local AI model"
+                            >
+                                {models.map(m => {
+                                    let label = m;
+                                    if (m === 'pharmacy-planner-v13' || m === 'pharmacy-planner-v13:latest') label = 'LLM-Konnect Custom Model';
+                                    else if (m.includes('1.5b')) label = `${m} (Fast & Accurate 1.5B)`;
+                                    else if (m.includes('0.5b')) label = `${m} (Ultra Fast 0.5B)`;
+                                    else if (m.includes('llama3.2:1b')) label = `${m} (Lightweight 1.2B)`;
+                                    else if (m.includes('gemma3')) label = `${m} (Fast 1B)`;
+                                    else if (m.includes('qwen2.5') && m.includes('3b')) label = `${m} (Multilingual 3B)`;
+                                    else if (m.includes('llama3.2') && m.includes('3b')) label = `${m} (Balanced 3B)`;
+                                    else if (m.includes('phi4')) label = `${m} (CPU 3.8B)`;
+                                    else if (m.includes('phi3')) label = `${m} (CPU 3.8B)`;
+                                    return (
+                                        <option key={m} value={m}>
+                                            {label}
+                                        </option>
+                                    );
+                                })}
+                            </select>
+                        )}
                     </div>
                     <div className="chat-actions">
                         {isGenerating ? (
@@ -254,12 +268,18 @@ function ProChatbot() {
                             </div>
                             <h3>Query your knowledge base</h3>
                             <p>
-                                Ask questions across your connected datasets and documents with local AI.
+                                {user.domain === 'ecommerce' && selectedFileIds.length === 0
+                                    ? 'Select one or more e-commerce sources below to start asking grounded questions.'
+                                    : inferenceMode === 'online'
+                                        ? `Ask questions across your connected datasets and documents with ${onlineProviderLabel} Cloud AI.`
+                                        : 'Ask questions across your connected datasets and documents with local AI.'}
                             </p>
-                            <SuggestionChips
-                                chips={effectiveChips}
-                                onSelect={handleSuggestionClick}
-                            />
+                            {effectiveChips.length > 0 && (
+                                <SuggestionChips
+                                    chips={effectiveChips}
+                                    onSelect={handleSuggestionClick}
+                                />
+                            )}
                         </div>
                     ) : (
                         messages.map((msg, index) => (

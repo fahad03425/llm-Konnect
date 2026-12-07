@@ -87,7 +87,8 @@ export const LiteReport: React.FC = () => {
     } = useReport();
 
     const isPharmacy = user.domain === 'pharmacy';
-    const defaultTitle = `${user.organization || (isPharmacy ? 'Rehman Pharmacy' : 'Gul Store')} · Weekly report`;
+    const isFinance = user.domain === 'finance';
+    const defaultTitle = `${user.organization || (isPharmacy ? 'Rehman Pharmacy' : isFinance ? 'Crescent Ledger' : 'Gul Store')} · Dynamic report`;
 
     const [sources, setSources] = useState<FileOption[]>([]);
     const [history, setHistory] = useState<ReportHistoryItem[]>([]);
@@ -169,11 +170,11 @@ export const LiteReport: React.FC = () => {
                     id: r.id || r.stem,
                     stem: r.stem,
                     timestamp: r.created_formatted || 'Recently',
-                    businessName: r.business_name || (isPharmacy ? 'Pharmacy Executive Weekly Report' : 'E-Commerce Weekly Store Performance'),
+                    businessName: r.business_name || (isPharmacy ? 'Pharmacy Executive Report' : isFinance ? 'Finance Executive Report' : 'E-Commerce Store Performance'),
                     domain: r.domain || user.domain,
                     sourceFile: r.source_file || 'Primary Ledger',
-                    verificationPassed: r.verification_passed ?? true,
-                    verifiedCount: r.verified_count || 8,
+                    verificationPassed: Boolean(r.verification_passed),
+                    verifiedCount: typeof r.verified_count === 'number' ? r.verified_count : 0,
                     downloadHtmlUrl: r.download_url_html || undefined,
                     downloadPdfUrl: r.download_url_pdf || undefined,
                     hasHtml: Boolean(r.download_url_html),
@@ -243,10 +244,11 @@ export const LiteReport: React.FC = () => {
         await fetchHistory();
     };
 
-    const handleDownloadPdf = (pdfUrl?: string) => {
+    const handleDownloadPdf = (pdfUrl?: string, forceDownload: boolean = true) => {
         const targetUrl = pdfUrl || weeklyResult?.download_url_pdf;
         if (targetUrl) {
-            const fullUrl = targetUrl.startsWith('http') ? targetUrl : `${API_BASE}${targetUrl}`;
+            const base = targetUrl.startsWith('http') ? targetUrl : `${API_BASE}${targetUrl}`;
+            const fullUrl = forceDownload ? `${base}${base.includes('?') ? '&' : '?'}download=true` : base;
             window.open(fullUrl, '_blank');
         }
     };
@@ -285,12 +287,22 @@ export const LiteReport: React.FC = () => {
     const kpiSnapshot = weeklyResult?.report?.kpi_snapshot || {};
     const isEcommerce = user.domain === 'ecommerce';
     const reportSales = isEcommerce
-        ? kpiSnapshot.ecommerce_net_sales?.value
-        : Number(kpiSnapshot.total_revenue?.value ?? kpiSnapshot.rev?.value ?? kpiSnapshot.net_sales?.value ?? 0);
-    const reportCurrency = isEcommerce ? kpiSnapshot.ecommerce_net_sales?.unit || '' : isPharmacy ? 'PKR' : 'USD';
+        ? kpiSnapshot.ecommerce_net_sales?.value ?? kpiSnapshot.gmv?.value
+        : isFinance
+            ? (kpiSnapshot.total_income?.value ?? kpiSnapshot.total_revenue?.value ?? null)
+            : Number(kpiSnapshot.total_revenue?.value ?? kpiSnapshot.rev?.value ?? kpiSnapshot.net_sales?.value ?? 0);
+    const reportCurrency = isEcommerce
+        ? (kpiSnapshot.ecommerce_net_sales?.unit || kpiSnapshot.gmv?.unit || 'USD')
+        : 'PKR';
     const currencyPrefix = reportCurrency === 'PKR' ? 'Rs ' : /^[A-Z]{3}$/.test(reportCurrency) ? `${reportCurrency} ` : '';
-    const reportBills = isEcommerce ? kpiSnapshot.total_orders?.value : Number(kpiSnapshot.transaction_count?.value ?? kpiSnapshot.total_orders?.value ?? kpiSnapshot.tx?.value ?? 0);
-    const reportRisk = isEcommerce ? kpiSnapshot.refund_rate_pct_ecom?.value : Number(kpiSnapshot.near_expiry_count?.value ?? 0);
+    const reportBills = isEcommerce
+        ? kpiSnapshot.total_orders?.value
+        : Number(kpiSnapshot.transaction_count?.value ?? kpiSnapshot.total_orders?.value ?? kpiSnapshot.tx?.value ?? 0);
+    const reportRisk = isEcommerce
+        ? kpiSnapshot.refund_rate_pct_ecom?.value
+        : isFinance
+            ? (kpiSnapshot.expense_ratio_pct?.value ?? kpiSnapshot.savings_rate?.value ?? null)
+            : Number(kpiSnapshot.near_expiry_item_count?.value ?? kpiSnapshot.near_expiry_count?.value ?? 0);
 
     const activeStem = useMemo(() => extractReportStem(weeklyResult), [weeklyResult]);
 
@@ -664,7 +676,7 @@ export const LiteReport: React.FC = () => {
                             {weeklyResult.download_url_html && (
                                 <button
                                     type="button"
-                                    onClick={() => handleDownloadPdf(weeklyResult.download_url_html)}
+                                    onClick={() => handleDownloadPdf(weeklyResult.download_url_html, false)}
                                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', color: 'var(--ink-primary)', fontWeight: 600, fontSize: 'var(--text-size-control)', cursor: 'pointer' }}
                                 >
                                     <ExternalLink size={15} />
@@ -695,17 +707,17 @@ export const LiteReport: React.FC = () => {
                     {/* Report KPI Metrics */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
                         <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px' }}>
-                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isEcommerce ? 'Net Sales' : 'Total Sales'}</small>
+                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isEcommerce ? 'Net Sales' : isFinance ? 'Total Income' : 'Total Sales'}</small>
                             <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '4px' }}>
-                                {(isEcommerce ? reportSales == null : !reportSales)
-                                    ? (isEcommerce ? 'Unavailable' : 'Verified')
+                                {(isEcommerce || isFinance ? reportSales == null : !reportSales)
+                                    ? (isEcommerce || isFinance ? 'Unavailable' : 'Verified')
                                     : `${currencyPrefix}${Number(reportSales).toLocaleString('en-PK')}`}
                             </div>
                             <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--google-green)', fontWeight: 600 }}>Period aggregate</span>
                         </div>
 
                         <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px' }}>
-                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Completed Bills' : 'Total Orders'}</small>
+                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Completed Bills' : isFinance ? 'Ledger Entries' : 'Total Orders'}</small>
                             <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '4px' }}>
                                 {(isEcommerce ? reportBills == null : !reportBills)
                                     ? (isEcommerce ? 'Unavailable' : 'Verified')
@@ -715,9 +727,9 @@ export const LiteReport: React.FC = () => {
                         </div>
 
                         <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px' }}>
-                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Expiring Batches' : 'Refund Rate'}</small>
+                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Expiring Batches' : isFinance ? 'Expense Ratio' : 'Refund Rate'}</small>
                             <div style={{ fontSize: '1.45rem', fontWeight: 800, color: Number(reportRisk) > 0 ? 'var(--google-amber)' : isEcommerce ? 'var(--ink-primary)' : 'var(--google-green)', marginTop: '4px' }}>
-                                {reportRisk == null ? 'Unavailable' : isPharmacy ? `${reportRisk} items` : `${reportRisk}%`}
+                                {reportRisk == null ? 'Unavailable' : isPharmacy ? `${reportRisk} items` : `${Number(reportRisk).toFixed(1)}%`}
                             </div>
                             <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Verified stock ledger' : 'Report period'}</span>
                         </div>
@@ -778,8 +790,17 @@ export const LiteReport: React.FC = () => {
                                     <td style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--ink-primary)' }}>{rep.businessName}</td>
                                     <td style={{ padding: '12px 14px', color: 'var(--ink-secondary)' }}>{rep.sourceFile}</td>
                                     <td style={{ padding: '12px 14px' }}>
-                                        <span style={{ fontSize: 'var(--text-size-meta)', fontWeight: 600, padding: '2px 8px', borderRadius: 9999, background: 'var(--google-green-bg)', color: 'var(--google-green)' }}>
-                                            Verified
+                                        <span
+                                            style={{
+                                                fontSize: 'var(--text-size-meta)',
+                                                fontWeight: 600,
+                                                padding: '2px 8px',
+                                                borderRadius: 9999,
+                                                background: rep.verificationPassed ? 'var(--google-green-bg)' : 'rgba(245, 158, 11, 0.14)',
+                                                color: rep.verificationPassed ? 'var(--google-green)' : '#b45309',
+                                            }}
+                                        >
+                                            {rep.verificationPassed ? 'Verified' : 'Review'}
                                         </span>
                                     </td>
                                     <td style={{ padding: '12px 14px', textAlign: 'right' }}>
@@ -804,7 +825,7 @@ export const LiteReport: React.FC = () => {
                                             ) : rep.downloadHtmlUrl ? (
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleDownloadPdf(rep.downloadHtmlUrl)}
+                                                    onClick={() => handleDownloadPdf(rep.downloadHtmlUrl, false)}
                                                     style={{ padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
                                                 >
                                                     <ExternalLink size={13} />

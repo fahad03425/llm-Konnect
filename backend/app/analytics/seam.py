@@ -222,8 +222,17 @@ def compute_for_question(
         from app.analytics.domains import analyze_specialized_question
         specialized = analyze_specialized_question(question, df, kpi_filters, domain)
         if specialized is not None:
-            rows = specialized.provenance.source_rows if specialized.is_available else []
-            return {specialized.key: specialized}, rows
+            out: Dict[str, KPIResult] = {}
+            rows_set: set = set()
+            if specialized.key == "ecommerce_net_sales" and "gmv" in keys and active_engine.has("gmv", domain):
+                gmv_res = active_engine.compute("gmv", df, kpi_filters, domain)
+                out["gmv"] = gmv_res
+                if gmv_res.is_available:
+                    rows_set |= set(gmv_res.provenance.source_rows)
+            out[specialized.key] = specialized
+            if specialized.is_available:
+                rows_set |= set(specialized.provenance.source_rows)
+            return out, sorted(rows_set)
     except ImportError:
         pass
 

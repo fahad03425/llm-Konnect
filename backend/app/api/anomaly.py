@@ -22,11 +22,14 @@ from app.anomaly.models import AnomalyRecord, AnomalyType, Severity
 from app.anomaly.service import (
     _sanitize_for_json,
     apply_display_filters_to_anomalies,
+    apply_triage_to_finding,
     finding_dict_to_record,
     get_live_source_revision,
+    load_triage_map,
     resolve_default_source_path,
     resolve_finding_detail,
     run_unified_anomaly_scan,
+    save_finding_triage,
     truncate_finding_records_for_list,
 )
 from app.core.config import get_default_domain
@@ -295,3 +298,33 @@ def explain_single_anomaly(req: AnomalyExplainRequest):
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to generate explanation: {str(exc)}")
+
+
+class AnomalyTriageRequest(BaseModel):
+    finding_id: str = Field(..., description="Opaque finding identifier")
+    domain: str = Field(default_factory=get_default_domain, description="Active business domain")
+    status: str = Field(..., description="'open' | 'acknowledged' | 'dismissed' | 'resolved'")
+    note: Optional[str] = Field(None, description="Optional reviewer note")
+
+
+@router.post("/triage")
+def update_anomaly_triage(req: AnomalyTriageRequest):
+    """Persist encrypted triage/review state (open/acknowledged/dismissed/resolved) for an anomaly finding."""
+    try:
+        entry = save_finding_triage(
+            finding_id=req.finding_id,
+            domain=req.domain,
+            status=req.status,
+            note=req.note,
+        )
+        return _sanitize_for_json({"status": "ok", "triage": entry})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to save triage status: {str(exc)}")
+
+
+@router.get("/triage")
+def list_anomaly_triage(domain: Optional[str] = Query(None)):
+    """List persisted triage states for a domain."""
+    return _sanitize_for_json({"triage": load_triage_map(domain)})

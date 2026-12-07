@@ -32,7 +32,13 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
     # total. These rules describe requested measures, not dataset names.
     if re.search(r"\b(day|date|daily)\b", q) and re.search(r"\b(highest|most|least|lowest|peak|changed? from day to day|daily sales trend)\b", q) and re.search(r"\b(sales?|revenue|money)\b", q):
         return "daily_sales_extreme" if re.search(r"\b(highest|most|least|lowest|peak)\b", q) else "daily_sales_trend"
-    if re.search(r"\b(most money|brought in the most|contribute most money|greatest sales value|highest revenue|most revenue)\b", q) and re.search(r"\b(product|item|medicine|sales|overall)\b", q):
+    if re.search(r"\b(most money|brought in the most|contribute most money|greatest sales value|highest revenue|most revenue|by revenue|by sales revenue|by sales value|by total sales|by amount)\b", q) and re.search(r"\b(product|products|item|items|medicine|medicines|drug|drugs|sales|overall)\b", q):
+        return "top_revenue_products"
+    if (
+        re.search(r"\b(sab\s*se\s+(?:ziada|zyada|ziyada)\s+bikne\s+wali|best[- ]?selling|top[- ]?selling|most\s+sold)\b", q)
+        and re.search(r"\b(products?|items?|medicines?|drugs?|dawai\w*)\b", q)
+        and not re.search(r"\b(units?|quantity|quantities|qty|low\s+(?:in\s+)?stock|running\s+low|below\s+reorder|stock|compare|vs\.?|versus|last\s+\d+|past\s+\d+|this\s+month|today|yesterday|week)\b", q)
+    ):
         return "top_revenue_products"
     if (
         re.search(r"\b(highest|most|top|greatest|best[- ]?selling)\b", q)
@@ -144,7 +150,11 @@ def detect_pharmacy_business_intent(question: str) -> Optional[str]:
         return "top_gross_profit_products"
     if re.search(r"\b(worst|lowest|least|fewest|bottom)\b", q) and re.search(r"\b(units? sold|sales volume|quantity sold|sales by volume|products? sold)\b", q):
         return "bottom_units_products"
-    if re.search(r"\b(top|ten|10|greatest|highest|strongest|most)\b", q) and re.search(r"\b(units sold|sales volume|sales volumes|quantity sold|sales by volume|best[- ]selling|sell(?:ing)? the most)\b", q):
+    if (
+        re.search(r"\b(top|ten|10|greatest|highest|strongest|most)\b", q)
+        and re.search(r"\b(units sold|sales volume|sales volumes|quantity sold|sales by volume|best[- ]selling|sell(?:ing)? the most)\b", q)
+        and not re.search(r"\b(by revenue|by sales revenue|by sales value|by total sales|by amount|by profit|by margin)\b", q)
+    ):
         return "top_units_products"
     if re.search(r"\b(never sold|not sold at all|haven't sold|hasn't sold|no recorded sales|without sales|no sales|hasn't generated.*sales|has not generated.*sales)\b", q) and re.search(r"\b(stock\w*|inventory|product|medicine|item|money|capital)\b", q):
         return "no_recent_sales"
@@ -752,11 +762,18 @@ def _answer_pharmacy_business_question_impl(question: str, frame: pd.DataFrame, 
 
     # Fallback for a single-table sheet; use a real sales grain instead of a
     # generic quantity column whenever available.
-    if not sales_mask.any() and not inv_mask.any():
-        if any(norm_col(c) in {"quantitysold", "unitssold", "qtysold"} for c in frame.columns) or "quantity" in frame.columns:
+    if not table.ne("").any():
+        if not sales_mask.any() and not inv_mask.any() and txn.eq("").all() and (
+            any(norm_col(c) in {"quantitysold", "unitssold", "qtysold"} for c in frame.columns)
+            or "quantity" in frame.columns
+        ):
             sales_mask = pd.Series(True, index=frame.index)
-        if any(norm_col(c) in {"stockqty", "closingstockqty", "availableqty", "currentstock"} for c in frame.columns):
-            inv_mask = pd.Series(True, index=frame.index)
+        if not inv_mask.any():
+            stock_field = next((c for c in frame.columns if norm_col(c) in {
+                "stockqty", "closingstockqty", "availableqty", "currentstock",
+            }), None)
+            if stock_field:
+                inv_mask = pd.to_numeric(frame[stock_field], errors="coerce").notna()
 
     sales = frame.loc[sales_mask].copy() if sales_mask.any() else pd.DataFrame()
     inventory = frame.loc[inv_mask].copy() if inv_mask.any() else pd.DataFrame()
@@ -953,7 +970,7 @@ def _answer_pharmacy_business_question_impl(question: str, frame: pd.DataFrame, 
         observed_dates = [pd.Timestamp(d).normalize() for d in observed_dates if pd.notna(d)]
         if observed_dates:
             latest = max(observed_dates)
-            if pd.isna(as_of) or as_of > latest:
+            if pd.isna(as_of):
                 as_of = latest
     if pd.isna(as_of):
         as_of = pd.Timestamp.today().normalize()
@@ -1578,6 +1595,45 @@ def _answer_pharmacy_business_question_impl(question: str, frame: pd.DataFrame, 
             }
         if sup_val is None:
             return None
+        asks_ranking = bool(re.search(r"\b(which|top|highest|largest|most|lowest|least|list|breakdown|each|every|by\s+supplier|by\s+vendor)\b", q))
+        if asks_ranking and not sup_frame.empty and sup_bal_col:
+            name_col = next(
+                (c for c in sup_frame.columns if norm_col(c) in {"suppliername", "vendorname", "name", "supplierid", "vendorid", "distributorid"} and sup_frame[c].notna().any()),
+                None,
+            )
+            if name_col:
+                work = sup_frame.copy()
+                work["_bal"] = pd.to_numeric(work[sup_bal_col], errors="coerce")
+                work = work.loc[work["_bal"].notna()]
+                if supplier_col:
+                    work = work.drop_duplicates(subset=[supplier_col])
+                work["_sup_label"] = work[name_col].map(
+                    lambda v: vendor_labels.get(str(v).strip().casefold().removesuffix(".0"), str(v).strip())
+                )
+                ascending = bool(re.search(r"\b(lowest|least|smallest|bottom)\b", q))
+                ranked = work.sort_values("_bal", ascending=ascending).head(10)
+                if not ranked.empty:
+                    rows_md = [
+                        f"| {rank_idx} | {row['_sup_label']} | {curr_prefix}{float(row['_bal']):,.2f} |"
+                        for rank_idx, (_, row) in enumerate(ranked.iterrows(), start=1)
+                    ]
+                    table_md = (
+                        f"Recorded supplier payable balances total **{curr_prefix}{sup_val:,.2f}** across {len(work)} supplier(s).\n\n"
+                        "| Rank | Supplier | Payable Balance |\n|---:|---|---:|\n"
+                        + "\n".join(rows_md)
+                    )
+                    return {
+                        "answer": table_md,
+                        "values": {
+                            "status": "ok",
+                            "supplier_payables": sup_val,
+                            "top_suppliers": [
+                                {"supplier": str(r["_sup_label"]), "balance": float(r["_bal"])}
+                                for _, r in ranked.iterrows()
+                            ],
+                        },
+                        "source_rows": sup_rows_idx,
+                    }
         return {"answer": f"Recorded supplier payable balances total {curr_prefix}{sup_val:,.2f}.", "values": {"status": "ok", "supplier_payables": sup_val}, "source_rows": sup_rows_idx}
 
     # 1. Quick selling below reorder level (Q1)

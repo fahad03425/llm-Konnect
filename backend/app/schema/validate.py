@@ -51,10 +51,15 @@ def validate(
             if 'date' not in core_frame and date_alias in core_frame:
                 core_frame['date'] = core_frame[date_alias]
                 break
-        for amt_alias in ('sale_amount', 'order_total_price', 'gross_amount', 'net_amount', 'refund_amount', 'merchandise_refund_amount'):
+        for amt_alias in ('sale_amount', 'order_total_price', 'gross_amount', 'net_amount', 'refund_amount', 'merchandise_refund_amount', 'order_subtotal_price', 'order_refund_amount'):
             if 'amount' not in core_frame and amt_alias in core_frame:
                 core_frame['amount'] = core_frame[amt_alias]
                 break
+        if 'amount' not in core_frame and 'quantity' in core_frame and 'unit_price' in core_frame:
+            q_num = pd.to_numeric(core_frame['quantity'], errors='coerce')
+            p_num = pd.to_numeric(core_frame['unit_price'], errors='coerce')
+            if (q_num.notna() & p_num.notna()).any():
+                core_frame['amount'] = q_num * p_num
         for prod_alias in ('product_sku', 'product_name', 'variant_id', 'review_id'):
             if 'product_id' not in core_frame and prod_alias in core_frame:
                 core_frame['product_id'] = core_frame[prod_alias]
@@ -62,6 +67,13 @@ def validate(
         if 'description' not in core_frame and 'product_name' in core_frame:
             core_frame['description'] = core_frame['product_name']
 
+        has_money_cols = any(
+            c in core_frame for c in (
+                'amount', 'sale_amount', 'order_total_price', 'gross_amount',
+                'net_amount', 'refund_amount', 'merchandise_refund_amount',
+                'order_subtotal_price', 'order_refund_amount',
+            )
+        )
         if table_kind == 'auto':
             if has_review_cols and not has_order_cols:
                 table_kind = 'inventory'
@@ -69,8 +81,10 @@ def validate(
                     core_frame['product_id'] = core_frame.get('review_text')
             elif has_catalog_cols and not has_order_cols and not has_refund_cols:
                 table_kind = 'inventory'
-            elif any(c in core_frame for c in ('date', 'order_date', 'order_id', 'sale_amount', 'amount')):
+            elif has_money_cols:
                 table_kind = 'transactions'
+            elif not has_money_cols:
+                table_kind = 'auto'
 
     core_problems = validate_core_dataframe(core_frame, table_kind=table_kind)
     problems.extend(core_problems)

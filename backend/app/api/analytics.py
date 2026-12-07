@@ -847,7 +847,12 @@ def _fetch_metadatas_from_sqlite(chroma_dir: str, where_field: str, where_values
                 " AND EXISTS (SELECT 1 FROM embedding_metadata m WHERE m.id=e.id"
                 " AND m.key='domain' AND m.string_value=?)" if domain else ""
             )
-            params = candidates + [collection_name or settings.collection_name] + ([domain] if domain else [])
+            effective_collection = collection_name or (
+                f"{settings.collection_name}_ecommerce"
+                if str(domain or "").strip().casefold() == "ecommerce"
+                else settings.collection_name
+            )
+            params = candidates + [effective_collection] + ([domain] if domain else [])
             active_ids.update(row[0] for row in conn.execute(
                 f'SELECT e.id FROM embeddings e JOIN segments s ON s.id=e.segment_id '
                 f'JOIN collections c ON c.id=s.collection WHERE e.id IN ({placeholders}) AND c.name=?'
@@ -1348,7 +1353,26 @@ def _load_canonical(req: KPIRequest, include_raw: bool = False):
     saved = confirmed_mapping(source_signature(list(raw.columns), connector.__class__.__name__, req.domain,
                               source_identity(actual_path, raw.attrs.get('selected_sheet'), effective_query)), raw, req.domain)
     if not req.mapping and saved is not None:
-        mapping = saved
+        mapping = dict(saved)
+        # Dynamically enrich older saved profiles when newly supported domain synonyms
+        # match previously unmapped source columns (without altering user-confirmed fields).
+        if domain_pack is not None:
+            unmapped_cols = [c for c in raw.columns if c not in mapping and c not in ("source_connector", "source_row")]
+            if unmapped_cols:
+                try:
+                    from app.schema.mapper import suggest_mapping
+                    enrich_prop = suggest_mapping(
+                        columns=unmapped_cols,
+                        sample_rows=raw[unmapped_cols].head(5).to_dict(orient="records"),
+                        domain_pack=domain_pack,
+                    )
+                    used_targets = set(mapping.values())
+                    for s in enrich_prop.suggestions:
+                        if s.canonical_field and float(getattr(s, "confidence", 0.0) or 0.0) >= 0.85 and s.canonical_field not in used_targets:
+                            mapping[s.source_column] = s.canonical_field
+                            used_targets.add(s.canonical_field)
+                except Exception:
+                    pass
     elif not req.mapping and is_shopify:
         from app.schema.mapper import suggest_mapping
         proposal = suggest_mapping(
@@ -1440,6 +1464,10 @@ def _filters(req: KPIRequest, canonical: Optional[pd.DataFrame] = None) -> KPIFi
                     date_from = (max_date - pd.Timedelta(days=6)).strftime("%Y-%m-%d")
                 elif preset in ("28d", "28_days", "last_28_days"):
                     date_from = (max_date - pd.Timedelta(days=27)).strftime("%Y-%m-%d")
+                elif preset in ("30d", "30_days", "last_30_days"):
+                    date_from = (max_date - pd.Timedelta(days=29)).strftime("%Y-%m-%d")
+                elif preset in ("90d", "90_days", "last_90_days"):
+                    date_from = (max_date - pd.Timedelta(days=89)).strftime("%Y-%m-%d")
                 elif preset in ("6m", "6_months", "last_6_months"):
                     date_from = (max_date - pd.DateOffset(months=6)).strftime("%Y-%m-%d")
 

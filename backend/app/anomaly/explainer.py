@@ -114,7 +114,7 @@ def generate_template_explanation(record: AnomalyRecord) -> str:
         )
 
     if record.anomaly_type == AnomalyType.NEGATIVE_OR_ZERO_PRICE:
-        prod = m.get("product") or m.get("product_name") or "Item"
+        prod = m.get("product") or m.get("product_name") or m.get("product_id") or "Item"
         val = float(record.observed_value or 0.0) if isinstance(record.observed_value, (int, float)) else 0.0
         return (
             f"Product '{prod}' on '{inv}' has non-positive unit price ({unit} {val:,.2f}) at row {record.source_row}. "
@@ -146,7 +146,7 @@ def generate_template_explanation(record: AnomalyRecord) -> str:
                 f"({ret_orders} of {tot_orders} orders marked returned via '{ind_col}'). "
                 f"Numeric refund amount is not recorded in this source."
             )
-        prod = m.get("product_name", "Product")
+        prod = m.get("product_name") or m.get("product_sku") or m.get("product_id") or m.get("store_id") or "Product"
         refund_rate = float(m.get("refund_rate_pct", 0.0) or 0.0)
         total_ref = float(m.get("total_refund", 0.0) or 0.0)
         price_prefix = "$" if unit in ("USD", "$", "percent", "") else f"{unit} "
@@ -451,8 +451,9 @@ def generate_verified_ai_explanation(
     alive_attr = getattr(llm, "is_ollama_alive", None)
     alive_is_patched = not (hasattr(alive_attr, "__func__") and getattr(alive_attr, "__func__", None) is LLMService.is_ollama_alive)
 
+    is_online = bool(hasattr(llm, "is_online_mode") and llm.is_online_mode() is True)
     resolved_model: Optional[str] = getattr(llm, "model", None)
-    if (not chat_is_patched) or alive_is_patched:
+    if (not is_online) and ((not chat_is_patched) or alive_is_patched):
         try:
             if hasattr(llm, "is_ollama_alive") and not llm.is_ollama_alive(timeout=0.6):
                 return {
@@ -580,7 +581,7 @@ def generate_verified_ai_explanation(
         "finding_id": record.id,
         "explanation": cleaned,
         "rule_based_explanation": deterministic_exp,
-        "label": "Local AI explanation",
+        "label": "Cloud AI explanation" if is_online else "Local AI explanation",
         "status": "llm_generated",
         "used_llm": True,
         "verified": True,

@@ -30,8 +30,6 @@ export const LiteConnect: React.FC = () => {
         setSourceOptions: setProSourceOptions,
         setMapping: setProMapping,
         setPreviewData: setProPreviewData,
-        setTallyTransport: setProTallyTransport,
-        setTallyUrl: setProTallyUrl,
         setTallyDsn: setProTallyDsn,
         setTallyCollection: setProTallyCollection,
         setShopifyStore: setProShopifyStore,
@@ -55,10 +53,8 @@ export const LiteConnect: React.FC = () => {
         number_format: 'dot_decimal',
         timezone: 'Asia/Karachi'
     });
-    const [tallyTransport, setTallyTransport] = useState<'http' | 'odbc'>('http');
-    const [tallyUrl, setTallyUrl] = useState<string>('http://localhost:9000');
-    const [tallyDsn] = useState<string>('TallyODBC64_9000');
-    const [tallyCollection] = useState<string>('daybook');
+    const [tallyDsn, setTallyDsn] = useState<string>('TallyODBC64_9000');
+    const [tallyCollection] = useState<string>('ledger');
     const [shopifyStore, setShopifyStore] = useState<string>('');
     const [shopifyToken, setShopifyToken] = useState<string>('');
     const [shopifyResource, setShopifyResource] = useState<'orders' | 'products' | 'reviews'>('orders');
@@ -101,8 +97,6 @@ export const LiteConnect: React.FC = () => {
                             : 'shopify');
 
         setProSourceType(resolvedType);
-        setProTallyTransport(tallyTransport);
-        setProTallyUrl(tallyUrl);
         setProTallyDsn(tallyDsn);
         setProTallyCollection(tallyCollection);
         setProShopifyStore(shopifyStore);
@@ -271,12 +265,10 @@ export const LiteConnect: React.FC = () => {
         setStatusError(null);
         setIsConnectingSource(true);
         try {
-            const target = tallyTransport === 'odbc'
-                ? `tally+odbc://${encodeURIComponent(tallyDsn.trim() || 'TallyODBC64_9000')}`
-                : (tallyUrl.trim() || 'http://localhost:9000');
-            const query = tallyTransport === 'odbc' ? tallyCollection : 'DayBook';
+            const target = `tally+odbc://${encodeURIComponent(tallyDsn.trim() || 'TallyODBC64_9000')}`;
+            const query = tallyCollection;
             setUploadedPath(target);
-            setFileName(tallyTransport === 'odbc' ? `Tally_ODBC_${tallyCollection}` : 'TallyPrime_DayBook');
+            setFileName(`Tally_ODBC_${tallyCollection}`);
             setSheetName(null);
             setSheets([]);
             setTableOrQuery(query);
@@ -697,7 +689,7 @@ export const LiteConnect: React.FC = () => {
                                                 Guided TallyPrime Setup
                                             </strong>
                                             <small className="subtle" style={{ fontSize: 'var(--text-size-label)' }}>
-                                                Import DayBook vouchers over Tally HTTP/XML or switch to Pro for Tally ODBC DSN &amp; custom queries.
+                                                Import ledger records through Tally ODBC. Open Pro for other collections and custom queries.
                                             </small>
                                         </div>
                                         <button
@@ -706,20 +698,20 @@ export const LiteConnect: React.FC = () => {
                                             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontWeight: 600, fontSize: 'var(--text-size-label)', cursor: 'pointer' }}
                                         >
                                             <Layers size={14} color="var(--accent)" />
-                                            Open in Pro (HTTP / ODBC)
+                                            Open in Pro (ODBC)
                                         </button>
                                     </div>
 
                                     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
                                         <div style={{ flex: '1 1 240px' }}>
                                             <label style={{ display: 'block', fontSize: 'var(--text-size-label)', fontWeight: 600, marginBottom: '4px' }}>
-                                                Tally HTTP/XML URL
+                                                Tally ODBC DSN
                                             </label>
                                             <input
                                                 type="text"
-                                                value={tallyUrl}
-                                                onChange={e => { setTallyTransport('http'); setTallyUrl(e.target.value); }}
-                                                placeholder="http://localhost:9000"
+                                                value={tallyDsn}
+                                                onChange={e => setTallyDsn(e.target.value)}
+                                                placeholder="TallyODBC64_9000"
                                                 style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--surface)' }}
                                             />
                                         </div>
@@ -730,7 +722,7 @@ export const LiteConnect: React.FC = () => {
                                             className="button primary"
                                             style={{ padding: '9px 18px', borderRadius: '8px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: 'var(--text-size-control)', border: 'none', cursor: isConnectingSource ? 'default' : 'pointer' }}
                                         >
-                                            {isConnectingSource ? 'Connecting to Tally...' : 'Connect Tally DayBook'}
+                                            {isConnectingSource ? 'Connecting to Tally...' : 'Connect Tally ODBC'}
                                         </button>
                                     </div>
                                 </div>

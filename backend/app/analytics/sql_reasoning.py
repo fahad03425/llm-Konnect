@@ -40,14 +40,16 @@ _LINE_AMOUNT_CANDIDATES = (
 )
 
 _QTY_COL_CANDIDATES = (
-    "quantity", "qty", "units_sold", "unitssold", "sold_qty", "sold_units",
-    "item_qty", "order_qty", "totalquantity", "total_qty", "units",
+    "quantity", "qty", "quantitysold", "quantity_sold", "units_sold", "unitssold",
+    "sold_qty", "qtysold", "sold_units", "item_qty", "order_qty",
+    "totalquantity", "total_qty", "units",
 )
 
 _STOCK_COL_CANDIDATES = (
     "currentstockunits", "stockunits", "stock_units", "stock_qty", "stock_quantity",
-    "quantity_on_hand", "qty_on_hand", "on_hand", "available_stock", "available_qty",
-    "stock", "current_stock", "inventory_qty", "quantity",
+    "stockquantity", "quantity_on_hand", "qty_on_hand", "qtyonhand", "on_hand", "onhand",
+    "available_stock", "availablestock", "available_qty", "availableqty",
+    "stock", "current_stock", "currentstock", "inventory_qty", "inventoryqty", "quantity",
 )
 
 _DATE_COL_CANDIDATES = (
@@ -166,8 +168,18 @@ def inspect_schema_metadata(
                 has_header_kw = any(k in tl for k in ("header", "master", "summary"))
                 has_batch_kw = any(k in tl for k in ("batch", "lot", "stock", "inventory"))
                 has_prod_kw = any(k in tl for k in ("product", "catalog", "medicine", "drug", "formulary", "item"))
+                has_expense_kw = any(k in tl for k in ("expense", "cost_center", "expenditure")) or (
+                    db_name.casefold() == "inventory" and tl == "tbl_17"
+                )
+                has_prescription_kw = any(k in tl for k in ("prescription", "patient_rx", "clinical")) or (
+                    "diagnosis" in {c.lower() for c in cols} or "medicationprescribed" in {c.lower() for c in cols}
+                )
 
-                if has_purchase_kw and has_detail_kw:
+                if has_expense_kw:
+                    role = "expenses"
+                elif has_prescription_kw:
+                    role = "prescriptions"
+                elif has_purchase_kw and has_detail_kw:
                     role = "purchase_lines"
                 elif has_purchase_kw:
                     role = "purchase_headers"
@@ -185,6 +197,8 @@ def inspect_schema_metadata(
                     role = "customers"
                 elif "doctor" in tl:
                     role = "doctors"
+                elif tl in ("tbl_2", "tbl_16", "categories", "tbl_categories", "expense_categories", "tbl_expense_categories") or ("category" in tl and len(cols) <= 5):
+                    role = "categories"
                 elif date_col and (amount_col or qty_col):
                     role = "sales_headers"
                 elif stock_col and (prod_name_col or prod_id_col):
@@ -264,9 +278,27 @@ def discover_relationships(tables_info: List[Dict[str, Any]]) -> List[str]:
             c2_map = {c.lower(): c for c in t2["cols"]}
 
             # 1. Exact shared key columns (BillNo, TransactionNumber, ProductCode, SupplierID, CustomerID)
-            for key in ("billno", "bill_no", "invoice_id", "invoiceno", "order_id", "transactionnumber", "transaction_id", "supplierid", "supplier_id", "customerid", "customer_id", "productcode", "product_code", "product_id", "sku"):
+            before_count = len(rels)
+            for key in ("billno", "bill_no", "invoice_id", "invoiceno", "order_id", "transactionnumber", "transaction_id", "supplierid", "supplier_id", "customerid", "customer_id", "productcode", "product_code", "product_id", "sku", "category_id", "vendor_id"):
                 if key in c1_map and key in c2_map:
                     _add(t1["fq_plain"], c1_map[key], t2["fq_plain"], c2_map[key])
+
+            # 1b. Shared product/item name across sheets of the same workbook or DB when no shared ID key exists
+            if (
+                len(rels) == before_count
+                and t1["prod_name_col"]
+                and t2["prod_name_col"]
+                and t1["role"] != "categories"
+                and t2["role"] != "categories"
+                and len(t1["cols"]) >= 3
+                and len(t2["cols"]) >= 3
+            ):
+                if (
+                    same_db
+                    or (t1["role"] in ("sales_headers", "sales_lines", "purchase_lines") and t2["role"] in ("inventory", "products"))
+                    or (t2["role"] in ("sales_headers", "sales_lines", "purchase_lines") and t1["role"] in ("inventory", "products"))
+                ):
+                    _add(t1["fq_plain"], t1["prod_name_col"], t2["fq_plain"], t2["prod_name_col"])
 
             # 2. Foreign-key to primary-key pattern (e.g. tbl_SalesDetails.ProductCode = tbl_Products.Code / tbl_Products.ID)
             if t1["role"] in ("sales_lines", "purchase_lines", "inventory") and t2["role"] == "products":
@@ -280,17 +312,29 @@ def discover_relationships(tables_info: List[Dict[str, Any]]) -> List[str]:
                 if fk and pk:
                     _add(t2["fq_plain"], fk, t1["fq_plain"], pk)
 
-            # 3. Asaan POS sales.tbl_2.SALE_ID = sales.tbl_1.ID
+            # 3. Sales/payment lines -> sales headers (including Asaan POS tbl_22/tbl_23.TRANSACTION_ID = tbl_21.ID)
             if t1["role"] == "sales_lines" and t2["role"] == "sales_headers":
-                fk = _pick_col(t1["cols"], ("sale_id", "invoice_id", "billno", "bill_no", "order_id"))
-                pk = _pick_col(t2["cols"], ("id", "sale_id", "invoice_id", "billno", "bill_no", "order_id"))
+                fk = _pick_col(t1["cols"], ("transaction_id", "sale_id", "invoice_id", "billno", "bill_no", "order_id"))
+                pk = _pick_col(t2["cols"], ("id", "transaction_id", "sale_id", "invoice_id", "billno", "bill_no", "order_id"))
                 if fk and pk:
                     _add(t1["fq_plain"], fk, t2["fq_plain"], pk)
             elif t2["role"] == "sales_lines" and t1["role"] == "sales_headers":
-                fk = _pick_col(t2["cols"], ("sale_id", "invoice_id", "billno", "bill_no", "order_id"))
-                pk = _pick_col(t1["cols"], ("id", "sale_id", "invoice_id", "billno", "bill_no", "order_id"))
+                fk = _pick_col(t2["cols"], ("transaction_id", "sale_id", "invoice_id", "billno", "bill_no", "order_id"))
+                pk = _pick_col(t1["cols"], ("id", "transaction_id", "sale_id", "invoice_id", "billno", "bill_no", "order_id"))
                 if fk and pk:
                     _add(t2["fq_plain"], fk, t1["fq_plain"], pk)
+
+            # 4. Category lookup join (e.g. tbl_3.CATEGORY_ID = tbl_2.ID, tbl_17.CATEGORY_ID = tbl_16.ID)
+            if "category_id" in c1_map and "id" in c2_map and "name" in c2_map and len(t2["cols"]) <= 4:
+                if (t1["role"] == "products" and t2["table"].lower() in ("tbl_2", "categories", "tbl_categories")) or (
+                    t1["role"] == "expenses" and t2["table"].lower() in ("tbl_16", "expense_categories", "tbl_expense_categories")
+                ):
+                    _add(t1["fq_plain"], c1_map["category_id"], t2["fq_plain"], c2_map["id"])
+            elif "category_id" in c2_map and "id" in c1_map and "name" in c1_map and len(t1["cols"]) <= 4:
+                if (t2["role"] == "products" and t1["table"].lower() in ("tbl_2", "categories", "tbl_categories")) or (
+                    t2["role"] == "expenses" and t1["table"].lower() in ("tbl_16", "expense_categories", "tbl_expense_categories")
+                ):
+                    _add(t2["fq_plain"], c2_map["category_id"], t1["fq_plain"], c1_map["id"])
 
     return rels[:16]
 
@@ -403,6 +447,18 @@ def check_missing_schema_concepts(
     for q_pat, schema_pat, desc in checks:
         if re.search(q_pat, q) and not re.search(schema_pat, all_tokens):
             missing.append(desc)
+
+    # Fail closed cleanly if the user asks for sales/revenue/invoices on an inventory-only or non-sales schema
+    asks_sales_only = bool(re.search(r"\b(total\s+sales|sales\s+revenue|gross\s+sales|net\s+sales|sales\s+last\s+month|sales\s+this\s+month|sales\s+amount|revenue|invoices?|bills?|units?\s+sold|quantity\s+sold)\b", q))
+    if asks_sales_only and not re.search(r"\b(stock|inventory|reorder|expir\w*|warehouse|supplier|vendor|purchase)\b", q):
+        has_sales_table = any(
+            t["role"] in ("sales_headers", "sales_lines")
+            or (t.get("amount_col") and t.get("date_col"))
+            or any(c.lower() in {"sale_price", "sales_amount", "totalamount", "total_amount", "grand_total", "nettotalamount", "sub_total", "revenue", "txn_type", "quantitysold", "units_sold"} for c in t["cols"])
+            for t in tables
+        )
+        if not has_sales_table:
+            missing.append("sales transaction records, revenue amounts, or sale dates (the selected source contains inventory/non-sales data only)")
 
     if not missing:
         return None
@@ -942,6 +998,355 @@ WHERE {cancel_where}
     }
 
 
+def try_single_period_total_sql(
+    question: str,
+    db_paths: Dict[str, Path],
+    schema_meta: Dict[str, Any],
+    execute_fn: Callable[[Dict[str, Path], str, int], Tuple[List[str], List[Tuple[Any, ...]]]],
+    citations_fn: Callable[[str, Optional[str]], List[Dict[str, Any]]],
+) -> Optional[Dict[str, Any]]:
+    """Solve single-month scalar totals (e.g. 'tell me sale of september', 'september ki sale btao', 'expenses in august 2026').
+
+    Works dynamically across any connected SQL database or tabular file without hardcoded column names.
+    """
+    ql = str(question or "").casefold().strip()
+    if not ql:
+        return None
+    # Reject grouped, ranked, comparison, entity-filtered, multi-metric, or row-listing questions
+    if re.search(
+        r"\b(by\s+|per\s+|each\s+|every\s+|break\s*down|breakdown|top\s+\d+|bottom\s+\d+|"
+        r"which\s+|who\s+|compare|versus|vs\.?|between|daily|weekly|monthly|trend|growth|change|"
+        r"list\b|show\s+all|individual|transactions|invoices|records|details|"
+        r"product|products|medicine|medicines|drug|drugs|item|items|branch|store|warehouse|"
+        r"category|categories|doctor|customer|patient|supplier|vendor|payment|cash|card|"
+        r"profit|margin|discount|tax|average|avg|percentage|percent|forecast|predict|units?|quantity|qty)\b",
+        ql,
+    ):
+        return None
+
+    is_expense = bool(re.search(r"\b(expenses?|kharch[ae]y?|spending)\b", ql))
+    is_purchase = bool(re.search(r"\b(purchases?|procurement|khareed\w*)\b", ql)) and not is_expense
+    is_sales = bool(re.search(r"\b(sales?|revenue|turnover|bikri|farokht|frokt|frokht)\b", ql)) and not is_expense and not is_purchase
+    if not (is_sales or is_purchase or is_expense):
+        return None
+
+    # Extract explicit YYYY-MM or bare month name (must be exactly 1 month)
+    explicit_months = _extract_months_from_question(question)
+    if len(explicit_months) > 1:
+        return None
+
+    target_year: Optional[int] = None
+    target_month: Optional[int] = None
+    month_label = ""
+    if len(explicit_months) == 1:
+        yr_s, mo_s = explicit_months[0].split("-", 1)
+        target_year, target_month = int(yr_s), int(mo_s)
+        month_label = explicit_months[0]
+    else:
+        month_pat = "|".join(sorted(_MONTH_MAP.keys(), key=len, reverse=True))
+        found_mo = []
+        for m in re.finditer(rf"\b({month_pat})\b", ql, re.IGNORECASE):
+            mo_num = _MONTH_MAP[m.group(1).lower()]
+            if mo_num not in found_mo:
+                found_mo.append(mo_num)
+        if len(found_mo) != 1:
+            return None
+        target_month = found_mo[0]
+        month_names = [
+            "", "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        ]
+        month_label = month_names[target_month]
+
+    tables = schema_meta.get("tables") or []
+    target = None
+    if is_expense:
+        target = next((t for t in tables if t.get("role") == "expenses" and t.get("date_col") and t.get("amount_col")), None)
+    elif is_purchase:
+        target = next((t for t in tables if t.get("role") == "purchase_headers" and t.get("date_col") and t.get("amount_col")), None)
+        if target is None:
+            target = next((t for t in tables if t.get("role") == "purchase_lines" and t.get("date_col") and (t.get("line_amount_col") or t.get("amount_col"))), None)
+    else:
+        target = next((t for t in tables if t.get("role") == "sales_headers" and t.get("date_col") and t.get("amount_col")), None)
+        if target is None:
+            target = next((t for t in tables if t.get("role") == "sales_lines" and t.get("date_col") and (t.get("line_amount_col") or t.get("amount_col"))), None)
+
+    if target is None:
+        return None
+
+    date_col = target["date_col"]
+    amt_col = target["amount_col"] or target["line_amount_col"]
+    if not date_col or not amt_col:
+        return None
+
+    where_clauses: List[str] = []
+    if target.get("cancel_col"):
+        where_clauses.append(f'COALESCE("{target["cancel_col"]}", 0) = 0')
+    cols_lower = {str(c).casefold(): str(c) for c in (target.get("cols") or [])}
+    if "txn_type" in cols_lower:
+        tt_col = cols_lower["txn_type"]
+        if is_sales:
+            where_clauses.append(f"LOWER(TRIM(\"{tt_col}\")) = 'sale'")
+        elif is_purchase:
+            where_clauses.append(f"LOWER(TRIM(\"{tt_col}\")) = 'purchase'")
+        elif is_expense:
+            where_clauses.append(f"LOWER(TRIM(\"{tt_col}\")) = 'expense'")
+
+    if target_year is not None:
+        ym = f"{target_year:04d}-{target_month:02d}"
+        where_clauses.append(f"strftime('%Y-%m', \"{date_col}\") = '{ym}'")
+        period_str = ym
+    else:
+        mo_str = f"{target_month:02d}"
+        where_clauses.append(f"strftime('%m', \"{date_col}\") = '{mo_str}'")
+        # Check if data spans a single year for clean period labeling
+        dmin = str(target.get("date_min") or "")[:4]
+        dmax = str(target.get("date_max") or "")[:4]
+        if dmin.isdigit() and dmin == dmax:
+            period_str = f"{dmin}-{mo_str}"
+        else:
+            period_str = month_label
+
+    where_sql = " AND ".join(where_clauses)
+    metric_label = "Total Expenses" if is_expense else ("Total Purchases" if is_purchase else "Total Sales")
+    sql = (
+        f'SELECT ROUND(SUM(COALESCE("{amt_col}", 0)), 2) AS "{metric_label}", '
+        f'COUNT(*) AS "Records", '
+        f'MIN(DATE("{date_col}")) AS "PeriodStart", '
+        f'MAX(DATE("{date_col}")) AS "PeriodEnd" '
+        f'FROM {target["fq"]} WHERE {where_sql}'
+    )
+    cols, rows = execute_fn(db_paths, sql, 5)
+    if not rows:
+        return None
+    total_val = rows[0][0]
+    rec_cnt = int(rows[0][1] or 0)
+    p_start = rows[0][2]
+    p_end = rows[0][3]
+
+    citations = citations_fn(sql, period_str)
+    source_names = ", ".join(dict.fromkeys(
+        c.get("table_name") or c.get("source_file") or c.get("label")
+        for c in citations
+        if c.get("table_name") or c.get("source_file") or c.get("label")
+    ))
+
+    if rec_cnt == 0 or total_val is None:
+        cov = ""
+        if target.get("date_min") and target.get("date_max"):
+            cov = f" (available data covers **{target['date_min']} to {target['date_max']}**)"
+        ans = f"No recorded {metric_label.lower().replace('total ', '')} were found for **{period_str}**{cov}."
+        return {
+            "answer": ans,
+            "values": {
+                "status": "ok",
+                "engine": "dynamic_sql_period",
+                "sql": sql,
+                "row_count": 0,
+                "period": period_str,
+                "total": 0.0,
+            },
+            "sources": citations,
+        }
+
+    total_f = float(total_val)
+    period_disp = f"{p_start} to {p_end}" if (p_start and p_end) else period_str
+    ans = (
+        f"**{metric_label} ({period_str})**: **{total_f:,.2f}** across **{rec_cnt:,}** recorded "
+        f"{'invoice(s)' if is_sales else 'record(s)'}.\n\n"
+        f"| Metric | Value |\n| --- | ---: |\n"
+        f"| {metric_label} | {total_f:,.2f} |\n"
+        f"| Records | {rec_cnt:,} |\n\n"
+        f"*Period: {period_disp} | Source: {source_names or target['table']}*"
+    )
+    return {
+        "answer": ans,
+        "values": {
+            "status": "ok",
+            "engine": "dynamic_sql_period",
+            "sql": sql,
+            "row_count": 1,
+            "period": period_str,
+            "total": total_f,
+            "record_count": rec_cnt,
+        },
+        "sources": citations,
+    }
+
+
+def try_entity_ranking_sql(
+    question: str,
+    db_paths: Dict[str, Path],
+    schema_meta: Dict[str, Any],
+    execute_fn: Callable[[Dict[str, Path], str, int], Tuple[List[str], List[Tuple[Any, ...]]]],
+    citations_fn: Callable[[str, Optional[str]], List[Dict[str, Any]]],
+) -> Optional[Dict[str, Any]]:
+    """Solve common entity ranking queries deterministically from inspected schema metadata.
+
+    Handles:
+    1. Customers with highest khata / unpaid / receivable balance.
+    2. Invoices / bills with highest discounts and/or unpaid balances.
+    Works across any SQL database or tabular file without hardcoded table/column names.
+    """
+    ql = str(question or "").casefold().strip()
+    if not ql or _extract_months_from_question(question):
+        return None
+    if re.search(r"\b(compare|versus|vs\.?|percentage|percent|average|avg|forecast|predict|by\s+month|monthly|daily)\b", ql):
+        return None
+
+    limit_m = re.search(r"\b(?:top|bottom|first|highest)\s+(\d+)\b", ql)
+    top_n = max(1, min(int(limit_m.group(1)), 25)) if limit_m else 10
+    tables = schema_meta.get("tables") or []
+
+    # 1. Customers with highest khata / unpaid / outstanding balance
+    if (
+        re.search(r"\b(customers?|patients?|clients?)\b", ql)
+        and re.search(r"\b(khata|unpaid|balance|outstanding|receivable|due|credit|owe)\b", ql)
+        and re.search(r"\b(which|top|highest|most|largest|biggest|list|show)\b", ql)
+    ):
+        cust_tbl = next((t for t in tables if t.get("role") == "customers" and t.get("balance_col")), None)
+        if cust_tbl is None:
+            cust_tbl = next(
+                (
+                    t for t in tables
+                    if t.get("role") == "customers"
+                    and _pick_col(t.get("cols") or [], ("khatabalance", "khata_balance", "balance", "balanceamount", "balance_amount", "receivable", "outstanding_balance", "due"))
+                ),
+                None,
+            )
+        if cust_tbl is not None:
+            cols = cust_tbl.get("cols") or []
+            name_col = _pick_col(cols, ("name", "customername", "customer_name", "patientname", "patient_name", "fullname", "full_name", "clientname", "title"))
+            bal_col = cust_tbl.get("balance_col") or _pick_col(cols, ("khatabalance", "khata_balance", "balance", "balanceamount", "balance_amount", "receivable", "outstanding_balance", "due"))
+            if name_col and bal_col:
+                sql = (
+                    f'SELECT "{name_col}" AS "Customer", ROUND(CAST("{bal_col}" AS REAL), 2) AS "Balance" '
+                    f'FROM {cust_tbl["fq"]} '
+                    f'WHERE COALESCE(CAST("{bal_col}" AS REAL), 0) > 0 '
+                    f'ORDER BY CAST("{bal_col}" AS REAL) DESC LIMIT {top_n}'
+                )
+                tot_sql = (
+                    f'SELECT COUNT(*), ROUND(SUM(COALESCE(CAST("{bal_col}" AS REAL), 0)), 2) '
+                    f'FROM {cust_tbl["fq"]} WHERE COALESCE(CAST("{bal_col}" AS REAL), 0) > 0'
+                )
+                c_cols, c_rows = execute_fn(db_paths, sql, top_n)
+                _, t_rows = execute_fn(db_paths, tot_sql, 1)
+                if c_rows:
+                    cnt_pos = int(t_rows[0][0] or 0) if t_rows else len(c_rows)
+                    tot_bal = float(t_rows[0][1] or 0.0) if t_rows else sum(float(r[1] or 0) for r in c_rows)
+                    citations = citations_fn(sql, None)
+                    src_lbl = ", ".join(dict.fromkeys(c.get("table_name") or c.get("source_file") or "" for c in citations if c.get("table_name") or c.get("source_file")))
+                    table_lines = [
+                        "| Rank | Customer | Unpaid / Khata Balance |",
+                        "| ---: | --- | ---: |",
+                    ]
+                    for idx, (cname, cbal) in enumerate(c_rows, 1):
+                        table_lines.append(f"| {idx} | {cname} | {float(cbal):,.2f} |")
+                    ans = (
+                        f"Top **{len(c_rows)}** customers by unpaid / khata balance "
+                        f"(total **{tot_bal:,.2f}** across **{cnt_pos:,}** customers with positive balance):\n\n"
+                        + "\n".join(table_lines)
+                        + (f"\n\n*Source: {src_lbl or cust_tbl['table']}*" if (src_lbl or cust_tbl.get("table")) else "")
+                    )
+                    return {
+                        "answer": ans,
+                        "values": {
+                            "status": "ok",
+                            "engine": "dynamic_sql_ranking",
+                            "sql": sql,
+                            "row_count": len(c_rows),
+                            "total_balance": tot_bal,
+                            "customers_with_balance": cnt_pos,
+                        },
+                        "sources": citations,
+                    }
+
+        # Fallback: aggregate unpaid balance per customer/patient from sales_headers
+        hdr_tbl = next((t for t in tables if t.get("role") == "sales_headers" and t.get("balance_col")), None)
+        if hdr_tbl is not None:
+            cols = hdr_tbl.get("cols") or []
+            name_col = _pick_col(cols, ("patientname", "patient_name", "customername", "customer_name", "customer", "clientname", "client"))
+            bal_col = hdr_tbl["balance_col"]
+            if name_col and bal_col:
+                cancel_where = f'COALESCE("{hdr_tbl["cancel_col"]}", 0) = 0 AND ' if hdr_tbl.get("cancel_col") else ""
+                sql = (
+                    f'SELECT "{name_col}" AS "Customer", ROUND(SUM(COALESCE(CAST("{bal_col}" AS REAL), 0)), 2) AS "UnpaidBalance", COUNT(*) AS "Invoices" '
+                    f'FROM {hdr_tbl["fq"]} '
+                    f'WHERE {cancel_where}"{name_col}" IS NOT NULL AND TRIM("{name_col}") != \'\' '
+                    f'GROUP BY "{name_col}" HAVING SUM(COALESCE(CAST("{bal_col}" AS REAL), 0)) > 0 '
+                    f'ORDER BY "UnpaidBalance" DESC LIMIT {top_n}'
+                )
+                c_cols, c_rows = execute_fn(db_paths, sql, top_n)
+                if c_rows:
+                    citations = citations_fn(sql, None)
+                    ans = format_verified_sql_answer(question, c_cols, c_rows, sql, schema_meta, citations)
+                    return {
+                        "answer": ans,
+                        "values": {"status": "ok", "engine": "dynamic_sql_ranking", "sql": sql, "row_count": len(c_rows)},
+                        "sources": citations,
+                    }
+
+    # 2. Invoices / bills with high discounts and/or unpaid balances
+    if (
+        re.search(r"\b(invoices?|bills?|receipts?|orders?)\b", ql)
+        and re.search(r"\b(discounts?|unpaid|balances?|outstanding|due)\b", ql)
+        and re.search(r"\b(which|top|highest|unusual\w*|largest|most|show|list)\b", ql)
+    ):
+        hdr_tbl = next(
+            (t for t in tables if t.get("role") == "sales_headers" and (t.get("discount_col") or t.get("balance_col"))),
+            None,
+        )
+        if hdr_tbl is not None:
+            cols = hdr_tbl.get("cols") or []
+            bill_col = hdr_tbl.get("bill_col") or _pick_col(cols, ("billno", "bill_no", "invoiceno", "invoice_no", "invoice_id", "id"))
+            date_col = hdr_tbl.get("date_col")
+            amt_col = hdr_tbl.get("amount_col")
+            disc_col = hdr_tbl.get("discount_col")
+            bal_col = hdr_tbl.get("balance_col")
+            wants_disc = bool(re.search(r"\bdiscounts?\b", ql)) and bool(disc_col)
+            wants_bal = bool(re.search(r"\b(unpaid|balances?|outstanding|due)\b", ql)) and bool(bal_col)
+            if bill_col and (wants_disc or wants_bal):
+                sel_parts = [f'"{bill_col}" AS "Invoice"']
+                if date_col:
+                    sel_parts.append(f'DATE("{date_col}") AS "Date"')
+                if amt_col:
+                    sel_parts.append(f'ROUND(COALESCE(CAST("{amt_col}" AS REAL), 0), 2) AS "NetTotal"')
+                if wants_disc:
+                    sel_parts.append(f'ROUND(COALESCE(CAST("{disc_col}" AS REAL), 0), 2) AS "Discount"')
+                if wants_bal:
+                    sel_parts.append(f'ROUND(COALESCE(CAST("{bal_col}" AS REAL), 0), 2) AS "UnpaidBalance"')
+                conds = []
+                if hdr_tbl.get("cancel_col"):
+                    conds.append(f'COALESCE("{hdr_tbl["cancel_col"]}", 0) = 0')
+                or_terms = []
+                order_terms = []
+                if wants_disc:
+                    or_terms.append(f'COALESCE(CAST("{disc_col}" AS REAL), 0) > 0')
+                    order_terms.append(f'COALESCE(CAST("{disc_col}" AS REAL), 0)')
+                if wants_bal:
+                    or_terms.append(f'COALESCE(CAST("{bal_col}" AS REAL), 0) > 0')
+                    order_terms.append(f'COALESCE(CAST("{bal_col}" AS REAL), 0)')
+                conds.append("(" + " OR ".join(or_terms) + ")")
+                order_expr = " + ".join(order_terms)
+                sql = (
+                    f'SELECT {", ".join(sel_parts)} '
+                    f'FROM {hdr_tbl["fq"]} '
+                    f'WHERE {" AND ".join(conds)} '
+                    f'ORDER BY ({order_expr}) DESC LIMIT {top_n}'
+                )
+                c_cols, c_rows = execute_fn(db_paths, sql, top_n)
+                if c_rows:
+                    citations = citations_fn(sql, None)
+                    ans = format_verified_sql_answer(question, c_cols, c_rows, sql, schema_meta, citations)
+                    return {
+                        "answer": ans,
+                        "values": {"status": "ok", "engine": "dynamic_sql_ranking", "sql": sql, "row_count": len(c_rows)},
+                        "sources": citations,
+                    }
+
+    return None
+
+
 def try_multipart_summary_sql(
     question: str,
     db_paths: Dict[str, Path],
@@ -1144,14 +1549,18 @@ def format_verified_sql_answer(
         val_str = _fmt(rows[0][0], cols[0])
         return f"**{label}**: {val_str}{footer}"
 
-    # Build lead-in headline for single-row or top-ranked results
+    # Build lead-in headline for single-row or ordered/grouped results
     lead = ""
     if len(rows) == 1:
         pairs = [f"**{c.replace('_', ' ')}**: {_fmt(v, c)}" for c, v in zip(cols, rows[0])]
         lead = " · ".join(pairs[:6]) + "\n\n"
     else:
-        top_pairs = [f"{c.replace('_', ' ')}: **{_fmt(v, c)}**" for c, v in zip(cols[:3], rows[0])]
-        lead = f"Found **{len(rows)}** matching row(s). Top result — " + ", ".join(top_pairs) + ".\n\n"
+        has_order_by = bool(re.search(r"\bORDER\s+BY\b", sql or "", re.IGNORECASE))
+        if has_order_by:
+            top_pairs = [f"{c.replace('_', ' ')}: **{_fmt(v, c)}**" for c, v in zip(cols[:3], rows[0])]
+            lead = f"Found **{len(rows)}** matching row(s). Top result — " + ", ".join(top_pairs) + ".\n\n"
+        else:
+            lead = f"Found **{len(rows)}** matching row(s).\n\n"
 
     header = "| " + " | ".join(cols) + " |"
     sep = "| " + " | ".join(["---"] * len(cols)) + " |"

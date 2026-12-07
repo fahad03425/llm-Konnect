@@ -23,11 +23,13 @@ CHAT_KEEPALIVE_SECONDS = 15
 async def _with_chat_keepalive(events: Generator[str, None, None]):
     """Send NDJSON keepalives while synchronous chat work is still running."""
     pending = None
+    saw_data = False
     try:
         while True:
             if pending is None:
                 pending = asyncio.create_task(run_in_threadpool(next, events, None))
-            done, _ = await asyncio.wait({pending}, timeout=CHAT_KEEPALIVE_SECONDS)
+            wait_sec = max(CHAT_KEEPALIVE_SECONDS, 0.05) if saw_data else CHAT_KEEPALIVE_SECONDS
+            done, _ = await asyncio.wait({pending}, timeout=wait_sec)
             if not done:
                 yield '{"type":"keepalive"}\n'
                 continue
@@ -35,6 +37,8 @@ async def _with_chat_keepalive(events: Generator[str, None, None]):
             pending = None
             if event is None:
                 return
+            if '"type": "keepalive"' not in event and '"type":"keepalive"' not in event:
+                saw_data = True
             yield event
     finally:
         # A thread already computing the next event cannot be interrupted.
@@ -172,12 +176,11 @@ def chat_stream(request: ChatRequest):
     """Streaming chat endpoint for interactive UI with keepalive heartbeats."""
     import queue
     import threading
+    from app.home.contention import foreground_tracker
 
     validate_chat_scope(request)
 
     def stream_events():
-        from app.home.contention import foreground_tracker
-
         out_q: "queue.Queue[tuple[str, Any]]" = queue.Queue()
         stop_event = threading.Event()
 
@@ -201,7 +204,7 @@ def chat_stream(request: ChatRequest):
                 try:
                     kind, payload = out_q.get(timeout=5.0)
                 except queue.Empty:
-                    yield json.dumps({"type": "keepalive", "status": "Analyzing selected data..."}) + "\n"
+                    yield '{"type":"keepalive"}\n'
                     continue
                 if kind == "done":
                     break

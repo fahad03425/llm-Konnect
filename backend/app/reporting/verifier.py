@@ -398,22 +398,31 @@ def verify_report_blueprint(
             )
 
     top_cited = list(getattr(blueprint, "cited_fact_ids", []) or [])
+    _check_block(getattr(blueprint, "report_subtitle", ""), top_cited, "report_subtitle")
     _check_block(getattr(blueprint, "executive_headline", ""), top_cited, "executive_headline")
     _check_block(getattr(blueprint, "executive_summary", ""), top_cited, "executive_summary")
 
     for sec in getattr(blueprint, "sections", []) or []:
         sec_cited = list(getattr(sec, "cited_fact_ids", []) or []) or top_cited
         sid = getattr(sec, "section_id", "section")
+        _check_block(getattr(sec, "title", ""), sec_cited, f"{sid}.title")
+        _check_block(getattr(sec, "subtitle", ""), sec_cited, f"{sid}.subtitle")
         _check_block(getattr(sec, "headline_insight", ""), sec_cited, f"{sid}.headline")
         _check_block(getattr(sec, "narrative", ""), sec_cited, f"{sid}.narrative")
+        for kp_idx, kp in enumerate(getattr(sec, "key_points", []) or []):
+            _check_block(kp, sec_cited, f"{sid}.key_point_{kp_idx + 1}")
         for idx, act in enumerate(getattr(sec, "recommended_actions", []) or []):
             _check_block(act, sec_cited, f"{sid}.action_{idx + 1}")
 
     for idx, item in enumerate(getattr(blueprint, "action_plan", []) or []):
         act_cited = list(getattr(item, "cited_fact_ids", []) or []) or top_cited
+        _check_block(getattr(item, "title", ""), act_cited, f"action_plan_{idx + 1}.title")
         _check_block(getattr(item, "evidence", ""), act_cited, f"action_plan_{idx + 1}.evidence")
         _check_block(getattr(item, "quantified_impact", ""), act_cited, f"action_plan_{idx + 1}.impact")
         _check_block(getattr(item, "recommended_action", ""), act_cited, f"action_plan_{idx + 1}.step")
+
+    for r_idx, risk_txt in enumerate(getattr(blueprint, "risks_and_watchouts", []) or []):
+        _check_block(risk_txt, top_cited, f"risk_{r_idx + 1}")
 
     return VerificationReport(claims=claims)
 
@@ -432,15 +441,28 @@ def sanitize_unverified_blueprint_claims(
     from app.reporting.grounding import fact_catalog, verify_grounded_prose
 
     catalog = fact_catalog(report_data)
+    report_period_str = ""
+    if hasattr(report_data, "period") and getattr(report_data, "period") is not None:
+        p_obj = getattr(report_data, "period")
+        report_period_str = f"{getattr(p_obj, 'start', '')}..{getattr(p_obj, 'end', '')}"
+    elif getattr(blueprint, "reporting_period", None):
+        report_period_str = str(blueprint.reporting_period)
+    eff_period = report_period_str or None
+
     sanitized = 0
     top_cited = list(getattr(blueprint, "cited_fact_ids", []) or [])
 
-    _, fail_hl = verify_grounded_prose(getattr(blueprint, "executive_headline", ""), top_cited, catalog)
+    _, fail_sub = verify_grounded_prose(getattr(blueprint, "report_subtitle", ""), top_cited, catalog, report_period=eff_period)
+    if fail_sub and getattr(fallback_blueprint, "report_subtitle", ""):
+        blueprint.report_subtitle = fallback_blueprint.report_subtitle
+        sanitized += 1
+
+    _, fail_hl = verify_grounded_prose(getattr(blueprint, "executive_headline", ""), top_cited, catalog, report_period=eff_period)
     if fail_hl and getattr(fallback_blueprint, "executive_headline", ""):
         blueprint.executive_headline = fallback_blueprint.executive_headline
         sanitized += 1
 
-    _, fail_sum = verify_grounded_prose(getattr(blueprint, "executive_summary", ""), top_cited, catalog)
+    _, fail_sum = verify_grounded_prose(getattr(blueprint, "executive_summary", ""), top_cited, catalog, report_period=eff_period)
     if fail_sum and getattr(fallback_blueprint, "executive_summary", ""):
         blueprint.executive_summary = fallback_blueprint.executive_summary
         sanitized += 1
@@ -449,17 +471,38 @@ def sanitize_unverified_blueprint_claims(
     for sec in getattr(blueprint, "sections", []) or []:
         sec_cited = list(getattr(sec, "cited_fact_ids", []) or []) or top_cited
         fb_sec = fb_sections.get(sec.section_id)
-        _, f_hl = verify_grounded_prose(sec.headline_insight, sec_cited, catalog)
-        if f_hl:
-            sec.headline_insight = fb_sec.headline_insight if fb_sec else re.sub(r"\d[\d,.\-%]*", "[verified in table]", sec.headline_insight)
+        _, f_title = verify_grounded_prose(sec.title, sec_cited, catalog, report_period=eff_period)
+        if f_title and fb_sec:
+            sec.title = fb_sec.title
             sanitized += 1
-        _, f_nar = verify_grounded_prose(sec.narrative, sec_cited, catalog)
+        _, f_sub = verify_grounded_prose(sec.subtitle, sec_cited, catalog, report_period=eff_period)
+        if f_sub:
+            sec.subtitle = fb_sec.subtitle if fb_sec else ""
+            sanitized += 1
+        _, f_hl = verify_grounded_prose(sec.headline_insight, sec_cited, catalog, report_period=eff_period)
+        if f_hl:
+            sec.headline_insight = (
+                fb_sec.headline_insight
+                if fb_sec
+                else re.sub(r"(?<!\w)(?:PKR|USD|EUR|GBP|Rs\.?|\$)?\s*\d[\d,.\-%]*(?!\s*(?:mg|ml|mcg|iu|gm|g|kg)\b)", "[verified in table]", sec.headline_insight)
+            )
+            sanitized += 1
+        _, f_nar = verify_grounded_prose(sec.narrative, sec_cited, catalog, report_period=eff_period)
         if f_nar:
             sec.narrative = fb_sec.narrative if fb_sec else "See verified metrics and deterministic table below for exact figures."
             sanitized += 1
+        if getattr(sec, "key_points", None):
+            clean_kps = []
+            for kp in sec.key_points:
+                _, f_kp = verify_grounded_prose(kp, sec_cited, catalog, report_period=eff_period)
+                if f_kp:
+                    sanitized += 1
+                else:
+                    clean_kps.append(kp)
+            sec.key_points = clean_kps
         clean_actions = []
         for act in sec.recommended_actions:
-            _, f_act = verify_grounded_prose(act, sec_cited, catalog)
+            _, f_act = verify_grounded_prose(act, sec_cited, catalog, report_period=eff_period)
             if f_act:
                 sanitized += 1
                 if fb_sec and fb_sec.recommended_actions:
@@ -473,8 +516,8 @@ def sanitize_unverified_blueprint_claims(
     clean_plan = []
     for item in getattr(blueprint, "action_plan", []) or []:
         act_cited = list(getattr(item, "cited_fact_ids", []) or []) or top_cited
-        combined = f"{item.evidence} {item.quantified_impact} {item.recommended_action}"
-        _, f_item = verify_grounded_prose(combined, act_cited, catalog)
+        combined = f"{item.title} {item.evidence} {item.quantified_impact} {item.recommended_action}"
+        _, f_item = verify_grounded_prose(combined, act_cited, catalog, report_period=eff_period)
         if not f_item:
             clean_plan.append(item)
         else:
@@ -483,5 +526,17 @@ def sanitize_unverified_blueprint_claims(
         blueprint.action_plan = list(fallback_blueprint.action_plan)
     else:
         blueprint.action_plan = clean_plan
+
+    clean_risks = []
+    for r_txt in getattr(blueprint, "risks_and_watchouts", []) or []:
+        _, f_risk = verify_grounded_prose(r_txt, top_cited, catalog, report_period=eff_period)
+        if not f_risk:
+            clean_risks.append(r_txt)
+        else:
+            sanitized += 1
+    if not clean_risks and getattr(fallback_blueprint, "risks_and_watchouts", None):
+        blueprint.risks_and_watchouts = list(fallback_blueprint.risks_and_watchouts)
+    else:
+        blueprint.risks_and_watchouts = clean_risks
 
     return blueprint, sanitized

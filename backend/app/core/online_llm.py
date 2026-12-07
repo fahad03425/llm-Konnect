@@ -99,17 +99,21 @@ VALID_MODES = ("offline", "online")
 _RE_CNIC = re.compile(r"\b\d{5}-\d{7}-\d\b")
 _RE_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _RE_PK_MOBILE = re.compile(r"(?<!\d)(?:\+92|0092|0)3\d{2}[-\s]?\d{7}(?!\d)")
+_RE_PK_LANDLINE = re.compile(r"(?<!\d)0(?:21|42|51|61|71|81|91|41|52|55|48)[-\s]?\d{7,8}(?!\d)")
 _RE_INTL_PHONE = re.compile(r"(?<!\d)\+\d{1,3}[-\s]?\(?\d{2,4}\)?[-\s]?\d{3,4}[-\s]?\d{3,4}(?!\d)")
+_RE_IBAN = re.compile(r"\bPK\d{2}[A-Z]{4}\d{16}\b", re.IGNORECASE)
 
 
 def redact_pii_text(text: str) -> str:
-    """Mask CNIC numbers, email addresses, and phone numbers before cloud egress."""
+    """Mask CNIC numbers, emails, phone numbers, and IBANs before cloud egress."""
     if not text or not isinstance(text, str):
         return text
     out = _RE_CNIC.sub("[REDACTED_CNIC]", text)
     out = _RE_EMAIL.sub("[REDACTED_EMAIL]", out)
     out = _RE_PK_MOBILE.sub("[REDACTED_PHONE]", out)
+    out = _RE_PK_LANDLINE.sub("[REDACTED_PHONE]", out)
     out = _RE_INTL_PHONE.sub("[REDACTED_PHONE]", out)
+    out = _RE_IBAN.sub("[REDACTED_IBAN]", out)
     return out
 
 

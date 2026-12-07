@@ -77,6 +77,9 @@ export interface AnomalyFinding {
     scope?: AnomalyScanScope | null;
     domain?: string | null;
     detected_date?: string | null;
+    triage_status?: 'open' | 'acknowledged' | 'dismissed' | 'resolved' | string | null;
+    triage_note?: string | null;
+    triage_updated_at?: string | null;
 }
 
 export interface AnomalyScanResponse {
@@ -171,15 +174,22 @@ export function formatSeverityLabel(sev?: string): string {
 }
 
 export function formatFindingValue(
-    value: number | string | null | undefined,
+    value: number | string | Record<string, any> | null | undefined,
     unit?: string | null,
     fallbackCurrency?: string
 ): string {
     if (value === null || value === undefined || value === '') return 'N/A';
-    if (typeof value === 'string' && isNaN(Number(value))) {
+    if (typeof value === 'object') {
+        const entries = Object.entries(value)
+            .filter(([, v]) => v !== null && v !== undefined)
+            .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(v)}`);
+        return entries.length > 0 ? entries.join(', ') : 'N/A';
+    }
+    if (typeof value === 'string' && (!value.trim() || isNaN(Number(value)))) {
         return value;
     }
     const num = Number(value);
+    if (!Number.isFinite(num)) return String(value);
     const effUnit = (unit ?? '').trim();
     if (effUnit === 'percent' || effUnit === '%') {
         return `${num.toFixed(1)}%`;

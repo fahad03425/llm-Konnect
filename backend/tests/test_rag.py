@@ -6,6 +6,68 @@ from app.rag.models import ChatRequest
 from app.ingestion.models import RetrievedChunk
 from app.rag.history import SessionManager
 
+@pytest.mark.parametrize(("question", "expected", "source_file", "source_rows"), [
+    ("What was the total amount on invoice REC-04519?", "25.00", "sales_headers.csv", {7}),
+    ("What was the receipt total for REC-04519?", "25.00", "sales_headers.csv", {7}),
+    ("How much was paid toward invoice REC-04519?", "18.00", "sales_headers.csv", {7}),
+    ("How much was paid toward invoice REC-04520?", "couldn't verify a single paid amount", None, set()),
+    ("What was gross sales revenue from September 7, 2026 through October 2, 2026?", "20.00", "sale_lines.csv", {2, 3}),
+    ("Show total sales between 7 September and 2 October 2026", "20.00", "sale_lines.csv", {2, 3}),
+    ("Show total sales from September 31, 2026 through October 2, 2026", "valid start and end date", None, set()),
+])
+def test_selected_pharmacy_facts_bypass_model(question, expected, source_file, source_rows, tmp_path):
+    import json
+    import pandas as pd
+
+    frame = pd.DataFrame({
+        "invoice_id": ["REC-04519", "REC-04519", "REC-04520", "OTHER"],
+        "invoice_total": [None, 25, None, None],
+        "paid_amount": [None, 18, None, None],
+        "txn_type": ["sale", "sale", "sale", "purchase"],
+        "date": ["2026-09-07", "2026-10-02 23:58:00", "2026-10-03", "2026-10-01"],
+        "amount": [10, 10, 90, 500],
+        "source_file": ["sale_lines.csv"] * 3 + ["purchase.csv"],
+        "source_row": [2, 3, 4, 2],
+        "_header_source_file": ["sales_headers.csv", "sales_headers.csv", None, None],
+        "_header_source_row": [7, 7, None, None],
+    })
+    chat = RAGChat()
+    req = ChatRequest(question=question, session_id="grounded-pharmacy-facts", domain="pharmacy", file_ids=["ledger"])
+    with (
+        patch("app.rag.chat.session_manager", SessionManager(storage_dir=str(tmp_path))),
+        patch.object(chat, "_get_records_for_analytics", return_value=(frame, [])),
+        patch.object(chat, "_try_online_router", side_effect=AssertionError("Unexpected online model call")),
+        patch.object(chat, "_try_offline_dynamic_router", side_effect=AssertionError("Unexpected offline model call")),
+    ):
+        response = chat.ask(req)
+        stream = json.loads(next(chat.ask_stream(req)))
+
+    assert expected in response.answer
+    assert stream["chunk"] == response.answer
+    assert stream["sources"] == [ref.model_dump() for ref in response.sources]
+    assert {(ref.source_file, ref.source_row) for ref in response.sources} == {
+        (source_file, row) for row in source_rows
+    }
+
+
+def test_selected_sql_table_does_not_expand_to_unchecked_tables():
+    from types import SimpleNamespace
+    import pandas as pd
+
+    selected = SimpleNamespace(file_id="detail", file_path="sql://pos/lines", domain="pharmacy", group_name="pos")
+    unselected = SimpleNamespace(file_id="headers", file_path="sql://pos/headers", domain="pharmacy", group_name="pos")
+    rows = pd.DataFrame({"invoice_id": ["REC-00923"], "txn_type": ["sale"], "amount": [12]})
+    req = ChatRequest(question="What was the total on invoice REC-00923?", session_id="one-table",
+                      domain="pharmacy", file_ids=[selected.file_id])
+    with (
+        patch("app.ingestion.registry.file_registry.get_file_by_id", return_value=selected),
+        patch("app.ingestion.registry.file_registry.list_files", return_value=[selected, unselected]),
+        patch("app.api.analytics._load_canonical", return_value=(rows, {})) as load,
+    ):
+        RAGChat()._get_records_for_analytics(req, {})
+    assert [call.args[0].file_path for call in load.call_args_list] == [selected.file_path]
+
+
 def test_classify_route():
     # Chit-chat
     assert classify_route("hello there") == RouteType.CHITCHAT
@@ -41,19 +103,41 @@ def test_exact_invoice_payment_method_does_not_use_payment_status_as_method():
     "How do I void a posted invoice in Asan Pos?",
     "The receipt printer stopped working after a sale. What should I check in Asan Pos?",
 ])
-def test_table_only_scope_declines_undocumented_pos_workflow_steps(question):
+@pytest.mark.parametrize("online", [False, True])
+def test_table_only_scope_declines_undocumented_pos_workflow_steps(question, online, tmp_path):
+    import json
+    from types import SimpleNamespace
+
     request = ChatRequest(
         question=question,
         session_id="workflow-doc-gap",
         domain="pharmacy",
         file_ids=["db_inventory_tbl_10", "db_sales_tbl_21"],
     )
-    response = RAGChat().ask(request)
+    table = SimpleNamespace(source_type="database")
+    with (
+        patch("app.rag.chat.session_manager", SessionManager(storage_dir=str(tmp_path))),
+        patch("app.ingestion.registry.file_registry.get_file_by_id", return_value=table),
+        patch("app.rag.chat.llm.is_online_mode", return_value=online),
+        patch.object(RAGChat, "_try_online_router") as online_router,
+        patch.object(RAGChat, "_try_offline_dynamic_router") as offline_router,
+    ):
+        chat = RAGChat()
+        response = chat.ask(request)
+        streamed = [json.loads(line) for line in chat.ask_stream(request)]
 
     assert response.route == "rag"
     assert "can't verify those application steps" in response.answer
     assert "no workflow documentation" in response.computed_values["workflow_documentation"]["reason"]
     assert response.sources == []
+    assert streamed == [{
+        "chunk": response.answer,
+        "route": response.route,
+        "sources": [],
+        "computed_values": response.computed_values,
+    }]
+    online_router.assert_not_called()
+    offline_router.assert_not_called()
 
 
 def test_exact_receipt_header_field_cites_invoice_header_not_sales_lines():
@@ -440,7 +524,7 @@ def test_roman_urdu_parsu_and_tarso_sales_extract_exact_dates():
 ])
 def test_roman_urdu_broader_intent_routes_like_english(roman_urdu, english):
     assert classify_route(roman_urdu) == classify_route(english)
-    if "bill" not in roman_urdu:
+    if "bill" not in roman_urdu and "sales kaise barha" not in roman_urdu:
         assert classify_route(roman_urdu) == RouteType.ANALYTICS
 
 

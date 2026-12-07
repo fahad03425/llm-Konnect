@@ -200,7 +200,7 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
         em.unique_customers = int(df[cust_col].dropna().nunique())
 
     # 4. Products Sold Count
-    prod_col = _find_col(df, ["Product_Name", "product_id", "generic_name", "drug_name", "Product_Code", "product_name", "product_sku", "variant_id"])
+    prod_col = _find_col(df, ["Product_Name", "product_name", "generic_name", "drug_name", "product_id", "Product_Code", "product_sku", "variant_id"])
     if prod_col:
         em.unique_products_count = int(df[prod_col].dropna().nunique())
 
@@ -319,9 +319,11 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
     # 12. Cashier Performance
     cashier_col = _find_col(df, ["Cashier_Name", "cashier", "Cashier", "staff_id"])
     if cashier_col and amt_col:
-        cash_grp = df.groupby(cashier_col).agg(
-            revenue=(amt_col, "sum"),
-            invoices=(inv_col, "nunique") if inv_col else (amt_col, "count"),
+        work_c = df.copy()
+        work_c["_num_amt"] = pd.to_numeric(work_c[amt_col], errors="coerce").fillna(0)
+        cash_grp = work_c.groupby(cashier_col).agg(
+            revenue=("_num_amt", "sum"),
+            invoices=(inv_col, "nunique") if inv_col else ("_num_amt", "count"),
         ).sort_values(by="revenue", ascending=False).reset_index()
         em.cashiers_list = [str(c) for c in cash_grp[cashier_col].tolist()]
         dims["cashier_performance"] = [
@@ -329,11 +331,15 @@ def _extract_executive_metrics(df: Optional[pd.DataFrame], filename: str = "Data
             for _, r in cash_grp.iterrows()
         ]
 
-    # 13. Top Debtors
+    # 13. Top Debtors (invoice-level dedup when invoice column exists to avoid line-item double-counting)
     if cust_col and bal_col:
-        debt_grp = df.groupby(cust_col)[bal_col].sum().sort_values(ascending=False).reset_index()
-        debt_grp = debt_grp[debt_grp[bal_col] > 0]
-        dims["top_debtors"] = [{"customer": str(r[cust_col]), "balance": float(r[bal_col])} for _, r in debt_grp.head(10).iterrows()]
+        work_d = df.copy()
+        work_d["_num_bal"] = pd.to_numeric(work_d[bal_col], errors="coerce").fillna(0)
+        if inv_col:
+            work_d = work_d.groupby([cust_col, inv_col], as_index=False)["_num_bal"].max()
+        debt_grp = work_d.groupby(cust_col)["_num_bal"].sum().sort_values(ascending=False).reset_index()
+        debt_grp = debt_grp[debt_grp["_num_bal"] > 0]
+        dims["top_debtors"] = [{"customer": str(r[cust_col]), "balance": float(r["_num_bal"])} for _, r in debt_grp.head(10).iterrows()]
 
     return em, dims
 
@@ -356,6 +362,7 @@ def gather_report_data(
     is_weekly_pharmacy = (report_type == "weekly_pharmacy" and str(effective_domain).strip().lower() == "pharmacy")
     is_dynamic_pharmacy = (report_type == "dynamic" and str(effective_domain).strip().lower() == "pharmacy")
     is_ecommerce = (str(effective_domain).strip().lower() == "ecommerce")
+    is_finance = (str(effective_domain).strip().lower() in ("finance", "home_finance"))
 
     preset_days_map = {"7d": 7, "28d": 28, "30d": 30, "90d": 90}
     window_days = preset_days_map.get(str(range_preset or "").strip().lower())
@@ -418,6 +425,52 @@ def gather_report_data(
                                         dp = ((cv - pv) / abs(pv) * 100.0) if cv is not None and pv not in (None, 0.0) else None
                                         comparison[ck] = {"current": cv, "previous": pv, "change_pct": dp}
                             if window_days is not None:
+                                weekly_metrics_df = cur_df
+                                weekly_audit_df = cur_df
+                                weekly_period = Period(start=current_start.strftime("%Y-%m-%d"), end=end_date.strftime("%Y-%m-%d"))
+        except Exception:
+            pass
+    if is_finance and source_df is not None and not source_df.empty and kpi_results is None:
+        try:
+            from app.analytics.models import Period
+
+            date_col_fin = _find_col(source_df, ["date", "txn_date", "created_at"])
+            if date_col_fin:
+                dates = pd.to_datetime(source_df[date_col_fin], errors="coerce")
+                valid_dates = dates.dropna()
+                if not valid_dates.empty:
+                    end_date = valid_dates.max().normalize()
+                    min_date = valid_dates.min().normalize()
+                    span_days = (end_date - min_date).days
+                    eff_win = window_days or (30 if span_days >= 59 else (7 if span_days >= 13 else max(1, (span_days + 1) // 2)))
+                    if (window_days is not None and span_days >= 1) or span_days >= 13:
+                        current_start = end_date - pd.Timedelta(days=eff_win - 1)
+                        prior_end = current_start - pd.Timedelta(days=1)
+                        prior_start = prior_end - pd.Timedelta(days=eff_win - 1)
+                        cur_mask = dates.between(current_start, end_date + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1))
+                        prv_mask = dates.between(prior_start, prior_end + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1))
+                        if cur_mask.any() and prv_mask.any():
+                            cur_df = source_df.loc[cur_mask]
+                            prv_df = source_df.loc[prv_mask]
+                            cur_f = replace(filters or KPIFilters(), date_from=current_start.strftime("%Y-%m-%d"), date_to=end_date.strftime("%Y-%m-%d"))
+                            prv_f = replace(filters or KPIFilters(), date_from=prior_start.strftime("%Y-%m-%d"), date_to=prior_end.strftime("%Y-%m-%d"))
+                            fin_comp_keys = ("total_income", "total_expenses", "operating_balance", "ebitda", "net_savings", "total_revenue")
+                            comparison = {
+                                "current_start": current_start.strftime("%Y-%m-%d"),
+                                "current_end": end_date.strftime("%Y-%m-%d"),
+                                "previous_start": prior_start.strftime("%Y-%m-%d"),
+                                "previous_end": prior_end.strftime("%Y-%m-%d"),
+                            }
+                            for ck in fin_comp_keys:
+                                if engine.has(ck, domain=effective_domain):
+                                    cv = _result_value(engine.compute(ck, cur_df, cur_f, domain=effective_domain))
+                                    pv = _result_value(engine.compute(ck, prv_df, prv_f, domain=effective_domain))
+                                    if cv is not None or pv is not None:
+                                        dp = ((cv - pv) / abs(pv) * 100.0) if cv is not None and pv not in (None, 0.0) else None
+                                        comparison[ck] = {"current": cv, "previous": pv, "change_pct": dp}
+                            if window_days is not None:
+                                weekly_metrics_df = cur_df
+                                weekly_audit_df = cur_df
                                 weekly_period = Period(start=current_start.strftime("%Y-%m-%d"), end=end_date.strftime("%Y-%m-%d"))
         except Exception:
             pass
@@ -495,9 +548,13 @@ def gather_report_data(
         em.branches_list = [effective_name]
 
     # Period resolution
-    if is_weekly_pharmacy and weekly_period is not None:
+    if weekly_period is not None and (is_weekly_pharmacy or window_days is not None):
         period = weekly_period
-        em.reporting_period = f"{comparison['current_start']} to {comparison['current_end']} (vs prior week {comparison['previous_start']} to {comparison['previous_end']})"
+        if comparison.get("previous_start") and comparison.get("previous_end"):
+            prior_lbl = "prior week" if (window_days or 7) == 7 else f"prior {window_days}d"
+            em.reporting_period = f"{comparison['current_start']} to {comparison['current_end']} (vs {prior_lbl} {comparison['previous_start']} to {comparison['previous_end']})"
+        else:
+            em.reporting_period = f"{weekly_period.start} to {weekly_period.end}"
     else:
         # Extract period from any available KPIResult
         period = None
@@ -514,13 +571,14 @@ def gather_report_data(
         try:
             from app.anomaly.service import run_unified_anomaly_scan, truncate_finding_records_for_list
 
-            anomaly_source = weekly_audit_df if is_weekly_pharmacy and weekly_audit_df is not None else source_df
+            use_windowed_audit = bool(weekly_audit_df is not None and (is_weekly_pharmacy or window_days is not None))
+            anomaly_source = weekly_audit_df if use_windowed_audit else source_df
             scan_res = run_unified_anomaly_scan(
                 anomaly_source,
                 domain=effective_domain,
                 source_path=source_name,
-                filters=None if (is_weekly_pharmacy and weekly_audit_df is not None) else filters,
-                already_filtered=bool(is_weekly_pharmacy and weekly_audit_df is not None),
+                filters=None if use_windowed_audit else filters,
+                already_filtered=use_windowed_audit,
                 include_explanations=True,
             )
             anomaly_scan_dict = truncate_finding_records_for_list(scan_res.to_dict(), max_records_per_finding=15)
@@ -580,14 +638,22 @@ def gather_report_data(
             ]
         cat_res = computed_kpis.get("category_revenue_mix_ecom")
         if cat_res and getattr(cat_res, "breakdown", None):
-            category_margins = [
-                {
+            category_margins = []
+            for r in cat_res.breakdown:
+                if not isinstance(r, dict):
+                    continue
+                has_real_margin = r.get("margin_pct") is not None or r.get("gross_margin_pct") is not None
+                entry: Dict[str, Any] = {
                     "category": str(r.get("category") or r.get("name") or "Category"),
                     "revenue": float(r.get("revenue") or r.get("amount") or 0.0),
-                    "margin_pct": float(r.get("margin_pct") or r.get("share_pct") or 0.0),
                 }
-                for r in cat_res.breakdown if isinstance(r, dict)
-            ]
+                if has_real_margin:
+                    entry["margin_pct"] = float(r.get("margin_pct") if r.get("margin_pct") is not None else r.get("gross_margin_pct") or 0.0)
+                    entry["is_revenue_share"] = False
+                else:
+                    entry["share_pct"] = float(r.get("share_pct") or 0.0)
+                    entry["is_revenue_share"] = True
+                category_margins.append(entry)
         pg_res = computed_kpis.get("payment_gateway_breakdown_ecom")
         if pg_res and getattr(pg_res, "breakdown", None) and not dims["payment_mix"]:
             dims["payment_mix"] = [
@@ -901,9 +967,18 @@ def _normalize_report_anomaly(item: Any) -> Optional[Dict[str, Any]]:
     if obs is None:
         obs = item.get("metric_value")
     unit = item.get("unit") or ""
-    obs_str = f"{obs} {unit}".strip() if obs is not None and str(obs) != "" else "N/A"
-    if isinstance(obs, (int, float)) and not isinstance(obs, bool):
+    if isinstance(obs, dict):
+        parts = []
+        for dk, dv in obs.items():
+            if isinstance(dv, (int, float)) and not isinstance(dv, bool):
+                parts.append(f"{dk.replace('_', ' ')}: {float(dv):,.2f}")
+            elif dv is not None:
+                parts.append(f"{dk.replace('_', ' ')}: {dv}")
+        obs_str = ", ".join(parts) if parts else "N/A"
+    elif isinstance(obs, (int, float)) and not isinstance(obs, bool):
         obs_str = f"{float(obs):,.2f} {unit}".strip()
+    else:
+        obs_str = f"{obs} {unit}".strip() if obs is not None and str(obs) != "" else "N/A"
     refs = item.get("affected_records") or []
     src_ref = item.get("source_summary") or item.get("source_file") or ""
     row_ref = item.get("source_row") if item.get("source_row") is not None else item.get("row_index")
@@ -1049,7 +1124,7 @@ def _render_weekly_html_document(
             amt = float(pm.get("revenue") or pm.get("amount") or 0.0)
             pct = float(pm.get("share_pct") or pm.get("pct") or 0.0)
             cnt = int(pm.get("invoices") or pm.get("count") or 0)
-            pay_rows.append(f"<tr><td><b>{m}</b></td><td>PKR {amt:,.0f}</td><td>{pct:.1f}%</td><td>{cnt:,}</td></tr>")
+            pay_rows.append(f"<tr><td><b>{escape(m)}</b></td><td>PKR {amt:,.0f}</td><td>{pct:.1f}%</td><td>{cnt:,}</td></tr>")
         table_html = f"<table><thead><tr><th>Payment Method</th><th>Revenue</th><th>Share</th><th>Invoices</th></tr></thead><tbody>{''.join(pay_rows)}</tbody></table>" if pay_rows else ""
         chart_html = f'<div class="chart-box"><img class="chart-img" src="{c_pay}" alt="Payment Mix" /><div class="chart-caption">Revenue share by payment channel</div></div>' if c_pay else ""
         sections_html.append(f"""
@@ -1092,7 +1167,7 @@ def _render_weekly_html_document(
             s_name = str(sp.get("supplier_name") or sp.get("supplier") or sp.get("supplier_id") or "Distributor")
             amt = float(sp.get("total_payable") or sp.get("payable_amount") or sp.get("amount") or 0.0)
             due = sp.get("earliest_due_date") or sp.get("due_date") or "Prompt"
-            supp_rows.append(f"<tr><td><b>{s_name}</b></td><td>PKR {amt:,.2f}</td><td>{due}</td></tr>")
+            supp_rows.append(f"<tr><td><b>{escape(s_name)}</b></td><td>PKR {amt:,.2f}</td><td>{escape(str(due))}</td></tr>")
         table_html = f"<table><thead><tr><th>Distributor / Supplier</th><th>Amount Owed</th><th>Earliest Due Date</th></tr></thead><tbody>{''.join(supp_rows)}</tbody></table>" if supp_rows else ""
         chart_html = f'<div class="chart-box"><img class="chart-img" src="{c_supp}" alt="Supplier Credit" /><div class="chart-caption">Top suppliers by amount owed</div></div>' if c_supp else ""
         sections_html.append(f"""
@@ -1115,7 +1190,7 @@ def _render_weekly_html_document(
             p_name = str(ds.get("product_name") or ds.get("name") or ds.get("product_id") or "Product")
             val = float(ds.get("tied_up_value") or ds.get("dead_stock_value") or ds.get("value") or ds.get("line_value") or ds.get("stock_value") or ds.get("amount") or 0.0)
             qty = float(ds.get("quantity") or ds.get("stock") or 0.0)
-            ds_rows.append(f"<tr><td><b>{p_name}</b></td><td>PKR {val:,.2f}</td><td>{qty:,.0f}</td></tr>")
+            ds_rows.append(f"<tr><td><b>{escape(p_name)}</b></td><td>PKR {val:,.2f}</td><td>{qty:,.0f}</td></tr>")
         table_html = f"<table><thead><tr><th>Product Name</th><th>Tied-Up Value</th><th>Units in Stock</th></tr></thead><tbody>{''.join(ds_rows)}</tbody></table>" if ds_rows else ""
         chart_html = f'<div class="chart-box"><img class="chart-img" src="{c_dead}" alt="Dead Stock" /><div class="chart-caption">Top dormant inventory items by tied-up capital</div></div>' if c_dead else ""
         sections_html.append(f"""
@@ -1138,7 +1213,7 @@ def _render_weekly_html_document(
             cat = str(cm.get("category") or cm.get("name") or "Category")
             m_pct = float(cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
             rev = float(cm.get("revenue") or cm.get("amount") or 0.0)
-            cm_rows.append(f"<tr><td><b>{cat}</b></td><td>{m_pct:.1f}%</td><td>PKR {rev:,.0f}</td></tr>")
+            cm_rows.append(f"<tr><td><b>{escape(cat)}</b></td><td>{m_pct:.1f}%</td><td>PKR {rev:,.0f}</td></tr>")
         table_html = f"<table><thead><tr><th>Category</th><th>Gross Margin</th><th>Revenue</th></tr></thead><tbody>{''.join(cm_rows)}</tbody></table>" if cm_rows else ""
         chart_html = f'<div class="chart-box"><img class="chart-img" src="{c_cat_margin}" alt="Category Margins" /><div class="chart-caption">Gross margin percentage across product categories</div></div>' if c_cat_margin else ""
         sections_html.append(f"""
@@ -1227,7 +1302,7 @@ def _render_weekly_html_document(
           {chart_html}
           <div class="callout callout-green">
             <h4>Planning note</h4>
-            <p style="font-size: 0.92rem;">{note}</p>
+            <p style="font-size: 0.92rem;">{escape(str(note))}</p>
           </div>
         </div>
         """)
@@ -1237,7 +1312,7 @@ def _render_weekly_html_document(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{report_title}</title>
+  <title>{escape(str(report_title))}</title>
   <style>{_HTML_CSS}</style>
 </head>
 <body>
@@ -1245,12 +1320,12 @@ def _render_weekly_html_document(
   <div class="page cover-page">
     <div class="cover-title">{escape(report_data.business_name)}</div>
     <div class="cover-subtitle">Weekly Performance Report</div>
-    <div class="cover-branches">{branches_str}</div>
-    <div class="cover-period">Reporting Period: {em.reporting_period}</div>
+    <div class="cover-branches">{escape(str(branches_str))}</div>
+    <div class="cover-period">Reporting Period: {escape(str(em.reporting_period))}</div>
     <div class="cover-meta">
       Prepared for: {escape(report_data.business_name)}<br/>
       Prepared: {report_data.generated_at.strftime('%B %Y')}<br/>
-      <i>Source data: {em.source_filename} ({em.line_items_count:,} line items across {em.total_invoices:,} invoices)</i>
+      <i>Source data: {escape(str(em.source_filename))} ({em.line_items_count:,} line items across {em.total_invoices:,} invoices)</i>
     </div>
   </div>
 
@@ -1301,11 +1376,27 @@ def _render_blueprint_html_document(
             f'<div class="callout callout-orange banner-warn"><h4>Incomplete source data</h4>'
             f'<p>{escape(report_data.source_data_warning)}</p></div>'
         )
-    if verification.claims and not verification.all_verified:
+    if verification.claims and verification.all_verified:
+        warn_banner += (
+            f'<div class="callout callout-green" style="background:#ecfdf5;border-left:4px solid #059669;color:#065f46;">'
+            f'<h4>VERIFIED &mdash; Grounded Ledger Audit</h4>'
+            f'<p>All {verification.verified_count} numeric claims in this report matched deterministic source calculations.</p></div>'
+        )
+    elif verification.claims and not verification.all_verified:
+        flagged = [
+            f"<li>Claim &#39;{escape(str(c.matched_text))}&#39;: extracted {escape(str(c.extracted_value))} "
+            f"({escape(str(c.status))}"
+            + (f", expected {escape(str(c.expected_value))}" if c.expected_value is not None else "")
+            + ")</li>"
+            for c in verification.claims
+            if c.status != STATUS_VERIFIED
+        ][:8]
+        flag_ul = f"<ul style='margin:0.4rem 0 0 1.2rem;font-size:0.84rem;'>{''.join(flagged)}</ul>" if flagged else ""
         warn_banner += (
             '<div class="callout callout-orange banner-warn" style="background:#fef2f2;border-left:4px solid #ef4444;color:#7f1d1d;">'
             '<h4>Verification Warning</h4>'
-            '<p>One or more numeric claims in AI prose did not match deterministic ledger figures and were flagged or sanitized.</p></div>'
+            '<p>One or more numeric claims in AI prose did not match deterministic ledger figures and were flagged or sanitized.</p>'
+            f'{flag_ul}</div>'
         )
 
     # KPI Cards with delta badges
@@ -1692,7 +1783,7 @@ def _render_legacy_standard_html_document(
     branch_rows = []
     for b in report_data.branch_performance:
         branch_rows.append(
-            f"<tr><td><b>{b.get('branch')}</b></td>"
+            f"<tr><td><b>{escape(str(b.get('branch') or 'Branch'))}</b></td>"
             f"<td>{float(b.get('revenue', 0.0)):,.0f}</td>"
             f"<td>{int(b.get('invoices', 0)):,}</td>"
             f"<td>{float(b.get('avg_bill', 0.0)):,.0f}</td></tr>"
@@ -1707,7 +1798,7 @@ def _render_legacy_standard_html_document(
 
     warn_banner = ""
     if verification.claims and not verification.all_verified:
-        mismatches = [f"<li>Claim '{c.matched_text}': extracted {c.extracted_value} (expected {c.expected_value})</li>" for c in verification.claims if c.status != STATUS_VERIFIED]
+        mismatches = [f"<li>Claim '{escape(str(c.matched_text))}': extracted {escape(str(c.extracted_value))} (expected {escape(str(c.expected_value))})</li>" for c in verification.claims if c.status != STATUS_VERIFIED]
         warn_banner = f"""
         <div class="callout callout-warn banner-warn" style="background: #fef2f2; border-left: 4px solid #ef4444; padding: 1rem; margin: 1rem 0; border-radius: 4px;">
           <h4 style="color: #991b1b; margin-bottom: 0.25rem;">Verification Warning</h4>
@@ -1721,7 +1812,7 @@ def _render_legacy_standard_html_document(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{report_data.business_name} &mdash; Performance Report</title>
+  <title>{escape(str(report_data.business_name))} &mdash; Performance Report</title>
   <style>{_HTML_CSS}</style>
 </head>
 <body>
@@ -1730,12 +1821,12 @@ def _render_legacy_standard_html_document(
   <div class="page cover-page">
     <div class="cover-title">PHARMACY SALES</div>
     <div class="cover-subtitle">PERFORMANCE REPORT</div>
-    <div class="cover-branches">{branches_str}</div>
-    <div class="cover-period">Reporting Period: {em.reporting_period}</div>
+    <div class="cover-branches">{escape(str(branches_str))}</div>
+    <div class="cover-period">Reporting Period: {escape(str(em.reporting_period))}</div>
     <div class="cover-meta">
       Prepared for: Pharmacy Ownership &amp; Management<br/>
       Prepared: {report_data.generated_at.strftime('%B %Y')}<br/>
-      <i>Source data: {em.source_filename} ({em.line_items_count:,} line items across {em.total_invoices:,} invoices)</i>
+      <i>Source data: {escape(str(em.source_filename))} ({em.line_items_count:,} line items across {em.total_invoices:,} invoices)</i>
     </div>
   </div>
 
@@ -1744,7 +1835,7 @@ def _render_legacy_standard_html_document(
     <div class="section-title">Executive Summary</div>
     {warn_banner}
     <p style="margin: 1rem 0; font-size: 0.94rem;">
-      {narrative if narrative else f"This report analyzes point-of-sale data across your operations &mdash; covering {em.total_invoices:,} invoices, {em.line_items_count:,} line items, and {em.unique_products_count} distinct products. The goal is to surface what is driving revenue, where money is being left on the table, and which operational levers deserve attention."}
+      {escape(str(narrative)).replace(chr(10), '<br/>') if narrative else f"This report analyzes point-of-sale data across your operations &mdash; covering {em.total_invoices:,} invoices, {em.line_items_count:,} line items, and {em.unique_products_count} distinct products. The goal is to surface what is driving revenue, where money is being left on the table, and which operational levers deserve attention."}
     </p>
 
     <div class="kpi-grid">

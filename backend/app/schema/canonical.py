@@ -101,12 +101,36 @@ def validate_core_dataframe(df: pd.DataFrame, table_kind: str = "auto") -> List[
         )
 
     # Determine table kind if auto
-    has_date_data = "date" in valid_df.columns and valid_df["date"].notna().any()
-    item_cols = ["product_id", "description", "medicine_name", "generic_name", "brand_name", "item_name", "manufacturer", "name", "brand", "product"]
+    date_cols = ("date", "order_date", "refund_date", "review_date", "processed_at", "observed_at")
+    has_date_data = any(col in valid_df.columns and valid_df[col].notna().any() for col in date_cols)
+    amount_cols = (
+        "amount", "invoice_total", "net_payable", "sales_subtotal",
+        "sale_amount", "gross_amount", "net_amount", "order_total_price",
+        "order_subtotal_price", "refund_amount", "merchandise_refund_amount",
+        "order_refund_amount",
+    )
+    has_amount_col = any(col in valid_df.columns for col in amount_cols)
+    item_cols = [
+        "product_id", "product_code", "sku", "product_sku", "barcode", "description",
+        "item_name", "product_name", "brand_name", "manufacturer", "name", "brand", "product",
+    ]
     has_prod_data = any(col in valid_df.columns for col in item_cols)
-    
+    has_inventory_signal = any(
+        col in valid_df.columns
+        for col in ("stock_qty", "closing_stock_qty", "opening_stock_qty", "reorder_level", "rack_location", "warehouse")
+    )
+    has_party_or_meta_signal = any(
+        col in valid_df.columns
+        for col in (
+            "customer_id", "supplier_id", "branch", "mobile_number", "cashier_name",
+            "traffic_source", "customer_name", "customer_email", "shipping_city",
+            "shipping_country", "payment_status", "fulfillment_status",
+            "review_id", "review_text", "rating", "order_id",
+        )
+    )
+
     if table_kind == "auto":
-        if not has_date_data or (has_prod_data and "amount" not in valid_df.columns):
+        if not has_date_data or (not has_amount_col and (has_prod_data or has_party_or_meta_signal)):
             inferred_kind = "inventory"
         else:
             inferred_kind = "transactions"
@@ -141,6 +165,10 @@ def validate_core_dataframe(df: pd.DataFrame, table_kind: str = "auto") -> List[
                         sample=row_refs[:5]
                     )
                 )
+        elif not has_prod_data and not has_inventory_signal and has_party_or_meta_signal and table_kind == "auto":
+            # Reference / directory / config / clinical tables (e.g. tbl_Config, doctors, patients)
+            # without inventory columns should not fail an inventory product_id requirement.
+            pass
         else:
             # Inventory needs product_id, description, or any recognized item identifier
             has_prod = pd.Series(False, index=valid_df.index)
@@ -163,14 +191,21 @@ def validate_core_dataframe(df: pd.DataFrame, table_kind: str = "auto") -> List[
                     )
                 )
     else:
-        # Transactions need date and amount
+        # Transactions need date and an amount/total field
         missing_date = pd.Series(True, index=valid_df.index)
         if "date" in valid_df.columns:
             missing_date = valid_df["date"].isna() | (valid_df["date"].astype(str).str.strip() == "")
-            
-        missing_amount = pd.Series(True, index=valid_df.index)
-        if "amount" in valid_df.columns:
-            missing_amount = valid_df["amount"].isna() | (valid_df["amount"].astype(str).str.strip() == "")
+
+        present_amount_cols = [col for col in amount_cols if col in valid_df.columns]
+        if present_amount_cols:
+            has_any_amount = pd.Series(False, index=valid_df.index)
+            for col_name in present_amount_cols:
+                has_any_amount = has_any_amount | (
+                    valid_df[col_name].notna() & (valid_df[col_name].astype(str).str.strip() != "")
+                )
+            missing_amount = ~has_any_amount
+        else:
+            missing_amount = pd.Series(True, index=valid_df.index)
 
         req_missing = missing_date | missing_amount
         if req_missing.any():

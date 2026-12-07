@@ -427,7 +427,10 @@ def detect_duplicate_invoices(df: pd.DataFrame, domain: Optional[str] = None) ->
     eff_domain = str(domain or get_default_domain()).strip().lower()
     unit = _infer_unit(df, eff_domain)
 
-    id_col = next((c for c in ("invoice_id", "order_id", "platform_order_id") if c in df.columns and df[c].notna().any()), None)
+    id_col = next(
+        (c for c in ("invoice_id", "order_id", "platform_order_id", "transaction_id") if c in df.columns and df[c].notna().any()),
+        None,
+    )
     if not id_col:
         return anomalies
 
@@ -658,7 +661,11 @@ def detect_transaction_spikes(
 
     work["_amt"] = pd.to_numeric(work[amt_col], errors="coerce")
     if "txn_type" in work.columns:
-        work = work[work["txn_type"].astype(str).str.lower().isin(["sale", "", "nan", "none"]) | ~work["txn_type"].astype(str).str.lower().isin(["refund", "expense", "purchase", "inventory", "review"])]
+        t_low = work["txn_type"].astype(str).str.lower()
+        if eff_domain in ("finance", "home_finance"):
+            work = work[~t_low.isin(["refund", "inventory", "review"])]
+        else:
+            work = work[t_low.isin(["sale", "", "nan", "none"]) | ~t_low.isin(["refund", "expense", "purchase", "inventory", "review"])]
     work = work[work["_amt"].notna() & (work["_amt"] > 0)]
     if work.empty:
         return anomalies
@@ -947,10 +954,7 @@ def detect_abnormal_refund_patterns(
                             anomaly_type=AnomalyType.ABNORMAL_REFUND,
                             severity=Severity.HIGH if (cnt_z >= 3.5 or amt_z >= 3.5) else Severity.MEDIUM,
                             metric_name=f"refunds_by_{g_col}",
-                            observed_value={
-                                "refund_count": int(cnt),
-                                "total_refund_amount": round(entity_amt, 2) if has_monetary_refunds else None,
-                            },
+                            observed_value=round(entity_amt if has_monetary_refunds else float(cnt), 2),
                             expected_range=expected_str,
                             statistical_score=score,
                             method="group_z_score",
@@ -1028,25 +1032,56 @@ def detect_unusual_discounts(df: pd.DataFrame, z_threshold: float = 3.0, domain:
             is_extreme = pct_val > 50.0
             is_z_outlier = z_score >= z_threshold
             if is_extreme or is_z_outlier:
+                ref = _build_record_ref(row, idx, attrs, observed_value=round(pct_val, 2), unit="percent")
+                inv_val = _clean_str(row.get("invoice_id") or row.get("order_id") or row.get("transaction_id"))
+                prod_val = _clean_str(row.get("product_name") or row.get("product_id")) or "Item"
+                finding_id = _make_finding_id(
+                    "anom_disc",
+                    eff_domain,
+                    AnomalyType.UNUSUAL_DISCOUNT,
+                    [inv_val or row_ref, prod_val, f"{pct_val:.2f}"],
+                )
                 anomalies.append(
                     AnomalyRecord(
-                        id=f"anom_disc_{uuid.uuid4().hex[:8]}",
+                        id=finding_id,
                         anomaly_type=AnomalyType.UNUSUAL_DISCOUNT,
                         severity=Severity.HIGH if is_extreme else Severity.MEDIUM,
                         metric_name="discount_pct",
                         observed_value=round(pct_val, 2),
-                        expected_range=f"Avg: {mean_pct:.1f}% (Normal: ≤20%)",
+                        expected_range=f"Avg: {mean_pct:.1f}% (Normal: <=20%)",
                         statistical_score=round(z_score, 2),
                         method="z_score_and_pct_threshold",
                         source_row=row_ref,
-                        source_file=str(row.get("source_file") or ""),
+                        source_file=_clean_str(row.get("source_file")),
                         metadata={
-                            "invoice_id": str(row.get("invoice_id") or ""),
-                            "product_id": str(row.get("product_id") or ""),
+                            "invoice_id": inv_val,
+                            "product_id": _clean_str(row.get("product_id")),
+                            "product_name": prod_val,
                             "discount_pct": round(pct_val, 2),
                             "gross_amount": round(float(row["_amt"]), 2),
                             "z_score": round(z_score, 2),
                         },
+                        title=f"Unusual {pct_val:.1f}% discount on {prod_val}",
+                        description=(
+                            f"Discount of {pct_val:.1f}% on {prod_val}"
+                            + (f" (invoice {inv_val})" if inv_val else "")
+                            + f" exceeds normal store discount levels (mean {mean_pct:.1f}%)."
+                        ),
+                        rule_reason=(
+                            f"Discount percentage {pct_val:.1f}% exceeds 50% threshold"
+                            if is_extreme
+                            else f"Discount percentage {pct_val:.1f}% is a statistical outlier ({z_score:.2f}σ vs mean {mean_pct:.1f}%)."
+                        ),
+                        detector="detect_unusual_discounts",
+                        unit="percent",
+                        reference_value=round(mean_pct, 2),
+                        threshold=50.0 if is_extreme else round(z_threshold, 2),
+                        metric_value=round(pct_val, 2),
+                        row_index=row_ref,
+                        is_grouped=False,
+                        affected_count=1,
+                        affected_records=[ref],
+                        source_summary=_format_source_summary([ref], row),
                     )
                 )
         return anomalies
@@ -1221,9 +1256,15 @@ def detect_stock_movement_mismatch(df: pd.DataFrame, domain: Optional[str] = Non
         txn_str = clean_df["txn_type"].astype(str).str.lower().str.strip()
         is_refund = txn_str.isin(["refund", "refunds", "return", "returns"])
 
+    date_col_stk = _pick_col(clean_df, ("date", "observed_at", "timestamp", "order_date"))
+    if date_col_stk:
+        clean_df["_stk_dt"] = pd.to_datetime(clean_df[date_col_stk], errors="coerce")
+
     for pid, grp in clean_df.groupby("product_id"):
         if not _clean_str(pid):
             continue
+        if date_col_stk and "_stk_dt" in grp.columns and grp["_stk_dt"].notna().any():
+            grp = grp.sort_values("_stk_dt", kind="mergesort")
         open_vals = grp["_open"].dropna()
         close_vals = grp["_close"].dropna()
         if open_vals.empty or close_vals.empty:
@@ -1324,6 +1365,10 @@ def detect_ecommerce_margin_erosion(df: pd.DataFrame) -> List[AnomalyRecord]:
     clean_df = _dedupe_ecommerce_rows(df)
     clean_df["_cost"] = pd.to_numeric(clean_df[cost_col], errors="coerce")
     clean_df["_price"] = pd.to_numeric(clean_df[price_col], errors="coerce")
+    if price_col in ("sale_amount", "amount") and "quantity" in clean_df.columns:
+        qty_s = pd.to_numeric(clean_df["quantity"], errors="coerce")
+        valid_qty_mask = qty_s.notna() & (qty_s > 0)
+        clean_df.loc[valid_qty_mask, "_price"] = clean_df.loc[valid_qty_mask, "_price"] / qty_s.loc[valid_qty_mask]
     valid_df = clean_df[clean_df["_cost"].notna() & clean_df["_price"].notna() & (clean_df["_cost"] > 0)]
 
     for idx, row in valid_df.iterrows():
@@ -1854,6 +1899,82 @@ def detect_ecommerce_negative_stock(df: pd.DataFrame) -> List[AnomalyRecord]:
                 source_summary=_format_source_summary([ref], row),
             )
         )
+
+    # Also flag reorder-level stockout risk when an inventory table includes a reorder threshold
+    reorder_col = next(
+        (
+            c for c in clean_df.columns
+            if str(c).casefold().removeprefix("_extra.").replace(" ", "_")
+            in ("reorder_level", "reorderlevel", "min_stock_level", "min_stock", "reorder_point")
+            and clean_df[c].notna().any()
+        ),
+        None,
+    )
+    if reorder_col:
+        clean_df["_reord"] = pd.to_numeric(clean_df[reorder_col], errors="coerce")
+        low_rows = clean_df[
+            clean_df["_stk"].notna()
+            & clean_df["_reord"].notna()
+            & (clean_df["_stk"] >= 0)
+            & (clean_df["_reord"] > 0)
+            & (clean_df["_stk"] <= clean_df["_reord"])
+        ]
+        if not low_rows.empty:
+            low_rows = low_rows.assign(_gap=low_rows["_reord"] - low_rows["_stk"]).sort_values("_gap", ascending=False)
+            refs = [
+                _build_record_ref(row, idx, attrs, observed_value=float(row["_stk"]), unit="units")
+                for idx, row in low_rows.head(25).iterrows()
+            ]
+            first_row = low_rows.iloc[0]
+            first_idx = low_rows.index[0]
+            store_id = _row_store_id(first_row, attrs)
+            zero_cnt = int((low_rows["_stk"] == 0).sum())
+            worst_sku = _clean_str(first_row.get("product_name") or first_row.get("product_sku") or first_row.get("product_id")) or "Unknown SKU"
+            finding_id = _make_finding_id(
+                "anom_lowstk",
+                "ecommerce",
+                AnomalyType.STOCK_MOVEMENT_MISMATCH,
+                [store_id, str(len(low_rows)), worst_sku],
+            )
+            msg = (
+                f"{len(low_rows)} product(s) are at or below their reorder level "
+                f"({zero_cnt} out of stock; largest deficit on {worst_sku}: "
+                f"{float(first_row['_stk']):.0f} on hand vs reorder level {float(first_row['_reord']):.0f})."
+            )
+            anomalies.append(
+                AnomalyRecord(
+                    id=finding_id,
+                    anomaly_type=AnomalyType.STOCK_MOVEMENT_MISMATCH,
+                    severity=Severity.HIGH if (zero_cnt > 0 or len(low_rows) >= 10) else Severity.MEDIUM,
+                    metric_name="below_reorder_level_inventory",
+                    observed_value=float(len(low_rows)),
+                    expected_range="stock_qty > reorder_level",
+                    statistical_score=round(float(first_row["_gap"]), 2),
+                    method="reorder_threshold_check",
+                    source_row=refs[0].source_row or _get_row_ref(first_row, first_idx),
+                    source_file=_clean_str(first_row.get("source_file")),
+                    metadata={
+                        "below_reorder_count": int(len(low_rows)),
+                        "out_of_stock_count": zero_cnt,
+                        "worst_sku": worst_sku,
+                        "store_id": store_id,
+                    },
+                    explanation=msg,
+                    title=f"{len(low_rows)} SKU(s) at or below reorder level",
+                    description=msg,
+                    rule_reason=f"Stock quantity ('{qty_col}') <= reorder threshold ('{reorder_col}') on {len(low_rows)} SKU(s).",
+                    detector="detect_ecommerce_negative_stock",
+                    unit="SKUs",
+                    reference_value=float(first_row["_reord"]),
+                    threshold=float(first_row["_reord"]),
+                    metric_value=float(first_row["_stk"]),
+                    row_index=refs[0].source_row or _get_row_ref(first_row, first_idx),
+                    is_grouped=True,
+                    affected_count=int(len(low_rows)),
+                    affected_records=refs,
+                    source_summary=_format_source_summary(refs, first_row),
+                )
+            )
     return anomalies
 
 
@@ -2214,6 +2335,18 @@ def detect_pharmacy_stock_level_anomaly(
 
     prod_col = _pick_col(df, ("product_id", "product_name", "medicine_name", "medication_name", "medicine", "product"))
     stock_col = _pick_col(df, ("stock_qty", "stock_quantity", "stock_remaining", "closing_stock_qty", "current_stock", "stock", "inventory_quantity", "available_quantity"))
+
+    work = df.copy()
+    has_inv_rows = False
+    if "txn_type" in work.columns:
+        t = work["txn_type"].fillna("").astype(str).str.strip().str.casefold()
+        inv_mask = t.isin({"inventory", "stock", "opening_stock", "closing_stock"})
+        if inv_mask.any():
+            work = work.loc[inv_mask].copy()
+            has_inv_rows = True
+
+    if not stock_col and has_inv_rows:
+        stock_col = _pick_col(work, ("quantity", "qty", "total_qty"))
     if not prod_col or not stock_col:
         return anomalies
 
@@ -2221,13 +2354,6 @@ def detect_pharmacy_stock_level_anomaly(
     batch_col = _pick_col(df, ("batch_no", "batch_number"))
     date_col = _pick_col(df, ("observed_at", "date", "last_sold_date"))
     attrs = getattr(df, "attrs", {}) or {}
-
-    work = df.copy()
-    if "txn_type" in work.columns:
-        t = work["txn_type"].fillna("").astype(str).str.strip().str.casefold()
-        inv_mask = t.isin({"inventory", "stock", "opening_stock", "closing_stock"})
-        if inv_mask.any():
-            work = work.loc[inv_mask].copy()
 
     work["_prod"] = work[prod_col].map(_clean_str)
     work["_stock"] = pd.to_numeric(work[stock_col], errors="coerce")
@@ -2966,7 +3092,7 @@ def _build_scan_coverage(df: pd.DataFrame, domain: str, findings: List[AnomalyRe
         ))
 
     # 4. Unusual discounts
-    if _has_any(("discount", "discount_amount")):
+    if _has_any(("discount", "discount_amount", "discount_pct")):
         coverage.append(AnomalyCheckCoverage(
             check_id="unusual_discounts",
             label="Unusual Discounts",
@@ -3101,6 +3227,16 @@ def _build_scan_coverage(df: pd.DataFrame, domain: str, findings: List[AnomalyRe
                 reason="Product review rating column is not present in this source.",
             ))
 
+        if _has_any(("opening_stock_qty",)) and _has_any(("closing_stock_qty",)) and _has_any(("product_id",)):
+            coverage.append(AnomalyCheckCoverage(
+                check_id="stock_movement_mismatch",
+                label="Inventory Shrinkage & Stock Movement",
+                domain=eff_domain,
+                status="checked",
+                records_checked=total_rows,
+                flagged_count=flagged_by_detector.get("detect_stock_movement_mismatch", 0),
+            ))
+
         if _has_any(("stock_qty", "stock_quantity", "inventory_quantity", "available_quantity")):
             coverage.append(AnomalyCheckCoverage(
                 check_id="negative_or_oversold_inventory",
@@ -3127,6 +3263,10 @@ def _build_scan_coverage(df: pd.DataFrame, domain: str, findings: List[AnomalyRe
         p_qty = _pick_col(df, ("quantity", "quantity_sold", "qty_sold", "quantity_dispensed", "qty", "total_qty"))
         p_price = _pick_col(df, ("unit_price", "selling_price", "mrp", "unit_retail_price_usd", "maximum_retail_price_usd", "unit_price_($)"))
         p_stock = _pick_col(df, ("stock_qty", "stock_quantity", "stock_remaining", "closing_stock_qty", "current_stock", "stock", "inventory_quantity", "available_quantity"))
+        if not p_stock and "txn_type" in df.columns:
+            t_cov = df["txn_type"].fillna("").astype(str).str.strip().str.casefold()
+            if t_cov.isin({"inventory", "stock", "opening_stock", "closing_stock"}).any():
+                p_stock = _pick_col(df.loc[t_cov.isin({"inventory", "stock", "opening_stock", "closing_stock"})], ("quantity", "qty", "total_qty"))
 
         if p_prod and p_date and (p_qty or _pick_col(df, ("amount", "sale_amount", "total_transaction_value_usd", "total_amount_($)", "total"))):
             coverage.append(AnomalyCheckCoverage(

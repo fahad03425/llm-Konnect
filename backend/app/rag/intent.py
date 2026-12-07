@@ -2,6 +2,22 @@
 import re
 
 
+_DOCUMENT_ID = re.compile(
+    r"\b(?:invoice|receipt|bill|transaction|txn|drug|patient|prescription|order)\s+(?:(?:number|no\.?|id)\b\.?\s*)?[:#]?\s*"
+    r"(?P<label>[a-z0-9_/-]*\d[a-z0-9_/-]*)\b"
+    r"|\b(?P<code>(?:inv|invoice|rec|receipt|bill|txn|drg|pat|med|rx|po)[-_/]?[a-z0-9_/-]*\d{2,}[a-z0-9_/-]*)\b",
+    re.I,
+)
+
+
+def document_ids(question: str) -> set[str]:
+    """Extract explicit invoice, receipt, and bill identifiers from a request."""
+    return {
+        (match["label"] or match["code"]).casefold().replace("_", "-")
+        for match in _DOCUMENT_ID.finditer(question)
+    }
+
+
 def supplier_ranking_request(question: str) -> tuple[str, int, str] | None:
     """Recognize supplier rankings with only a rank limit and optional spend basis."""
     q = " ".join(question.casefold().strip(" ?.! ").split())
@@ -39,6 +55,7 @@ def is_dataset_question_suggestion_request(question: str) -> bool:
     q = (question or "").casefold().strip()
     return bool(
         re.search(r"\bwhat\s+(?:(?:other|more|else)\s+)?(?:(?:type|kind|kinds)(?:\s+of)?\s+)?questions?\s+can\s+you\s+answer\b", q)
+        or re.search(r"\bwhat\s+can\s+you\s+help\s+(?:me\s+|us\s+)?with\b", q)
         or re.search(
             r"\b(?:give|suggest|list|show)\s+(?:me\s+)?(?:\d{1,2}\s+)?(?:some\s+|a\s+few\s+|example\s+|sample\s+)?questions?\b"
             r".{0,100}\b(?:specific|relevant|related|based|about|from|for|to)\b.{0,50}\b(?:data|dataset|database|file|table|scope|records?)\b",
@@ -59,10 +76,11 @@ def is_dataset_overview_question(question: str) -> bool:
             r"|\bwhat\s+(?:kinds?|types?)\s+of\s+(?:data|datasets?|files?|information|records?)\s+"
             r"(?:(?:is|are)\s+)?(?:this|(?:in|inside)\s+(?:this|the|my|our|your))\b"
             r"|\bwhat\s+(?:kinds?|types?)\s+of\s+(?:data|information|records?)\s+(?:does|do)\s+(?:this|the|my|our)\s+(?:dataset|file|workbook|database|table)\s+(?:have|contain|include|hold)\b"
+            r"|\b(?:i\s+asked|asking|tell\s+me|what\s+is|explain|describe)\b.{0,30}\b(?:the\s+)?(?:types?|kinds?)\s+of\s+(?:data|dataset|database|file|records?)\b"
             r"|\b(?:describe|summari[sz]e|overview|explain|tell me about)\s+(?:this|the|my|our)\s+(?:data|dataset|file|table|database|source)\b"
             r"|\bwhat\s+(?:is|are)\s+in\s+(?:this|the)\s+(?:data|dataset|file|table|database|source)\b"
-            r"|\bye\s+(?:data|file|dataset)\s+kis\s+(?:baray|baare|bare|cheez)\s+mein\b"
-            r"|\bis\s+(?:data|file|dataset)\s+(?:mein|me)\s+kya\s+(?:hai|hy)\b",
+            r"|\bye\s+(?:data|file|dataset|database)\s+kis\s+(?:baray|baare|bare|cheez|qism|kism)\s+(?:mein|ka|ki)\b"
+            r"|\bis\s+(?:data|file|dataset|database)\s+(?:mein|me)\s+kya\s+(?:hai|hy)\b",
             q,
         )
     )
@@ -122,7 +140,11 @@ def analytics_request_guard(question: str):
     elif re.search(r"\binventory turnover\b", q) and not is_knowledge_question(q):
         reason = "Inventory turnover requires cost of goods sold and average inventory value for the same period. Specify the period and select records containing those measures; sales totals alone cannot answer this."
         status = "unavailable"
-    elif re.search(r"\bperformance\b", q) and not re.search(r"\b(sales?|revenue|units?|quantity|stock|inventory|profit|margin|receipts?|transactions?)\b", q):
+    elif (
+        re.search(r"\bperformance\b", q)
+        and not re.search(r"\b(sales?|revenue|units?|quantity|stock|inventory|profit|margin|receipts?|transactions?|collections?|balance|unpaid)\b", q)
+        and not re.search(r"\b(improve|grow|boost|increase|optimi[sz]e|suggest\w*|recommend\w*|advice|tips?|strategy|strategies|how\s+(?:can|could|do)\s+(?:i|we))\b", q)
+    ):
         reason = "Which performance measure would you like to review: sales/revenue, units sold, profit/margin, or stock levels?"
     if reason is None:
         return None

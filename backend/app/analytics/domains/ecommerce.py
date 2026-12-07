@@ -2401,7 +2401,7 @@ def analyze_ecommerce_question(
     # 1. Exact Order / Refund Lookup (preserving #1001 and GIDs)
     # ------------------------------------------------------------------
     order_match = re.search(
-        r"(?:\border\s*(?:no\.?|number|id|#)?\s*[:#-]?\s*(#?[a-z0-9][a-z0-9_/-]*\d[a-z0-9_/-]*)|"
+        r"(?:\border\s*(?:details\s+for\s+|no\.?|number|id|#)?\s*[:#-]?\s*(#?[a-z0-9][a-z0-9_/-]*\d[a-z0-9_/-]*)|"
         r"(#\d{3,}[a-z0-9_-]*)|"
         r"(gid://shopify/Order/\d+))",
         raw_q,
@@ -2943,6 +2943,9 @@ def analyze_ecommerce_question(
 
     if filters.option("date_basis") and re.search(r"\b(refunds?|returns?)\b", q):
         return total_refunds_ecom(df, filters, domain)
+
+    if re.fullmatch(r"(?:what (?:is|are)\s+)?(?:(?:our|the|total)\s+)*net (?:sales(?: revenue)?|revenue)[?.!]*", q.strip()):
+        return ecommerce_net_sales(df, filters, domain)
 
     return None
 

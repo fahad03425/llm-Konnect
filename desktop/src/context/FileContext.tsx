@@ -79,10 +79,6 @@ interface FileContextType {
     setTableOrQuery: (q: string | null) => void;
     sourceOptions: Record<string, string>;
     setSourceOptions: React.Dispatch<React.SetStateAction<Record<string, string>>>;
-    tallyTransport: 'http' | 'odbc';
-    setTallyTransport: (t: 'http' | 'odbc') => void;
-    tallyUrl: string;
-    setTallyUrl: (url: string) => void;
     tallyDsn: string;
     setTallyDsn: (dsn: string) => void;
     tallyCollection: string;
@@ -166,6 +162,9 @@ export function FileProvider({ children }: { children: ReactNode }) {
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (parsed && typeof parsed === 'object') {
+                    if (parsed.sourceType === 'tally' && parsed.filePath && !String(parsed.filePath).startsWith('tally+odbc://')) {
+                        return { sourceType: 'tally', tallyDsn: parsed.tallyDsn, tallyCollection: parsed.tallyCollection };
+                    }
                     if (parsed.validateResult?.problems && Array.isArray(parsed.validateResult.problems)) {
                         parsed.validateResult.problems = parsed.validateResult.problems
                             .map((p: any) => typeof p === 'string' ? p : p?.message || p?.description || (p ? JSON.stringify(p) : ''))
@@ -195,8 +194,6 @@ export function FileProvider({ children }: { children: ReactNode }) {
         record_kind: 'unspecified',
         timezone: 'Asia/Karachi',
     });
-    const [tallyTransport, setTallyTransport] = useState<'http' | 'odbc'>(saved?.tallyTransport ?? 'http');
-    const [tallyUrl, setTallyUrl] = useState<string>(saved?.tallyUrl ?? 'http://localhost:9000');
     const [tallyDsn, setTallyDsn] = useState<string>(saved?.tallyDsn ?? 'TallyODBC64_9000');
     const [tallyCollection, setTallyCollection] = useState<string>(saved?.tallyCollection ?? 'daybook');
     const [tallyCustomQuery, setTallyCustomQuery] = useState<string>(saved?.tallyCustomQuery ?? '');
@@ -294,8 +291,6 @@ export function FileProvider({ children }: { children: ReactNode }) {
                 sheets,
                 tableOrQuery,
                 sourceOptions,
-                tallyTransport,
-                tallyUrl,
                 tallyDsn,
                 tallyCollection,
                 tallyCustomQuery,
@@ -310,7 +305,7 @@ export function FileProvider({ children }: { children: ReactNode }) {
             };
             sessionStorage.setItem(WIZARD_STORAGE_KEY, JSON.stringify(stateToSave));
         } catch {}
-    }, [step, file, fileName, filePath, sourceType, autoProceed, sheetName, sheets, tableOrQuery, sourceOptions, tallyTransport, tallyUrl, tallyDsn, tallyCollection, tallyCustomQuery, shopifyStore, shopifyResource, shopifyOrderGrain, shopifyMetaobjectType, mapping, previewData, validateResult, ingestMsg]);
+    }, [step, file, fileName, filePath, sourceType, autoProceed, sheetName, sheets, tableOrQuery, sourceOptions, tallyDsn, tallyCollection, tallyCustomQuery, shopifyStore, shopifyResource, shopifyOrderGrain, shopifyMetaobjectType, mapping, previewData, validateResult, ingestMsg]);
 
     const resetConnectSession = (targetType?: SourceType) => {
         setStep(0);
@@ -370,10 +365,6 @@ export function FileProvider({ children }: { children: ReactNode }) {
                 setTableOrQuery,
                 sourceOptions,
                 setSourceOptions,
-                tallyTransport,
-                setTallyTransport,
-                tallyUrl,
-                setTallyUrl,
                 tallyDsn,
                 setTallyDsn,
                 tallyCollection,

@@ -581,7 +581,7 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                             )}
                         </div>
                         <p className="lite-anomalies-scope">
-                            {isPharmacy ? 'Pharmacy' : 'E-commerce'} · {activeSourceName} · {activeRangeLabel}
+                            {isPharmacy ? 'Pharmacy' : user.domain === 'finance' ? 'Finance' : 'E-commerce'} · {activeSourceName} · {activeRangeLabel}
                         </p>
                     </div>
 

@@ -142,9 +142,50 @@ class SessionManager:
         selected_file_ids: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         curr = self.get_session(session_id)
+        curr.pop("is_new", None)
+        curr.pop("legacy_unverified", None)
         curr["id"] = session_id
-        curr["domain"] = domain or curr.get("domain", get_default_domain())
-        curr["messages"] = messages
+        effective_domain = domain or curr.get("domain", get_default_domain())
+        curr["domain"] = effective_domain
+        if domain:
+            curr["domain_verified"] = True
+
+        # Preserve server-managed scope and intent_state metadata on messages
+        # when the frontend syncs its UI message list via /save.
+        existing_msgs = curr.get("messages") or []
+        preserved_by_id: Dict[str, Dict[str, Any]] = {}
+        preserved_by_pair: Dict[tuple, List[Dict[str, Any]]] = defaultdict(list)
+        for em in existing_msgs:
+            if not isinstance(em, dict):
+                continue
+            eid = em.get("id")
+            if eid:
+                preserved_by_id[str(eid)] = em
+            key = (em.get("role"), str(em.get("content", "")).strip())
+            preserved_by_pair[key].append(em)
+
+        merged_messages: List[Dict[str, Any]] = []
+        for incoming in messages:
+            if not isinstance(incoming, dict):
+                merged_messages.append(incoming)
+                continue
+            msg_copy = dict(incoming)
+            match = None
+            inc_id = msg_copy.get("id")
+            if inc_id and str(inc_id) in preserved_by_id:
+                match = preserved_by_id[str(inc_id)]
+            else:
+                key = (msg_copy.get("role"), str(msg_copy.get("content", "")).strip())
+                bucket = preserved_by_pair.get(key)
+                if bucket:
+                    match = bucket.pop(0)
+            if match:
+                for meta_key in ("scope", "intent_state"):
+                    if msg_copy.get(meta_key) is None and match.get(meta_key) is not None:
+                        msg_copy[meta_key] = match[meta_key]
+            merged_messages.append(msg_copy)
+
+        curr["messages"] = merged_messages
         curr["updated_at"] = self._now_iso()
         if selected_file_ids is not None:
             curr["selected_file_ids"] = selected_file_ids

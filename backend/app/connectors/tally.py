@@ -157,9 +157,29 @@ def load_tally_snapshot(
         target = _tally_snapshot_file(path_or_url, table_or_query)
         if not target.is_file():
             fallback = _tally_snapshot_file(path_or_url, None)
-            if not fallback.is_file():
-                return None
-            target = fallback
+            if fallback.is_file():
+                target = fallback
+            else:
+                found = None
+                for key in TALLY_ODBC_COLLECTIONS:
+                    cand = _tally_snapshot_file(path_or_url, key)
+                    if cand.is_file():
+                        found = cand
+                        break
+                if found is None:
+                    norm_src = (path_or_url or "").strip().casefold()
+                    for cand in _tally_snapshots_root().glob("*.enc"):
+                        try:
+                            p_raw = decrypt_bytes(cand.read_bytes())
+                            p_obj = json.loads(p_raw.decode("utf-8"))
+                            if str(p_obj.get("source_path") or "").strip().casefold() == norm_src:
+                                found = cand
+                                break
+                        except Exception:
+                            continue
+                if found is None:
+                    return None
+                target = found
         plain = decrypt_bytes(target.read_bytes())
         payload = json.loads(plain.decode("utf-8"))
         df = pd.DataFrame(payload.get("records") or [], columns=payload.get("columns") or None)
@@ -702,10 +722,13 @@ class TallyConnector(Connector):
         if not dsn:
             raise ValueError("Tally ODBC requires a configured DSN name (e.g. tally+odbc://TallyODBC64_9000).")
         validated_query = _validate_readonly_odbc_sql(query)
+        # The Windows driver manager treats braces around a Tally DSN as
+        # part of the name. Keep escaping for names with special characters.
+        dsn_value = dsn if re.fullmatch(r"[A-Za-z0-9_. -]+", dsn) else "{" + dsn.replace("}", "}}") + "}"
 
         try:
             connection = pyodbc.connect(
-                "DSN={" + dsn.replace("}", "}}") + "}",
+                "DSN=" + dsn_value,
                 timeout=self.timeout,
                 readonly=True,
             )

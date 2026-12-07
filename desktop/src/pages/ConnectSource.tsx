@@ -154,8 +154,6 @@ function ConnectSourceContent() {
         sheets, setSheets,
         tableOrQuery, setTableOrQuery,
         sourceOptions, setSourceOptions,
-        tallyTransport, setTallyTransport,
-        tallyUrl, setTallyUrl,
         tallyDsn, setTallyDsn,
         tallyCollection, setTallyCollection,
         tallyCustomQuery, setTallyCustomQuery,
@@ -723,21 +721,12 @@ function ConnectSourceContent() {
     };
 
     const resolveTallyTargetAndQuery = () => {
-        if (tallyTransport === 'odbc') {
-            const dsn = tallyDsn.trim() || 'TallyODBC64_9000';
-            const query = tallyCollection === 'custom'
-                ? tallyCustomQuery.trim()
-                : tallyCollection;
-            return {
-                targetUrl: `tally+odbc://${encodeURIComponent(dsn)}`,
-                query: query || 'daybook',
-                label: `Tally_ODBC_${tallyCollection === 'custom' ? 'Custom' : tallyCollection}`,
-            };
-        }
+        const dsn = tallyDsn.trim() || 'TallyODBC64_9000';
+        const query = tallyCollection === 'custom' ? tallyCustomQuery.trim() : tallyCollection;
         return {
-            targetUrl: tallyUrl.trim() || 'http://localhost:9000',
-            query: 'DayBook',
-            label: 'TallyPrime_Live_DayBook',
+            targetUrl: `tally+odbc://${encodeURIComponent(dsn)}`,
+            query: query || 'daybook',
+            label: `Tally_ODBC_${tallyCollection === 'custom' ? 'Custom' : tallyCollection}`,
         };
     };
 
@@ -764,7 +753,7 @@ function ConnectSourceContent() {
             }
             setTallyTestMsg({
                 status: 'success',
-                text: `Connected via ${String(data.transport || tallyTransport).toUpperCase()}! Previewed ${data.total_preview_rows} records${data.columns?.length ? ` (${data.columns.slice(0, 5).join(', ')})` : ''}.`
+                text: `Connected via ${String(data.transport || 'odbc').toUpperCase()}! Previewed ${data.total_preview_rows} records${data.columns?.length ? ` (${data.columns.slice(0, 5).join(', ')})` : ''}.`
             });
         } catch (err: any) {
             setTallyTestMsg({
@@ -1799,128 +1788,94 @@ function ConnectSourceContent() {
                     {/* SOURCE 4: TALLY PRIME / ERP 9 */}
                     {sourceType === 'tally' && (
                         <div style={{ marginTop: '0.5rem' }}>
-                            <div className="db-mode-selector" style={{ marginBottom: '0.85rem' }}>
-                                <button
-                                    type="button"
-                                    className={`db-mode-tab ${tallyTransport === 'http' ? 'active' : ''}`}
-                                    onClick={() => { setTallyTransport('http'); setTallyTestMsg(null); }}
-                                >
-                                    Tally HTTP / XML Server
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`db-mode-tab ${tallyTransport === 'odbc' ? 'active' : ''}`}
-                                    onClick={() => { setTallyTransport('odbc'); setTallyTestMsg(null); }}
-                                >
-                                    Tally ODBC (Read-Only Collection)
-                                </button>
+                            <div style={{
+                                padding: '0.65rem 0.85rem',
+                                borderRadius: 6,
+                                marginBottom: '0.85rem',
+                                fontSize: 'var(--text-size-label)',
+                                backgroundColor: odbcInfo?.pyodbc_installed === false ? '#FEF2F2' : '#F8FAFC',
+                                color: odbcInfo?.pyodbc_installed === false ? '#991B1B' : '#334155',
+                                border: `1px solid ${odbcInfo?.pyodbc_installed === false ? '#FECACA' : '#E2E8F0'}`
+                            }}>
+                                {odbcInfo?.pyodbc_installed === false
+                                    ? (odbcInfo.error || 'pyodbc driver runtime is missing. Install pyodbc and the TallyPrime ODBC Driver.')
+                                    : (
+                                        <>
+                                            <strong>ODBC Runtime Ready.</strong>{' '}
+                                            {odbcInfo?.tally_dsns?.length
+                                                ? `Detected Tally DSN(s): ${odbcInfo.tally_dsns.map(d => d.dsn).join(', ')}.`
+                                                : 'Select a configured DSN below or enter your TallyPrime ODBC DSN name (e.g. TallyODBC64_9000).'}
+                                        </>
+                                    )}
                             </div>
 
-                            {tallyTransport === 'http' ? (
+                            {odbcInfo && odbcInfo.dsns.length > 0 && (
                                 <div className="sql-form-group">
-                                    <label>Tally HTTP / XML Endpoint URL:</label>
+                                    <label>Detected System / User DSNs:</label>
+                                    <select
+                                        className="sql-form-input"
+                                        value={odbcInfo.dsns.some(d => d.dsn === tallyDsn) ? tallyDsn : '__manual__'}
+                                        onChange={e => {
+                                            if (e.target.value !== '__manual__') setTallyDsn(e.target.value);
+                                        }}
+                                    >
+                                        <option value="__manual__">-- Enter custom DSN below --</option>
+                                        {odbcInfo.dsns.map(d => (
+                                            <option key={d.dsn} value={d.dsn}>
+                                                {d.dsn} ({d.driver})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
+                            <div className="sql-form-group">
+                                <label>Tally ODBC DSN Name:</label>
+                                <input
+                                    type="text"
+                                    className="sql-form-input"
+                                    placeholder="TallyODBC64_9000"
+                                    value={tallyDsn}
+                                    onChange={e => setTallyDsn(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="sql-form-group">
+                                <label>Read-Only Collection / Query:</label>
+                                <select
+                                    className="sql-form-input"
+                                    value={tallyCollection}
+                                    onChange={e => setTallyCollection(e.target.value)}
+                                >
+                                    {(odbcInfo?.collections || [
+                                        { key: 'daybook', label: 'DayBook Vouchers (Sales, Purchase & Receipts)' },
+                                        { key: 'sales_vouchers', label: 'Sales Vouchers' },
+                                        { key: 'purchase_vouchers', label: 'Purchase & Expense Vouchers' },
+                                        { key: 'ledger', label: 'Ledger Master & Balances' },
+                                        { key: 'stock_item', label: 'Stock Items & Valuation' },
+                                    ]).map(c => (
+                                        <option key={c.key} value={c.key}>{c.label}</option>
+                                    ))}
+                                    <option value="custom">Custom Read-Only SELECT Query</option>
+                                </select>
+                            </div>
+
+                            {tallyCollection === 'custom' && (
+                                <div className="sql-form-group">
+                                    <label>Custom Read-Only SELECT Query:</label>
                                     <input
                                         type="text"
                                         className="sql-form-input"
-                                        placeholder="http://localhost:9000"
-                                        value={tallyUrl}
-                                        onChange={e => setTallyUrl(e.target.value)}
+                                        placeholder="SELECT $Name, $ClosingBalance FROM Ledger"
+                                        value={tallyCustomQuery}
+                                        onChange={e => setTallyCustomQuery(e.target.value)}
                                     />
                                     <div style={{ fontSize: 'var(--text-size-label)', color: '#64748B', marginTop: '0.25rem' }}>
-                                        Ensure TallyPrime / Tally.ERP 9 is open with HTTP/XML listening enabled on port 9000 (exports DayBook vouchers &amp; batches).
+                                        Only single read-only <code>SELECT</code> statements are permitted (no semicolons or write keywords).
                                     </div>
                                 </div>
-                            ) : (
-                                <>
-                                    <div style={{
-                                        padding: '0.65rem 0.85rem',
-                                        borderRadius: 6,
-                                        marginBottom: '0.85rem',
-                                        fontSize: 'var(--text-size-label)',
-                                        backgroundColor: odbcInfo?.pyodbc_installed === false ? '#FEF2F2' : '#F8FAFC',
-                                        color: odbcInfo?.pyodbc_installed === false ? '#991B1B' : '#334155',
-                                        border: `1px solid ${odbcInfo?.pyodbc_installed === false ? '#FECACA' : '#E2E8F0'}`
-                                    }}>
-                                        {odbcInfo?.pyodbc_installed === false
-                                            ? (odbcInfo.error || 'pyodbc driver runtime is missing. Install pyodbc and the TallyPrime ODBC Driver.')
-                                            : (
-                                                <>
-                                                    <strong>ODBC Runtime Ready.</strong>{' '}
-                                                    {odbcInfo?.tally_dsns?.length
-                                                        ? `Detected Tally DSN(s): ${odbcInfo.tally_dsns.map(d => d.dsn).join(', ')}.`
-                                                        : 'Select a configured DSN below or enter your TallyPrime ODBC DSN name (e.g. TallyODBC64_9000).'}
-                                                </>
-                                            )}
-                                    </div>
-
-                                    {odbcInfo && odbcInfo.dsns.length > 0 && (
-                                        <div className="sql-form-group">
-                                            <label>Detected System / User DSNs:</label>
-                                            <select
-                                                className="sql-form-input"
-                                                value={odbcInfo.dsns.some(d => d.dsn === tallyDsn) ? tallyDsn : '__manual__'}
-                                                onChange={e => {
-                                                    if (e.target.value !== '__manual__') setTallyDsn(e.target.value);
-                                                }}
-                                            >
-                                                <option value="__manual__">-- Enter custom DSN below --</option>
-                                                {odbcInfo.dsns.map(d => (
-                                                    <option key={d.dsn} value={d.dsn}>
-                                                        {d.dsn} ({d.driver})
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    )}
-
-                                    <div className="sql-form-group">
-                                        <label>Tally ODBC DSN Name:</label>
-                                        <input
-                                            type="text"
-                                            className="sql-form-input"
-                                            placeholder="TallyODBC64_9000"
-                                            value={tallyDsn}
-                                            onChange={e => setTallyDsn(e.target.value)}
-                                        />
-                                    </div>
-
-                                    <div className="sql-form-group">
-                                        <label>Read-Only Collection / Query:</label>
-                                        <select
-                                            className="sql-form-input"
-                                            value={tallyCollection}
-                                            onChange={e => setTallyCollection(e.target.value)}
-                                        >
-                                            {(odbcInfo?.collections || [
-                                                { key: 'daybook', label: 'DayBook Vouchers (Sales, Purchase & Receipts)' },
-                                                { key: 'sales_vouchers', label: 'Sales Vouchers' },
-                                                { key: 'purchase_vouchers', label: 'Purchase & Expense Vouchers' },
-                                                { key: 'ledger', label: 'Ledger Master & Balances' },
-                                                { key: 'stock_item', label: 'Stock Items & Valuation' },
-                                            ]).map(c => (
-                                                <option key={c.key} value={c.key}>{c.label}</option>
-                                            ))}
-                                            <option value="custom">Custom Read-Only SELECT Query</option>
-                                        </select>
-                                    </div>
-
-                                    {tallyCollection === 'custom' && (
-                                        <div className="sql-form-group">
-                                            <label>Custom Read-Only SELECT Query:</label>
-                                            <input
-                                                type="text"
-                                                className="sql-form-input"
-                                                placeholder="SELECT $Name, $ClosingBalance FROM Ledger"
-                                                value={tallyCustomQuery}
-                                                onChange={e => setTallyCustomQuery(e.target.value)}
-                                            />
-                                            <div style={{ fontSize: 'var(--text-size-label)', color: '#64748B', marginTop: '0.25rem' }}>
-                                                Only single read-only <code>SELECT</code> statements are permitted (no semicolons or write keywords).
-                                            </div>
-                                        </div>
-                                    )}
-                                </>
                             )}
+
 
                             <div className="sql-form-group">
                                 <label>Connection Timeout (seconds):</label>
@@ -1984,9 +1939,7 @@ function ConnectSourceContent() {
                                             ? <><span className="spinner" /> Connecting…</>
                                             : autoProceed
                                                 ? <><Zap size={15} /> Connect &amp; Auto Ingest</>
-                                                : tallyTransport === 'odbc'
-                                                    ? <><RefreshCw size={15} /> Preview ODBC Collection</>
-                                                    : <><RefreshCw size={15} /> Connect &amp; Preview DayBook</>}
+                                                : <><RefreshCw size={15} /> Preview ODBC Collection</>}
                                     </button>
                                 </div>
                             )}

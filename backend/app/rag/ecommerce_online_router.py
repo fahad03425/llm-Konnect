@@ -29,8 +29,10 @@ from app.speech.transliterate import contains_urdu_or_devanagari, transliterate_
 logger = logging.getLogger(__name__)
 
 
-def _ensure_roman_urdu_output(text: str) -> str:
-    """Convert any accidental Urdu/Arabic script in online output to Roman Urdu."""
+def _ensure_roman_urdu_output(text: str, *, allow_urdu_script: bool = False) -> str:
+    """Convert accidental Urdu/Arabic script to Roman Urdu unless user wrote in Urdu script."""
+    if allow_urdu_script:
+        return text
     if text and contains_urdu_or_devanagari(text):
         return transliterate_to_roman_urdu(text).strip() or text
     return text
@@ -104,13 +106,14 @@ def _build_ecommerce_schema_prompt(records: pd.DataFrame) -> str:
 
 
 def _build_history_block(history: List[Dict[str, Any]], max_turns: int = 4) -> str:
+    from app.core.online_llm import redact_pii_text
     recent = [m for m in (history or []) if m.get("role") in ("user", "assistant")][-max_turns:]
     if not recent:
         return "(none)"
     lines = []
     for m in recent:
         role = "User" if m.get("role") == "user" else "Assistant"
-        content = str(m.get("content", "")).strip()
+        content = redact_pii_text(str(m.get("content", "")).strip())
         if len(content) > 500:
             content = content[:500] + "..."
         lines.append(f"{role}: {content}")
@@ -123,10 +126,10 @@ def _execute_inmemory_sql(
     timeout_sec: float = 5.0,
 ) -> Tuple[Optional[List[str]], Optional[List[Tuple[Any, ...]]], Optional[str]]:
     """Run validated read-only SQLite SELECT over an ephemeral in-memory table of scoped records."""
-    cleaned = str(sql or "").strip().rstrip(";")
+    cleaned = re.sub(r"--[^\n]*", "", str(sql or "")).strip().rstrip(";")
     if not _is_safe_readonly_sql(cleaned):
         return None, None, "Query rejected: only single read-only SELECT statements over commerce_records are allowed."
-    if not re.search(r"\bLIMIT\s+\d+\b", cleaned, re.I):
+    if not re.search(r"\bLIMIT\s+\d+\s*$", cleaned, re.I):
         cleaned = f"{cleaned} LIMIT 50"
 
     safe_cols = [c for c in records.columns if not str(c).startswith("_") and c not in _PII_COLUMNS]
@@ -153,6 +156,7 @@ def _execute_inmemory_sql(
 
 
 def _format_sql_table(cols: List[str], rows: List[Tuple[Any, ...]]) -> str:
+    from app.rag.ecommerce_chat import sanitize_untrusted_text
     if not rows:
         return "No matching records were found in the selected e-commerce data."
     if len(cols) == 1 and len(rows) == 1:
@@ -162,7 +166,7 @@ def _format_sql_table(cols: List[str], rows: List[Tuple[Any, ...]]) -> str:
             return f"**{label}**: {val:,.2f}"
         if isinstance(val, int):
             return f"**{label}**: {val:,}"
-        return f"**{label}**: {val}"
+        return f"**{label}**: {sanitize_untrusted_text(str(val))}"
 
     headers = [str(c).replace("_", " ").title() for c in cols]
     lines = [
@@ -179,7 +183,7 @@ def _format_sql_table(cols: List[str], rows: List[Tuple[Any, ...]]) -> str:
             elif isinstance(v, int):
                 cells.append(f"{v:,}")
             else:
-                cells.append(str(v).replace("|", "&#124;").replace("\n", " "))
+                cells.append(sanitize_untrusted_text(str(v)).replace("|", "&#124;").replace("\n", " "))
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
@@ -187,7 +191,15 @@ def _format_sql_table(cols: List[str], rows: List[Tuple[Any, ...]]) -> str:
 def _synthesize_ecommerce_insight(active_llm, question: str, verified_table: str) -> Optional[str]:
     """Generate concise, strictly grounded Key Insights & Recommendations from verified SQL output."""
     try:
-        snippet = verified_table[:1800]
+        from app.core.online_llm import redact_pii_text
+        from app.rag.ecommerce_chat import sanitize_untrusted_text
+        user_wants_urdu_script = contains_urdu_or_devanagari(question or "")
+        snippet = redact_pii_text(sanitize_untrusted_text(verified_table[:1800]))
+        lang_rule = (
+            "- Match the user's language: reply in clear Urdu script (اردو). Do NOT repeat the full table."
+            if user_wants_urdu_script
+            else "- Match the user's language: reply in English for English, and ALWAYS in Roman Urdu (Latin alphabet, NEVER Urdu/Arabic script) for Roman Urdu. Do NOT repeat the full table."
+        )
         raw = active_llm.chat(
             messages=[
                 {
@@ -198,17 +210,17 @@ def _synthesize_ecommerce_insight(active_llm, question: str, verified_table: str
                         "Rules:\n"
                         "- Reference exact numbers/categories/periods from the table (never invent figures or external causes).\n"
                         "- Give concrete, read-only merchant actions directly tied to the observed rankings, peaks, or dips.\n"
-                        "- Match the user's language: reply in English for English, and ALWAYS in Roman Urdu (Latin alphabet, NEVER Urdu/Arabic script) for Urdu or Roman Urdu. Do NOT repeat the full table."
+                        f"{lang_rule}"
                     ),
                 },
                 {
                     "role": "user",
-                    "content": f"Merchant Question: {question}\n\nVerified Data:\n{snippet}",
+                    "content": f"Merchant Question: {redact_pii_text(question)}\n\nVerified Data:\n{snippet}",
                 },
             ],
             options={"temperature": 0.2, "num_predict": 320},
         )
-        cleaned = _ensure_roman_urdu_output((raw or "").strip() if isinstance(raw, str) else "")
+        cleaned = _ensure_roman_urdu_output((raw or "").strip() if isinstance(raw, str) else "", allow_urdu_script=user_wants_urdu_script)
         if cleaned and not cleaned.startswith("**Key Insights"):
             cleaned = f"**Key Insights & Recommendations**\n{cleaned}"
         return cleaned or None
@@ -237,8 +249,15 @@ def route_and_answer_ecommerce_online(
     if records is None or records.empty:
         return None
 
+    from app.core.online_llm import redact_pii_text
+    user_wants_urdu_script = contains_urdu_or_devanagari(question or "")
     schema_prompt = _build_ecommerce_schema_prompt(records)
     history_block = _build_history_block(history or [])
+    lang_rule = (
+        "- Match the user's language in `answer`: reply in clear Urdu script (اردو)."
+        if user_wants_urdu_script
+        else "- Match the user's language in `answer`: reply in English for English, and ALWAYS in Roman Urdu (Latin alphabet, NEVER Urdu/Arabic script) for Roman Urdu."
+    )
 
     system_prompt = (
         "You are the intelligent router and SQL analyst for LLM-Konnect E-Commerce & Retail Analytics.\n"
@@ -256,13 +275,13 @@ def route_and_answer_ecommerce_online(
         "- For months, use `strftime('%Y-%m', date)` (or `order_date`).\n"
         "- Preserve leading zeros in SKUs/order IDs by comparing as strings (`CAST(product_sku AS TEXT) = '001'`).\n"
         "- Never invent columns or mix multiple currencies without grouping by currency.\n"
-        "- Match the user's language in `answer`: reply in English for English, and ALWAYS in Roman Urdu (Latin alphabet, NEVER Urdu/Arabic script) for Urdu or Roman Urdu."
+        f"{lang_rule}"
     )
 
     user_prompt = (
         f"Schema:\n{schema_prompt}\n\n"
         f"Conversation History:\n{history_block}\n\n"
-        f"Latest Merchant Question: {question}\n\n"
+        f"Latest Merchant Question: {redact_pii_text(question)}\n\n"
         "Return JSON only:"
     )
 
@@ -300,7 +319,7 @@ def route_and_answer_ecommerce_online(
         return None
 
     if action in ("chat", "clarify", "unsupported"):
-        ans = _ensure_roman_urdu_output(str(decision.get("answer") or "").strip())
+        ans = _ensure_roman_urdu_output(str(decision.get("answer") or "").strip(), allow_urdu_script=user_wants_urdu_script)
         if not ans:
             return None
         return {

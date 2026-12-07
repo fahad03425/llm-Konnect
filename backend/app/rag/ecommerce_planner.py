@@ -224,7 +224,12 @@ _ALLOWED_KPI_KEYS = frozenset({
     "rating_distribution_ecom", "positive_review_share_pct",
 })
 
-_PII_COLUMNS = frozenset({"customer_email", "email", "billing_email", "buyer_email", "phone", "customer_phone"})
+_PII_COLUMNS = frozenset({
+    "customer_email", "email", "billing_email", "buyer_email",
+    "phone", "customer_phone", "billing_phone", "shipping_phone",
+    "customer_name", "billing_name", "shipping_name", "buyer_name", "recipient_name",
+    "customer_id", "shipping_address", "billing_address", "address",
+})
 _PLAN_CACHE: "OrderedDict[Tuple[str, str], Dict[str, Any]]" = OrderedDict()
 _PLAN_CACHE_MAX = 256
 

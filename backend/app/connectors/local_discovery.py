@@ -309,11 +309,11 @@ def _discover_mssql_databases() -> List[Dict[str, Any]]:
 
                 is_pharma, reason = _score_pharmacy_match(db_name, server, tables)
                 enc_driver = urllib.parse.quote_plus(driver)
-                enc_server = urllib.parse.quote_plus(server)
-                enc_db = urllib.parse.quote_plus(db_name)
+                # SQLAlchemy decodes database names, but leaves the host as written.
+                enc_db = urllib.parse.quote(db_name, safe="")
                 sa_url = (
-                    f"mssql+pyodbc://@{enc_server}/{enc_db}"
-                    f"?driver={enc_driver}&trusted_connection=yes&TrustServerCertificate=yes"
+                    f"mssql+pyodbc://{server}/{enc_db}"
+                    f"?driver={enc_driver}&TrustServerCertificate=yes"
                 )
                 local_hits.append({
                     "database_name": db_name,

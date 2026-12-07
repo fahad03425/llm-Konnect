@@ -429,7 +429,12 @@ def generate_narrative(
 
     biz_name = effective_name or f"the {effective_domain.title()} business"
     active_curr = getattr(report_data_or_kpis, "get_currency", lambda: "PKR")() if hasattr(report_data_or_kpis, "get_currency") else "PKR"
-    domain_label = "e-commerce" if str(effective_domain).strip().lower() == "ecommerce" else "pharmaceutical"
+    eff_dom_low = str(effective_domain).strip().lower()
+    domain_label = (
+        "e-commerce"
+        if eff_dom_low == "ecommerce"
+        else ("finance and accounting" if eff_dom_low in ("finance", "home_finance") else "pharmaceutical")
+    )
 
     system_prompt = _SYSTEM_PROMPT_TEMPLATE.format(
         business_name=biz_name,

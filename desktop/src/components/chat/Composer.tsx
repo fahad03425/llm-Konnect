@@ -1,8 +1,10 @@
 import { useUser } from '../../context/UserContext';
+import { useChat } from '../../context/ChatContext';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
     Send,
     ShieldCheck,
+    Cloud,
     FileText,
     Globe,
     X,
@@ -208,6 +210,8 @@ export const Composer = React.memo(({
     inputRef
 }: ComposerProps) => {
     const { user: { domain } } = useUser();
+    const { inferenceMode, onlineProviderLabel, onlineModel } = useChat();
+    const isEcommerce = domain === 'ecommerce';
     const [isOpen, setIsOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [expandedDbGroups, setExpandedDbGroups] = useState<Record<string, boolean>>({});
@@ -474,7 +478,11 @@ export const Composer = React.memo(({
                         >
                             <span className="trigger-label">
                                 {selectedFiles.length === 0 ? (
-                                    <>All Knowledge Base ({totalKbChunks.toLocaleString()} chunks)</>
+                                    isEcommerce ? (
+                                        <>Select an e-commerce source</>
+                                    ) : (
+                                        <>All Knowledge Base ({totalKbChunks.toLocaleString()} chunks)</>
+                                    )
                                 ) : activeCustomGroup ? (
                                     <>{activeCustomGroup.name} (Consolidated Database — {activeCustomGroup.chunks.toLocaleString()} chunks)</>
                                 ) : activeDbGroup ? (
@@ -492,7 +500,7 @@ export const Composer = React.memo(({
                             <ChevronDown size={13} className={`trigger-chevron ${isOpen ? 'open' : ''}`} />
                         </button>
 
-                        {selectedFiles.length > 0 && (
+                        {selectedFiles.length > 0 && !isEcommerce && (
                             <button
                                 type="button"
                                 className="scope-clear-pill"
@@ -525,9 +533,9 @@ export const Composer = React.memo(({
                                         type="button"
                                         className="action-btn"
                                         onClick={handleClearSelection}
-                                        title="Clear all selection to use All KB"
+                                        title={isEcommerce ? 'Clear selected sources' : 'Clear all selection to use All KB'}
                                     >
-                                        <Square size={12} /> Clear (All KB)
+                                        <Square size={12} /> {isEcommerce ? 'Clear' : 'Clear (All KB)'}
                                     </button>
                                 </div>
                             </div>
@@ -554,29 +562,33 @@ export const Composer = React.memo(({
 
                             {/* Options List */}
                             <div className="popover-list">
-                                {/* Option for All Knowledge Base */}
-                                <div
-                                    className={`popover-item kb-all-item ${selectedFileIds.length === 0 ? 'selected' : ''}`}
-                                    onClick={handleClearSelection}
-                                >
-                                    <input
-                                        type="checkbox"
-                                        className="item-checkbox"
-                                        checked={selectedFileIds.length === 0}
-                                        onChange={() => {}}
-                                    />
-                                    <div className="item-icon">
-                                        <Globe size={14} />
-                                    </div>
-                                    <div className="item-info">
-                                        <div className="item-name">All Knowledge Base (Everything)</div>
-                                        <div className="item-sub">
-                                            {totalKbChunks.toLocaleString()} total chunks across all sources
+                                {/* Option for All Knowledge Base (hidden in e-commerce where explicit scope is required) */}
+                                {!isEcommerce && (
+                                    <>
+                                        <div
+                                            className={`popover-item kb-all-item ${selectedFileIds.length === 0 ? 'selected' : ''}`}
+                                            onClick={handleClearSelection}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                className="item-checkbox"
+                                                checked={selectedFileIds.length === 0}
+                                                onChange={() => {}}
+                                            />
+                                            <div className="item-icon">
+                                                <Globe size={14} />
+                                            </div>
+                                            <div className="item-info">
+                                                <div className="item-name">All Knowledge Base (Everything)</div>
+                                                <div className="item-sub">
+                                                    {totalKbChunks.toLocaleString()} total chunks across all sources
+                                                </div>
+                                            </div>
                                         </div>
-                                    </div>
-                                </div>
 
-                                <div className="popover-divider" />
+                                        <div className="popover-divider" />
+                                    </>
+                                )}
 
                                 {/* Custom Database Groups (Consolidated Single Option) */}
                                 {visibleCustomGroups.length > 0 && (
@@ -897,7 +909,16 @@ export const Composer = React.memo(({
             />
             <div className="chat-footer">
                 <div className="footer-item">
-                    <ShieldCheck size={12} /> Local AI · 100% offline &amp; private
+                    {inferenceMode === 'online' ? (
+                        <>
+                            <Cloud size={12} /> Cloud AI · {onlineProviderLabel}
+                            {onlineModel ? ` (${onlineModel})` : ''}
+                        </>
+                    ) : (
+                        <>
+                            <ShieldCheck size={12} /> Local AI · 100% offline &amp; private
+                        </>
+                    )}
                 </div>
             </div>
         </div>

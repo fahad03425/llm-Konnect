@@ -209,3 +209,9 @@ ehthumbs.db
 # Temporary Test UI & Local Scratches
 # ==========================================
 _local_test_ui/
+
+# ==========================================
+# Website (Vercel deployment)
+# ==========================================
+/website/*
+!/website/LLM-Konnect/

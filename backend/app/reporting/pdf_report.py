@@ -156,15 +156,15 @@ def _build_weekly_pharmacy_pdf_story(
     story.append(Paragraph(escape(report_data.report_title), cover_subtitle_style))
 
     branches_str = " | ".join(em.branches_list) if em.branches_list else report_data.business_name
-    story.append(Paragraph(branches_str, cover_branches_style))
-    story.append(Paragraph(f"Reporting Period: {em.reporting_period}", cover_period_style))
+    story.append(Paragraph(escape(str(branches_str)), cover_branches_style))
+    story.append(Paragraph(f"Reporting Period: {escape(str(em.reporting_period))}", cover_period_style))
 
     story.append(Spacer(1, 2.8 * inch))
     story.append(Paragraph(f"Prepared for: {escape(report_data.business_name)}", cover_meta_style))
     story.append(Paragraph(f"Prepared: {report_data.generated_at.strftime('%B %Y')}", cover_meta_style))
     story.append(
         Paragraph(
-            f"<i>Source data: {em.source_filename} ({em.line_items_count:,} line items across {em.total_invoices:,} invoices)</i>",
+            f"<i>Source data: {escape(str(em.source_filename))} ({em.line_items_count:,} line items across {em.total_invoices:,} invoices)</i>",
             cover_meta_style,
         )
     )
@@ -348,7 +348,7 @@ def _build_weekly_pharmacy_pdf_story(
             amt = float(pm.get("revenue") or pm.get("amount") or 0.0)
             pct = float(pm.get("share_pct") or pm.get("pct") or 0.0)
             cnt = int(pm.get("invoices") or pm.get("count") or 0)
-            pay_rows.append([Paragraph(m, body_style), Paragraph(f"{amt:,.0f}", body_style), Paragraph(f"{pct:.1f}%", body_style), Paragraph(f"{cnt:,}", body_style)])
+            pay_rows.append([Paragraph(escape(m), body_style), Paragraph(f"{amt:,.0f}", body_style), Paragraph(f"{pct:.1f}%", body_style), Paragraph(f"{cnt:,}", body_style)])
 
         if len(pay_rows) > 1:
             pt = Table(pay_rows, colWidths=[doc.width * 0.35, doc.width * 0.25, doc.width * 0.20, doc.width * 0.20])
@@ -409,7 +409,7 @@ def _build_weekly_pharmacy_pdf_story(
             s_name = str(sp.get("supplier_name") or sp.get("supplier") or sp.get("supplier_id") or "Distributor")
             amt = float(sp.get("total_payable") or sp.get("payable_amount") or sp.get("amount") or 0.0)
             due = sp.get("earliest_due_date") or sp.get("due_date") or "Prompt"
-            supp_rows.append([Paragraph(s_name, body_style), Paragraph(f"{amt:,.2f}", body_style), Paragraph(str(due), body_style)])
+            supp_rows.append([Paragraph(escape(s_name), body_style), Paragraph(f"{amt:,.2f}", body_style), Paragraph(escape(str(due)), body_style)])
 
         if len(supp_rows) > 1:
             st = Table(supp_rows, colWidths=[doc.width * 0.45, doc.width * 0.30, doc.width * 0.25])
@@ -444,7 +444,7 @@ def _build_weekly_pharmacy_pdf_story(
             p_name = str(ds.get("product_name") or ds.get("name") or ds.get("product_id") or "Product")
             val = float(ds.get("tied_up_value") or ds.get("dead_stock_value") or ds.get("value") or ds.get("line_value") or ds.get("stock_value") or ds.get("amount") or 0.0)
             qty = float(ds.get("quantity") or ds.get("stock") or 0.0)
-            dead_rows.append([Paragraph(p_name, body_style), Paragraph(f"{val:,.2f}", body_style), Paragraph(f"{qty:,.0f}", body_style)])
+            dead_rows.append([Paragraph(escape(p_name), body_style), Paragraph(f"{val:,.2f}", body_style), Paragraph(f"{qty:,.0f}", body_style)])
 
         if len(dead_rows) > 1:
             dt = Table(dead_rows, colWidths=[doc.width * 0.50, doc.width * 0.30, doc.width * 0.20])
@@ -479,7 +479,7 @@ def _build_weekly_pharmacy_pdf_story(
             cat = str(cm.get("category") or cm.get("name") or "Category")
             m_pct = float(cm.get("margin_pct") or cm.get("gross_margin_pct") or cm.get("margin") or 0.0)
             rev = float(cm.get("revenue") or cm.get("amount") or 0.0)
-            cat_rows.append([Paragraph(cat, body_style), Paragraph(f"{m_pct:.1f}%", body_style), Paragraph(f"{rev:,.0f}", body_style)])
+            cat_rows.append([Paragraph(escape(cat), body_style), Paragraph(f"{m_pct:.1f}%", body_style), Paragraph(f"{rev:,.0f}", body_style)])
 
         if len(cat_rows) > 1:
             ct = Table(cat_rows, colWidths=[doc.width * 0.45, doc.width * 0.25, doc.width * 0.30])
@@ -582,7 +582,7 @@ def _build_weekly_pharmacy_pdf_story(
             story.append(Spacer(1, 6))
 
         note = report_data.category_trend_note or "Use the recorded monthly pattern to review stock depth and staffing against actual demand. This chart describes history; it is not a forecast."
-        story.append(make_callout("Planning note", note))
+        story.append(make_callout("Planning note", escape(str(note))))
 
     return story
 
@@ -755,8 +755,11 @@ def build_blueprint_pdf_report(
     if report_data.source_data_warning:
         story.append(make_callout("Incomplete Source Data", escape(report_data.source_data_warning), tone="red"))
         story.append(Spacer(1, 6))
-    if verification.claims and not verification.all_verified:
-        story.append(make_callout("Verification Notice", "One or more numeric claims required sanitization against deterministic ledger figures.", tone="orange"))
+    if verification.claims and verification.all_verified:
+        story.append(make_callout("VERIFIED — Grounded Ledger Audit", f"All {verification.verified_count} numeric claims matched deterministic ledger calculations.", tone="green"))
+        story.append(Spacer(1, 6))
+    elif verification.claims and not verification.all_verified:
+        story.append(make_callout("Verification Notice", f"Verification flagged {verification.mismatch_count} mismatched and {verification.unmatched_count} unmatched claim(s) against deterministic ledger figures.", tone="orange"))
         story.append(Spacer(1, 6))
 
     if blueprint.executive_headline:
@@ -905,8 +908,9 @@ def build_blueprint_pdf_report(
     story.append(Paragraph("Verification & Methodology Notes", section_title_style))
     story.append(HRFlowable(width="100%", thickness=0.8, color=BORDER_LIGHT, spaceAfter=4))
     ver_line = (
-        f"Generation Mode: {mode_label} | Verified Claims: {verification.verified_count} | "
-        f"Mismatches: {verification.mismatch_count} | Data Completeness: {'Complete' if report_data.source_data_complete else 'Incomplete (Partial)'}"
+        f"Generation Mode: {mode_label} | Status: {'VERIFIED' if verification.all_verified else 'FLAGGED'} | "
+        f"Verified Claims: {verification.verified_count} | Mismatches: {verification.mismatch_count} | "
+        f"Unmatched: {verification.unmatched_count} | Data Completeness: {'Complete' if report_data.source_data_complete else 'Incomplete (Partial)'}"
     )
     story.append(Paragraph(escape(ver_line), body_style))
     for note in blueprint.methodology_notes[:8]:
@@ -1197,15 +1201,15 @@ def _legacy_build_pdf_report(
     story.append(Paragraph("PERFORMANCE REPORT", cover_subtitle_style))
 
     branches_str = " | ".join(em.branches_list) if em.branches_list else report_data.business_name
-    story.append(Paragraph(branches_str, cover_branches_style))
-    story.append(Paragraph(f"Reporting Period: {em.reporting_period}", cover_period_style))
+    story.append(Paragraph(escape(str(branches_str)), cover_branches_style))
+    story.append(Paragraph(f"Reporting Period: {escape(str(em.reporting_period))}", cover_period_style))
 
     story.append(Spacer(1, 2.8 * inch))
     story.append(Paragraph("Prepared for: Pharmacy Ownership & Management", cover_meta_style))
     story.append(Paragraph(f"Prepared: {report_data.generated_at.strftime('%B %Y')}", cover_meta_style))
     story.append(
         Paragraph(
-            f"<i>Source data: {em.source_filename} ({em.line_items_count:,} line items across {em.total_invoices:,} invoices)</i>",
+            f"<i>Source data: {escape(str(em.source_filename))} ({em.line_items_count:,} line items across {em.total_invoices:,} invoices)</i>",
             cover_meta_style,
         )
     )
@@ -1236,7 +1240,7 @@ def _legacy_build_pdf_report(
     growth_str = f"{em.yoy_growth_pct:+.2f}%" if em.yoy_growth_pct is not None else "N/A"
 
     kpi_grid_data = [
-        [kpi_box(rev_str, f"Total Revenue [{em.reporting_period}]"), kpi_box(f"{em.total_invoices:,}", "Total Invoices")],
+        [kpi_box(rev_str, f"Total Revenue [{escape(str(em.reporting_period))}]"), kpi_box(f"{em.total_invoices:,}", "Total Invoices")],
         [kpi_box(f"PKR {em.avg_bill_value:,.0f}", "Average Bill Value"), kpi_box(f"{em.unique_customers:,}", "Unique Customers Served")],
         [kpi_box(f"{em.unique_products_count}", "Products Sold (SKUs)"), kpi_box(growth_str, "Year-on-Year Growth")],
         [kpi_box(disc_str, "Discounts Given"), kpi_box(bal_str, "Outstanding Balance")],
@@ -1267,7 +1271,7 @@ def _legacy_build_pdf_report(
     top_b = em.branches_list[0] if em.branches_list else "Primary Branch"
     story.append(
         Paragraph(
-            f"&bull; <b>Branch Dynamics:</b> {top_b} leads revenue generation, while secondary locations show high average bill value &mdash; pointing to footfall opportunity rather than basket size constraints.",
+            f"&bull; <b>Branch Dynamics:</b> {escape(str(top_b))} leads revenue generation, while secondary locations show high average bill value &mdash; pointing to footfall opportunity rather than basket size constraints.",
             bullet_style,
         )
     )
@@ -1356,7 +1360,7 @@ def _legacy_build_pdf_report(
         b_inv = int(b.get("invoices", 0))
         b_avg = float(b.get("avg_bill", 0.0))
         b_rows.append([
-            Paragraph(b_name, body_style),
+            Paragraph(escape(str(b_name)), body_style),
             Paragraph(f"{b_rev:,.0f}", body_style),
             Paragraph(f"{b_inv:,}", body_style),
             Paragraph(f"{b_avg:,.0f}", body_style),

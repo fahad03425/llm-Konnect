@@ -172,12 +172,24 @@ def generate(req: ReportRequest, report_type: Optional[str] = None):
                     "source_data_complete": getattr(report_result, "source_data_complete", True),
                     "warnings": list(getattr(report_result, "warnings", []) or []),
                 }
-                if req.domain == "ecommerce":
-                    meta_payload["kpi_snapshot"] = {
-                        key: {field: result.get(field) for field in ("value", "unit", "status")}
-                        for key, result in report_result.kpi_snapshot.items()
-                        if key in ("ecommerce_net_sales", "total_orders", "refund_rate_pct_ecom")
-                    }
+                snapshot_keys = (
+                    ("ecommerce_net_sales", "total_orders", "refund_rate_pct_ecom", "gmv")
+                    if req.domain == "ecommerce"
+                    else (
+                        ("total_income", "total_expenses", "operating_balance", "ebitda", "net_savings", "savings_rate")
+                        if req.domain in ("finance", "home_finance")
+                        else ("total_revenue", "transaction_count", "gross_margin_pct", "near_expiry_item_count", "near_expiry_total")
+                    )
+                )
+                meta_payload["kpi_snapshot"] = {
+                    key: {field: result.get(field) for field in ("value", "unit", "status")}
+                    for key, result in (report_result.kpi_snapshot or {}).items()
+                    if key in snapshot_keys
+                }
+                if getattr(report_result, "charts", None):
+                    first_chart = next(iter(report_result.charts.values()), None)
+                    if first_chart:
+                        meta_payload["chart_dir"] = str(Path(first_chart).parent)
                 meta_path.write_text(json.dumps(_sanitize_json(meta_payload), indent=2), encoding="utf-8")
         except Exception:
             pass
@@ -416,6 +428,26 @@ def delete_report(filename: str, domain: Optional[str] = None):
     if direct.is_file() and direct.name not in deleted:
         direct.unlink()
         deleted.append(direct.name)
+
+    # Delete companion metadata and report-scoped chart directory if present
+    meta_file = reports_dir / f"{stem}.meta.json"
+    if meta_file.is_file():
+        try:
+            meta_obj = json.loads(meta_file.read_text(encoding="utf-8"))
+            cdir_str = meta_obj.get("chart_dir")
+            if cdir_str:
+                cdir = Path(cdir_str).resolve()
+                charts_root = (reports_dir / "charts").resolve()
+                if cdir.is_dir() and charts_root in cdir.parents:
+                    import shutil
+                    shutil.rmtree(cdir, ignore_errors=True)
+        except Exception:
+            pass
+        try:
+            meta_file.unlink()
+            deleted.append(meta_file.name)
+        except Exception:
+            pass
 
     if not deleted:
         raise HTTPException(status_code=404, detail="Report file not found on disk.")

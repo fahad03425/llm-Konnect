@@ -107,6 +107,8 @@ def parse_commerce_intent(question: str) -> CommerceIntent | None:
     q = question.casefold().strip()
     if re.search(r"\b(?:refunds?|refunded|net sales|net merchandise|gmv|gross merchandise|gross profit|gross sales|tax(?:es)?|shipping charges?|shipping fees?|fulfillment|cogs|cost of goods sold|forecast|predict|anomal\w*|surge|reviews?|inventory|stock)\b", q):
         return None
+    if re.search(r"\border details for\s+#?[a-z0-9_/-]*\d", q):
+        return None
     if re.search(r"\b(?:sku|item code|product code|repeat customer rate)\b", q) or (re.search(r"\bcompare\b", q) and re.search(r"\b(?:return|returns)\b", q) and re.search(r"\b20\d{2}\b", q)):
         return None
     if re.search(r"#\d|\b(?:sku|variant|order)\s+(?:id\s+)?[a-z-]*\d", q):

@@ -169,16 +169,19 @@ def build_offline_grounded_advice(
     """
     from app.rag.dynamic_sql_analyst import summarize_tabular_scope_for_advice
 
-    summary_txt = summarize_tabular_scope_for_advice(file_ids, source_files)
+    summary_txt = summarize_tabular_scope_for_advice(file_ids, source_files, domain=domain)
     model = _pick_local_router_model()
 
-    lang_instruction = (
-        "Reply in natural Pakistani Roman Urdu using ONLY the English/Latin alphabet "
-        "(NEVER use Arabic/Urdu script). Example style: "
-        "'- Waseela branch mein pending balance PKR 21,446 sab se zyada hai; credit recovery aur follow-up tez karein.'"
-        if lang == "roman_urdu"
-        else "Reply in clear, concise English."
-    )
+    if lang == "roman_urdu":
+        lang_instruction = (
+            "Reply in natural Pakistani Roman Urdu using ONLY the English/Latin alphabet "
+            "(NEVER use Arabic/Urdu script). Example style: "
+            "'- Waseela branch mein pending balance PKR 21,446 sab se zyada hai; credit recovery aur follow-up tez karein.'"
+        )
+    elif lang == "urdu_script":
+        lang_instruction = "Reply clearly and concisely in natural Urdu script (اردو)."
+    else:
+        lang_instruction = "Reply in clear, concise English."
 
     if summary_txt:
         prompt = (
@@ -274,7 +277,7 @@ def route_offline_dynamically(
     from app.rag.dynamic_sql_analyst import _resolve_db_tables
     from app.core.online_router import _has_unstructured_files
 
-    db_paths, db_tables = _resolve_db_tables(file_ids, source_files)
+    db_paths, db_tables = _resolve_db_tables(file_ids, source_files, domain=domain)
     has_structured = bool(db_paths)
     has_unstructured = _has_unstructured_files(file_ids, source_files)
     flat_tables = [t for tbls in db_tables.values() for t in tbls]

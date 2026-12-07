@@ -137,7 +137,14 @@ export default function Anomalies() {
                     if (meta.filters.date_from) setDateFrom(String(meta.filters.date_from));
                     if (meta.filters.date_to) setDateTo(String(meta.filters.date_to));
                 }
-                setReportPeriodLabel(meta.period || null);
+                const rawPeriod = meta.period;
+                const formattedPeriod =
+                    typeof rawPeriod === 'string'
+                        ? rawPeriod
+                        : rawPeriod && typeof rawPeriod === 'object'
+                            ? [rawPeriod.start || rawPeriod.date_from, rawPeriod.end || rawPeriod.date_to].filter(Boolean).join(' to ') || null
+                            : null;
+                setReportPeriodLabel(formattedPeriod);
                 if (meta.anomaly_scan) {
                     setReportScanData(meta.anomaly_scan);
                     setScanResult(meta.anomaly_scan);
@@ -472,7 +479,7 @@ export default function Anomalies() {
         return sourcePath.replace(/^db:\/\//, '').split(/[\\/]/).pop() || sourcePath;
     }, [datasets, sourcePath, scanResult]);
 
-    const fallbackCurrency = user.domain === 'pharmacy' ? 'PKR' : 'USD';
+    const fallbackCurrency = user.domain === 'ecommerce' ? 'USD' : 'PKR';
 
     const handleSourceChange = (nextPath: string) => {
         setActiveReportId(null);
@@ -688,10 +695,10 @@ export default function Anomalies() {
                     </label>
 
                     <label className="anomalies-field">
-                        <span>{user.domain !== 'ecommerce' ? 'Transaction type' : 'Order / store filter'}</span>
+                        <span>{user.domain !== 'ecommerce' ? 'Transaction type' : 'Store filter'}</span>
                         <input
                             type="text"
-                            placeholder={user.domain !== 'ecommerce' ? 'sale, expense, purchase, refund' : 'Store ID or status'}
+                            placeholder={user.domain !== 'ecommerce' ? 'sale, expense, purchase, refund' : 'Filter by Store ID'}
                             value={user.domain !== 'ecommerce' ? txnTypeFilter : storeFilter}
                             disabled={Boolean(activeReportId)}
                             onChange={(e) => {
@@ -903,7 +910,7 @@ export default function Anomalies() {
                                 const srcDisplay = finding.scope?.source_label
                                     || (finding.source_file ? (finding.source_file.split(/[\\/]/).pop() || finding.source_file) : activeSourceLabel);
                                 const rawDomain = (finding.domain || finding.scope?.domain || scanResult?.domain || user.domain || '').toLowerCase();
-                                const domainLabel = rawDomain === 'ecommerce' ? 'E-commerce' : rawDomain === 'pharmacy' ? 'Pharmacy' : (rawDomain || 'General');
+                                const domainLabel = rawDomain === 'ecommerce' ? 'E-commerce' : rawDomain === 'pharmacy' ? 'Pharmacy' : rawDomain === 'finance' ? 'Finance' : (rawDomain || 'General');
                                 const reasonText = finding.rule_reason || finding.explanation || finding.description || 'Rule check';
                                 const detectedDate =
                                     finding.detected_date
@@ -929,6 +936,9 @@ export default function Anomalies() {
                                                 </span>
                                                 <span className="anomalies-row-type-sub">
                                                     {formatAnomalyType(finding.anomaly_type)}
+                                                    {finding.triage_status && finding.triage_status !== 'open' && (
+                                                        <> · <strong style={{ textTransform: 'capitalize' }}>{finding.triage_status}</strong></>
+                                                    )}
                                                 </span>
                                             </button>
                                         </td>
@@ -996,9 +1006,28 @@ export default function Anomalies() {
                 sourcePath={scanResult?.scope?.source_path ?? sourcePath}
                 revision={scanResult?.revision ?? scanResult?.scope?.revision ?? null}
                 rangePreset={scanResult?.scope?.range_preset ?? (rangePreset === 'custom' ? 'all' : rangePreset)}
-                filters={scanResult?.scope?.business_filters ?? effectiveFilters}
+                filters={{
+                    ...(scanResult?.scope?.business_filters || {}),
+                    ...effectiveFilters,
+                    ...(scanResult?.scope?.date_from ? { date_from: scanResult.scope.date_from } : {}),
+                    ...(scanResult?.scope?.date_to ? { date_to: scanResult.scope.date_to } : {}),
+                }}
                 reportId={activeReportId}
                 currency={fallbackCurrency}
+                onTriageUpdated={(fid, nextStatus) => {
+                    const patchList = (prev: AnomalyScanResponse | null): AnomalyScanResponse | null =>
+                        prev
+                            ? {
+                                  ...prev,
+                                  anomalies: (prev.anomalies || []).map((a) =>
+                                      a.id === fid ? { ...a, triage_status: nextStatus } : a
+                                  ),
+                              }
+                            : prev;
+                    setScanResult(patchList);
+                    setReportScanData(patchList);
+                    setDrawerFinding((prev) => (prev && prev.id === fid ? { ...prev, triage_status: nextStatus } : prev));
+                }}
                 onClose={handleCloseDrawer}
                 onRescan={() => {
                     if (activeReportId) {

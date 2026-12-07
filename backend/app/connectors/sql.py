@@ -145,12 +145,20 @@ def resolve_sql_connection(raw_connection: str, db_type: str = "sqlite") -> tupl
     db_name = ""
     if clean_lower.startswith("mssql") or "sqlexpress" in clean_lower:
         detected_type = "mssql"
+        if clean_lower.startswith("mssql+pyodbc://"):
+            # Previously discovered URLs could contain a percent-encoded instance
+            # separator. SQLAlchemy passes the host to ODBC without decoding it.
+            parts = urlsplit(clean)
+            credentials, at, host = parts.netloc.rpartition("@")
+            decoded_host = re.sub(r"%5c", lambda _: "\\", host, flags=re.IGNORECASE)
+            if decoded_host != host:
+                clean = parts._replace(netloc=f"{credentials}{at}{decoded_host}").geturl()
         if "trustservercertificate" not in clean_lower:
             delim = "&" if "?" in clean else "?"
             clean = f"{clean}{delim}TrustServerCertificate=yes"
         m = re.search(r'/([^/?@:]+)(?:\?|$)', clean)
         if m:
-            db_name = m.group(1).strip()
+            db_name = urllib.parse.unquote(m.group(1)).strip()
     elif clean_lower.startswith("postgresql") or clean_lower.startswith("postgres"):
         detected_type = "postgresql"
         m = re.search(r'/([^/?@:]+)(?:\?|$)', clean)

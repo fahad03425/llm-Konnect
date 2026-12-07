@@ -43,6 +43,7 @@ def is_advice_question(question: str) -> bool:
             re.search(rf"\b{action}\b", q)
             and re.search(rf"\b{business_goal}\b", q)
             and re.search(r"\b(my|our|apna|apne|apni|store|buss?iness|bezans|karobar|pharmacy)\b", q)
+            and not re.search(r"\b(percent(?:age)?|compare|how much|how many|kitne|kitna|kitni)\b", q)
         )
         or (re.search(r"\b(karun|karein|chahiye|krne\s+k\s+liye|karne\s+ke\s+liye)\b", q) and re.search(rf"\b{business_goal}\b", q))
         or (re.search(r"\b(tabdeeli|tabdeelian)\b", q) and re.search(r"\b(inventory|stock|sales?|profit|karobar|pharmacy)\b", q))
@@ -140,6 +141,32 @@ def parse_date_token(token: str, default_year: int = 2026) -> Any:
         if m_num and 1 <= day <= 31:
             return f"{yr:04d}-{m_num:02d}-{day:02d}"
     return None
+
+
+_DATE_RANGE_TOKEN = (
+    r"(?:\d{1,2}(?:st|nd|rd|th)?(?:\s+of)?\s+[a-z]+(?:(?:\s*,\s*|\s+)\d{4})?"
+    r"|[a-z]+\s+\d{1,2}(?:st|nd|rd|th)?(?:(?:\s*,\s*|\s+)\d{4})?"
+    r"|\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}(?:[./-]\d{4})?)"
+)
+_DATE_RANGE = re.compile(
+    rf"\b(?:from|between|since|se)\s+(?P<start>{_DATE_RANGE_TOKEN})"
+    rf"\s+(?:to|through|thru|till|until|and|[-–—]|se|tak)\s+(?P<end>{_DATE_RANGE_TOKEN})\b",
+    re.I,
+)
+
+
+def explicit_date_range(question: str):
+    """Return the matched span and validated inclusive calendar bounds."""
+    match = _DATE_RANGE.search(question)
+    if match is None:
+        return None
+    years = [re.search(r"\b\d{4}\b", match[name]) for name in ("start", "end")]
+    start = parse_date_token(match["start"].replace(",", " "), int(years[1][0]) if years[1] else date.today().year)
+    end = parse_date_token(match["end"].replace(",", " "), int(years[0][0]) if years[0] else date.today().year)
+    try:
+        return match, date.fromisoformat(start), date.fromisoformat(end)
+    except (TypeError, ValueError):
+        return match, None, None
 
 def classify_route(question: str, last_route: Optional[str] = None) -> str:
     """
@@ -415,13 +442,6 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
         catalog_question = re.search(r"\bwhat products? do i sell\b", q_lower)
         if named_batch_supplier or ((explicit_record_list or named_invoice or catalog_question) and not metric_operator):
             return RouteType.RAG
-    if re.search(r"\b(conflict|conflicting|disagree|different reports?|report\s+[a-z]\s+says?)\b", q_lower):
-        return RouteType.RAG
-
-    # Questions choosing what to replenish need joined demand and stock facts,
-    # even when they omit KPI words such as "sales velocity".
-    if re.search(r"\b(what|which)\b.{0,45}\b(restock|reorder|re-stock|re-order)\b.{0,35}\b(first|next|now|priorit(?:y|ies))\b|\bshould i\s+(?:restock|reorder|re-stock|re-order)\b", q_lower):
-        return RouteType.ANALYTICS
 
         # Product attributes remain lookups unless the owner asks to compare or
         # aggregate them (e.g. strength is context in a price/stock comparison).
@@ -460,6 +480,21 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
             return RouteType.RAG
         if "finance.refund" in concepts and re.search(r"\b(list|show|find|which|pull up)\b", q_lower):
             return RouteType.RAG
+
+        # Broad strategy/advice questions ("How can I increase my sales?") belong to
+        # grounded language generation unless they ask for concrete product/stock actions.
+        if is_advice_question(q_lower):
+            concrete_rec = re.search(
+                r"\b(which|what)\b.{0,70}\b(products?|medicines?|items?|stock|inventory|biggest problems?|problems?)\b|"
+                r"\bpharmacy\b.{0,40}\b(sales?|revenue|profit|stock|inventory)\b|"
+                r"\b(restock|reorder|re-stock|re-order|stop purchasing|overstocked|slow[- ]moving|"
+                r"near[- ]expiry|about to expire|high[- ]demand|sales history|inventory changes|"
+                r"which products? to focus|biggest problems?)\b",
+                q_lower,
+            )
+            if not concrete_rec:
+                return RouteType.RAG
+
         if concepts & {
             "inventory.on_hand", "inventory.low", "inventory.out", "inventory.expiry",
             "inventory.reorder_recommendation", "inventory.stockout_risk",
@@ -471,6 +506,14 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
         if "inventory.reorder_point" in concepts or "purchasing.price" in concepts or "purchasing.invoice" in concepts or "purchasing.po" in concepts:
             return RouteType.RAG
 
+    if re.search(r"\b(conflict|conflicting|disagree|different reports?|report\s+[a-z]\s+says?)\b", q_lower):
+        return RouteType.RAG
+
+    # Questions choosing what to replenish need joined demand and stock facts,
+    # even when they omit KPI words such as "sales velocity".
+    if re.search(r"\b(what|which)\b.{0,45}\b(restock|reorder|re-stock|re-order)\b.{0,35}\b(first|next|now|priorit(?:y|ies))\b|\bshould i\s+(?:restock|reorder|re-stock|re-order)\b", q_lower):
+        return RouteType.ANALYTICS
+
     # A request for a course of action is not a request for a sales/profit
     # total. Route it to grounded language generation before broad POS metric
     # vocabulary such as "sales" can claim it.
@@ -480,10 +523,11 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
         # selected dataset can be evaluated (for example, which products to
         # promote, restock, or stop purchasing).
         concrete_recommendation = re.search(
-            r"\b(which|what)\b.{0,70}\b(products?|medicines?|items?|stock|inventory)\b|"
+            r"\b(which|what)\b.{0,70}\b(products?|medicines?|items?|stock|inventory|biggest problems?|problems?)\b|"
+            r"\bpharmacy\b.{0,40}\b(sales?|revenue|profit|stock|inventory)\b|"
             r"\b(restock|reorder|re-stock|re-order|stop purchasing|overstocked|slow[- ]moving|"
             r"near[- ]expiry|about to expire|high[- ]demand|sales history|inventory changes|"
-            r"which products? to focus)\b",
+            r"which products? to focus|biggest problems?)\b",
             q_lower,
         )
         if concrete_recommendation:
@@ -792,19 +836,13 @@ def extract_filters(question: str, domain: Optional[str] = None) -> Dict[str, An
             filters["options"] = options
 
     # 1. Date range detection e.g. "from 20 jan to 15 feb", "between 1st jan and 31st march", "from 2026-01-20 to 2026-02-15", "15 se 20 sep tak"
-    date_token_pattern = r'(\d{1,2}(?:st|nd|rd|th)?(?:\s+of)?\s+[a-zA-Z]+(?:\s+\d{4})?|[a-zA-Z]+\s+\d{1,2}(?:st|nd|rd|th)?(?:\s+\d{4})?|\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}(?:[./-]\d{4})?)'
-    range_pattern = re.compile(
-        rf'(?:from|between|since|se)\s+{date_token_pattern}\s+(?:to|till|until|and|-|se|tak)\s+{date_token_pattern}',
-        re.IGNORECASE
-    )
-    m_range = range_pattern.search(q_lower)
-    if m_range:
-        d1 = parse_date_token(m_range.group(1))
-        d2 = parse_date_token(m_range.group(2))
-        if d1 and d2:
-            filters["date_from"] = d1
-            filters["date_to"] = d2
-            return filters
+    date_range = explicit_date_range(q_lower)
+    if date_range:
+        _, start, end = date_range
+        if start is not None and end is not None:
+            filters["date_from"] = start.isoformat()
+            filters["date_to"] = end.isoformat()
+        return filters
 
     # 2. Single Explicit Calendar Date Detection (Day + Month + Year or Day + Month)
     # Formatted numeric ISO: YYYY-MM-DD
@@ -884,10 +922,8 @@ def extract_filters(question: str, domain: Optional[str] = None) -> Dict[str, An
     )
     for pattern, start, end in quarter_windows:
         if re.search(rf"\b(?:{pattern})\b", q_lower):
-            year = 2026
-            if effective_domain == "ecommerce":
-                explicit_year = re.search(r"\b(20\d{2})\b", q_lower)
-                year = int(explicit_year[1]) if explicit_year else date.today().year
+            explicit_year = re.search(r"\b(20\d{2})\b", q_lower)
+            year = int(explicit_year[1]) if explicit_year else date.today().year
             filters["date_from"] = f"{year}-{start}"
             filters["date_to"] = f"{year}-{end}"
             return filters

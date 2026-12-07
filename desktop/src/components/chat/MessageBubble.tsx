@@ -8,7 +8,7 @@ interface Message {
     role: 'user' | 'assistant' | 'error';
     content: string;
     route?: string;
-    sources?: { source_file: string; source_row: number; label: string }[];
+    sources?: { source_file: string; source_row?: number | null; label: string }[];
     timing?: number;
 }
 
@@ -96,7 +96,7 @@ export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean; isStr
 
     const isNumericCell = (val: string): boolean => {
         const cleaned = val.trim();
-        return /^-?(?:PKR\s*|Rs\.?\s*)?[\d,]+(?:\.\d+)?%?$/i.test(cleaned);
+        return /^-?(?:(?:PKR|USD|EUR|GBP|AED|SAR|CAD|AUD|Rs\.?)\s*|[$€£]\s*)?[\d,]+(?:\.\d+)?%?$/i.test(cleaned);
     };
 
     const formatTableCell = (val: string, header: string): string => {
@@ -234,7 +234,7 @@ export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean; isStr
                         const trimmed = line.trim();
 
                         // Meta / Period / Pagination lines
-                        if (/^(?:Period|Date range|Muddat|Tareekh|Available data range|Available invoice\/order dates in source|Source mein available invoice\/order dates|Showing (?:records|first)|Records \d+|Sirf pehli 100 rows|Kul \d+)/i.test(trimmed)) {
+                        if (/^(?:Period|Date range|Observed dates|Muddat|Tareekh|Available data range|Available invoice\/order dates in source|Source mein available invoice\/order dates|Showing (?:records|first)|Records \d+|Sirf pehli 100 rows|Kul \d+)/i.test(trimmed)) {
                             return (
                                 <div key={lIdx} className="message-meta-line">
                                     {renderInline(trimmed)}
@@ -268,8 +268,8 @@ export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean; isStr
                             const kpiLabel = (kpiMatch[1] || kpiMatch[2] || kpiMatch[3] || '').trim();
                             const kpiValue = kpiMatch[4].trim().replace(/\.$/, '');
                             if (
-                                /^[\d,]+(?:\.\d+)?%?$/.test(kpiValue) ||
-                                /^(?:PKR|Rs\.?)\s*[\d,]+(?:\.\d+)?$/i.test(kpiValue) ||
+                                /^-?[\d,]+(?:\.\d+)?%?$/.test(kpiValue) ||
+                                /^-?(?:(?:PKR|USD|EUR|GBP|AED|SAR|CAD|AUD|Rs\.?)\s*|[$€£]\s*)[\d,]+(?:\.\d+)?$/i.test(kpiValue) ||
                                 /^(?:Yes|No|Haan|Nahin)$/i.test(kpiValue)
                             ) {
                                 return (
@@ -360,7 +360,7 @@ export const MessageBubble = React.memo<{ msg: Message; isLatest: boolean; isStr
                                     <button 
                                         className={`sources-toggle-btn ${isSourcesOpen ? 'open' : ''}`}
                                         onClick={() => setIsSourcesOpen(!isSourcesOpen)}
-                                        title={isSourcesOpen ? "Collapse invoice references" : "Show referenced invoice records"}
+                                        title={isSourcesOpen ? "Collapse source references" : "Show referenced source records"}
                                     >
                                         <FileText size={12} className="sources-btn-icon" />
                                         <span>

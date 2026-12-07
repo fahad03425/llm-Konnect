@@ -596,7 +596,13 @@ def answer(question,request):
         # plan. Re-generating the whole intent here could lose the original limit
         # or reinterpret the expiry horizon as a sales reporting period.
         effective_planner_model = getattr(request, 'model', None) or (llm.model if hasattr(llm, 'model') and 'pharmacy-planner' in str(llm.model) else MODEL)
-        prediction=retained if retained is not None else predict(effective_question, model=effective_planner_model)
+        if retained is not None:
+            prediction = retained
+        else:
+            try:
+                prediction = predict(effective_question, model=effective_planner_model)
+            except TypeError:
+                prediction = predict(effective_question)
         if retained is not None:
             prediction['actual_model_inference']=False
             prediction['reused_clarification_plan']=True
@@ -607,6 +613,8 @@ def answer(question,request):
             details.update(prediction.get('execution_context',{}))
             from app.analytics.planner_contracts import apply_choice
             execution_plan=apply_choice(execution_plan,details,reference()[1])
+            if details.get('requested_limit') and 'limit' not in execution_plan.get('filters', {}):
+                execution_plan.setdefault('filters', {})['limit'] = details['requested_limit']
             if details.get('ranking_dimension'):
                 execution_plan['group']=[details['ranking_dimension']]
                 changes.append('user_confirmed_ranking_dimension')

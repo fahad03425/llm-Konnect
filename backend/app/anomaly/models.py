@@ -26,16 +26,19 @@ class AnomalyType(str, Enum):
     REFUND_SURGE = "refund_surge"
     REVIEW_RATING_DROP = "review_rating_drop"
     STOCK_MOVEMENT_MISMATCH = "stock_movement_mismatch"
-    # Pharmacy (4 new)
+    # Pharmacy (5)
     MEDICINE_DEMAND_ANOMALY = "medicine_demand_anomaly"
     UNUSUAL_QUANTITY = "unusual_quantity"
     MEDICINE_PRICE_ANOMALY = "medicine_price_anomaly"
     STOCK_LEVEL_ANOMALY = "stock_level_anomaly"
-    # E-commerce / Shopify (4 new)
+    EXPIRY_ANOMALY = "expiry_anomaly"
+    # E-commerce / Shopify (4)
     RETURN_RATE_ANOMALY = "return_rate_anomaly"
     REFUND_ANOMALY = "refund_anomaly"
     PRODUCT_SALES_ANOMALY = "product_sales_anomaly"
     SUSPICIOUS_ORDER = "suspicious_order"
+    # Finance (1)
+    EXPENSE_SPIKE = "expense_spike"
 
 
 class Severity(str, Enum):
@@ -145,6 +148,9 @@ class AnomalyRecord:
     scope: Optional[AnomalyScanScope] = None
     domain: Optional[str] = None
     detected_date: Optional[str] = None
+    triage_status: str = "open"  # "open" | "acknowledged" | "dismissed" | "resolved"
+    triage_note: Optional[str] = None
+    triage_updated_at: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         data = asdict(self)

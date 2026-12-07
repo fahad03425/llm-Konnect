@@ -9,6 +9,7 @@ import difflib
 import logging
 from decimal import Decimal, ROUND_HALF_UP
 import pandas as pd
+from app.rag.intent import document_ids
 
 logger = logging.getLogger(__name__)
 
@@ -1809,83 +1810,62 @@ def answer_tabular_question(question: str, frame, filters=None):
     frame = _apply_explicit_date_filters(question, frame, filters)
     q_early = re.sub(r"\s+", " ", str(question or "").casefold()).strip()
     # Run explicitly recognized cross-table requests before the flat-ledger
-    # shortcuts. A combined POS frame may expose header, detail, inventory,
-    # purchase, and supplier rows with overlapping names; a generic "amount"
-    # or "quantity" rule must not consume a sales/inventory relationship ask.
-    try:
-        from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question, detect_pharmacy_business_intent
-        early_cross_table_intents = {
-            "revenue_profit_contributors", "sales_stock_efficiency", "products_below_cost", "lowest_profit_margins",
-            "high_inventory_low_sales", "quick_selling_below_reorder", "do_not_reorder_now", "top_profit_products_total",
-            "top_revenue_products", "top_units_products", "top_gross_profit_products", "supplier_best_sellers", "runout_risk",
-            "reorder_priority", "daily_sales_extreme", "daily_sales_trend", "highest_unit_price", "lowest_unit_price",
-            "inventory_stock_summary", "in_stock_product_count", "expired_stock_summary", "near_expiry_highest_financial_risk",
-            "expiry_slow_30", "near_expiry_prioritize_first", "fast_selling_low_margin", "high_margin_low_sales",
-            "immediate_management_attention", "inventory_capital_allocation", "no_recent_sales", "champion_products",
-            "bottom_units_products", "category_sales_volume", "expiry_product_count_90", "out_of_stock_products",
-            "highest_stock_product", "low_stock_inventory", "returns_summary", "product_units_breakdown",
-            "category_revenue", "total_gross_profit", "multiple_batches_summary", "expiry_inventory_value",
-            "near_expiry_most_units", "all_product_margins", "category_gross_profit", "average_profit_per_transaction",
-            "product_discount_rank", "payment_method_breakdown", "customer_collected_total", "supplier_product_count", "supplier_purchase_totals", "supplier_payables",
-        }
-        detected_intent = detect_pharmacy_business_intent(question)
-        if detected_intent in early_cross_table_intents or (detected_intent or "").startswith("expiry_product_count_"):
-            result = answer_pharmacy_business_question(question, frame, filters=filters)
-            if result is not None:
-                return result
-    except Exception:
-        logger.exception("Early cross-table pharmacy planner failed; continuing with other schema planners")
+    # shortcuts. Do NOT hijack single-record exact ID lookups (e.g. a specific
+    # batch PO-BATCH-35-0 or invoice REC-00049) into aggregate cross-table KPIs.
+    has_single_doc_id = bool(
+        re.search(
+            r"\b(?:[a-z]{1,8}[-_/])?(?:batch|lot|invoice|inv|rec|receipt|sale|pur|purchase|rx|order|sku)[-_/]?[a-z0-9-]*\d[a-z0-9-]*\b",
+            question,
+            re.I,
+        )
+    )
+    detected_pharmacy_intent = None
+    if not has_single_doc_id:
+        try:
+            from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question, detect_pharmacy_business_intent
+            early_cross_table_intents = {
+                "revenue_profit_contributors", "sales_stock_efficiency", "products_below_cost", "lowest_profit_margins",
+                "high_inventory_low_sales", "quick_selling_below_reorder", "do_not_reorder_now", "top_profit_products_total",
+                "top_revenue_products", "top_units_products", "top_gross_profit_products", "supplier_best_sellers", "runout_risk",
+                "reorder_priority", "daily_sales_extreme", "daily_sales_trend", "highest_unit_price", "lowest_unit_price",
+                "inventory_stock_summary", "in_stock_product_count", "expired_stock_summary", "near_expiry_highest_financial_risk",
+                "expiry_slow_30", "near_expiry_prioritize_first", "fast_selling_low_margin", "high_margin_low_sales",
+                "immediate_management_attention", "inventory_capital_allocation", "no_recent_sales", "champion_products",
+                "bottom_units_products", "category_sales_volume", "expiry_product_count_90", "out_of_stock_products",
+                "highest_stock_product", "low_stock_inventory", "returns_summary", "product_units_breakdown",
+                "category_revenue", "total_gross_profit", "multiple_batches_summary", "expiry_inventory_value",
+                "near_expiry_most_units", "all_product_margins", "category_gross_profit", "average_profit_per_transaction",
+                "product_discount_rank", "payment_method_breakdown", "customer_collected_total", "supplier_product_count", "supplier_purchase_totals", "supplier_payables",
+            }
+            detected_pharmacy_intent = detect_pharmacy_business_intent(question)
+            if detected_pharmacy_intent in early_cross_table_intents or (detected_pharmacy_intent or "").startswith("expiry_product_count_"):
+                result = answer_pharmacy_business_question(question, frame, filters=filters)
+                if result is not None:
+                    return result
+        except Exception:
+            logger.exception("Early cross-table pharmacy planner failed; continuing with other schema planners")
     # Flat pharmacy exports repeat stock/expiry snapshots across sales lines.
     # Use the schema-aware flat-ledger planner first so transaction facts and
     # inventory facts are aggregated at their respective natural grains.
-    try:
-        from app.analytics.pharmacy_flat_ledger import answer_flat_pharmacy_ledger
-        flat_ledger_result = answer_flat_pharmacy_ledger(question, frame)
-        if flat_ledger_result is not None:
-            return flat_ledger_result
-    except Exception:
-        logger.exception("Flat pharmacy ledger planner failed; continuing with existing handlers")
-    # Resolve recognized cross-table business questions before one-table
-    # aggregates can consume them (for example, "high stock, low sales" being
-    # answered with every product's revenue). The planner is schema driven and
-    # returns None when the selected data lacks the required relationships.
-    try:
-        from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question, detect_pharmacy_business_intent
-        early_cross_table_intents = {
-            "sales_stock_efficiency", "products_below_cost", "lowest_profit_margins",
-            "high_inventory_low_sales", "quick_selling_below_reorder", "do_not_reorder_now",
-            "top_profit_products_total", "top_revenue_products", "supplier_best_sellers",
-            "runout_risk", "reorder_priority", "top_units_products", "top_gross_profit_products",
-            "daily_sales_extreme", "daily_sales_trend", "highest_unit_price", "lowest_unit_price",
-            "inventory_stock_summary", "in_stock_product_count", "expired_stock_summary",
-            "fast_selling_low_margin", "high_margin_low_sales", "revenue_profit_contributors",
-            "immediate_management_attention", "inventory_capital_allocation", "no_recent_sales",
-            "bottom_units_products", "category_sales_volume", "expiry_product_count_90", "out_of_stock_products",
-            "highest_stock_product", "low_stock_inventory", "returns_summary", "product_units_breakdown",
-            "category_revenue", "total_gross_profit", "multiple_batches_summary", "expiry_inventory_value",
-            "near_expiry_most_units", "all_product_margins", "category_gross_profit", "average_profit_per_transaction",
-            "product_discount_rank", "payment_method_breakdown", "customer_collected_total", "supplier_product_count", "supplier_purchase_totals", "supplier_payables",
-        }
-        detected_intent = detect_pharmacy_business_intent(question)
-        if detected_intent in early_cross_table_intents or (detected_intent or "").startswith("expiry_product_count_"):
-            cross_domain_result = answer_pharmacy_business_question(question, frame, filters=filters)
-            if cross_domain_result is not None:
-                return cross_domain_result
-    except Exception:
-        pass
-    # Run recognized cross-table pharmacy intents before generic single-table
-    # aggregates. Otherwise a valid inventory+sales request can be consumed as
-    # only a revenue total or an inventory-row report. The intelligence layer
-    # uses schema roles and exact product relationships, and declines cleanly
-    # when the selected data cannot support the requested comparison.
-    try:
-        from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question, detect_pharmacy_business_intent
-        if detect_pharmacy_business_intent(question):
+    if not has_single_doc_id:
+        try:
+            from app.analytics.pharmacy_flat_ledger import answer_flat_pharmacy_ledger
+            flat_ledger_result = answer_flat_pharmacy_ledger(question, frame)
+            if flat_ledger_result is not None:
+                return flat_ledger_result
+        except Exception:
+            logger.exception("Flat pharmacy ledger planner failed; continuing with existing handlers")
+    # Run remaining recognized cross-table pharmacy intents before generic single-table
+    # aggregates. The intelligence layer uses schema roles and exact product relationships,
+    # and declines cleanly when the selected data cannot support the requested comparison.
+    if not has_single_doc_id and detected_pharmacy_intent:
+        try:
+            from app.analytics.pharmacy_intelligence import answer_pharmacy_business_question
             pharmacy_result = answer_pharmacy_business_question(question, frame, filters=filters)
             if pharmacy_result is not None:
                 return pharmacy_result
-    except Exception:
-        pass
+        except Exception:
+            pass
     # FEFO is a general, schema-independent batch rule. When a product is
     # named, the selected inventory planner below resolves the earliest
     # non-expired batch; a template with no medicine name can still be answered
@@ -2126,7 +2106,8 @@ def answer_tabular_question(question: str, frame, filters=None):
     # under-specified request returns a clarification instead of falling into
     # a keyword branch that could compute a different metric.
     from app.analytics.offline_query_intent import plan_and_answer_offline
-    planned_result = plan_and_answer_offline(question, frame)
+    requested_documents = document_ids(question)
+    planned_result = None if len(requested_documents) == 1 else plan_and_answer_offline(question, frame)
     if planned_result is not None:
         return planned_result
     # Stable IDs are an exact relational lookup. Handle them before catalog
@@ -2350,7 +2331,7 @@ def answer_tabular_question(question: str, frame, filters=None):
     asks_batch = bool(re.search(r"\b(batch(?:es)?|lot(?:s)?)\b", q))
     asks_on_hand = bool(
         re.search(r"\b(on[- ]hand|low[- ]stock|out[- ]of[- ]stock|reorder|restock|stock level|stock left|stock remaining|current stock|inventory value|stock value|stock in hand)\b", q)
-        or (re.search(r"\b(stock|inventory)\b", q) and not re.search(r"\b(stock|inventory)\s+(?:sold|purchase|purchased|movement|turnover)\b", q))
+        or (re.search(r"\b(stock|inventory)\b", q) and not re.search(r"\b(stock|inventory)\b.{0,20}\b(?:sold|sell|purchase|purchased|movement|turnover)\b", q))
     )
     asks_profit = bool(re.search(r"\b(profit|profitability|margin|munafa|faida|gross profit|net profit)\b", q))
     asks_cash_credit = bool(re.search(r"\b(cash\s+(?:sale|sales)|credit\s+(?:sale|sales)|cash\s+vs\s+credit|cash\s+and\s+credit|credit\s+and\s+cash|udhaar|naqad)\b", q))
@@ -2441,12 +2422,31 @@ def answer_tabular_question(question: str, frame, filters=None):
         batch_values = [c for c in ("batch_no", "batch_number", "lot_no", "lot_number") if c in frame]
         if any(frame[col].fillna("").astype(str).str.casefold().eq(bare_code_match.group(1).replace("_", "-").casefold()).any() for col in batch_values):
             batch_match = bare_code_match
-    if exact_match or document_match or batch_match:
-        wanted = (exact_match.group(0) if exact_match else document_match.group(1) if document_match else batch_match.group(1)).replace("_", "-").casefold()
-        id_cols = [c for c in ("invoice_id", "invoice_no", "invoiceno", "reference_number", "reference_no", "bill_no", "bill_number", "bill_id", "billno", "receipt_id", "receipt_no", "receipt_number", "transaction_id", "purchase_order_no", "product_code", "batch_no", "product_id") if c in frame]
+    if requested_documents or exact_match or document_match or batch_match:
+        wanted = (next(iter(requested_documents)) if len(requested_documents) == 1 else
+                  exact_match.group(0) if exact_match else document_match.group(1) if document_match else
+                  batch_match.group(1) if batch_match else None)
+        if wanted is None:
+            return None
+        wanted = wanted.replace("_", "-").casefold()
+        _known_id_names = {
+            "invoice_id", "invoice_no", "invoiceno", "reference_number", "reference_no",
+            "bill_no", "bill_number", "bill_id", "billno", "receipt_id", "receipt_no",
+            "receipt_number", "transaction_id", "transactionid", "purchase_order_no",
+            "product_code", "batch_no", "batch_number", "product_id", "drug_id", "drugid",
+            "patient_id", "patientid", "prescription_id", "prescriptionid", "order_id",
+            "orderid", "sku", "barcode", "item_id", "itemid", "medicine_id", "medicineid",
+        }
+        id_cols = []
+        for c in frame.columns:
+            norm = re.sub(r"^_extra\.", "", str(c), flags=re.I)
+            norm_key = re.sub(r"[^a-z0-9]+", "_", norm.casefold()).strip("_")
+            norm_flat = norm_key.replace("_", "")
+            if norm_key in _known_id_names or norm_flat in _known_id_names or norm_key.endswith(("_id", "_no", "_code")):
+                id_cols.append(c)
         matched = pd.Series(False, index=frame.index)
         def normalize_key(value):
-            text = str(value).strip().casefold()
+            text = str(value).strip().casefold().replace("_", "-")
             return re.sub(r"\.0+$", "", text) if re.fullmatch(r"\d+\.0+", text) else text
         for col in id_cols:
             matched |= frame[col].fillna("").map(normalize_key).eq(normalize_key(wanted))
@@ -2508,40 +2508,58 @@ def answer_tabular_question(question: str, frame, filters=None):
                     }
         if (
             re.search(r"\b(invoice|receipt|bill)\b", q)
-            and re.search(r"\b(paid|payment|received)\b", q)
+            and re.search(r"\b(paid|received)\b|\bpayment\s+amount\b", q)
             and re.search(r"\b(amount|how much)\b", q)
         ):
-            paid_col = next((col for col in ("paid_amount", "amount_paid", "amount_received") if col in matched_rows and matched_rows[col].notna().any()), None)
-            if paid_col:
-                invoice_key = next((col for col in ("invoice_id", "invoice_no", "receipt_id", "bill_no", "transaction_id") if col in matched_rows), None)
-                header_rows = matched_rows.drop_duplicates(subset=[invoice_key]) if invoice_key else matched_rows.iloc[:1]
-                paid_values = pd.to_numeric(header_rows[paid_col], errors="coerce").dropna()
-                header_file_col = "_header_source_file" if "_header_source_file" in header_rows and header_rows._header_source_file.notna().any() else None
-                header_row_col = "_header_source_row" if "_header_source_row" in header_rows and header_rows._header_source_row.notna().any() else None
-                if paid_values.empty or not header_file_col or not header_row_col:
+            paid_col = next((col for col in ("paid_amount", "amount_paid", "amount_received") if col in matched_rows), None)
+            headers = ("_header_source_file", "_header_source_row")
+            if paid_col and all(col in matched_rows for col in headers):
+                header_rows = matched_rows.dropna(subset=[*headers, paid_col]).drop_duplicates(subset=[*headers, paid_col])
+                paid_values = pd.to_numeric(header_rows[paid_col], errors="coerce")
+                if len(paid_values) == 1 and paid_values.notna().all():
+                    total_paid = float(paid_values.iloc[0])
                     return {
-                        "answer": f"A paid amount with invoice-header provenance is not available for {wanted.upper()} in the selected records.",
-                        "values": {"status": "unsupported_field", "lookup_id": wanted.upper(), "required_field": "paid amount with invoice header source"},
-                        "source_rows": [],
+                        "answer": f"Invoice {wanted.upper()}: recorded amount paid {total_paid:,.2f}.",
+                        "values": {"matched_records": 1, "lookup_id": wanted.upper(), "amount_paid": total_paid, "paid_amount_field": paid_col},
+                        "source_rows": list(header_rows[list(headers)].itertuples(index=False, name=None)),
                     }
-                total_paid = float(paid_values.sum())
-                cited_rows = [
-                    (str(row[header_file_col]), row[header_row_col])
-                    for _, row in header_rows.iterrows()
-                    if pd.notna(row[header_file_col]) and pd.notna(row[header_row_col])
-                ]
-                return {
-                    "answer": f"Invoice {wanted.upper()}: recorded amount paid {total_paid:,.2f}.",
-                    "values": {"matched_records": int(len(header_rows)), "lookup_id": wanted.upper(), "amount_paid": total_paid, "paid_amount_field": paid_col},
-                    "source_rows": cited_rows,
-                }
+            return {
+                "answer": f"I couldn't verify a single paid amount from the invoice header for {wanted.upper()}.",
+                "values": {"status": "unsupported_field", "lookup_id": wanted.upper(), "required_field": "paid amount with invoice header source"},
+                "source_rows": [],
+            }
         if (
             re.search(r"\b(invoice|receipt|bill)\b", q)
             and re.search(r"\b(total|amount|revenue|value|how much)\b", q)
             and not re.search(r"\b(quantity|qty|units?)\b", q)
             and not re.search(r"\b(discount\w*|products?|items?|medicines?|drugs?)\b", q)
         ):
-            amount_col = next((col for col in ("amount", "invoice_total", "net_payable", "sales_subtotal") if col in matched_rows), None)
+            for header_col in ("invoice_total", "net_payable"):
+                if header_col not in matched_rows:
+                    continue
+                header_rows = matched_rows.loc[matched_rows[header_col].notna()]
+                if header_rows.empty:
+                    continue
+                headers = ("_header_source_file", "_header_source_row")
+                if all(col in header_rows and header_rows[col].notna().all() for col in headers):
+                    header_rows = header_rows.drop_duplicates(subset=[*headers, header_col])
+                    cited_rows = list(header_rows[list(headers)].itertuples(index=False, name=None))
+                else:
+                    cited_rows = row_ids.loc[header_rows.index].tolist()
+                values = pd.to_numeric(header_rows[header_col], errors="coerce")
+                if len(values) != 1 or values.isna().any():
+                    return {
+                        "answer": f"I couldn't verify a single invoice total for {wanted.upper()} in the selected records.",
+                        "values": {"status": "ambiguous_record", "lookup_id": wanted.upper()},
+                        "source_rows": [],
+                    }
+                total_amount = float(values.iloc[0])
+                return {
+                    "answer": f"Invoice {wanted.upper()}: recorded invoice total {total_amount:,.2f}.",
+                    "values": {"lookup_id": wanted.upper(), "total_sales_amount": total_amount, "invoice_total_field": header_col},
+                    "source_rows": cited_rows,
+                }
+            amount_col = next((col for col in ("amount", "sales_subtotal") if col in matched_rows and matched_rows[col].notna().all()), None)
             if amount_col:
                 line_amounts = pd.to_numeric(matched_rows[amount_col], errors="coerce").dropna()
                 if not line_amounts.empty:
