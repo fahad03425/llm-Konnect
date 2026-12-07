@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$UseTauri
 )
 $ErrorActionPreference = 'Stop'
@@ -55,6 +55,7 @@ if (-not (Test-BackendReady)) {
     } else {
         $globalPython = (Get-Command python -ErrorAction SilentlyContinue).Source
         $candidates = @(
+            (Join-Path $root '.venv/Scripts/python.exe'),
             (Join-Path $root 'backend/venv/Scripts/python.exe'),
             (Join-Path $root '.test-python313/python.exe'),
             $globalPython
@@ -101,3 +102,4 @@ if (-not (Test-FrontendReady)) {
 
 Start-Process 'msedge.exe' -ArgumentList '--app=http://127.0.0.1:5173/','--window-size=1280,820'
 Write-Host 'LLM-Konnect desktop application is ready.' -ForegroundColor Green
+
