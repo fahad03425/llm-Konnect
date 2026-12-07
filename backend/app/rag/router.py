@@ -22,18 +22,24 @@ class RouteType:
 def is_advice_question(question: str) -> bool:
     """Recognize requests for a decision or recommendation, not a KPI value."""
     q = question.casefold().strip()
-    action = r"(increase|improve|grow|boost|raise|expand|reduce|lower|cut|manage|attract|retain|promote|optimi[sz]e|fix|prevent|reorder|restock)"
-    business_goal = r"(sales?|revenue|profit|margin|cash\s*flow|stock|inventory|buss?iness|bezans|karobar|customers?|medicine|products?)"
+    action = (
+        r"(increase|improve|grow|boost|raise|expand|reduce|lower|cut|manage|attract|retain|promote|optimi[sz]e|fix|prevent|reorder|restock|"
+        r"brha\w*|barha\w*|badha\w*|bharha\w*|beht[ae]?r\w*|zyada|ziada|zayada|ghata\w*|bacha\w*|sambhal\w*)"
+    )
+    business_goal = r"(sales?|revenue|profit|margin|cash\s*flow|stock|inventory|buss?iness|bezans|karobar|customers?|medicine|products?|munafa|faro?kht|dukan|pharmacy|store)"
+    roman_urdu_advice_modal = r"(karun|karu|kru|krun|karein|karen|kren|karna|krna|chahiye|chahye|chahie|skta|sakta|skti|sakti|skte|sakte|krne\s+k\s+liye|karne\s+ke\s+liye)"
+    roman_urdu_how = r"(kese|kaise|kesy|kaisy|kis\s+tarah|kya\s+kar\w*|kia\s+kar\w*|kya\s+kr\w*|kia\s+kr\w*)"
     # Pure factual lookup/filter/ranking questions (without explicit recommendation language) are NOT advice.
     if (
         re.match(r"^(?:which|what|how\s+many|how\s+much|list|show|compare|count|calculate|find)\b", q)
-        and not re.search(r"\b(should\s+(?:i|we)|recommend|suggest|advice|mashwar\w*|tajweez|strateg|improve|increase|reduce|optimi[sz]e|action|changes|problems|affect|karun|karein|chahiye)\b", q)
+        and not re.search(rf"\b(should\s+(?:i|we)|recommend|suggest|advice|mashwar\w*|tajweez|strateg|improve|increase|reduce|optimi[sz]e|action|changes|problems|affect|{roman_urdu_advice_modal})\b", q)
     ):
         return False
     return bool(
         re.search(r"\b(recommend(?:ation|ations)?|suggest(?:ion|ions)?|advice|tips?|mashwar(?:a|ay|e)|tajweez|strategy|strategies|what should i|what should we|ways to)\b", q)
-        or re.search(r"\b(which|what)\s+(?:medicines?|products?|items?)\b.{0,100}\b(?:should\s+(?:i|we)|karun|karein|chahiye)\b", q)
-        or re.search(r"\bwhat\s+(?:changes|actions|steps|problems|are the biggest problems|biggest problems)\b.{0,140}\b(?:should\s+(?:i|we)|affecting|affect|doing|karun|karein|chahiye)\b", q)
+        or re.search(r"(کیسے\s+بڑھا|بہتر\s+کیسے|مشورہ|تجویز|فروخت\s+کیسے|سیلز\s+کیسے)", q)
+        or re.search(rf"\b(which|what)\s+(?:medicines?|products?|items?)\b.{{0,100}}\b(?:should\s+(?:i|we)|{roman_urdu_advice_modal})\b", q)
+        or re.search(rf"\bwhat\s+(?:changes|actions|steps|problems|are the biggest problems|biggest problems)\b.{{0,140}}\b(?:should\s+(?:i|we)|affecting|affect|doing|{roman_urdu_advice_modal})\b", q)
         or re.search(r"\b(?:not keeping enough|too much stock|overstocked|slow[- ]moving|about to expire|high[- ]demand)\b", q)
         or (
             re.search(r"\bhow\s+(?:can|could|do)\s+(?:i|we|my\s+store|our\s+store)\b", q)
@@ -42,10 +48,14 @@ def is_advice_question(question: str) -> bool:
         or (
             re.search(rf"\b{action}\b", q)
             and re.search(rf"\b{business_goal}\b", q)
-            and re.search(r"\b(my|our|apna|apne|apni|store|buss?iness|bezans|karobar|pharmacy)\b", q)
+            and (
+                re.search(r"\b(my|our|apna|apne|apni|store|buss?iness|bezans|karobar|pharmacy)\b", q)
+                or re.search(rf"\b{roman_urdu_how}\b", q)
+                or re.search(rf"\b{roman_urdu_advice_modal}\b", q)
+            )
             and not re.search(r"\b(percent(?:age)?|compare|how much|how many|kitne|kitna|kitni)\b", q)
         )
-        or (re.search(r"\b(karun|karein|chahiye|krne\s+k\s+liye|karne\s+ke\s+liye)\b", q) and re.search(rf"\b{business_goal}\b", q))
+        or (re.search(rf"\b{roman_urdu_advice_modal}\b", q) and re.search(rf"\b{business_goal}\b", q) and not re.search(r"\b(kitne|kitna|kitni|total|sum)\b", q))
         or (re.search(r"\b(tabdeeli|tabdeelian)\b", q) and re.search(r"\b(inventory|stock|sales?|profit|karobar|pharmacy)\b", q))
         or (re.search(r"\b(affect|affecting)\b", q) and re.search(r"\b(sales?|profit|karobar|pharmacy|maslay|problems?)\b", q))
     )
@@ -352,7 +362,7 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
         r"price|cost|margins?|profits?|percentage|percent|share|value|sold|selling|stored|associated|generated)\b", q_lower,
     )
     unspecified_entity = re.search(r"\b(particular|specific|this|that)\s+(?:medicine|product|drug|batch|rack)\b", q_lower)
-    if not is_advice_question(q_lower) and ((structured_subject and structured_operation) or unspecified_entity):
+    if not (is_advice_question(original_lower) or is_advice_question(q_lower)) and ((structured_subject and structured_operation) or unspecified_entity):
         return RouteType.ANALYTICS
 
     # Prefer the operation asked for over a broad noun. Owner questions about
@@ -483,7 +493,7 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
 
         # Broad strategy/advice questions ("How can I increase my sales?") belong to
         # grounded language generation unless they ask for concrete product/stock actions.
-        if is_advice_question(q_lower):
+        if is_advice_question(original_lower) or is_advice_question(q_lower):
             concrete_rec = re.search(
                 r"\b(which|what)\b.{0,70}\b(products?|medicines?|items?|stock|inventory|biggest problems?|problems?)\b|"
                 r"\bpharmacy\b.{0,40}\b(sales?|revenue|profit|stock|inventory)\b|"
@@ -517,7 +527,7 @@ def classify_route(question: str, last_route: Optional[str] = None) -> str:
     # A request for a course of action is not a request for a sales/profit
     # total. Route it to grounded language generation before broad POS metric
     # vocabulary such as "sales" can claim it.
-    if is_advice_question(q_lower):
+    if is_advice_question(original_lower) or is_advice_question(q_lower):
         # Broad strategy questions need grounded language generation. Keep
         # concrete data-driven recommendations in analytics, where the full
         # selected dataset can be evaluated (for example, which products to

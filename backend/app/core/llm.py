@@ -29,6 +29,7 @@ class LLMService:
         self.host = settings.ollama_host
         self._cached_hw: Optional[Dict[str, Any]] = None
         self._model_lock = threading.Lock()
+        self._local_override = threading.local()
         from app.core.online_llm import OnlineLLMManager
         self._online = OnlineLLMManager()
 
@@ -36,7 +37,37 @@ class LLMService:
     # Inference Mode (Offline Local Ollama vs. Online Cloud API)
     # =========================================================================
     def is_online_mode(self) -> bool:
+        if getattr(self._local_override, "depth", 0) > 0:
+            return False
         return self._online.is_online()
+
+    def temporary_offline_mode(self):
+        """Context manager to temporarily force offline inference on the current thread (used during automatic fallback)."""
+        from contextlib import contextmanager
+
+        @contextmanager
+        def _ctx():
+            self._local_override.depth = getattr(self._local_override, "depth", 0) + 1
+            try:
+                yield
+            finally:
+                self._local_override.depth = max(0, getattr(self._local_override, "depth", 1) - 1)
+
+        return _ctx()
+
+    def online_only_scope(self):
+        """Context manager that prevents silent Ollama fallback inside LLMService.chat so callers can trigger full offline pipeline fallback."""
+        from contextlib import contextmanager
+
+        @contextmanager
+        def _ctx():
+            self._local_override.online_only_depth = getattr(self._local_override, "online_only_depth", 0) + 1
+            try:
+                yield
+            finally:
+                self._local_override.online_only_depth = max(0, getattr(self._local_override, "online_only_depth", 1) - 1)
+
+        return _ctx()
 
     def get_mode(self) -> str:
         return self._online.mode
@@ -1063,9 +1094,11 @@ class LLMService:
                 content = self._online.chat(messages=messages, options=options, model=None)
                 return self._clean_output(content)
             except Exception as exc:
-                if not self._online.should_fallback_to_local():
-                    raise RuntimeError(str(exc)) from exc
-                logger.warning("Online LLM generate failed; falling back to local Ollama: %s", exc)
+                logger.warning(
+                    "Online LLM generate chain (Groq -> Gemini) failed; automatically falling back to offline model '%s': %s",
+                    model or self.model,
+                    exc,
+                )
 
         client = self._get_client()
         if domain is not None:
@@ -1103,9 +1136,13 @@ class LLMService:
                 content = self._online.chat(messages=messages, options=options, model=None, format=format)
                 return self._clean_output(content)
             except Exception as exc:
-                if not self._online.should_fallback_to_local():
+                if getattr(self._local_override, "online_only_depth", 0) > 0:
                     raise RuntimeError(str(exc)) from exc
-                logger.warning("Online LLM chat failed; falling back to local Ollama: %s", exc)
+                logger.warning(
+                    "Online LLM chat chain (Groq -> Gemini) failed; automatically falling back to offline model '%s': %s",
+                    model or self.model,
+                    exc,
+                )
 
         client = self._get_client()
         active_model = self._resolve_model(client, override_model=model)
@@ -1143,9 +1180,13 @@ class LLMService:
                     yield token
                 return
             except Exception as exc:
-                if emitted_any or not self._online.should_fallback_to_local():
+                if emitted_any:
                     raise RuntimeError(str(exc)) from exc
-                logger.warning("Online LLM chat_stream failed before first token; falling back to local Ollama: %s", exc)
+                logger.warning(
+                    "Online LLM chat_stream chain (Groq -> Gemini) failed before first token; automatically falling back to offline model '%s': %s",
+                    model or self.model,
+                    exc,
+                )
 
         client = self._get_client()
         active_model = self._resolve_model(client, override_model=model)

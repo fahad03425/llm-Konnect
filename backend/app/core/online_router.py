@@ -312,20 +312,23 @@ def route_and_answer_online(
     )
 
     try:
-        raw = llm.chat(
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            options={"temperature": 0, "num_predict": 380},
-            format="json",
-        )
+        from contextlib import nullcontext
+        ctx = llm.online_only_scope() if hasattr(llm, "online_only_scope") else nullcontext()
+        with ctx:
+            raw = llm.chat(
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                options={"temperature": 0, "num_predict": 380},
+                format="json",
+            )
     except Exception as exc:
-        logger.warning("online_router call failed: %s", exc)
+        logger.warning("online_router call failed across online fallback chain (Groq -> Gemini): %s", exc)
         return {
-            "action": "unsupported",
+            "action": "online_unavailable",
             "route": "analytics",
-            "answer": f"Online LLM request failed: {exc}",
+            "answer": "",
             "values": {"status": "unavailable", "reason": "online_llm_error", "engine": "online_router"},
             "sources": [],
         }
@@ -397,7 +400,8 @@ def route_and_answer_online(
                 cols, rows = _execute_readonly_sql(db_paths, sql, selected_tables=db_tables)
                 citations = _cite(sql)
                 formatted = format_verified_sql_answer(question, cols, rows, sql, schema_meta, citations)
-                needs_insight = bool(decision.get("needs_insight"))
+                from app.rag.router import is_advice_question
+                needs_insight = bool(decision.get("needs_insight")) or is_advice_question(question)
                 if needs_insight and rows:
                     insight = _synthesize_sql_insight(question, formatted, domain=domain)
                     if insight:

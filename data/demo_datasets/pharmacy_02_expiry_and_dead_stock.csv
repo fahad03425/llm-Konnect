@@ -1,0 +1,25 @@
+date,product_id,category,batch_no,expiry_date,last_sold_date,manufacturer,quantity,cost,mrp,txn_type
+2026-12-08,Paracetamol 500mg Tablets,Analgesics,RX-B-101,2026-12-03,2026-11-21,Cedar Demo Labs,8,78,120,inventory
+2026-12-08,Ibuprofen 200mg Tablets,Analgesics,RX-B-102,2026-12-13,2026-11-22,Ridge Demo Health,15,130,180,inventory
+2026-12-08,ORS Sachets,Digestive Care,RX-B-103,2026-12-20,2026-11-23,Orchard Demo Supply,22,38,75,inventory
+2026-12-08,Antacid Chewable Tablets,Digestive Care,RX-B-104,2026-12-30,2026-11-24,Cedar Demo Labs,29,110,220,inventory
+2026-12-08,Sterile Gauze Pack,First Aid,RX-B-105,2027-01-04,2026-11-25,Ridge Demo Health,36,180,240,inventory
+2026-12-08,Adhesive Bandage Box,First Aid,RX-B-106,2027-01-24,2026-11-26,Orchard Demo Supply,12,235,300,inventory
+2026-12-08,Paracetamol 500mg Tablets,Analgesics,RX-B-107,2027-02-18,2026-09-12,Cedar Demo Labs,19,78,120,inventory
+2026-12-08,Ibuprofen 200mg Tablets,Analgesics,RX-B-108,2027-04-07,2026-11-21,Ridge Demo Health,26,130,180,inventory
+2026-12-08,ORS Sachets,Digestive Care,RX-B-109,2027-07-10,2026-11-22,Orchard Demo Supply,33,38,75,inventory
+2026-12-08,Antacid Chewable Tablets,Digestive Care,RX-B-110,2027-07-18,2026-11-23,Cedar Demo Labs,9,110,220,inventory
+2026-12-08,Sterile Gauze Pack,First Aid,RX-B-111,2027-07-26,2026-11-24,Ridge Demo Health,16,180,240,inventory
+2026-12-08,Adhesive Bandage Box,First Aid,RX-B-112,2027-08-03,2026-09-12,Orchard Demo Supply,23,235,300,inventory
+2026-12-08,Paracetamol 500mg Tablets,Analgesics,RX-B-113,2027-08-11,2026-11-26,Cedar Demo Labs,30,78,120,inventory
+2026-12-08,Ibuprofen 200mg Tablets,Analgesics,RX-B-114,2027-08-19,2026-11-27,Ridge Demo Health,37,130,180,inventory
+2026-12-08,ORS Sachets,Digestive Care,RX-B-115,2027-08-27,2026-11-21,Orchard Demo Supply,13,38,75,inventory
+2026-12-08,Antacid Chewable Tablets,Digestive Care,RX-B-116,2027-09-04,2026-11-22,Cedar Demo Labs,20,110,220,inventory
+2026-12-08,Sterile Gauze Pack,First Aid,RX-B-117,2027-09-12,2026-11-23,Ridge Demo Health,27,180,240,inventory
+2026-12-08,Adhesive Bandage Box,First Aid,RX-B-118,2027-09-20,2026-11-24,Orchard Demo Supply,34,235,300,inventory
+2026-12-08,Paracetamol 500mg Tablets,Analgesics,RX-B-119,2027-09-28,2026-11-25,Cedar Demo Labs,10,78,120,inventory
+2026-12-08,Ibuprofen 200mg Tablets,Analgesics,RX-B-120,2027-10-06,2026-09-12,Ridge Demo Health,17,130,180,inventory
+2026-12-08,ORS Sachets,Digestive Care,RX-B-121,2027-10-14,2026-11-27,Orchard Demo Supply,24,38,75,inventory
+2026-12-08,Antacid Chewable Tablets,Digestive Care,RX-B-122,2027-10-22,2026-11-21,Cedar Demo Labs,31,110,220,inventory
+2026-12-08,Sterile Gauze Pack,First Aid,RX-B-123,2027-10-30,2026-11-22,Ridge Demo Health,38,180,240,inventory
+2026-12-08,Adhesive Bandage Box,First Aid,RX-B-124,2027-11-07,2026-11-23,Orchard Demo Supply,14,235,300,inventory

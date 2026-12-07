@@ -330,6 +330,10 @@
     gap: 0.7rem;
 }
 
+.settings-domain-grid--single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .settings-domain-card {
     background: var(--surface-container);
     border: 1px solid var(--border-color);
@@ -1026,4 +1030,91 @@ select.settings-input {
         opacity: 1;
         transform: scale(1);
     }
+}
+
+/* Hidden Online Mode Code Gate & Toggle Switch */
+.settings-code-gate {
+    margin-top: 0.35rem;
+    padding-top: 0.85rem;
+    border-top: 1px dashed var(--border-color);
+}
+
+.settings-code-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.settings-code-input {
+    max-width: 220px;
+}
+
+.settings-hidden-online-panel {
+    margin-top: 0.35rem;
+    padding: 0.95rem 1.05rem;
+    border-radius: 12px;
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    background: var(--surface-container-low, var(--surface-bg));
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.settings-hidden-online-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.settings-toggle-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 68px;
+    height: 30px;
+    padding: 3px 10px 3px 4px;
+    border-radius: 9999px;
+    border: 1px solid var(--border-color);
+    background: var(--surface-container-high);
+    color: var(--text-secondary);
+    font-size: var(--text-size-meta);
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.settings-toggle-switch:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.settings-toggle-switch .settings-toggle-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--surface-bg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+    flex-shrink: 0;
+}
+
+.settings-toggle-switch .settings-toggle-label {
+    margin-left: auto;
+    letter-spacing: 0.03em;
+}
+
+.settings-toggle-switch.is-on {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+    padding: 3px 4px 3px 10px;
+    flex-direction: row-reverse;
+}
+
+.settings-toggle-switch.is-on .settings-toggle-thumb {
+    background: #ffffff;
 }

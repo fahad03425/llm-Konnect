@@ -1,0 +1,85 @@
+order_id,date,store_id,currency,product_sku,product_name,category,quantity,gross_amount,sale_amount,discount_amount,refund_amount,cost_per_item,customer_id,payment_status,fulfillment_status
+HM-1001,2026-11-01,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,1,6000,5400,600,0,4800,HM-C-100,paid,fulfilled
+HM-1002,2026-11-01,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,2,4800,4800,0,0,840,HM-C-101,paid,fulfilled
+HM-1003,2026-11-01,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,3,5400,5400,0,0,1080,HM-C-102,paid,fulfilled
+HM-1004,2026-11-01,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,2,6400,6400,0,0,1280,HM-C-103,paid,fulfilled
+HM-1005,2026-11-02,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,3,18000,18000,0,0,4800,HM-C-104,paid,fulfilled
+HM-1006,2026-11-02,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,1,2400,2160,240,0,840,HM-C-105,paid,fulfilled
+HM-1007,2026-11-02,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,3,5400,5400,0,0,1080,HM-C-106,paid,fulfilled
+HM-1008,2026-11-02,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,1,3200,3200,0,0,1280,HM-C-107,paid,fulfilled
+HM-1009,2026-11-03,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,2,12000,12000,0,0,4800,HM-C-108,paid,fulfilled
+HM-1010,2026-11-03,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,1,2400,2400,0,0,840,HM-C-109,paid,fulfilled
+HM-1011,2026-11-03,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,2,3600,3240,360,0,1080,HM-C-110,paid,fulfilled
+HM-1012,2026-11-03,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,3,9600,9600,0,0,1280,HM-C-111,paid,fulfilled
+HM-1013,2026-11-04,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,2,12000,12000,0,0,4800,HM-C-112,paid,fulfilled
+HM-1014,2026-11-04,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,3,7200,7200,0,0,840,HM-C-113,paid,fulfilled
+HM-1015,2026-11-04,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,1,1800,1800,0,0,1080,HM-C-114,paid,fulfilled
+HM-1016,2026-11-04,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,3,9600,8640,960,0,1280,HM-C-115,paid,fulfilled
+HM-1017,2026-11-05,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,1,6000,6000,0,0,4800,HM-C-116,paid,fulfilled
+HM-1018,2026-11-05,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,2,4800,4800,0,0,840,HM-C-117,paid,fulfilled
+HM-1019,2026-11-05,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,1,1800,1800,0,0,1080,HM-C-118,paid,fulfilled
+HM-1020,2026-11-05,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,2,6400,6400,0,0,1280,HM-C-119,paid,fulfilled
+HM-1021,2026-11-06,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,3,18000,16200,1800,0,4800,HM-C-120,paid,fulfilled
+HM-1022,2026-11-06,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,2,4800,4800,0,0,840,HM-C-121,paid,fulfilled
+HM-1023,2026-11-06,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,3,5400,5400,0,0,1080,HM-C-122,paid,fulfilled
+HM-1024,2026-11-06,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,1,3200,3200,0,0,1280,HM-C-123,paid,fulfilled
+HM-1025,2026-11-07,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,3,18000,18000,0,0,4800,HM-C-124,paid,fulfilled
+HM-1026,2026-11-07,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,1,2400,2160,240,0,840,HM-C-125,paid,fulfilled
+HM-1027,2026-11-07,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,2,3600,3600,0,0,1080,HM-C-126,paid,fulfilled
+HM-1028,2026-11-07,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,1,3200,3200,0,0,1280,HM-C-127,paid,fulfilled
+HM-1029,2026-11-08,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,2,12000,12000,0,0,4800,HM-C-128,paid,fulfilled
+HM-1030,2026-11-08,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,3,7200,7200,0,0,840,HM-C-129,paid,fulfilled
+HM-1031,2026-11-08,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,2,3600,3240,360,0,1080,HM-C-130,paid,fulfilled
+HM-1032,2026-11-08,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,3,9600,9600,0,0,1280,HM-C-131,paid,fulfilled
+HM-1033,2026-11-09,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,1,6000,6000,0,0,4800,HM-C-132,paid,fulfilled
+HM-1034,2026-11-09,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,3,7200,7200,0,0,840,HM-C-133,paid,fulfilled
+HM-1035,2026-11-09,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,1,1800,1800,0,0,1080,HM-C-134,paid,fulfilled
+HM-1036,2026-11-09,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,2,6400,5760,640,0,1280,HM-C-135,paid,fulfilled
+HM-1037,2026-11-10,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,1,6000,6000,0,0,4800,HM-C-136,paid,fulfilled
+HM-1038,2026-11-10,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,2,4800,4800,0,0,840,HM-C-137,paid,fulfilled
+HM-1039,2026-11-10,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,3,5400,5400,0,0,1080,HM-C-138,paid,fulfilled
+HM-1040,2026-11-10,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,2,6400,6400,0,0,1280,HM-C-139,paid,fulfilled
+HM-1041,2026-11-11,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,3,18000,16200,1800,0,4800,HM-C-140,paid,fulfilled
+HM-1042,2026-11-11,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,1,2400,2400,0,0,840,HM-C-141,paid,fulfilled
+HM-1043,2026-11-11,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,3,5400,5400,0,0,1080,HM-C-142,paid,fulfilled
+HM-1044,2026-11-11,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,1,3200,3200,0,0,1280,HM-C-143,paid,fulfilled
+HM-1045,2026-11-12,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,2,12000,12000,0,0,4800,HM-C-144,paid,fulfilled
+HM-1046,2026-11-12,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,1,2400,2160,240,0,840,HM-C-145,paid,fulfilled
+HM-1047,2026-11-12,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,2,3600,3600,0,0,1080,HM-C-146,paid,fulfilled
+HM-1048,2026-11-12,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,3,9600,9600,0,0,1280,HM-C-147,paid,fulfilled
+HM-1049,2026-11-13,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,2,12000,12000,0,0,4800,HM-C-148,paid,fulfilled
+HM-1050,2026-11-13,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,3,7200,7200,0,0,840,HM-C-149,paid,fulfilled
+HM-1051,2026-11-13,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,1,1800,1620,180,0,1080,HM-C-150,paid,fulfilled
+HM-1052,2026-11-13,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,3,9600,9600,0,0,1280,HM-C-151,paid,fulfilled
+HM-1053,2026-11-14,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,1,6000,6000,0,0,4800,HM-C-152,paid,fulfilled
+HM-1054,2026-11-14,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,2,4800,4800,0,0,840,HM-C-153,paid,fulfilled
+HM-1055,2026-11-14,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,1,1800,1800,0,0,1080,HM-C-154,paid,fulfilled
+HM-1056,2026-11-14,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,2,6400,5760,640,0,1280,HM-C-155,paid,fulfilled
+HM-1057,2026-11-15,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,3,18000,18000,0,0,4800,HM-C-156,paid,fulfilled
+HM-1058,2026-11-15,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,2,4800,4800,0,0,840,HM-C-157,paid,fulfilled
+HM-1059,2026-11-15,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,3,5400,5400,0,0,1080,HM-C-158,paid,fulfilled
+HM-1060,2026-11-15,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,1,3200,3200,0,0,1280,HM-C-159,paid,fulfilled
+HM-1061,2026-11-16,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,3,18000,16200,1800,0,4800,HM-C-160,paid,fulfilled
+HM-1062,2026-11-16,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,1,2400,2400,0,0,840,HM-C-161,paid,fulfilled
+HM-1063,2026-11-16,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,2,3600,3600,0,0,1080,HM-C-162,paid,fulfilled
+HM-1064,2026-11-16,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,1,3200,3200,0,0,1280,HM-C-163,paid,fulfilled
+HM-1065,2026-11-17,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,2,12000,12000,0,0,4800,HM-C-164,paid,fulfilled
+HM-1066,2026-11-17,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,3,7200,6480,720,0,840,HM-C-165,paid,fulfilled
+HM-1067,2026-11-17,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,2,3600,3600,0,0,1080,HM-C-166,paid,fulfilled
+HM-1068,2026-11-17,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,3,9600,9600,0,0,1280,HM-C-167,paid,fulfilled
+HM-1069,2026-11-18,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,1,6000,6000,0,0,4800,HM-C-168,paid,fulfilled
+HM-1070,2026-11-18,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,3,7200,7200,0,0,840,HM-C-169,paid,fulfilled
+HM-1071,2026-11-18,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,1,1800,1620,180,0,1080,HM-C-170,paid,fulfilled
+HM-1072,2026-11-18,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,2,6400,6400,0,0,1280,HM-C-171,paid,fulfilled
+HM-1073,2026-11-19,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,1,6000,6000,0,0,4800,HM-C-172,paid,fulfilled
+HM-1074,2026-11-19,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,2,4800,4800,0,0,840,HM-C-173,paid,fulfilled
+HM-1075,2026-11-19,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,3,5400,5400,0,0,1080,HM-C-174,paid,fulfilled
+HM-1076,2026-11-19,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,2,6400,5760,640,0,1280,HM-C-175,paid,fulfilled
+HM-1077,2026-11-20,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,3,18000,18000,0,0,4800,HM-C-176,paid,fulfilled
+HM-1078,2026-11-20,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,1,2400,2400,0,0,840,HM-C-177,paid,fulfilled
+HM-1079,2026-11-20,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,3,5400,5400,0,0,1080,HM-C-178,paid,fulfilled
+HM-1080,2026-11-20,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,1,3200,3200,0,0,1280,HM-C-179,paid,fulfilled
+HM-1081,2026-11-21,harbor-home,PKR,HM-KTL,Electric Kettle,Kitchen,2,12000,10800,1200,0,4800,HM-C-180,paid,fulfilled
+HM-1082,2026-11-21,harbor-home,PKR,HM-MUG,Travel Mug,Drinkware,1,2400,2400,0,0,840,HM-C-181,paid,fulfilled
+HM-1083,2026-11-21,harbor-home,PKR,HM-JAR,Glass Storage Jar,Kitchen,2,3600,3600,0,0,1080,HM-C-182,paid,fulfilled
+HM-1084,2026-11-21,harbor-home,PKR,HM-BTL,Insulated Bottle,Drinkware,3,9600,9600,0,0,1280,HM-C-183,paid,fulfilled

@@ -41,7 +41,7 @@ const SETTINGS_TABS: {
         {
             id: 'ai',
             label: 'AI Assistant',
-            subtitle: 'Choose between private offline AI or fast online AI.',
+            subtitle: 'Manage your private offline AI model and readiness.',
             icon: Sparkles,
         },
         {
@@ -389,7 +389,7 @@ export default function SettingsModal() {
                         )}
 
                         {/* TAB 2: AI ASSISTANT */}
-                        {activeTab === 'ai' && <ModelSettings />}
+                        {isSettingsOpen && activeTab === 'ai' && <ModelSettings />}
 
                         {/* TAB 3: VOICE */}
                         {activeTab === 'voice' && <SpeechSettings />}

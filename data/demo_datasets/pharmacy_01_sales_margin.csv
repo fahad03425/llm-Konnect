@@ -1,0 +1,85 @@
+date,invoice_id,product_id,category,quantity,unit_price,amount,cost,mrp,txn_type,payment_method
+2026-11-01,RX-S-1001,Paracetamol 500mg Tablets,Analgesics,1,120,120,78,120,sale,Cash
+2026-11-01,RX-S-1002,Ibuprofen 200mg Tablets,Analgesics,2,180,360,130,180,sale,Cash
+2026-11-01,RX-S-1003,ORS Sachets,Digestive Care,3,75,225,38,75,sale,Card
+2026-11-02,RX-S-1004,Antacid Chewable Tablets,Digestive Care,4,220,880,110,220,sale,Card
+2026-11-02,RX-S-1005,Sterile Gauze Pack,First Aid,1,240,240,180,240,sale,Bank Transfer
+2026-11-02,RX-S-1006,Adhesive Bandage Box,First Aid,2,300,600,235,300,sale,Bank Transfer
+2026-11-03,RX-S-1007,Paracetamol 500mg Tablets,Analgesics,3,120,360,78,120,sale,Cash
+2026-11-03,RX-S-1008,Ibuprofen 200mg Tablets,Analgesics,1,180,180,130,180,sale,Cash
+2026-11-03,RX-S-1009,ORS Sachets,Digestive Care,2,75,150,38,75,sale,Card
+2026-11-04,RX-S-1010,Antacid Chewable Tablets,Digestive Care,3,220,660,110,220,sale,Card
+2026-11-04,RX-S-1011,Sterile Gauze Pack,First Aid,4,240,960,180,240,sale,Bank Transfer
+2026-11-04,RX-S-1012,Adhesive Bandage Box,First Aid,1,300,300,235,300,sale,Bank Transfer
+2026-11-05,RX-S-1013,Paracetamol 500mg Tablets,Analgesics,2,120,240,78,120,sale,Cash
+2026-11-05,RX-S-1014,Ibuprofen 200mg Tablets,Analgesics,3,180,540,130,180,sale,Cash
+2026-11-05,RX-S-1015,ORS Sachets,Digestive Care,1,75,75,38,75,sale,Card
+2026-11-06,RX-S-1016,Antacid Chewable Tablets,Digestive Care,2,220,440,110,220,sale,Card
+2026-11-06,RX-S-1017,Sterile Gauze Pack,First Aid,3,240,720,180,240,sale,Bank Transfer
+2026-11-06,RX-S-1018,Adhesive Bandage Box,First Aid,4,300,1200,235,300,sale,Bank Transfer
+2026-11-07,RX-S-1019,Paracetamol 500mg Tablets,Analgesics,1,120,120,78,120,sale,Cash
+2026-11-07,RX-S-1020,Ibuprofen 200mg Tablets,Analgesics,2,180,360,130,180,sale,Cash
+2026-11-07,RX-S-1021,ORS Sachets,Digestive Care,3,75,225,38,75,sale,Card
+2026-11-08,RX-S-1022,Antacid Chewable Tablets,Digestive Care,1,220,220,110,220,sale,Card
+2026-11-08,RX-S-1023,Sterile Gauze Pack,First Aid,2,240,480,180,240,sale,Bank Transfer
+2026-11-08,RX-S-1024,Adhesive Bandage Box,First Aid,3,300,900,235,300,sale,Bank Transfer
+2026-11-09,RX-S-1025,Paracetamol 500mg Tablets,Analgesics,4,120,480,78,120,sale,Cash
+2026-11-09,RX-S-1026,Ibuprofen 200mg Tablets,Analgesics,1,180,180,130,180,sale,Cash
+2026-11-09,RX-S-1027,ORS Sachets,Digestive Care,2,75,150,38,75,sale,Card
+2026-11-10,RX-S-1028,Antacid Chewable Tablets,Digestive Care,3,220,660,110,220,sale,Card
+2026-11-10,RX-S-1029,Sterile Gauze Pack,First Aid,1,240,240,180,240,sale,Bank Transfer
+2026-11-10,RX-S-1030,Adhesive Bandage Box,First Aid,2,300,600,235,300,sale,Bank Transfer
+2026-11-11,RX-S-1031,Paracetamol 500mg Tablets,Analgesics,3,120,360,78,120,sale,Cash
+2026-11-11,RX-S-1032,Ibuprofen 200mg Tablets,Analgesics,4,180,720,130,180,sale,Cash
+2026-11-11,RX-S-1033,ORS Sachets,Digestive Care,1,75,75,38,75,sale,Card
+2026-11-12,RX-S-1034,Antacid Chewable Tablets,Digestive Care,2,220,440,110,220,sale,Card
+2026-11-12,RX-S-1035,Sterile Gauze Pack,First Aid,3,240,720,180,240,sale,Bank Transfer
+2026-11-12,RX-S-1036,Adhesive Bandage Box,First Aid,1,300,300,235,300,sale,Bank Transfer
+2026-11-13,RX-S-1037,Paracetamol 500mg Tablets,Analgesics,2,120,240,78,120,sale,Cash
+2026-11-13,RX-S-1038,Ibuprofen 200mg Tablets,Analgesics,3,180,540,130,180,sale,Cash
+2026-11-13,RX-S-1039,ORS Sachets,Digestive Care,4,75,300,38,75,sale,Card
+2026-11-14,RX-S-1040,Antacid Chewable Tablets,Digestive Care,1,220,220,110,220,sale,Card
+2026-11-14,RX-S-1041,Sterile Gauze Pack,First Aid,2,240,480,180,240,sale,Bank Transfer
+2026-11-14,RX-S-1042,Adhesive Bandage Box,First Aid,3,300,900,235,300,sale,Bank Transfer
+2026-11-15,RX-S-1043,Paracetamol 500mg Tablets,Analgesics,1,120,120,78,120,sale,Cash
+2026-11-15,RX-S-1044,Ibuprofen 200mg Tablets,Analgesics,2,180,360,130,180,sale,Cash
+2026-11-15,RX-S-1045,ORS Sachets,Digestive Care,3,75,225,38,75,sale,Card
+2026-11-16,RX-S-1046,Antacid Chewable Tablets,Digestive Care,4,220,880,110,220,sale,Card
+2026-11-16,RX-S-1047,Sterile Gauze Pack,First Aid,1,240,240,180,240,sale,Bank Transfer
+2026-11-16,RX-S-1048,Adhesive Bandage Box,First Aid,2,300,600,235,300,sale,Bank Transfer
+2026-11-17,RX-S-1049,Paracetamol 500mg Tablets,Analgesics,3,120,360,78,120,sale,Cash
+2026-11-17,RX-S-1050,Ibuprofen 200mg Tablets,Analgesics,1,180,180,130,180,sale,Cash
+2026-11-17,RX-S-1051,ORS Sachets,Digestive Care,2,75,150,38,75,sale,Card
+2026-11-18,RX-S-1052,Antacid Chewable Tablets,Digestive Care,3,220,660,110,220,sale,Card
+2026-11-18,RX-S-1053,Sterile Gauze Pack,First Aid,4,240,960,180,240,sale,Bank Transfer
+2026-11-18,RX-S-1054,Adhesive Bandage Box,First Aid,1,300,300,235,300,sale,Bank Transfer
+2026-11-19,RX-S-1055,Paracetamol 500mg Tablets,Analgesics,2,120,240,78,120,sale,Cash
+2026-11-19,RX-S-1056,Ibuprofen 200mg Tablets,Analgesics,3,180,540,130,180,sale,Cash
+2026-11-19,RX-S-1057,ORS Sachets,Digestive Care,1,75,75,38,75,sale,Card
+2026-11-20,RX-S-1058,Antacid Chewable Tablets,Digestive Care,2,220,440,110,220,sale,Card
+2026-11-20,RX-S-1059,Sterile Gauze Pack,First Aid,3,240,720,180,240,sale,Bank Transfer
+2026-11-20,RX-S-1060,Adhesive Bandage Box,First Aid,4,300,1200,235,300,sale,Bank Transfer
+2026-11-21,RX-S-1061,Paracetamol 500mg Tablets,Analgesics,1,120,120,78,120,sale,Cash
+2026-11-21,RX-S-1062,Ibuprofen 200mg Tablets,Analgesics,2,180,360,130,180,sale,Cash
+2026-11-21,RX-S-1063,ORS Sachets,Digestive Care,3,75,225,38,75,sale,Card
+2026-11-22,RX-S-1064,Antacid Chewable Tablets,Digestive Care,1,220,220,110,220,sale,Card
+2026-11-22,RX-S-1065,Sterile Gauze Pack,First Aid,2,240,480,180,240,sale,Bank Transfer
+2026-11-22,RX-S-1066,Adhesive Bandage Box,First Aid,3,300,900,235,300,sale,Bank Transfer
+2026-11-23,RX-S-1067,Paracetamol 500mg Tablets,Analgesics,4,120,480,78,120,sale,Cash
+2026-11-23,RX-S-1068,Ibuprofen 200mg Tablets,Analgesics,1,180,180,130,180,sale,Cash
+2026-11-23,RX-S-1069,ORS Sachets,Digestive Care,2,75,150,38,75,sale,Card
+2026-11-24,RX-S-1070,Antacid Chewable Tablets,Digestive Care,3,220,660,110,220,sale,Card
+2026-11-24,RX-S-1071,Sterile Gauze Pack,First Aid,1,240,240,180,240,sale,Bank Transfer
+2026-11-24,RX-S-1072,Adhesive Bandage Box,First Aid,2,300,600,235,300,sale,Bank Transfer
+2026-11-25,RX-S-1073,Paracetamol 500mg Tablets,Analgesics,3,120,360,78,120,sale,Cash
+2026-11-25,RX-S-1074,Ibuprofen 200mg Tablets,Analgesics,4,180,720,130,180,sale,Cash
+2026-11-25,RX-S-1075,ORS Sachets,Digestive Care,1,75,75,38,75,sale,Card
+2026-11-26,RX-S-1076,Antacid Chewable Tablets,Digestive Care,2,220,440,110,220,sale,Card
+2026-11-26,RX-S-1077,Sterile Gauze Pack,First Aid,3,240,720,180,240,sale,Bank Transfer
+2026-11-26,RX-S-1078,Adhesive Bandage Box,First Aid,1,300,300,235,300,sale,Bank Transfer
+2026-11-27,RX-S-1079,Paracetamol 500mg Tablets,Analgesics,2,120,240,78,120,sale,Cash
+2026-11-27,RX-S-1080,Ibuprofen 200mg Tablets,Analgesics,3,180,540,130,180,sale,Cash
+2026-11-27,RX-S-1081,ORS Sachets,Digestive Care,4,75,300,38,75,sale,Card
+2026-11-28,RX-S-1082,Antacid Chewable Tablets,Digestive Care,1,220,220,110,220,sale,Card
+2026-11-28,RX-S-1083,Sterile Gauze Pack,First Aid,2,240,480,180,240,sale,Bank Transfer
+2026-11-28,RX-S-1084,Adhesive Bandage Box,First Aid,3,300,900,235,300,sale,Bank Transfer

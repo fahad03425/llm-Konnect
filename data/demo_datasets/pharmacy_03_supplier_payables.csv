@@ -1,0 +1,37 @@
+date,invoice_id,supplier_id,product_id,category,quantity,unit_price,cost,amount,mrp,txn_type,supplier_payable_amount,supplier_payment_due_date
+2026-11-09,RX-P-2001,Cedar Medical Distribution,Paracetamol 500mg Tablets,Analgesics,20,78,78,1560,120,purchase,0,
+2026-11-09,RX-P-2002,Ridge Pharmacy Wholesale,Ibuprofen 200mg Tablets,Analgesics,35,130,130,4550,180,purchase,0,
+2026-11-10,RX-P-2003,Orchard Health Supply,ORS Sachets,Digestive Care,50,38,38,1900,75,purchase,0,
+2026-11-10,RX-P-2004,Cedar Medical Distribution,Antacid Chewable Tablets,Digestive Care,25,110,110,2750,220,purchase,1375,2026-12-13
+2026-11-11,RX-P-2005,Ridge Pharmacy Wholesale,Sterile Gauze Pack,First Aid,40,180,180,7200,240,purchase,3600,2026-12-14
+2026-11-11,RX-P-2006,Orchard Health Supply,Adhesive Bandage Box,First Aid,55,235,235,12925,300,purchase,6462,2026-12-15
+2026-11-12,RX-P-2007,Cedar Medical Distribution,Paracetamol 500mg Tablets,Analgesics,30,78,78,2340,120,purchase,1755,2026-12-16
+2026-11-12,RX-P-2008,Ridge Pharmacy Wholesale,Ibuprofen 200mg Tablets,Analgesics,45,130,130,5850,180,purchase,4387,2026-12-17
+2026-11-13,RX-P-2009,Orchard Health Supply,ORS Sachets,Digestive Care,20,38,38,760,75,purchase,570,2026-12-18
+2026-11-13,RX-P-2010,Cedar Medical Distribution,Antacid Chewable Tablets,Digestive Care,35,110,110,3850,220,purchase,3850,2026-12-19
+2026-11-14,RX-P-2011,Ridge Pharmacy Wholesale,Sterile Gauze Pack,First Aid,50,180,180,9000,240,purchase,9000,2026-12-20
+2026-11-14,RX-P-2012,Orchard Health Supply,Adhesive Bandage Box,First Aid,25,235,235,5875,300,purchase,5875,2026-12-21
+2026-11-15,RX-P-2013,Cedar Medical Distribution,Paracetamol 500mg Tablets,Analgesics,40,78,78,3120,120,purchase,0,
+2026-11-15,RX-P-2014,Ridge Pharmacy Wholesale,Ibuprofen 200mg Tablets,Analgesics,55,130,130,7150,180,purchase,0,
+2026-11-16,RX-P-2015,Orchard Health Supply,ORS Sachets,Digestive Care,30,38,38,1140,75,purchase,0,
+2026-11-16,RX-P-2016,Cedar Medical Distribution,Antacid Chewable Tablets,Digestive Care,45,110,110,4950,220,purchase,2475,2026-12-25
+2026-11-17,RX-P-2017,Ridge Pharmacy Wholesale,Sterile Gauze Pack,First Aid,20,180,180,3600,240,purchase,1800,2026-12-26
+2026-11-17,RX-P-2018,Orchard Health Supply,Adhesive Bandage Box,First Aid,35,235,235,8225,300,purchase,4112,2026-12-10
+2026-11-18,RX-P-2019,Cedar Medical Distribution,Paracetamol 500mg Tablets,Analgesics,50,78,78,3900,120,purchase,2925,2026-12-11
+2026-11-18,RX-P-2020,Ridge Pharmacy Wholesale,Ibuprofen 200mg Tablets,Analgesics,25,130,130,3250,180,purchase,2437,2026-12-12
+2026-11-19,RX-P-2021,Orchard Health Supply,ORS Sachets,Digestive Care,40,38,38,1520,75,purchase,1140,2026-12-13
+2026-11-19,RX-P-2022,Cedar Medical Distribution,Antacid Chewable Tablets,Digestive Care,55,110,110,6050,220,purchase,6050,2026-12-14
+2026-11-20,RX-P-2023,Ridge Pharmacy Wholesale,Sterile Gauze Pack,First Aid,30,180,180,5400,240,purchase,5400,2026-12-15
+2026-11-20,RX-P-2024,Orchard Health Supply,Adhesive Bandage Box,First Aid,45,235,235,10575,300,purchase,10575,2026-12-16
+2026-11-21,RX-P-2025,Cedar Medical Distribution,Paracetamol 500mg Tablets,Analgesics,20,78,78,1560,120,purchase,0,
+2026-11-21,RX-P-2026,Ridge Pharmacy Wholesale,Ibuprofen 200mg Tablets,Analgesics,35,130,130,4550,180,purchase,0,
+2026-11-22,RX-P-2027,Orchard Health Supply,ORS Sachets,Digestive Care,50,38,38,1900,75,purchase,0,
+2026-11-22,RX-P-2028,Cedar Medical Distribution,Antacid Chewable Tablets,Digestive Care,25,110,110,2750,220,purchase,1375,2026-12-20
+2026-11-23,RX-P-2029,Ridge Pharmacy Wholesale,Sterile Gauze Pack,First Aid,40,180,180,7200,240,purchase,3600,2026-12-21
+2026-11-23,RX-P-2030,Orchard Health Supply,Adhesive Bandage Box,First Aid,55,235,235,12925,300,purchase,6462,2026-12-22
+2026-11-24,RX-P-2031,Cedar Medical Distribution,Paracetamol 500mg Tablets,Analgesics,30,78,78,2340,120,purchase,1755,2026-12-23
+2026-11-24,RX-P-2032,Ridge Pharmacy Wholesale,Ibuprofen 200mg Tablets,Analgesics,45,130,130,5850,180,purchase,4387,2026-12-24
+2026-11-25,RX-P-2033,Orchard Health Supply,ORS Sachets,Digestive Care,20,38,38,760,75,purchase,570,2026-12-25
+2026-11-25,RX-P-2034,Cedar Medical Distribution,Antacid Chewable Tablets,Digestive Care,35,110,110,3850,220,purchase,3850,2026-12-26
+2026-11-26,RX-P-2035,Ridge Pharmacy Wholesale,Sterile Gauze Pack,First Aid,50,180,180,9000,240,purchase,9000,2026-12-10
+2026-11-26,RX-P-2036,Orchard Health Supply,Adhesive Bandage Box,First Aid,25,235,235,5875,300,purchase,5875,2026-12-11

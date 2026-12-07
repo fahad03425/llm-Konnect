@@ -167,9 +167,17 @@ def build_offline_grounded_advice(
     (SQL databases like Asaan POS as well as CSV/Excel workbooks), synthesized by
     the local Ollama model in the user's language.
     """
-    from app.rag.dynamic_sql_analyst import summarize_tabular_scope_for_advice
+    from app.rag.dynamic_sql_analyst import summarize_tabular_scope_for_advice, _resolve_db_tables
+    from app.analytics.sql_reasoning import build_source_citations
 
     summary_txt = summarize_tabular_scope_for_advice(file_ids, source_files, domain=domain)
+    citations: List[Dict[str, Any]] = []
+    if summary_txt:
+        try:
+            db_paths, db_tables = _resolve_db_tables(file_ids, source_files, domain=domain)
+            citations = build_source_citations(None, db_paths, db_tables, file_ids, source_files)
+        except Exception:
+            citations = []
     model = _pick_local_router_model()
 
     if lang == "roman_urdu":
@@ -235,7 +243,7 @@ def build_offline_grounded_advice(
             "engine": "offline_dynamic_advice",
             "grounded_in_data": bool(summary_txt),
         },
-        "sources": [],
+        "sources": citations,
     }
 
 

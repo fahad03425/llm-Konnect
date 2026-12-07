@@ -3584,6 +3584,12 @@ class RAGChat:
             is_forecast_like = False
             is_tabular_scope = False
             is_non_asaan_db_scope = False
+            dynamic_sql_attempted = False
+            _DYNAMIC_SQL_FALLBACK_REASONS = {
+                "query_model_unavailable",
+                "query_validation_failed",
+                "query_did_not_match_request",
+            }
             if not pending_clarification:
                 guard_res = analytics_request_guard(effective_q)
                 if guard_res is not None:
@@ -3723,13 +3729,17 @@ class RAGChat:
                     sql_kwargs: Dict[str, Any] = {"interactive": True}
                     if str(request.domain or "").casefold() not in ("", "pharmacy"):
                         sql_kwargs["domain"] = str(request.domain)
+                    dynamic_sql_attempted = True
                     sql_res = answer_with_dynamic_sql(effective_q, request.file_ids, request.source_files, **sql_kwargs)
-                    if sql_res and sql_res.get('answer'):
+                    sql_reason = (sql_res.get("values") or {}).get("reason") if isinstance(sql_res, dict) else None
+                    if sql_res and sql_res.get('answer') and sql_reason not in _DYNAMIC_SQL_FALLBACK_REASONS:
                         return _emit_pilot_response(
                             sql_res['answer'],
                             sql_res.get('sources'),
                             sql_res.get('values', {}),
                         )
+                    if sql_reason in _DYNAMIC_SQL_FALLBACK_REASONS and (is_tabular_scope or is_non_asaan_db_scope or implicit_tabular_scope):
+                        return None
                 if outside_analytics_route:
                     return None
             has_complex_modifier = bool(re.search(
@@ -3761,17 +3771,20 @@ class RAGChat:
                         )
             # For standalone tabular files or non-Asaan connected DBs, if fast business_intent did not answer,
             # run dynamic_sql directly instead of swapping to pharmacy-planner-v13 (which is trained on AsaanPOS slots).
-            if not pending_clarification and not is_forecast_like and (is_tabular_scope or is_non_asaan_db_scope):
+            if not pending_clarification and not is_forecast_like and not dynamic_sql_attempted and (is_tabular_scope or is_non_asaan_db_scope):
                 sql_kwargs = {"interactive": True}
                 if str(request.domain or "").casefold() not in ("", "pharmacy"):
                     sql_kwargs["domain"] = str(request.domain)
                 sql_res = answer_with_dynamic_sql(effective_q, request.file_ids, request.source_files, **sql_kwargs)
-                if sql_res and sql_res.get('answer'):
+                sql_reason = (sql_res.get("values") or {}).get("reason") if isinstance(sql_res, dict) else None
+                if sql_res and sql_res.get('answer') and sql_reason not in _DYNAMIC_SQL_FALLBACK_REASONS:
                     return _emit_pilot_response(
                         sql_res['answer'],
                         sql_res.get('sources'),
                         sql_res.get('values', {}),
                     )
+                if sql_reason in _DYNAMIC_SQL_FALLBACK_REASONS:
+                    return None
             from app.analytics.fine_tuned_chat import answer
             result = answer(request.question if pending_clarification else effective_q, request)
             res_vals = result.get('values') or {}
@@ -4050,6 +4063,16 @@ class RAGChat:
         if res is None:
             return None
 
+        if res.get("action") == "online_unavailable":
+            return ChatResponse(
+                answer="",
+                route=RouteType.ANALYTICS,
+                sources=[],
+                computed_values=jsonable_encoder(res.get("values", {})),
+                session_id=request.session_id,
+                timing=round(time.time() - start_time, 3),
+            )
+
         route_str = res.get("route") or "analytics"
         route_val = RouteType.ANALYTICS if route_str == "analytics" else RouteType.RAG
         refs = self._build_scope_source_refs(res.get("sources"), request) if res.get("sources") else []
@@ -4296,6 +4319,10 @@ class RAGChat:
                 return ChatResponse(answer=protected_answer, route=RouteType.RAG, sources=[], computed_values=None, session_id=request.session_id, timing=timing)
             online_res = self._try_online_router(request.question, request, start_time)
             if online_res is not None:
+                if (online_res.computed_values or {}).get("reason") == "online_llm_error":
+                    logger.warning("Online providers (Groq -> Gemini) unavailable; automatically falling back to offline selected model.")
+                    with llm.temporary_offline_mode():
+                        return self.ask(request)
                 return online_res
             force_rag = True
 
@@ -4788,6 +4815,11 @@ class RAGChat:
                 return
             online_res = self._try_online_router(request.question, request, start_time)
             if online_res is not None:
+                if (online_res.computed_values or {}).get("reason") == "online_llm_error":
+                    logger.warning("Online providers (Groq -> Gemini) unavailable during stream; automatically falling back to offline selected model.")
+                    with llm.temporary_offline_mode():
+                        yield from self.ask_stream(request)
+                    return
                 yield self._dump_stream_frame({"chunk": online_res.answer, "route": online_res.route, "sources": [s.model_dump() for s in online_res.sources], "computed_values": online_res.computed_values})
                 return
             force_rag = True

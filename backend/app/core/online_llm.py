@@ -209,7 +209,9 @@ class OnlineLLMManager:
             "provider": "gemini",
             "model": ONLINE_PROVIDERS["gemini"]["default_model"],
             "base_url": "",
-            "fallback_to_local": False,
+            "provider_models": {},
+            "provider_base_urls": {},
+            "fallback_to_local": True,
             "pii_redaction": True,
             "privacy_acknowledged": False,
             "api_keys": {},  # provider_id -> encrypted string ("enc:...")
@@ -234,7 +236,19 @@ class OnlineLLMManager:
                         state["model"] = ONLINE_PROVIDERS[state["provider"]]["default_model"]
                     if isinstance(raw.get("base_url"), str):
                         state["base_url"] = raw["base_url"].strip()
-                    state["fallback_to_local"] = bool(raw.get("fallback_to_local", False))
+                    if isinstance(raw.get("provider_models"), dict):
+                        state["provider_models"] = {
+                            str(k).strip().lower(): str(v).strip()
+                            for k, v in raw["provider_models"].items()
+                            if isinstance(k, str) and isinstance(v, str) and v.strip()
+                        }
+                    if isinstance(raw.get("provider_base_urls"), dict):
+                        state["provider_base_urls"] = {
+                            str(k).strip().lower(): str(v).strip()
+                            for k, v in raw["provider_base_urls"].items()
+                            if isinstance(k, str) and isinstance(v, str) and v.strip()
+                        }
+                    state["fallback_to_local"] = bool(raw.get("fallback_to_local", True))
                     state["pii_redaction"] = bool(raw.get("pii_redaction", True))
                     state["privacy_acknowledged"] = bool(raw.get("privacy_acknowledged", False))
                     if isinstance(raw.get("api_keys"), dict):
@@ -245,6 +259,11 @@ class OnlineLLMManager:
                         }
         except Exception as exc:
             logger.warning("Failed to read online LLM settings from %s: %s", path, exc)
+        # Keep per-provider maps in sync with the primary provider/model/base_url
+        if state["provider"] not in state["provider_models"] and state["model"]:
+            state["provider_models"][state["provider"]] = state["model"]
+        if state["provider"] not in state["provider_base_urls"] and state["base_url"]:
+            state["provider_base_urls"][state["provider"]] = state["base_url"]
         return state
 
     def _save_state_locked(self) -> None:
@@ -327,8 +346,11 @@ class OnlineLLMManager:
                 raise ValueError(f"Unsupported online provider '{eff_provider}'.")
             spec = ONLINE_PROVIDERS[eff_provider]
             same_provider = eff_provider == saved_provider
+            saved_provider_model = (self._state.get("provider_models") or {}).get(eff_provider)
+            saved_provider_base_url = (self._state.get("provider_base_urls") or {}).get(eff_provider)
             eff_model = (
                 model
+                or saved_provider_model
                 or (self._state.get("model") if same_provider else None)
                 or spec["default_model"]
                 or ""
@@ -336,7 +358,12 @@ class OnlineLLMManager:
             eff_base_url = (
                 base_url
                 if base_url is not None and base_url.strip()
-                else ((self._state.get("base_url") if same_provider else "") or spec["base_url"] or "")
+                else (
+                    saved_provider_base_url
+                    or (self._state.get("base_url") if same_provider else "")
+                    or spec["base_url"]
+                    or ""
+                )
             ).strip().rstrip("/")
             if api_key is not None and api_key.strip():
                 eff_key = api_key.strip()
@@ -362,14 +389,32 @@ class OnlineLLMManager:
             effective_base_url = (self._state.get("base_url") or spec["base_url"] or "").strip()
             active_model = str(self._state.get("model") or spec["default_model"] or "").strip()
 
+            provider_models = self._state.get("provider_models") or {}
+            provider_base_urls = self._state.get("provider_base_urls") or {}
             providers_out: List[Dict[str, Any]] = []
+            any_fallback_ready = False
             for pid, pspec in ONLINE_PROVIDERS.items():
                 pkey, psource = self._resolve_api_key_for_provider(pid)
+                p_selected_model = (
+                    provider_models.get(pid)
+                    or (active_model if pid == provider else "")
+                    or pspec["default_model"]
+                    or ""
+                ).strip()
+                p_custom_base = (
+                    provider_base_urls.get(pid)
+                    or (self._state.get("base_url", "") if pid == provider else "")
+                ).strip()
+                p_eff_base = (p_custom_base or pspec["base_url"] or "").strip()
+                if pid in ("groq", "gemini", provider) and pkey and p_selected_model and p_eff_base:
+                    any_fallback_ready = True
                 providers_out.append({
                     "id": pid,
                     "label": pspec["label"],
                     "base_url": pspec["base_url"],
                     "default_model": pspec["default_model"],
+                    "selected_model": p_selected_model,
+                    "custom_base_url": p_custom_base,
                     "models": list(pspec["models"]),
                     "docs_url": pspec.get("docs_url", ""),
                     "api_key_configured": bool(pkey),
@@ -377,7 +422,7 @@ class OnlineLLMManager:
                     "api_key_hint": _mask_key(pkey),
                 })
 
-            ready = bool(active_key and active_model and effective_base_url)
+            ready = bool((active_key and active_model and effective_base_url) or any_fallback_ready)
             return {
                 "mode": self._state.get("mode", "offline"),
                 "provider": provider,
@@ -437,16 +482,26 @@ class OnlineLLMManager:
                 if clean_provider != target_provider:
                     target_provider = clean_provider
                     self._state["provider"] = clean_provider
-                    # Reset model to provider default unless explicitly provided
+                    # Restore saved per-provider model/base_url or fall back to provider default
                     if model is None:
-                        self._state["model"] = ONLINE_PROVIDERS[clean_provider]["default_model"]
+                        saved_m = (self._state.get("provider_models") or {}).get(clean_provider)
+                        self._state["model"] = saved_m or ONLINE_PROVIDERS[clean_provider]["default_model"]
                     if base_url is None:
-                        self._state["base_url"] = ""
+                        saved_b = (self._state.get("provider_base_urls") or {}).get(clean_provider, "")
+                        self._state["base_url"] = saved_b
 
             if model is not None:
-                self._state["model"] = model.strip()
+                clean_model = model.strip()
+                self._state["model"] = clean_model
+                if clean_model:
+                    self._state.setdefault("provider_models", {})[target_provider] = clean_model
             if base_url is not None:
-                self._state["base_url"] = base_url.strip()
+                clean_base = base_url.strip()
+                self._state["base_url"] = clean_base
+                if clean_base:
+                    self._state.setdefault("provider_base_urls", {})[target_provider] = clean_base
+                else:
+                    self._state.setdefault("provider_base_urls", {}).pop(target_provider, None)
             if fallback_to_local is not None:
                 self._state["fallback_to_local"] = bool(fallback_to_local)
             if pii_redaction is not None:
@@ -517,16 +572,31 @@ class OnlineLLMManager:
             }
         return payload
 
-    def chat(
+    def get_fallback_providers(self) -> List[str]:
+        """Return ordered online provider chain: Groq first, Gemini second, plus custom/selected provider if configured."""
+        chain: List[str] = ["groq", "gemini"]
+        with self._lock:
+            saved_provider = str(self._state.get("provider") or "").strip().lower()
+            if saved_provider and saved_provider not in chain and saved_provider in ONLINE_PROVIDERS:
+                key, _ = self._resolve_api_key_for_provider(saved_provider)
+                if key:
+                    chain.append(saved_provider)
+        return chain
+
+    def _chat_single(
         self,
         messages: List[Dict[str, str]],
         options: Optional[Dict[str, Any]] = None,
         model: Optional[str] = None,
         format: Optional[Any] = None,
+        provider: Optional[str] = None,
     ) -> str:
-        provider, label, base_url, active_model, api_key = self._resolve_endpoint(model=model)
+        eff_provider, label, base_url, active_model, api_key = self._resolve_endpoint(
+            provider=provider,
+            model=model,
+        )
         url = f"{base_url}/chat/completions"
-        headers = self._build_headers(provider, api_key)
+        headers = self._build_headers(eff_provider, api_key)
         payload = self._build_payload(active_model, messages, options=options, format=format, stream=False)
         timeout = float(getattr(settings, "online_timeout_sec", 60.0) or 60.0)
 
@@ -559,7 +629,7 @@ class OnlineLLMManager:
         usage = data.get("usage") or {}
         logger.info(
             "online_inference_timing operation=chat provider=%s model=%s total_s=%.3f prompt_tokens=%s output_tokens=%s",
-            provider,
+            eff_provider,
             active_model,
             time.perf_counter() - started,
             usage.get("prompt_tokens"),
@@ -567,15 +637,52 @@ class OnlineLLMManager:
         )
         return str(content)
 
-    def chat_stream(
+    def chat(
         self,
         messages: List[Dict[str, str]],
         options: Optional[Dict[str, Any]] = None,
         model: Optional[str] = None,
+        format: Optional[Any] = None,
+        provider: Optional[str] = None,
+    ) -> str:
+        if provider is not None:
+            return self._chat_single(
+                messages=messages,
+                options=options,
+                model=model,
+                format=format,
+                provider=provider,
+            )
+
+        errors: List[str] = []
+        for idx, candidate in enumerate(self.get_fallback_providers()):
+            try:
+                return self._chat_single(
+                    messages=messages,
+                    options=options,
+                    model=model if idx == 0 else None,
+                    format=format,
+                    provider=candidate,
+                )
+            except Exception as exc:
+                logger.warning("Online LLM chat attempt failed for provider '%s': %s", candidate, exc)
+                errors.append(f"{candidate}: {exc}")
+
+        raise RuntimeError("Online LLM fallback chain failed (" + "; ".join(errors) + ")")
+
+    def _chat_stream_single(
+        self,
+        messages: List[Dict[str, str]],
+        options: Optional[Dict[str, Any]] = None,
+        model: Optional[str] = None,
+        provider: Optional[str] = None,
     ) -> Generator[str, None, None]:
-        provider, label, base_url, active_model, api_key = self._resolve_endpoint(model=model)
+        eff_provider, label, base_url, active_model, api_key = self._resolve_endpoint(
+            provider=provider,
+            model=model,
+        )
         url = f"{base_url}/chat/completions"
-        headers = self._build_headers(provider, api_key)
+        headers = self._build_headers(eff_provider, api_key)
         payload = self._build_payload(active_model, messages, options=options, format=None, stream=True)
         timeout = float(getattr(settings, "online_timeout_sec", 60.0) or 60.0)
 
@@ -618,10 +725,47 @@ class OnlineLLMManager:
         finally:
             logger.info(
                 "online_inference_timing operation=chat_stream provider=%s model=%s total_s=%.3f",
-                provider,
+                eff_provider,
                 active_model,
                 time.perf_counter() - started,
             )
+
+    def chat_stream(
+        self,
+        messages: List[Dict[str, str]],
+        options: Optional[Dict[str, Any]] = None,
+        model: Optional[str] = None,
+        provider: Optional[str] = None,
+    ) -> Generator[str, None, None]:
+        if provider is not None:
+            yield from self._chat_stream_single(
+                messages=messages,
+                options=options,
+                model=model,
+                provider=provider,
+            )
+            return
+
+        errors: List[str] = []
+        for idx, candidate in enumerate(self.get_fallback_providers()):
+            emitted_any = False
+            try:
+                for token in self._chat_stream_single(
+                    messages=messages,
+                    options=options,
+                    model=model if idx == 0 else None,
+                    provider=candidate,
+                ):
+                    emitted_any = True
+                    yield token
+                return
+            except Exception as exc:
+                if emitted_any:
+                    raise
+                logger.warning("Online LLM stream attempt failed for provider '%s': %s", candidate, exc)
+                errors.append(f"{candidate}: {exc}")
+
+        raise RuntimeError("Online LLM fallback chain failed (" + "; ".join(errors) + ")")
 
     def test_connection(
         self,

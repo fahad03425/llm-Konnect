@@ -259,3 +259,75 @@ def test_online_router_single_pass_decisions_and_offline_bypass(tmp_path: Path):
                 assert res is None
     finally:
         global_llm._online = orig_online
+
+
+def test_online_fallback_chain_groq_then_gemini_then_offline(tmp_path: Path):
+    """When Online Mode is ON: try Groq first, then Gemini, then selected offline Ollama model."""
+    with patch.object(settings, "storage_dir", str(tmp_path)):
+        svc = LLMService()
+        svc.model = "qwen2.5:3b"
+        svc.update_online_config(provider="groq", model="qwen/qwen3.8-27b", api_key="gsk_groq_key_1111")
+        svc.update_online_config(provider="gemini", model="gemini-3.1-flash-lite", api_key="AIza_gemini_key_2222")
+        svc.set_mode("online", privacy_acknowledged=True)
+
+        # Verify both per-provider keys & models are preserved
+        cfg = svc.get_online_config()
+        by_id = {p["id"]: p for p in cfg["providers"]}
+        assert by_id["groq"]["api_key_configured"] is True
+        assert by_id["groq"]["selected_model"] == "qwen/qwen3.8-27b"
+        assert by_id["gemini"]["api_key_configured"] is True
+        assert by_id["gemini"]["selected_model"] == "gemini-3.1-flash-lite"
+
+        # Case 1: Groq fails -> Gemini succeeds
+        attempted: list[str] = []
+
+        def fake_single(messages, options=None, model=None, format=None, provider=None):
+            attempted.append(provider)
+            if provider == "groq":
+                raise RuntimeError("Groq 429 rate limit")
+            if provider == "gemini":
+                return "Gemini fallback answer"
+            raise RuntimeError("unexpected provider")
+
+        with patch.object(svc._online, "_chat_single", side_effect=fake_single):
+            assert svc.chat([{"role": "user", "content": "Hi"}]) == "Gemini fallback answer"
+        assert attempted == ["groq", "gemini"]
+
+        # Case 2: Both Groq and Gemini fail -> automatic fallback to selected offline model
+        attempted.clear()
+        fake_ollama = MagicMock()
+        fake_ollama.list.return_value = {"models": [{"model": "qwen2.5:3b"}]}
+        fake_ollama.chat.return_value = {"message": {"content": "Offline selected model answer"}}
+
+        def fail_all(messages, options=None, model=None, format=None, provider=None):
+            attempted.append(provider)
+            raise RuntimeError(f"{provider} failed")
+
+        with (
+            patch.object(svc._online, "_chat_single", side_effect=fail_all),
+            patch.object(svc, "_get_client", return_value=fake_ollama),
+        ):
+            assert svc.chat([{"role": "user", "content": "Hi"}]) == "Offline selected model answer"
+            assert svc.generate("Hi") == "Offline selected model answer"
+        assert attempted[:2] == ["groq", "gemini"]
+
+        # Case 3: Streaming fallback Groq -> Gemini -> Offline
+        stream_attempted: list[str] = []
+
+        def fail_stream(messages, options=None, model=None, provider=None):
+            stream_attempted.append(provider)
+            raise RuntimeError(f"{provider} stream failed")
+            yield ""  # pragma: no cover
+
+        fake_ollama.chat.return_value = iter([
+            {"message": {"content": "Offline "}},
+            {"message": {"content": "stream"}, "done": True},
+        ])
+
+        with (
+            patch.object(svc._online, "_chat_stream_single", side_effect=fail_stream),
+            patch.object(svc, "_get_client", return_value=fake_ollama),
+        ):
+            tokens = list(svc.chat_stream([{"role": "user", "content": "Hi"}]))
+        assert "".join(tokens) == "Offline stream"
+        assert stream_attempted == ["groq", "gemini"]

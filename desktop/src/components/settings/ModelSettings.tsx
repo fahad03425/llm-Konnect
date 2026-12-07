@@ -18,6 +18,7 @@ import {
     Cloud,
     KeyRound,
     Zap,
+    Lock,
 } from 'lucide-react';
 import { AdvancedSection } from './AdvancedSection';
 
@@ -91,6 +92,8 @@ type OnlineProviderOption = {
     label: string;
     base_url: string;
     default_model: string;
+    selected_model?: string;
+    custom_base_url?: string;
     models: string[];
     docs_url?: string;
     api_key_configured: boolean;
@@ -234,13 +237,18 @@ export default function ModelSettings() {
     const [status, setStatus] = useState('');
     const [error, setError] = useState('');
 
+    // Hidden Online Cloud LLM Mode access gate (code: 1122)
+    const [accessCodeInput, setAccessCodeInput] = useState('');
+    const [isOnlineUnlocked, setIsOnlineUnlocked] = useState(false);
+    const [accessCodeError, setAccessCodeError] = useState('');
+
     // Online Cloud LLM Mode state
     const [onlineProvider, setOnlineProvider] = useState('gemini');
     const [onlineModel, setOnlineModel] = useState('gemini-3.1-flash-lite');
     const [onlineCustomModel, setOnlineCustomModel] = useState(false);
     const [onlineBaseUrl, setOnlineBaseUrl] = useState('');
     const [onlineApiKeyInput, setOnlineApiKeyInput] = useState('');
-    const [onlineFallbackToLocal, setOnlineFallbackToLocal] = useState(false);
+    const [onlineFallbackToLocal, setOnlineFallbackToLocal] = useState(true);
     const [onlinePiiRedaction, setOnlinePiiRedaction] = useState(true);
     const [testingOnline, setTestingOnline] = useState(false);
     const [onlineTestResult, setOnlineTestResult] = useState<{
@@ -540,14 +548,30 @@ export default function ModelSettings() {
         }
     };
 
+    const handleAccessCodeSubmit = () => {
+        if (accessCodeInput.trim() === '1122') {
+            setIsOnlineUnlocked(true);
+            setAccessCodeInput('');
+            setAccessCodeError('');
+        } else {
+            setAccessCodeError('Invalid code.');
+        }
+    };
+
     const handleOnlineProviderChange = (nextProvider: string) => {
         setOnlineProvider(nextProvider);
         setOnlineTestResult(null);
         const spec = onlineProviders.find(p => p.id === nextProvider);
         if (spec) {
-            setOnlineModel(spec.default_model || '');
-            setOnlineCustomModel(nextProvider === 'custom' || (spec.models || []).length === 0);
-            setOnlineBaseUrl('');
+            const nextModel = spec.selected_model || spec.default_model || '';
+            const presetModels = spec.models || [];
+            setOnlineModel(nextModel);
+            setOnlineCustomModel(
+                nextProvider === 'custom' ||
+                presetModels.length === 0 ||
+                Boolean(nextModel && !presetModels.includes(nextModel))
+            );
+            setOnlineBaseUrl(spec.custom_base_url || '');
         }
     };
 
@@ -612,8 +636,11 @@ export default function ModelSettings() {
     const hw = state?.hardware || state?.readiness?.hardware;
     const readiness = state?.readiness;
     const ollamaReady = Boolean(state?.ollama?.available);
+    const localActiveModel = state?.local_active_model || (inferenceMode === 'offline' ? state?.active_model : '') || '';
+    const installedModels = state?.models || [];
+    const runningModels = state?.running_models || readiness?.chat_model?.running_models || [];
     const chatModelReady = Boolean(
-        readiness?.chat_model?.ready ?? (ollamaReady && Boolean(state?.ollama?.resolved_model))
+        ollamaReady && (Boolean(state?.ollama?.resolved_model) || matchesModelTag(localActiveModel, installedModels))
     );
     const embeddingInfo = state?.embeddings || readiness?.embeddings;
     const embeddingReady = Boolean(embeddingInfo?.ready);
@@ -624,31 +651,27 @@ export default function ModelSettings() {
         hw?.recommended_models?.[0] ||
         'phi4-mini';
 
-    const installedModels = state?.models || [];
-    const runningModels = state?.running_models || readiness?.chat_model?.running_models || [];
-
     const isRecommendedInstalled = matchesModelTag(recommendedModel, installedModels);
-    const isOverallReady = inferenceMode === 'online' ? Boolean(onlineCfg?.ready) : chatModelReady;
 
     const targetDownloadModel = isCustomMode ? customModelName.trim() : selectedDownloadModel.trim();
     const isTargetAlreadyDownloaded = matchesModelTag(targetDownloadModel, installedModels);
 
     return (
         <div className="settings-section" style={{ gap: '1.1rem' }}>
-            {/* Top Header with Simple Status Pill */}
+            {/* Top Header with Simple Status Pill (Always reflects Offline Local AI) */}
             <div className="settings-section-header">
                 <span className="settings-section-title">AI Mode</span>
                 <div className="settings-header-actions">
                     <span
-                        className={`settings-status-pill ${isOverallReady ? 'settings-status-pill--ok' : 'settings-status-pill--warn'}`}
+                        className={`settings-status-pill ${chatModelReady ? 'settings-status-pill--ok' : 'settings-status-pill--warn'}`}
                     >
-                        {isOverallReady ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
-                        <span>{isOverallReady ? 'Ready' : 'Setup needed'}</span>
+                        {chatModelReady ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
+                        <span>{chatModelReady ? 'Ready' : 'Setup needed'}</span>
                     </span>
                     <button
                         type="button"
                         className="settings-refresh-btn"
-                        onClick={() => handleManualRefresh(inferenceMode === 'offline')}
+                        onClick={() => handleManualRefresh(true)}
                         disabled={busy || isRefreshing}
                         title="Check AI status"
                     >
@@ -658,47 +681,462 @@ export default function ModelSettings() {
                 </div>
             </div>
 
-            {/* Simple 2-Card Mode Switch */}
-            <div className="settings-domain-grid">
-                <button
-                    type="button"
-                    disabled={busy}
-                    className={`settings-domain-card ${inferenceMode === 'offline' ? 'selected' : ''}`}
-                    onClick={() => switchInferenceMode('offline')}
-                >
+            {/* Offline Mode Card (Only Offline is shown in the main view) */}
+            <div className="settings-domain-grid settings-domain-grid--single">
+                <div className="settings-domain-card selected" style={{ cursor: 'default' }}>
                     <div className="settings-domain-top">
                         <span className="settings-domain-title">
                             <ShieldCheck size={15} color="#10b981" />
                             Offline (Private)
                         </span>
-                        {inferenceMode === 'offline' && <CheckCircle2 size={15} color="#10b981" />}
+                        <CheckCircle2 size={15} color="#10b981" />
                     </div>
                     <p className="settings-domain-desc">
                         Works without internet. Data stays on this PC.
                     </p>
-                </button>
-
-                <button
-                    type="button"
-                    disabled={busy}
-                    className={`settings-domain-card ${inferenceMode === 'online' ? 'selected-blue' : ''}`}
-                    onClick={() => switchInferenceMode('online')}
-                >
-                    <div className="settings-domain-top">
-                        <span className="settings-domain-title">
-                            <Cloud size={15} color="#3b82f6" />
-                            Online (Fast)
-                        </span>
-                        {inferenceMode === 'online' && <CheckCircle2 size={15} color="#3b82f6" />}
-                    </div>
-                    <p className="settings-domain-desc">
-                        Uses internet for faster, smarter answers.
-                    </p>
-                </button>
+                </div>
             </div>
 
-            {inferenceMode === 'online' ? (
-                <>
+            {/* ESSENTIAL OFFLINE CONTROLS (Always shown with user's custom/selected offline model) */}
+            <div className="settings-panel-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+                    <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-size-control)', fontWeight: 600 }}>
+                            <Sparkles size={15} color="var(--brand-green)" />
+                            <span>
+                                {chatModelReady
+                                    ? `Active Offline AI: ${localActiveModel || recommendedModel}`
+                                    : `Recommended AI: ${recommendedModel}`}
+                            </span>
+                        </div>
+                        <p className="settings-model-note" style={{ marginTop: '0.2rem' }}>
+                            {isRecommendedInstalled || chatModelReady
+                                ? 'Downloaded on this computer and ready to use offline.'
+                                : 'Download once to enable offline AI chat and summaries.'}
+                        </p>
+                    </div>
+
+                    {!isRecommendedInstalled ? (
+                        <button
+                            type="button"
+                            className="settings-model-action settings-download-btn"
+                            disabled={busy || !ollamaReady}
+                            onClick={() => pullModelByName(recommendedModel, true)}
+                        >
+                            <Download size={14} />
+                            <span>
+                                {lastFailedDownloadModel === recommendedModel
+                                    ? 'Retry Download'
+                                    : `Download ${recommendedModel}`}
+                            </span>
+                        </button>
+                    ) : !matchesModelTag(localActiveModel, [recommendedModel]) ? (
+                        <button
+                            type="button"
+                            className="settings-model-action settings-download-btn"
+                            disabled={busy}
+                            onClick={() =>
+                                action('select', { model: recommendedModel }, `${recommendedModel} is now active.`)
+                            }
+                        >
+                            Use {recommendedModel}
+                        </button>
+                    ) : (
+                        <span className="settings-model-active-badge">
+                            <CheckCircle2 size={12} /> Active
+                        </span>
+                    )}
+                </div>
+
+                {installedModels.length > 1 && (
+                    <div className="settings-form-group">
+                        <label className="settings-label">Switch Downloaded AI Model</label>
+                        <div className="settings-model-row">
+                            <select
+                                className="settings-input"
+                                aria-label="Installed model"
+                                value={selected}
+                                onChange={event => setSelected(event.target.value)}
+                                disabled={busy || !state}
+                            >
+                                {installedModels.map(model => (
+                                    <option key={model} value={model}>
+                                        {model}{model === localActiveModel ? ' (Active)' : ''}
+                                    </option>
+                                ))}
+                            </select>
+                            <button
+                                className="settings-model-action"
+                                type="button"
+                                disabled={busy || !selected || selected === localActiveModel}
+                                onClick={() => action('select', { model: selected }, `${selected} is now active.`)}
+                            >
+                                Use
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {downloadProgress && (
+                    <div
+                        className="settings-download-progress-container"
+                        role="progressbar"
+                        aria-valuenow={downloadProgress.percent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                    >
+                        <div className="settings-download-progress-header">
+                            <span className="settings-download-progress-status">
+                                <Loader2 size={13} className="spin" />
+                                <span>{downloadProgress.status}</span>
+                            </span>
+                            <span className="settings-download-progress-meta">
+                                {downloadProgress.total > 0
+                                    ? `${formatBytes(downloadProgress.completed)} / ${formatBytes(downloadProgress.total)} (${downloadProgress.percent}%)`
+                                    : downloadProgress.percent > 0
+                                        ? `${downloadProgress.percent}%`
+                                        : 'Connecting…'}
+                            </span>
+                        </div>
+                        <div className="settings-progress-track">
+                            <div
+                                className={`settings-progress-fill ${downloadProgress.total > 0 ? '' : 'indeterminate'}`}
+                                style={{ width: downloadProgress.total > 0 ? `${downloadProgress.percent}%` : undefined }}
+                            />
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* ADVANCED OFFLINE CONTROLS */}
+            <AdvancedSection label="Advanced offline settings" badge="Models, memory & hardware">
+                {/* Readiness Breakdown */}
+                <div className="settings-readiness-grid">
+                    <div className={`settings-readiness-item ${ollamaReady ? 'settings-readiness-item--ok' : 'settings-readiness-item--err'}`}>
+                        <div style={{ fontSize: 'var(--text-size-label)', fontWeight: 600 }}>Ollama Engine</div>
+                        <div style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', marginTop: 2 }}>
+                            {ollamaReady ? 'Running' : 'Offline'}
+                        </div>
+                    </div>
+                    <div className={`settings-readiness-item ${chatModelReady ? 'settings-readiness-item--ok' : 'settings-readiness-item--warn'}`}>
+                        <div style={{ fontSize: 'var(--text-size-label)', fontWeight: 600 }}>Chat Model</div>
+                        <div style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', marginTop: 2 }}>
+                            {chatModelReady ? state?.ollama?.resolved_model || localActiveModel : 'None installed'}
+                        </div>
+                    </div>
+                    <div className={`settings-readiness-item ${embeddingReady ? 'settings-readiness-item--ok' : 'settings-readiness-item--warn'}`}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 'var(--text-size-label)', fontWeight: 600 }}>
+                            <span>Local Embeddings</span>
+                            {!embeddingReady && (
+                                <button
+                                    type="button"
+                                    className="settings-model-link-btn"
+                                    onClick={warmEmbeddings}
+                                    disabled={busy}
+                                >
+                                    Retry
+                                </button>
+                            )}
+                        </div>
+                        <div style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', marginTop: 2 }}>
+                            {embeddingReady ? 'Ready' : embeddingInfo?.status || 'Missing'}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Hardware Info */}
+                <div className="settings-subcard">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-size-label)', fontWeight: 600, marginBottom: '0.4rem' }}>
+                        <Cpu size={14} /> Detected Hardware
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.45rem', fontSize: 'var(--text-size-meta)' }}>
+                        <div>
+                            <span style={{ color: 'var(--text-tertiary)' }}>CPU:</span>{' '}
+                            <strong>{hw?.cpu_cores ? `${hw.cpu_cores} cores` : 'Detected'}</strong>
+                        </div>
+                        <div>
+                            <span style={{ color: 'var(--text-tertiary)' }}>RAM:</span>{' '}
+                            <strong>{hw?.ram_mb ? formatMbToGb(hw.ram_mb) : 'System RAM'}</strong>
+                        </div>
+                        <div>
+                            <span style={{ color: 'var(--text-tertiary)' }}>GPU:</span>{' '}
+                            <strong>{hw?.gpu_available ? hw.gpu_name || 'GPU' : 'CPU mode'}</strong>
+                        </div>
+                        <div>
+                            <span style={{ color: 'var(--text-tertiary)' }}>VRAM:</span>{' '}
+                            <strong>{hw?.gpu_available && hw?.vram_mb ? formatMbToGb(hw.vram_mb) : 'Shared'}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Download Other Models */}
+                <div className="settings-model-download-section">
+                    <div className="settings-model-download-header">
+                        <label className="settings-label">Download Another Model</label>
+                        <button
+                            type="button"
+                            className="settings-model-link-btn"
+                            onClick={() => setIsCustomMode(!isCustomMode)}
+                        >
+                            {isCustomMode ? 'Choose from list' : '+ Custom tag'}
+                        </button>
+                    </div>
+                    <div className="settings-model-row">
+                        {isCustomMode ? (
+                            <input
+                                className="settings-input"
+                                placeholder="e.g. llama3.2:3b or qwen2.5:7b"
+                                value={customModelName}
+                                onChange={event => setCustomModelName(event.target.value)}
+                                disabled={busy}
+                            />
+                        ) : (
+                            <select
+                                className="settings-input"
+                                value={selectedDownloadModel}
+                                onChange={event => setSelectedDownloadModel(event.target.value)}
+                                disabled={busy}
+                            >
+                                {hw?.recommended_models && hw.recommended_models.length > 0 && (
+                                    <optgroup label="Recommended for your PC">
+                                        {hw.recommended_models.map(model => {
+                                            const downloaded = matchesModelTag(model, installedModels);
+                                            return (
+                                                <option key={`rec-${model}`} value={model}>
+                                                    {model} {downloaded ? '✓' : ''}
+                                                </option>
+                                            );
+                                        })}
+                                    </optgroup>
+                                )}
+                                {POPULAR_OLLAMA_MODELS.map(group => (
+                                    <optgroup key={group.category} label={group.category}>
+                                        {group.models.map(model => {
+                                            const downloaded = matchesModelTag(model, installedModels);
+                                            return (
+                                                <option key={model} value={model}>
+                                                    {model} {downloaded ? '✓' : ''}
+                                                </option>
+                                            );
+                                        })}
+                                    </optgroup>
+                                ))}
+                            </select>
+                        )}
+                        <button
+                            className="settings-model-action settings-download-btn"
+                            type="button"
+                            disabled={busy || !targetDownloadModel || isTargetAlreadyDownloaded}
+                            onClick={pull}
+                        >
+                            <Download size={13} />
+                            <span>{isTargetAlreadyDownloaded ? 'Downloaded' : 'Download'}</span>
+                        </button>
+                    </div>
+                </div>
+
+                {/* Installed Models List */}
+                <div className="settings-installed-models-section">
+                    <div className="settings-installed-header">
+                        <span className="settings-label">Downloaded Models ({installedModels.length})</span>
+                        <span style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-tertiary)' }}>
+                            Loaded in RAM: <strong>{runningModels.length}</strong>
+                        </span>
+                    </div>
+
+                    {installedModels.length === 0 ? (
+                        <div className="settings-model-empty">
+                            <AlertCircle size={14} />
+                            <span>No local models downloaded yet.</span>
+                        </div>
+                    ) : (
+                        <div className="settings-models-list">
+                            {installedModels.map(model => {
+                                const isActive = model === localActiveModel;
+                                const isDeleting = deletingModel === model;
+                                const runningEntry = runningModels.find(rm => matchesModelTag(model, [rm.name]));
+                                const isLoadedInMemory = Boolean(runningEntry);
+
+                                return (
+                                    <div
+                                        key={model}
+                                        className={`settings-model-item ${isActive ? 'active-model-item' : ''}`}
+                                    >
+                                        <div className="settings-model-item-info">
+                                            <span className="settings-model-item-name">{model}</span>
+                                            {isActive && (
+                                                <span className="settings-model-active-badge">Active</span>
+                                            )}
+                                            <span style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-tertiary)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                                {isLoadedInMemory ? (
+                                                    <>
+                                                        <MemoryStick size={11} /> Loaded
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <HardDrive size={11} /> On disk
+                                                    </>
+                                                )}
+                                            </span>
+                                        </div>
+
+                                        <div className="settings-model-item-actions">
+                                            {!isActive && (
+                                                <button
+                                                    type="button"
+                                                    className="settings-model-mini-btn"
+                                                    disabled={busy}
+                                                    onClick={() => action('select', { model }, `${model} is now active.`)}
+                                                >
+                                                    Use
+                                                </button>
+                                            )}
+                                            {isLoadedInMemory ? (
+                                                <button
+                                                    type="button"
+                                                    className="settings-model-mini-btn"
+                                                    disabled={busy}
+                                                    onClick={() => action('unload', { model }, `${model} unloaded.`)}
+                                                    title="Free RAM/VRAM"
+                                                >
+                                                    <Square size={10} /> Unload
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    className="settings-model-mini-btn"
+                                                    disabled={busy}
+                                                    onClick={() => action('load', { model }, `${model} loaded.`)}
+                                                    title="Pre-load into RAM/VRAM"
+                                                >
+                                                    <Play size={10} /> Load
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                className="settings-model-delete-btn"
+                                                disabled={busy || isDeleting}
+                                                onClick={() => deleteModel(model)}
+                                                aria-label={`Delete ${model}`}
+                                            >
+                                                <Trash2 size={12} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            </AdvancedSection>
+
+            {status && (
+                <p className="settings-model-status" role="status">
+                    {status}
+                </p>
+            )}
+
+            {error && (
+                <p className="settings-model-error" role="alert">
+                    {error}
+                </p>
+            )}
+
+            {/* HIDDEN ONLINE MODE ACCESS GATE AT END OF AI ASSISTANT TAB */}
+            {!isOnlineUnlocked ? (
+                <div className="settings-code-gate">
+                    <div className="settings-code-row">
+                        <input
+                            type="password"
+                            className="settings-input settings-code-input"
+                            value={accessCodeInput}
+                            onChange={e => {
+                                setAccessCodeInput(e.target.value);
+                                if (accessCodeError) setAccessCodeError('');
+                            }}
+                            onKeyDown={e => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleAccessCodeSubmit();
+                                }
+                            }}
+                            placeholder="Enter code"
+                            aria-label="Access code"
+                            autoComplete="off"
+                        />
+                        <button
+                            type="button"
+                            className="settings-model-action"
+                            onClick={handleAccessCodeSubmit}
+                            disabled={!accessCodeInput.trim()}
+                        >
+                            Enter
+                        </button>
+                    </div>
+                    {accessCodeError && (
+                        <p className="settings-model-error" role="alert" style={{ marginTop: '0.35rem' }}>
+                            {accessCodeError}
+                        </p>
+                    )}
+                </div>
+            ) : (
+                <div className="settings-hidden-online-panel">
+                    {/* Online Mode On/Off Toggle Header */}
+                    <div className="settings-hidden-online-header">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <Cloud size={15} color="#3b82f6" />
+                            <span style={{ fontSize: 'var(--text-size-control)', fontWeight: 600 }}>
+                                Online AI Mode
+                            </span>
+                            <span
+                                className={`settings-status-pill ${
+                                    inferenceMode === 'online' ? 'settings-status-pill--ok' : 'settings-status-pill--warn'
+                                }`}
+                            >
+                                {inferenceMode === 'online' ? 'ON' : 'OFF'}
+                            </span>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={inferenceMode === 'online'}
+                                aria-label="Toggle Online AI Mode"
+                                disabled={busy}
+                                className={`settings-toggle-switch ${inferenceMode === 'online' ? 'is-on' : ''}`}
+                                onClick={() =>
+                                    switchInferenceMode(inferenceMode === 'online' ? 'offline' : 'online')
+                                }
+                            >
+                                <span className="settings-toggle-thumb" />
+                                <span className="settings-toggle-label">
+                                    {inferenceMode === 'online' ? 'ON' : 'OFF'}
+                                </span>
+                            </button>
+
+                            <button
+                                type="button"
+                                className="settings-refresh-btn"
+                                onClick={() => {
+                                    setIsOnlineUnlocked(false);
+                                    setAccessCodeInput('');
+                                    setAccessCodeError('');
+                                }}
+                                title="Hide online options"
+                            >
+                                <Lock size={12} />
+                                <span>Hide</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <p className="settings-model-note">
+                        {inferenceMode === 'online'
+                            ? 'Online mode is active in the background. RAG tries Groq → Gemini → your selected offline model automatically.'
+                            : 'Offline mode is active. Toggle ON to automatically switch to Online mode (Groq → Gemini → Offline fallback).'}
+                    </p>
+
                     {/* ESSENTIAL ONLINE CONTROLS */}
                     <div className="settings-panel-card">
                         <div className="settings-form-row">
@@ -857,25 +1295,25 @@ export default function ModelSettings() {
                                     onChange={e => setOnlineFallbackToLocal(e.target.checked)}
                                     disabled={busy}
                                 />
-                                <span>Use offline local AI if internet fails</span>
+                                <span>Use offline local AI if internet fails (always enabled in fallback chain)</span>
                             </label>
                         </div>
 
                         {/* System Readiness Details */}
                         <div className="settings-readiness-grid">
-                            <div className={`settings-readiness-item ${onlineCfg?.api_key_configured ? 'settings-readiness-item--ok' : 'settings-readiness-item--warn'}`}>
+                            <div className={`settings-readiness-item ${activeOnlineProviderSpec?.api_key_configured ? 'settings-readiness-item--ok' : 'settings-readiness-item--warn'}`}>
                                 <div style={{ fontSize: 'var(--text-size-label)', fontWeight: 600 }}>API Key</div>
                                 <div style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', marginTop: 2 }}>
-                                    {onlineCfg?.api_key_configured
-                                        ? `${onlineCfg.api_key_source === 'vault' ? 'Encrypted Vault' : '.env'} ${onlineCfg.api_key_hint || ''}`
+                                    {activeOnlineProviderSpec?.api_key_configured
+                                        ? `${activeOnlineProviderSpec.api_key_source === 'vault' ? 'Encrypted Vault' : '.env'} ${activeOnlineProviderSpec.api_key_hint || ''}`
                                         : 'Not configured'}
                                 </div>
                             </div>
 
                             <div className={`settings-readiness-item ${onlineCfg?.ready ? 'settings-readiness-item--ok' : 'settings-readiness-item--warn'}`}>
-                                <div style={{ fontSize: 'var(--text-size-label)', fontWeight: 600 }}>Active Model</div>
+                                <div style={{ fontSize: 'var(--text-size-label)', fontWeight: 600 }}>Fallback Chain</div>
                                 <div style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', marginTop: 2, wordBreak: 'break-word' }}>
-                                    {onlineCfg?.model || 'Not set'}
+                                    Groq → Gemini → {localActiveModel || 'Offline'}
                                 </div>
                             </div>
 
@@ -910,354 +1348,7 @@ export default function ModelSettings() {
                             </button>
                         </div>
                     </AdvancedSection>
-                </>
-            ) : (
-                <>
-                    {/* ESSENTIAL OFFLINE CONTROLS */}
-                    <div className="settings-panel-card">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
-                            <div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-size-control)', fontWeight: 600 }}>
-                                    <Sparkles size={15} color="var(--brand-green)" />
-                                    <span>
-                                        {chatModelReady
-                                            ? `Active Offline AI: ${state?.active_model || recommendedModel}`
-                                            : `Recommended AI: ${recommendedModel}`}
-                                    </span>
-                                </div>
-                                <p className="settings-model-note" style={{ marginTop: '0.2rem' }}>
-                                    {isRecommendedInstalled
-                                        ? 'Downloaded on this computer and ready to use offline.'
-                                        : 'Download once to enable offline AI chat and summaries.'}
-                                </p>
-                            </div>
-
-                            {!isRecommendedInstalled ? (
-                                <button
-                                    type="button"
-                                    className="settings-model-action settings-download-btn"
-                                    disabled={busy || !ollamaReady}
-                                    onClick={() => pullModelByName(recommendedModel, true)}
-                                >
-                                    <Download size={14} />
-                                    <span>
-                                        {lastFailedDownloadModel === recommendedModel
-                                            ? 'Retry Download'
-                                            : `Download ${recommendedModel}`}
-                                    </span>
-                                </button>
-                            ) : !matchesModelTag(state?.active_model || '', [recommendedModel]) ? (
-                                <button
-                                    type="button"
-                                    className="settings-model-action settings-download-btn"
-                                    disabled={busy}
-                                    onClick={() =>
-                                        action('select', { model: recommendedModel }, `${recommendedModel} is now active.`)
-                                    }
-                                >
-                                    Use {recommendedModel}
-                                </button>
-                            ) : (
-                                <span className="settings-model-active-badge">
-                                    <CheckCircle2 size={12} /> Active
-                                </span>
-                            )}
-                        </div>
-
-                        {installedModels.length > 1 && (
-                            <div className="settings-form-group">
-                                <label className="settings-label">Switch Downloaded AI Model</label>
-                                <div className="settings-model-row">
-                                    <select
-                                        className="settings-input"
-                                        aria-label="Installed model"
-                                        value={selected}
-                                        onChange={event => setSelected(event.target.value)}
-                                        disabled={busy || !state}
-                                    >
-                                        {installedModels.map(model => (
-                                            <option key={model} value={model}>
-                                                {model}{model === state?.active_model ? ' (Active)' : ''}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <button
-                                        className="settings-model-action"
-                                        type="button"
-                                        disabled={busy || !selected || selected === state?.active_model}
-                                        onClick={() => action('select', { model: selected }, `${selected} is now active.`)}
-                                    >
-                                        Use
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-
-                        {downloadProgress && (
-                            <div
-                                className="settings-download-progress-container"
-                                role="progressbar"
-                                aria-valuenow={downloadProgress.percent}
-                                aria-valuemin={0}
-                                aria-valuemax={100}
-                            >
-                                <div className="settings-download-progress-header">
-                                    <span className="settings-download-progress-status">
-                                        <Loader2 size={13} className="spin" />
-                                        <span>{downloadProgress.status}</span>
-                                    </span>
-                                    <span className="settings-download-progress-meta">
-                                        {downloadProgress.total > 0
-                                            ? `${formatBytes(downloadProgress.completed)} / ${formatBytes(downloadProgress.total)} (${downloadProgress.percent}%)`
-                                            : downloadProgress.percent > 0
-                                                ? `${downloadProgress.percent}%`
-                                                : 'Connecting…'}
-                                    </span>
-                                </div>
-                                <div className="settings-progress-track">
-                                    <div
-                                        className={`settings-progress-fill ${downloadProgress.total > 0 ? '' : 'indeterminate'}`}
-                                        style={{ width: downloadProgress.total > 0 ? `${downloadProgress.percent}%` : undefined }}
-                                    />
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* ADVANCED OFFLINE CONTROLS */}
-                    <AdvancedSection label="Advanced offline settings" badge="Models, memory & hardware">
-                        {/* Readiness Breakdown */}
-                        <div className="settings-readiness-grid">
-                            <div className={`settings-readiness-item ${ollamaReady ? 'settings-readiness-item--ok' : 'settings-readiness-item--err'}`}>
-                                <div style={{ fontSize: 'var(--text-size-label)', fontWeight: 600 }}>Ollama Engine</div>
-                                <div style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', marginTop: 2 }}>
-                                    {ollamaReady ? 'Running' : 'Offline'}
-                                </div>
-                            </div>
-                            <div className={`settings-readiness-item ${chatModelReady ? 'settings-readiness-item--ok' : 'settings-readiness-item--warn'}`}>
-                                <div style={{ fontSize: 'var(--text-size-label)', fontWeight: 600 }}>Chat Model</div>
-                                <div style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', marginTop: 2 }}>
-                                    {chatModelReady ? state?.ollama?.resolved_model || state?.active_model : 'None installed'}
-                                </div>
-                            </div>
-                            <div className={`settings-readiness-item ${embeddingReady ? 'settings-readiness-item--ok' : 'settings-readiness-item--warn'}`}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 'var(--text-size-label)', fontWeight: 600 }}>
-                                    <span>Local Embeddings</span>
-                                    {!embeddingReady && (
-                                        <button
-                                            type="button"
-                                            className="settings-model-link-btn"
-                                            onClick={warmEmbeddings}
-                                            disabled={busy}
-                                        >
-                                            Retry
-                                        </button>
-                                    )}
-                                </div>
-                                <div style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-secondary)', marginTop: 2 }}>
-                                    {embeddingReady ? 'Ready' : embeddingInfo?.status || 'Missing'}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Hardware Info */}
-                        <div className="settings-subcard">
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-size-label)', fontWeight: 600, marginBottom: '0.4rem' }}>
-                                <Cpu size={14} /> Detected Hardware
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.45rem', fontSize: 'var(--text-size-meta)' }}>
-                                <div>
-                                    <span style={{ color: 'var(--text-tertiary)' }}>CPU:</span>{' '}
-                                    <strong>{hw?.cpu_cores ? `${hw.cpu_cores} cores` : 'Detected'}</strong>
-                                </div>
-                                <div>
-                                    <span style={{ color: 'var(--text-tertiary)' }}>RAM:</span>{' '}
-                                    <strong>{hw?.ram_mb ? formatMbToGb(hw.ram_mb) : 'System RAM'}</strong>
-                                </div>
-                                <div>
-                                    <span style={{ color: 'var(--text-tertiary)' }}>GPU:</span>{' '}
-                                    <strong>{hw?.gpu_available ? hw.gpu_name || 'GPU' : 'CPU mode'}</strong>
-                                </div>
-                                <div>
-                                    <span style={{ color: 'var(--text-tertiary)' }}>VRAM:</span>{' '}
-                                    <strong>{hw?.gpu_available && hw?.vram_mb ? formatMbToGb(hw.vram_mb) : 'Shared'}</strong>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Download Other Models */}
-                        <div className="settings-model-download-section">
-                            <div className="settings-model-download-header">
-                                <label className="settings-label">Download Another Model</label>
-                                <button
-                                    type="button"
-                                    className="settings-model-link-btn"
-                                    onClick={() => setIsCustomMode(!isCustomMode)}
-                                >
-                                    {isCustomMode ? 'Choose from list' : '+ Custom tag'}
-                                </button>
-                            </div>
-                            <div className="settings-model-row">
-                                {isCustomMode ? (
-                                    <input
-                                        className="settings-input"
-                                        placeholder="e.g. llama3.2:3b or qwen2.5:7b"
-                                        value={customModelName}
-                                        onChange={event => setCustomModelName(event.target.value)}
-                                        disabled={busy}
-                                    />
-                                ) : (
-                                    <select
-                                        className="settings-input"
-                                        value={selectedDownloadModel}
-                                        onChange={event => setSelectedDownloadModel(event.target.value)}
-                                        disabled={busy}
-                                    >
-                                        {hw?.recommended_models && hw.recommended_models.length > 0 && (
-                                            <optgroup label="Recommended for your PC">
-                                                {hw.recommended_models.map(model => {
-                                                    const downloaded = matchesModelTag(model, installedModels);
-                                                    return (
-                                                        <option key={`rec-${model}`} value={model}>
-                                                            {model} {downloaded ? '✓' : ''}
-                                                        </option>
-                                                    );
-                                                })}
-                                            </optgroup>
-                                        )}
-                                        {POPULAR_OLLAMA_MODELS.map(group => (
-                                            <optgroup key={group.category} label={group.category}>
-                                                {group.models.map(model => {
-                                                    const downloaded = matchesModelTag(model, installedModels);
-                                                    return (
-                                                        <option key={model} value={model}>
-                                                            {model} {downloaded ? '✓' : ''}
-                                                        </option>
-                                                    );
-                                                })}
-                                            </optgroup>
-                                        ))}
-                                    </select>
-                                )}
-                                <button
-                                    className="settings-model-action settings-download-btn"
-                                    type="button"
-                                    disabled={busy || !targetDownloadModel || isTargetAlreadyDownloaded}
-                                    onClick={pull}
-                                >
-                                    <Download size={13} />
-                                    <span>{isTargetAlreadyDownloaded ? 'Downloaded' : 'Download'}</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Installed Models List */}
-                        <div className="settings-installed-models-section">
-                            <div className="settings-installed-header">
-                                <span className="settings-label">Downloaded Models ({installedModels.length})</span>
-                                <span style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-tertiary)' }}>
-                                    Loaded in RAM: <strong>{runningModels.length}</strong>
-                                </span>
-                            </div>
-
-                            {installedModels.length === 0 ? (
-                                <div className="settings-model-empty">
-                                    <AlertCircle size={14} />
-                                    <span>No local models downloaded yet.</span>
-                                </div>
-                            ) : (
-                                <div className="settings-models-list">
-                                    {installedModels.map(model => {
-                                        const isActive = model === state?.active_model;
-                                        const isDeleting = deletingModel === model;
-                                        const runningEntry = runningModels.find(rm => matchesModelTag(model, [rm.name]));
-                                        const isLoadedInMemory = Boolean(runningEntry);
-
-                                        return (
-                                            <div
-                                                key={model}
-                                                className={`settings-model-item ${isActive ? 'active-model-item' : ''}`}
-                                            >
-                                                <div className="settings-model-item-info">
-                                                    <span className="settings-model-item-name">{model}</span>
-                                                    {isActive && (
-                                                        <span className="settings-model-active-badge">Active</span>
-                                                    )}
-                                                    <span style={{ fontSize: 'var(--text-size-meta)', color: 'var(--text-tertiary)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                                                        {isLoadedInMemory ? (
-                                                            <>
-                                                                <MemoryStick size={11} /> Loaded
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <HardDrive size={11} /> On disk
-                                                            </>
-                                                        )}
-                                                    </span>
-                                                </div>
-
-                                                <div className="settings-model-item-actions">
-                                                    {!isActive && (
-                                                        <button
-                                                            type="button"
-                                                            className="settings-model-mini-btn"
-                                                            disabled={busy}
-                                                            onClick={() => action('select', { model }, `${model} is now active.`)}
-                                                        >
-                                                            Use
-                                                        </button>
-                                                    )}
-                                                    {isLoadedInMemory ? (
-                                                        <button
-                                                            type="button"
-                                                            className="settings-model-mini-btn"
-                                                            disabled={busy}
-                                                            onClick={() => action('unload', { model }, `${model} unloaded.`)}
-                                                            title="Free RAM/VRAM"
-                                                        >
-                                                            <Square size={10} /> Unload
-                                                        </button>
-                                                    ) : (
-                                                        <button
-                                                            type="button"
-                                                            className="settings-model-mini-btn"
-                                                            disabled={busy}
-                                                            onClick={() => action('load', { model }, `${model} loaded.`)}
-                                                            title="Pre-load into RAM/VRAM"
-                                                        >
-                                                            <Play size={10} /> Load
-                                                        </button>
-                                                    )}
-                                                    <button
-                                                        type="button"
-                                                        className="settings-model-delete-btn"
-                                                        disabled={busy || isDeleting}
-                                                        onClick={() => deleteModel(model)}
-                                                        aria-label={`Delete ${model}`}
-                                                    >
-                                                        <Trash2 size={12} />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                        </div>
-                    </AdvancedSection>
-                </>
-            )}
-
-            {status && (
-                <p className="settings-model-status" role="status">
-                    {status}
-                </p>
-            )}
-
-            {error && (
-                <p className="settings-model-error" role="alert">
-                    {error}
-                </p>
+                </div>
             )}
         </div>
     );

@@ -1030,7 +1030,7 @@ def try_single_period_total_sql(
     if not (is_sales or is_purchase or is_expense):
         return None
 
-    # Extract explicit YYYY-MM or bare month name (must be exactly 1 month)
+    # Extract explicit YYYY-MM, bare month name, or relative month phrase (must be exactly 1 period)
     explicit_months = _extract_months_from_question(question)
     if len(explicit_months) > 1:
         return None
@@ -1038,6 +1038,7 @@ def try_single_period_total_sql(
     target_year: Optional[int] = None
     target_month: Optional[int] = None
     month_label = ""
+    relative_mode: Optional[str] = None  # "last_month" | "this_month" | "latest_month"
     if len(explicit_months) == 1:
         yr_s, mo_s = explicit_months[0].split("-", 1)
         target_year, target_month = int(yr_s), int(mo_s)
@@ -1049,14 +1050,24 @@ def try_single_period_total_sql(
             mo_num = _MONTH_MAP[m.group(1).lower()]
             if mo_num not in found_mo:
                 found_mo.append(mo_num)
-        if len(found_mo) != 1:
+        if len(found_mo) == 1:
+            target_month = found_mo[0]
+            month_names = [
+                "", "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December",
+            ]
+            month_label = month_names[target_month]
+        elif len(found_mo) == 0:
+            if re.search(r"\b(last\s+month|previous\s+month|past\s+month|pichl[ae]y?\s+mahin[ae]y?|guzishta\s+mahin[ae]y?)\b", ql):
+                relative_mode = "last_month"
+            elif re.search(r"\b(this\s+month|current\s+month|is\s+mahin[ae]y?|iss\s+mahin[ae]y?|mojooda\s+mahin[ae]y?)\b", ql):
+                relative_mode = "this_month"
+            elif re.search(r"\b(latest\s+month|most\s+recent\s+month|akhri\s+mahin[ae]y?)\b", ql):
+                relative_mode = "latest_month"
+            else:
+                return None
+        else:
             return None
-        target_month = found_mo[0]
-        month_names = [
-            "", "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December",
-        ]
-        month_label = month_names[target_month]
 
     tables = schema_meta.get("tables") or []
     target = None
@@ -1092,7 +1103,39 @@ def try_single_period_total_sql(
         elif is_expense:
             where_clauses.append(f"LOWER(TRIM(\"{tt_col}\")) = 'expense'")
 
-    if target_year is not None:
+    relative_note = ""
+    if relative_mode is not None:
+        from datetime import date, timedelta
+        today = date.today()
+        this_ym = today.strftime("%Y-%m")
+        last_ym = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+        dmax_full = str(target.get("date_max") or "")
+        dmax_ym = dmax_full[:7] if len(dmax_full) >= 7 else ""
+        dmin_full = str(target.get("date_min") or "")
+
+        if relative_mode == "latest_month":
+            ym = dmax_ym or this_ym
+        elif relative_mode == "last_month":
+            if dmax_ym and dmax_ym < last_ym:
+                ym = dmax_ym
+                relative_note = (
+                    f"\n\n*Note: No records exist for calendar last month ({last_ym}); "
+                    f"selected data covers {dmin_full} to {dmax_full}, so showing the latest recorded month ({ym}).*"
+                )
+            else:
+                ym = last_ym
+        else:  # this_month
+            if dmax_ym and dmax_ym < this_ym:
+                ym = dmax_ym
+                relative_note = (
+                    f"\n\n*Note: No records exist for {this_ym}; "
+                    f"selected data covers {dmin_full} to {dmax_full}, so showing the latest recorded month ({ym}).*"
+                )
+            else:
+                ym = this_ym
+        where_clauses.append(f"strftime('%Y-%m', \"{date_col}\") = '{ym}'")
+        period_str = ym
+    elif target_year is not None:
         ym = f"{target_year:04d}-{target_month:02d}"
         where_clauses.append(f"strftime('%Y-%m', \"{date_col}\") = '{ym}'")
         period_str = ym
@@ -1158,6 +1201,7 @@ def try_single_period_total_sql(
         f"| {metric_label} | {total_f:,.2f} |\n"
         f"| Records | {rec_cnt:,} |\n\n"
         f"*Period: {period_disp} | Source: {source_names or target['table']}*"
+        f"{relative_note}"
     )
     return {
         "answer": ans,
