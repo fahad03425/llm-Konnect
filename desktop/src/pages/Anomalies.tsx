@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
     AlertTriangle,
     CheckCircle2,
@@ -16,6 +16,7 @@ import { useUser } from '../context/UserContext';
 import { apiFetch } from '../utils/api';
 import { getCustomDbGroups, type CustomDbGroup } from '../utils/dbGroups';
 import AnomalyDetailDrawer from '../components/anomaly/AnomalyDetailDrawer';
+import LiteStoreAlerts from '../components/lite/LiteStoreAlerts';
 import {
     type AnomalyFinding,
     type AnomalyScanResponse,
@@ -95,7 +96,7 @@ export default function Anomalies() {
 
     // Sync ?domain= URL parameter into UserContext cleanly
     useEffect(() => {
-        if ((urlDomain === 'pharmacy' || urlDomain === 'ecommerce' || urlDomain === 'finance') && urlDomain !== user.domain) {
+        if ((urlDomain === 'pharmacy' || urlDomain === 'ecommerce') && urlDomain !== user.domain) {
             setDomain(urlDomain);
         }
     }, [urlDomain, user.domain, setDomain]);
@@ -111,7 +112,7 @@ export default function Anomalies() {
             return;
         }
         let cancelled = false;
-        const targetDom = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce' || urlDomain === 'finance') ? urlDomain : user.domain;
+        const targetDom = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce') ? urlDomain : user.domain;
         setActiveReportId(urlReportId);
         setLoading(true);
         setError(null);
@@ -382,7 +383,7 @@ export default function Anomalies() {
             return;
         }
         if (!loading) {
-            const targetDom = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce' || urlDomain === 'finance') ? urlDomain : user.domain;
+            const targetDom = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce') ? urlDomain : user.domain;
             const qs = new URLSearchParams();
             qs.set('domain', targetDom);
             if (sourcePath) qs.set('source_path', sourcePath);
@@ -522,10 +523,9 @@ export default function Anomalies() {
         return sourcePath ? 'Ready' : 'No source';
     }, [loading, error, scanResult, sourcePath]);
 
-    // Redirect Lite users directly into the Lite review flow preserving query params
+    // Render dedicated Store Alerts page for Lite users
     if (appMode === 'lite') {
-        const qs = searchParams.toString();
-        return <Navigate to={qs ? `/?${qs}` : '/'} replace />;
+        return <LiteStoreAlerts />;
     }
 
     return (

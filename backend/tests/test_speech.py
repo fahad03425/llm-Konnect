@@ -274,6 +274,7 @@ def test_tts_detects_urdu_enforces_limits_and_handles_missing_voices(tmp_path):
         assert exc_no_en.value.status_code == 503
 
     with patch("app.speech.tts._is_online_tts_allowed", return_value=False), \
+         patch.object(tts, "find_piper_ur_models", return_value={}), \
          patch.object(tts, "find_mms_urdu_dir", return_value=None), \
          patch.object(tts, "find_espeak_binary", return_value=None):
         with pytest.raises(SpeechServiceError) as exc_no_ur:

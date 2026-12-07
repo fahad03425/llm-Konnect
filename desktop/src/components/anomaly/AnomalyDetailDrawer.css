@@ -468,6 +468,52 @@
     color: var(--text-secondary, #4d655e);
 }
 
+.anomaly-lite-action-box {
+    margin-top: 0.7rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background: var(--accent-container, #e6f4ea);
+    border: 1px solid var(--accent-border, #a8dab5);
+}
+
+.anomaly-lite-action-label {
+    display: block;
+    font-size: var(--text-size-meta);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--accent-text, #0d652d);
+    margin-bottom: 0.25rem;
+}
+
+.anomaly-lite-action-box p {
+    margin: 0;
+    font-size: var(--text-size-control);
+    color: var(--text-primary, #142b26);
+    line-height: 1.45;
+}
+
+.anomaly-lite-tech-details {
+    margin-top: 0.65rem;
+    font-size: var(--text-size-label);
+    color: var(--text-secondary, #4d655e);
+}
+
+.anomaly-lite-tech-details summary {
+    cursor: pointer;
+    font-weight: 600;
+    user-select: none;
+}
+
+.anomaly-lite-tech-details p {
+    margin: 0.45rem 0 0;
+    padding: 0.6rem 0.75rem;
+    border-radius: 8px;
+    background: var(--surface-container, #edf3ef);
+    border: 1px solid var(--border-color, #d9e4de);
+    line-height: 1.45;
+}
+
 @media (max-width: 560px) {
     .anomaly-drawer-header,
     .anomaly-drawer-body {

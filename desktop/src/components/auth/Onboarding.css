@@ -1,13 +1,13 @@
 /* ==========================================================================
-   Onboarding Modal Styles
+   Onboarding Modal Styles (Theme-Aware: Light default + Dark mode support)
    ========================================================================== */
 
 .onboarding-overlay {
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: rgba(10, 15, 29, 0.85);
-    backdrop-filter: blur(12px);
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(10px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -16,21 +16,21 @@
 }
 
 .onboarding-card {
-    background: #111827;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--surface, #ffffff);
+    border: 1px solid var(--border-color, #e2e8f0);
     border-radius: 16px;
     width: 100%;
     max-width: 780px;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 40px rgba(16, 185, 129, 0.1);
+    box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.04);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    color: #f3f4f6;
+    color: var(--text-primary, #0f172a);
 }
 
 .onboarding-header {
     padding: 2rem 2.5rem 1.25rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--border-color, #e2e8f0);
     position: relative;
 }
 
@@ -38,9 +38,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    background: rgba(16, 185, 129, 0.15);
-    color: #10b981;
-    border: 1px solid rgba(16, 185, 129, 0.3);
+    background: rgba(16, 185, 129, 0.1);
+    color: #059669;
+    border: 1px solid rgba(16, 185, 129, 0.28);
     padding: 0.25rem 0.75rem;
     border-radius: 9999px;
     font-size: var(--text-size-label);
@@ -53,14 +53,14 @@
 .onboarding-title {
     font-size: 1.65rem;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--text-primary, #0f172a);
     margin: 0 0 0.4rem;
     letter-spacing: -0.02em;
 }
 
 .onboarding-subtitle {
     font-size: var(--text-size-body);
-    color: #9ca3af;
+    color: var(--text-secondary, #475569);
     margin: 0;
     line-height: 1.5;
 }
@@ -79,16 +79,16 @@
     gap: 0.5rem;
     font-size: var(--text-size-label);
     font-weight: 500;
-    color: #6b7280;
+    color: var(--text-tertiary, #64748b);
 }
 
 .stepper-step.active {
-    color: #10b981;
+    color: #059669;
     font-weight: 600;
 }
 
 .stepper-step.completed {
-    color: #e5e7eb;
+    color: var(--text-primary, #0f172a);
 }
 
 .stepper-num {
@@ -99,28 +99,28 @@
     align-items: center;
     justify-content: center;
     font-size: var(--text-size-label);
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--surface-subtle, #f1f5f9);
     color: inherit;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--border-color, #cbd5e1);
 }
 
 .stepper-step.active .stepper-num {
     background: #10b981;
-    color: #0f172a;
+    color: #ffffff;
     border-color: #10b981;
     font-weight: 700;
 }
 
 .stepper-step.completed .stepper-num {
-    background: rgba(16, 185, 129, 0.2);
-    color: #10b981;
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
     border-color: #10b981;
 }
 
 .stepper-divider {
     flex: 1;
     height: 1px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--border-color, #e2e8f0);
 }
 
 .onboarding-body {
@@ -142,17 +142,18 @@
 .onboarding-label {
     font-size: var(--text-size-label);
     font-weight: 600;
-    color: #d1d5db;
+    color: var(--text-secondary, #334155);
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
 
 .onboarding-input {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #ffffff;
+    border: 1px solid var(--border-color, #cbd5e1);
     border-radius: 8px;
     padding: 0.75rem 1rem;
-    color: #ffffff;
+    color: #0f172a;
+    caret-color: #0f172a;
     font-size: var(--text-size-body);
     transition: all 0.2s;
     outline: none;
@@ -160,12 +161,14 @@
 
 .onboarding-input:focus {
     border-color: #10b981;
-    background: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    background: #ffffff;
+    color: #0f172a;
+    caret-color: #0f172a;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
 }
 
 .onboarding-input::placeholder {
-    color: #6b7280;
+    color: #94a3b8;
 }
 
 /* Niche Selection Grid in Onboarding */
@@ -176,8 +179,8 @@
 }
 
 .onboarding-niche-card {
-    background: rgba(255, 255, 255, 0.03);
-    border: 2px solid rgba(255, 255, 255, 0.08);
+    background: var(--surface-subtle, #f8fafc);
+    border: 2px solid var(--border-color, #e2e8f0);
     border-radius: 12px;
     padding: 1.25rem;
     cursor: pointer;
@@ -190,15 +193,15 @@
 }
 
 .onboarding-niche-card:hover {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.2);
+    background: var(--surface, #ffffff);
+    border-color: #94a3b8;
     transform: translateY(-2px);
 }
 
 .onboarding-niche-card.selected {
     background: rgba(16, 185, 129, 0.08);
     border-color: #10b981;
-    box-shadow: 0 0 20px rgba(16, 185, 129, 0.15);
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.14);
 }
 
 .onboarding-niche-top {
@@ -214,20 +217,20 @@
 .onboarding-niche-title {
     font-size: 1.05rem;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--text-primary, #0f172a);
 }
 
 .onboarding-niche-desc {
     font-size: var(--text-size-label);
-    color: #9ca3af;
+    color: var(--text-secondary, #475569);
     line-height: 1.45;
     margin: 0;
 }
 
 .onboarding-niche-tag {
     display: inline-block;
-    background: rgba(255, 255, 255, 0.06);
-    color: #9ca3af;
+    background: rgba(15, 23, 42, 0.06);
+    color: var(--text-secondary, #475569);
     font-size: var(--text-size-meta);
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
@@ -236,18 +239,18 @@
 }
 
 .onboarding-niche-card.selected .onboarding-niche-tag {
-    background: rgba(16, 185, 129, 0.2);
-    color: #34d399;
+    background: rgba(16, 185, 129, 0.16);
+    color: #047857;
 }
 
 /* Footer / Actions */
 .onboarding-footer {
     padding: 1.25rem 2.5rem 1.75rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--border-color, #e2e8f0);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: rgba(0, 0, 0, 0.2);
+    background: var(--surface-subtle, #f8fafc);
 }
 
 .btn-onboarding-next {
@@ -255,7 +258,7 @@
     align-items: center;
     gap: 0.5rem;
     background: #10b981;
-    color: #0f172a;
+    color: #ffffff;
     font-weight: 700;
     font-size: var(--text-size-body);
     padding: 0.75rem 1.5rem;
@@ -263,40 +266,40 @@
     border: none;
     cursor: pointer;
     transition: all 0.2s;
-    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28);
 }
 
 .btn-onboarding-next:hover {
-    background: #34d399;
+    background: #059669;
     transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.36);
 }
 
 .btn-onboarding-back {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    background: transparent;
-    color: #9ca3af;
+    background: var(--surface, #ffffff);
+    color: var(--text-secondary, #475569);
     font-size: var(--text-size-control);
     font-weight: 600;
     padding: 0.75rem 1rem;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--border-color, #cbd5e1);
     cursor: pointer;
     transition: all 0.2s;
 }
 
 .btn-onboarding-back:hover {
-    color: #ffffff;
-    border-color: rgba(255, 255, 255, 0.3);
-    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary, #0f172a);
+    border-color: #94a3b8;
+    background: var(--surface-subtle, #f1f5f9);
 }
 
 /* Summary Box */
 .onboarding-summary-box {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--surface-subtle, #f8fafc);
+    border: 1px solid var(--border-color, #e2e8f0);
     border-radius: 12px;
     padding: 1.5rem;
     display: flex;
@@ -309,7 +312,7 @@
     justify-content: space-between;
     align-items: center;
     font-size: var(--text-size-body);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid var(--border-color, #e2e8f0);
     padding-bottom: 0.75rem;
 }
 
@@ -319,16 +322,163 @@
 }
 
 .summary-label {
-    color: #9ca3af;
+    color: var(--text-secondary, #64748b);
     font-weight: 500;
 }
 
 .summary-val {
-    color: #ffffff;
+    color: var(--text-primary, #0f172a);
     font-weight: 600;
     display: flex;
     align-items: center;
     gap: 0.4rem;
+}
+
+/* ==========================================================================
+   Dark Theme Overrides
+   ========================================================================== */
+
+[data-theme="dark"] .onboarding-overlay {
+    background: rgba(10, 15, 29, 0.85);
+}
+
+[data-theme="dark"] .onboarding-card {
+    background: #111827;
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 40px rgba(16, 185, 129, 0.1);
+    color: #f3f4f6;
+}
+
+[data-theme="dark"] .onboarding-header {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .onboarding-badge {
+    background: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border-color: rgba(16, 185, 129, 0.3);
+}
+
+[data-theme="dark"] .onboarding-title {
+    color: #ffffff;
+}
+
+[data-theme="dark"] .onboarding-subtitle {
+    color: #9ca3af;
+}
+
+[data-theme="dark"] .stepper-step {
+    color: #6b7280;
+}
+
+[data-theme="dark"] .stepper-step.active {
+    color: #10b981;
+}
+
+[data-theme="dark"] .stepper-step.completed {
+    color: #e5e7eb;
+}
+
+[data-theme="dark"] .stepper-num {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="dark"] .stepper-step.active .stepper-num {
+    color: #0f172a;
+}
+
+[data-theme="dark"] .stepper-divider {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .onboarding-label {
+    color: #d1d5db;
+}
+
+[data-theme="dark"] .onboarding-input {
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    caret-color: #ffffff;
+}
+
+[data-theme="dark"] .onboarding-input:focus {
+    background: #1e293b;
+    border-color: #10b981;
+    color: #ffffff;
+    caret-color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+[data-theme="dark"] .onboarding-input::placeholder {
+    color: #6b7280;
+}
+
+[data-theme="dark"] .onboarding-niche-card {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .onboarding-niche-card:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+[data-theme="dark"] .onboarding-niche-title {
+    color: #ffffff;
+}
+
+[data-theme="dark"] .onboarding-niche-desc {
+    color: #9ca3af;
+}
+
+[data-theme="dark"] .onboarding-niche-tag {
+    background: rgba(255, 255, 255, 0.06);
+    color: #9ca3af;
+}
+
+[data-theme="dark"] .onboarding-niche-card.selected .onboarding-niche-tag {
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+}
+
+[data-theme="dark"] .onboarding-footer {
+    border-top-color: rgba(255, 255, 255, 0.08);
+    background: rgba(0, 0, 0, 0.2);
+}
+
+[data-theme="dark"] .btn-onboarding-next {
+    color: #0f172a;
+}
+
+[data-theme="dark"] .btn-onboarding-back {
+    background: transparent;
+    color: #9ca3af;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="dark"] .btn-onboarding-back:hover {
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .onboarding-summary-box {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .summary-row {
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .summary-label {
+    color: #9ca3af;
+}
+
+[data-theme="dark"] .summary-val {
+    color: #ffffff;
 }
 
 @keyframes fadeIn {

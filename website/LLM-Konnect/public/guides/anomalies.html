@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-PK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Find unusual transactions and check them against the original records.">
+  <title>Anomaly Detection | LLM-Konnect</title>
+  <link rel="icon" type="image/png" href="../assets/llm-konnect-icon.png">
+  <link rel="stylesheet" href="../assets/styles.css">
+  
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html"><img class="brand-mark" src="../assets/llm-konnect-icon.png" width="32" height="32" alt=""> LLM-Konnect</a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a href="../index.html#guides">Guides</a>
+        <a href="../index.html#features">Features</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap guide-main">
+  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html#features">Feature guides</a> <span aria-hidden="true">/</span> <span aria-current="page">Anomaly Detection</span></nav>
+  <header class="article-heading"><h1>Anomaly Detection</h1><p>Find unusual transactions and check them against the original records.</p></header>
+  <div class="guide-layout">
+    <nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#scan-the-right-data">Scan the right data</a></li><li><a href="#investigate-a-flagged-record">Investigate a flagged record</a></li></ul></nav>
+    <article class="guide-article">
+      <section id="scan-the-right-data"><h2>Scan the right data</h2><ol><li>Open <strong>Anomalies</strong> after importing the relevant dataset.</li><li>Use <strong>Scan scope filters</strong> to pick the source and period. Use the scan action to look for unusual records.</li><li>Use <strong>Display filters</strong> or search to narrow the results. Open a result and inspect its explanation and related evidence.</li></ol></section>
+      <section id="investigate-a-flagged-record"><h2>Investigate a flagged record</h2><p>A duplicate-looking pharmacy bill could be a repeated import or two rows from one bill. Compare the invoice ID, date, and line items with the POS. In Ecommerce, a large refund could be a valid return for several items. Compare the order, refunded quantities, and original total in Shopify or your store export. Treat a flag as a record to investigate.</p><p>If an expected result is missing, check the selected dates and source, then clear display filters and check whether the necessary IDs and amounts were imported.</p></section>
+      <nav class="related" aria-label="Related guides"><h2>Related guides</h2><ul><li><a href="setup.html">Setup</a></li><li><a href="pharmacy.html">Pharmacy Domain</a></li><li><a href="ecommerce.html">Ecommerce Domain</a></li></ul></nav>
+    </article>
+  </div>
+</main>
+  <footer class="site-footer"><div class="wrap footer-inner"><a class="brand" href="../index.html">LLM-Konnect</a><a href="../index.html#guides">Browse guides <span aria-hidden="true">↗</span></a></div></footer>
+</body>
+</html>

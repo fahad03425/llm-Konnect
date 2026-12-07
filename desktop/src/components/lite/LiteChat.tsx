@@ -50,8 +50,6 @@ export const LiteChat: React.FC = () => {
         sessions,
         isLoadingSessions,
         inferenceMode,
-        onlineProviderLabel,
-        onlineModel,
         fetchSources,
         fetchSessions,
         handleResumeSession,
@@ -302,13 +300,7 @@ export const LiteChat: React.FC = () => {
             'How much did we sell last week?',
             'Kaunsi dawa ka stock kam hai?'
         ]
-        : user.domain === 'finance'
-            ? [
-                'What is our total revenue, expenses, and EBITDA?',
-                'Are there any duplicate invoices in the ledger?',
-                'Break down operating expenses by category.'
-            ]
-            : commerceStarterPrompts;
+        : commerceStarterPrompts;
 
     const handlePromptClick = (promptText: string) => {
         void handleSend(promptText);
@@ -364,28 +356,6 @@ export const LiteChat: React.FC = () => {
                     >
                         Set Up Model
                     </button>
-                </div>
-            )}
-            {inferenceMode === 'online' && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '10px',
-                        padding: '8px 14px',
-                        marginBottom: '10px',
-                        borderRadius: '10px',
-                        border: '1px solid rgba(16, 185, 129, 0.3)',
-                        background: 'rgba(16, 185, 129, 0.08)',
-                        fontSize: 'var(--text-size-label)',
-                        color: 'var(--ink-primary)',
-                    }}
-                >
-                    <span>
-                        <strong>Online Cloud AI Active:</strong> {onlineProviderLabel}
-                        {onlineModel ? ` (${onlineModel})` : ''}
-                    </span>
                 </div>
             )}
             {/* Top Bar Actions: Sleek Unified Source Picker on left, Past Chats + New Question on right */}
@@ -778,9 +748,7 @@ export const LiteChat: React.FC = () => {
                         placeholder={
                             isPharmacy
                                 ? "Ask about medicine expiry, sales, stock, or bills (English or Roman Urdu)..."
-                                : user.domain === 'finance'
-                                    ? "Ask about Tally ledgers, invoices, expenses, EBITDA, or duplicate bills..."
-                                    : "Ask about orders, products, refunds, or dispatch..."
+                                : "Ask about orders, products, refunds, or dispatch..."
                         }
                         className="lite-chat-input"
                         style={{

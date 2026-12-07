@@ -1,10 +1,8 @@
 import { useUser } from '../../context/UserContext';
-import { useChat } from '../../context/ChatContext';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
     Send,
     ShieldCheck,
-    Cloud,
     FileText,
     Globe,
     X,
@@ -210,7 +208,6 @@ export const Composer = React.memo(({
     inputRef
 }: ComposerProps) => {
     const { user: { domain } } = useUser();
-    const { inferenceMode, onlineProviderLabel, onlineModel } = useChat();
     const isEcommerce = domain === 'ecommerce';
     const [isOpen, setIsOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -909,16 +906,7 @@ export const Composer = React.memo(({
             />
             <div className="chat-footer">
                 <div className="footer-item">
-                    {inferenceMode === 'online' ? (
-                        <>
-                            <Cloud size={12} /> Cloud AI · {onlineProviderLabel}
-                            {onlineModel ? ` (${onlineModel})` : ''}
-                        </>
-                    ) : (
-                        <>
-                            <ShieldCheck size={12} /> Local AI · 100% offline &amp; private
-                        </>
-                    )}
+                    <ShieldCheck size={12} /> Local AI · 100% offline &amp; private
                 </div>
             </div>
         </div>

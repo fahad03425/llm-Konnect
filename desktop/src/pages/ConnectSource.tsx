@@ -297,7 +297,7 @@ function ConnectSourceContent() {
 
     // ── Guard domain-specific source types ─────────────────────────
     useEffect(() => {
-        if ((domain === 'pharmacy' || domain === 'finance') && sourceType === 'shopify') {
+        if (domain === 'pharmacy' && sourceType === 'shopify') {
             resetConnectSession('file');
         } else if (domain === 'ecommerce' && sourceType === 'tally') {
             resetConnectSession('file');
@@ -1417,7 +1417,7 @@ function ConnectSourceContent() {
                         >
                             <Folder size={14} /> Folder Sync
                         </button>
-                        {(domain === 'pharmacy' || domain === 'finance') && (
+                        {domain === 'pharmacy' && (
                             <button
                                 type="button"
                                 className={`source-tab-btn ${sourceType === 'tally' ? 'active' : ''}`}

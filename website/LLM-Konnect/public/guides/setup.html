@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-PK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Install LLM-Konnect, create your local account, and bring in your first records.">
+  <title>Setup | LLM-Konnect</title>
+  <link rel="icon" type="image/png" href="../assets/llm-konnect-icon.png">
+  <link rel="stylesheet" href="../assets/styles.css">
+  
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html"><img class="brand-mark" src="../assets/llm-konnect-icon.png" width="32" height="32" alt=""> LLM-Konnect</a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a href="../index.html#guides">Guides</a>
+        <a href="../index.html#features">Features</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap guide-main">
+  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html#guides">Guides</a> <span aria-hidden="true">/</span> <span aria-current="page">Setup</span></nav>
+  <header class="article-heading"><h1>Setup</h1><p>Install LLM-Konnect, create your local account, and bring in your first records.</p></header>
+  <div class="guide-layout">
+    <nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#install-on-windows">Install on Windows</a></li><li><a href="#create-and-recover-your-account">Create and recover your account</a></li><li><a href="#choose-your-workspace-and-ai-mode">Choose your workspace and AI mode</a></li><li><a href="#import-excel-or-csv">Import Excel or CSV</a></li><li><a href="#connect-a-database">Connect a database</a></li><li><a href="#validate-finish-and-check-the-import">Validate, finish, and check the import</a></li></ul></nav>
+    <article class="guide-article">
+      <section id="install-on-windows"><h2>Install on Windows</h2><p>Download the Windows installer from the homepage when it becomes available. Open the setup file, follow the installer, then launch <strong>LLM-Konnect</strong> from the Start menu. If you use a shop computer managed by someone else, ask the person who manages it to install the app.</p></section>
+      <section id="create-and-recover-your-account"><h2>Create and recover your account</h2><ol><li>Choose <strong>Create Local Account</strong>, enter and confirm a master password, and follow the checks shown under the password fields.</li><li>Click <strong>Generate Recovery Key</strong>. Save the key somewhere private, such as a password manager, before you finish setup. You will need it if you forget your password.</li><li>When you reopen the app, enter your master password. If you forget it, use the recovery option on the sign-in screen and enter the saved key.</li></ol></section>
+      <section id="choose-your-workspace-and-ai-mode"><h2>Choose your workspace and AI mode</h2><p>Follow the welcome screens, enter the profile details requested, and select the business domain that matches your records. Pharmacy and Ecommerce have different dashboards and reports.</p><p>Choose local AI if you want AI to run on your computer. It requires a running Ollama installation and a model available on the computer. Online AI requires an internet connection and the credentials requested by your chosen provider. See <a href="ai-settings.html">AI settings</a> for the checks to run before your first question.</p></section>
+      <section id="import-excel-or-csv"><h2>Import Excel or CSV</h2><ol><li>Export a small file from your POS or store. Put column names in the first row and keep one kind of record per sheet. For example, use a sheet for sales and a separate one for stock.</li><li>Open <strong>Connect Source</strong>, choose the file option, and upload your CSV or Excel file. Pick the relevant sheet if prompted.</li><li>In <strong>Preview Data</strong>, check a few dates, amounts, and IDs against your original. Then open <strong>Column Mapping</strong> to tell the app what the columns mean. For example, match <code>Bill No</code> to the invoice identifier.</li><li>Set the date format to day-first if <code>06/12/2026</code> means 6 December. Where offered, select the Pakistan reporting timezone and PKR currency if appropriate. Choose what each row represents before continuing.</li></ol><figure><a href="../assets/schema-mapping-editor.png"><img src="../assets/schema-mapping-editor.png" alt="Desktop schema mapping editor showing source columns and the fields they map to" loading="lazy"></a><figcaption>An example of the desktop mapping editor with demo fields. Select the image to see the column labels at full size.</figcaption></figure></section>
+      <section id="connect-a-database"><h2>Connect a database</h2><ol><li>Ask the person who manages the database for the engine, server name or address, database name, port if needed, and a read-only login. For a local database file, ask for its path and the type of database it contains.</li><li>In <strong>Connect Source</strong>, choose the matching source. The database wizard includes MS SQL Server, PostgreSQL, and MySQL or MariaDB. The local-source scan can also identify supported SQLite or StarDB files and SQL Server MDF files.</li><li>Enter the connection details or scan the local path where applicable. Test or connect, then select the table or view with the records you want. Ask your database administrator for a read-only query if the records need to be combined.</li><li>Preview the records and continue through the same mapping and validation steps as a file upload.</li></ol><p>If your source is Tally, choose its ODBC option, enter the data source name provided by your administrator, pick the collection such as sales vouchers, and use <strong>Test Connection</strong> before importing. For Shopify, see the <a href="ecommerce.html#connect-shopify">Ecommerce connection steps</a>.</p></section>
+      <section id="validate-finish-and-check-the-import"><h2>Validate, finish, and check the import</h2><ol><li>Use <strong>Normalize Data</strong> where shown to put dates and numbers in a consistent format. Run validation and read the result.</li><li>Fix blocking issues in the mapping or the original file. Review warnings before proceeding, especially missing IDs, wrong date order, or mismatched totals.</li><li>Select <strong>Ingest into Knowledge Base</strong> when the data is ready. The Knowledge Base is the collection the app searches when it answers your questions.</li><li>Check the source in <strong>Uploaded Files</strong> and confirm the domain, data period, and a familiar total on the dashboard or in chat.</li></ol><p>If a file previews correctly but the totals look wrong, check whether the same invoice or order total repeats on every item row. Return to the mapping and check what one row represents.</p></section>
+      <nav class="related" aria-label="Related guides"><h2>Related guides</h2><ul><li><a href="pharmacy.html">Pharmacy Domain</a></li><li><a href="ecommerce.html">Ecommerce Domain</a></li><li><a href="ai-settings.html">AI Settings</a></li></ul></nav>
+    </article>
+  </div>
+</main>
+  <footer class="site-footer"><div class="wrap footer-inner"><a class="brand" href="../index.html">LLM-Konnect</a><a href="../index.html#guides">Browse guides <span aria-hidden="true">↗</span></a></div></footer>
+</body>
+</html>

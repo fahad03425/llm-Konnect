@@ -29,8 +29,6 @@ function ProChatbot() {
         models,
         activeModel,
         inferenceMode,
-        onlineProviderLabel,
-        onlineModel,
         handleModelChange,
         handleNewChat,
         handleResumeSession,
@@ -190,13 +188,15 @@ function ProChatbot() {
                 <div className="chat-header">
                     <div className="chat-model">
                         {inferenceMode === 'online' ? (
-                            <span
+                            <select
                                 className="model-select-dropdown"
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'default' }}
-                                title="Online Cloud AI Mode active"
+                                value="llm-konnect-ai"
+                                onChange={() => {}}
+                                aria-label="AI model"
+                                title="LLM-Konnect AI"
                             >
-                                ☁️ Cloud AI · {onlineProviderLabel}{onlineModel ? ` (${onlineModel})` : ''}
-                            </span>
+                                <option value="llm-konnect-ai">LLM-Konnect Custom Model</option>
+                            </select>
                         ) : (
                             <select
                                 className="model-select-dropdown"
@@ -270,9 +270,7 @@ function ProChatbot() {
                             <p>
                                 {user.domain === 'ecommerce' && selectedFileIds.length === 0
                                     ? 'Select one or more e-commerce sources below to start asking grounded questions.'
-                                    : inferenceMode === 'online'
-                                        ? `Ask questions across your connected datasets and documents with ${onlineProviderLabel} Cloud AI.`
-                                        : 'Ask questions across your connected datasets and documents with local AI.'}
+                                    : 'Ask questions across your connected datasets and documents with local AI.'}
                             </p>
                             {effectiveChips.length > 0 && (
                                 <SuggestionChips

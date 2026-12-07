@@ -138,6 +138,10 @@ export function validateRecoveryKeyFormat(input: string): boolean {
 export interface PasswordValidationResult {
     isValid: boolean;
     hasMinLength: boolean;
+    hasUppercase: boolean;
+    hasLowercase: boolean;
+    hasNumber: boolean;
+    hasSpecialChar: boolean;
     isNotCommon: boolean;
     passwordsMatch: boolean;
     entropyBits: number;
@@ -147,30 +151,47 @@ export interface PasswordValidationResult {
 export function validatePasswordInput(password: string, confirmPassword?: string): PasswordValidationResult {
     const norm = normalizePassword(password);
     const hasMinLength = norm.length >= 8;
+    const hasUppercase = /[A-Z]/.test(norm);
+    const hasLowercase = /[a-z]/.test(norm);
+    const hasNumber = /[0-9]/.test(norm);
+    const hasSpecialChar = /[^A-Za-z0-9\s]/.test(norm);
     const isNotCommon = !COMMON_PASSWORDS_BLOCKLIST.has(norm.toLowerCase());
     const passwordsMatch = confirmPassword !== undefined ? norm === normalizePassword(confirmPassword) : true;
 
-    // Estimate entropy
+    // Estimate entropy (penalize single-character repetition like "........" or "########")
+    const uniqueChars = new Set(norm).size;
     let poolSize = 0;
-    if (/[a-z]/.test(norm)) poolSize += 26;
-    if (/[A-Z]/.test(norm)) poolSize += 26;
-    if (/[0-9]/.test(norm)) poolSize += 10;
-    if (/[^a-zA-Z0-9]/.test(norm)) poolSize += 33;
+    if (hasLowercase) poolSize += 26;
+    if (hasUppercase) poolSize += 26;
+    if (hasNumber) poolSize += 10;
+    if (hasSpecialChar) poolSize += 33;
     if (poolSize === 0) poolSize = 10;
 
-    const entropyBits = Math.floor(norm.length * Math.log2(poolSize));
+    const effectiveLen = uniqueChars <= 2 ? Math.min(norm.length, uniqueChars) : norm.length;
+    const entropyBits = Math.floor(effectiveLen * Math.log2(poolSize));
+
+    const meetsComplexity = hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecialChar && isNotCommon;
 
     let strengthLabel: 'Too Weak' | 'Weak' | 'Fair' | 'Strong' | 'Very Strong' = 'Too Weak';
-    if (entropyBits >= 80) strengthLabel = 'Very Strong';
-    else if (entropyBits >= 60) strengthLabel = 'Strong';
-    else if (entropyBits >= 45) strengthLabel = 'Fair';
-    else if (entropyBits >= 30) strengthLabel = 'Weak';
+    if (!meetsComplexity) {
+        strengthLabel = norm.length >= 6 && uniqueChars >= 4 ? 'Weak' : 'Too Weak';
+    } else if (entropyBits >= 80) {
+        strengthLabel = 'Very Strong';
+    } else if (entropyBits >= 60) {
+        strengthLabel = 'Strong';
+    } else {
+        strengthLabel = 'Fair';
+    }
 
-    const isValid = hasMinLength && isNotCommon && passwordsMatch;
+    const isValid = meetsComplexity && passwordsMatch;
 
     return {
         isValid,
         hasMinLength,
+        hasUppercase,
+        hasLowercase,
+        hasNumber,
+        hasSpecialChar,
         isNotCommon,
         passwordsMatch,
         entropyBits,

@@ -98,17 +98,6 @@ const WEEKLY_SECTIONS_ECOMMERCE = [
     { id: 'weekly_seasonal_trend', label: '8. Weekly Trajectory & Growth', icon: TrendingUp, desc: 'Week-over-week sales trajectory & forward forecast' },
 ];
 
-const WEEKLY_SECTIONS_FINANCE = [
-    { id: 'revenue_inflows', label: '1. Revenue & Inflows', icon: TrendingUp, desc: 'Gross billed revenue, receipts & customer invoicing' },
-    { id: 'operating_expenses', label: '2. Operating Expenses', icon: Layers, desc: 'Expense breakdown across payroll, rent, SaaS & vendors' },
-    { id: 'ebitda_margins', label: '3. EBITDA & Net Margin', icon: Percent, desc: 'Operating surplus, gross margin & expense ratio' },
-    { id: 'duplicate_invoice_audit', label: '4. Duplicate Invoice Audit', icon: AlertTriangle, desc: 'Statistical collision & duplicate billing flags' },
-    { id: 'tax_compliance', label: '5. Tax & GST Summary', icon: CreditCard, desc: 'Recorded GST/VAT & withholding ledger totals' },
-    { id: 'refunds_credit_notes', label: '6. Refunds & Credit Notes', icon: RotateCcw, desc: 'Sales returns, reversals & credit note exposure' },
-    { id: 'payment_mode_mix', label: '7. Settlement & Bank Mix', icon: BellRing, desc: 'Bank transfer, cheque, corporate card & cash mix' },
-    { id: 'cashflow_trajectory', label: '8. Cash-Flow Trajectory', icon: Sparkles, desc: 'Period-over-period cash-flow & forward forecast' },
-];
-
 function ProWeeklyReport() {
     const { user, activeDomainMeta } = useUser();
     const { activePath } = useFilePath();
@@ -142,7 +131,6 @@ function ProWeeklyReport() {
     } = useReport();
 
     const [inferenceMode, setInferenceMode] = useState<'offline' | 'online'>('offline');
-    const [onlineModelName, setOnlineModelName] = useState<string>('');
 
     useEffect(() => {
         let cancelled = false;
@@ -153,7 +141,6 @@ function ProWeeklyReport() {
                 const data = await res.json();
                 const mode = (data.readiness?.mode || data.online?.mode || 'offline') === 'online' ? 'online' : 'offline';
                 setInferenceMode(mode);
-                setOnlineModelName(data.readiness?.online?.model || data.online?.model || '');
             } catch { /* non-blocking */ }
         };
         void loadMode();
@@ -168,9 +155,7 @@ function ProWeeklyReport() {
     const weeklySections =
         user.domain === 'ecommerce'
             ? WEEKLY_SECTIONS_ECOMMERCE
-            : user.domain === 'finance'
-                ? WEEKLY_SECTIONS_FINANCE
-                : WEEKLY_SECTIONS_PHARMACY;
+            : WEEKLY_SECTIONS_PHARMACY;
 
     // Local list of files from backend
     const [availableFiles, setAvailableFiles] = useState<FileOption[]>([]);
@@ -464,13 +449,9 @@ function ProWeeklyReport() {
                             <h1 className="re-title">{activeDomainMeta.name} Dynamic Report</h1>
                         </div>
                         <p className="re-subtitle">
-                            {inferenceMode === 'online'
-                                ? `Online AI (${onlineModelName || 'Cloud LLM'}) dynamically structures sections, cross-metric diagnostics, and strategic owner action plans from verified figures.`
-                                : user.domain === 'ecommerce'
-                                    ? 'Schema-adaptive local BI across gross-to-net waterfall, SKU refund offenders, retention, fulfillment, and merchandising.'
-                                    : user.domain === 'finance'
-                                        ? 'Schema-adaptive local BI across revenue inflows, operating expenses, EBITDA margins, duplicate invoice audits, and Tally ledgers.'
-                                        : 'Schema-adaptive local BI prioritizing expiry action queues, stockouts, ABC working capital, category margins, and receivables.'}
+                            {user.domain === 'ecommerce'
+                                ? 'Schema-adaptive local BI across gross-to-net waterfall, SKU refund offenders, retention, fulfillment, and merchandising.'
+                                : 'Schema-adaptive local BI prioritizing expiry action queues, stockouts, ABC working capital, category margins, and receivables.'}
                         </p>
                     </div>
                 </div>
@@ -609,7 +590,7 @@ function ProWeeklyReport() {
 
                     {inferenceMode === 'online' && (
                         <div className="re-form-group">
-                            <label className="re-label">Online AI Focus Guidance (Optional)</label>
+                            <label className="re-label">Focus Guidance (Optional)</label>
                             <textarea
                                 className="re-input"
                                 rows={2}
@@ -630,9 +611,7 @@ function ProWeeklyReport() {
                         <label className="re-label">
                             {user.domain === 'ecommerce'
                                 ? 'Store / Brand Name'
-                                : user.domain === 'finance'
-                                    ? 'Company / Firm Name'
-                                    : 'Pharmacy Name'}
+                                : 'Pharmacy Name'}
                         </label>
                         <input
                             type="text"
@@ -640,9 +619,7 @@ function ProWeeklyReport() {
                             placeholder={
                                 user.domain === 'ecommerce'
                                     ? 'e.g. Urban Stitch Outfitters'
-                                    : user.domain === 'finance'
-                                        ? 'e.g. Crescent Ledger & Advisory'
-                                        : 'e.g. Fazal Din & Sons Pharmacy'
+                                    : 'e.g. Fazal Din & Sons Pharmacy'
                             }
                             value={businessName}
                             onChange={(e) => setBusinessName(e.target.value)}

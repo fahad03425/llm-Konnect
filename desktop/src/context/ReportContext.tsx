@@ -172,9 +172,7 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     const [weeklyBusinessName, setWeeklyBusinessName] = useState<string>(() =>
         user?.domain === 'ecommerce'
             ? 'Urban Stitch Outfitters'
-            : user?.domain === 'finance'
-                ? 'Crescent Ledger & Advisory'
-                : 'Fazal Din & Sons Pharmacy'
+            : 'Fazal Din & Sons Pharmacy'
     );
     const [weeklyFormatPdf, setWeeklyFormatPdf] = useState<boolean>(true);
     const [weeklyFormatHtml, setWeeklyFormatHtml] = useState<boolean>(true);
@@ -230,9 +228,7 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         setWeeklyBusinessName(
             user?.domain === 'ecommerce'
                 ? 'Urban Stitch Outfitters'
-                : user?.domain === 'finance'
-                    ? 'Crescent Ledger & Advisory'
-                    : 'Fazal Din & Sons Pharmacy'
+                : 'Fazal Din & Sons Pharmacy'
         );
     }, [user.domain, SESSION_KEY_WEEKLY, SESSION_KEY_EXPORT, SESSION_KEY_WEEKLY_SOURCE]);
 
@@ -278,8 +274,6 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         if (defaults.includes(weeklyBusinessName)) {
             if (user?.domain === 'ecommerce') {
                 setWeeklyBusinessName(user?.organization || 'Urban Stitch Outfitters');
-            } else if (user?.domain === 'finance') {
-                setWeeklyBusinessName(user?.organization || 'Crescent Ledger & Advisory');
             } else {
                 setWeeklyBusinessName('Fazal Din & Sons Pharmacy');
             }
@@ -309,9 +303,7 @@ export const ReportProvider: React.FC<{ children: ReactNode }> = ({ children }) 
             const currentDomain = user?.domain || 'pharmacy';
             const defaultBiz = currentDomain === 'ecommerce'
                 ? (user?.organization ? `${user.organization} - E-Commerce Weekly Report` : 'E-Commerce Weekly Store Performance Report')
-                : currentDomain === 'finance'
-                    ? (user?.organization ? `${user.organization} - Financial Audit Report` : 'SME Financial & Ledger Audit Report')
-                    : (weeklyBusinessName || 'Pharmacy Weekly Executive Report');
+                : (weeklyBusinessName || 'Pharmacy Weekly Executive Report');
 
             const payload = {
                 file_path: fileToUse,

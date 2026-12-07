@@ -516,8 +516,8 @@ export default function OnboardingModal() {
                                 style={{
                                     padding: '0.8rem 0.9rem',
                                     borderRadius: '8px',
-                                    border: '1px solid rgba(148, 163, 184, 0.22)',
-                                    background: 'rgba(15, 23, 42, 0.45)',
+                                    border: '1px solid var(--border-color, #e2e8f0)',
+                                    background: 'var(--surface-subtle, #f8fafc)',
                                 }}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.4rem' }}>
@@ -532,10 +532,10 @@ export default function OnboardingModal() {
                                             display: 'inline-flex',
                                             alignItems: 'center',
                                             gap: '0.3rem',
-                                            background: 'rgba(255,255,255,0.06)',
-                                            border: '1px solid rgba(255,255,255,0.14)',
+                                            background: 'var(--surface, #ffffff)',
+                                            border: '1px solid var(--border-color, #cbd5e1)',
                                             borderRadius: '6px',
-                                            color: '#e2e8f0',
+                                            color: 'var(--text-primary, #0f172a)',
                                             padding: '0.25rem 0.55rem',
                                             fontSize: 'var(--text-size-meta)',
                                             cursor: 'pointer',
@@ -573,7 +573,7 @@ export default function OnboardingModal() {
                                     </div>
                                 </div>
 
-                                <p style={{ margin: '0 0 0.65rem 0', fontSize: 'var(--text-size-label)', lineHeight: 1.45, color: '#d1d5db' }}>
+                                <p style={{ margin: '0 0 0.65rem 0', fontSize: 'var(--text-size-label)', lineHeight: 1.45, color: 'var(--text-secondary, #475569)' }}>
                                     {hw?.recommendation_reason ||
                                         `We recommend ${recommendedModel} for your computer so local chat and report narration run smoothly.`}
                                 </p>
@@ -663,8 +663,8 @@ export default function OnboardingModal() {
                                     gap: '0.65rem',
                                     padding: '0.75rem 0.85rem',
                                     borderRadius: '8px',
-                                    background: 'rgba(255, 255, 255, 0.03)',
-                                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                                    background: 'var(--surface-subtle, #f8fafc)',
+                                    border: '1px solid var(--border-color, #e2e8f0)',
                                     fontSize: 'var(--text-size-meta)',
                                 }}
                             >
@@ -672,7 +672,7 @@ export default function OnboardingModal() {
                                     <div style={{ fontWeight: 600, color: '#10b981', marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                                         <ShieldCheck size={13} /> Available Without a Model
                                     </div>
-                                    <ul style={{ margin: 0, paddingLeft: '1.1rem', lineHeight: 1.45, color: '#d1d5db' }}>
+                                    <ul style={{ margin: 0, paddingLeft: '1.1rem', lineHeight: 1.45, color: 'var(--text-secondary, #475569)' }}>
                                         {featuresWithoutModel.map(item => (
                                             <li key={item}>{item}</li>
                                         ))}
@@ -682,7 +682,7 @@ export default function OnboardingModal() {
                                     <div style={{ fontWeight: 600, color: chatModelReady ? '#10b981' : '#f59e0b', marginBottom: '0.25rem' }}>
                                         {chatModelReady ? '✓ Ready with Local AI Model' : 'Requires Local AI Model Setup'}
                                     </div>
-                                    <ul style={{ margin: 0, paddingLeft: '1.1rem', lineHeight: 1.45, color: '#d1d5db' }}>
+                                    <ul style={{ margin: 0, paddingLeft: '1.1rem', lineHeight: 1.45, color: 'var(--text-secondary, #475569)' }}>
                                         {featuresRequiringSetup.map(item => (
                                             <li key={item}>{item}</li>
                                         ))}
@@ -723,7 +723,7 @@ export default function OnboardingModal() {
                                 </div>
                             </div>
 
-                            <div style={{ background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '8px', padding: '1rem', fontSize: 'var(--text-size-control)', color: '#d1d5db', lineHeight: 1.5 }}>
+                            <div style={{ background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.24)', borderRadius: '8px', padding: '1rem', fontSize: 'var(--text-size-control)', color: 'var(--text-primary, #0f172a)', lineHeight: 1.5 }}>
                                 ✨ <strong>Tailored Workspace Ready:</strong> Connect Source, Knowledge Base indexing, Dashboard metrics, and AI queries will now operate automatically in <strong>{domainMeta.name}</strong> mode. You can switch domains or manage models anytime in Settings.
                             </div>
                         </div>

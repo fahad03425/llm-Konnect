@@ -208,6 +208,22 @@ export const FirstRunSetup: React.FC = () => {
                                 {validation.hasMinLength ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
                                 <span>Minimum 8 characters long</span>
                             </div>
+                            <div className={`auth-check-item ${validation.hasUppercase ? 'passed' : ''}`}>
+                                {validation.hasUppercase ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
+                                <span>At least 1 uppercase letter (A–Z)</span>
+                            </div>
+                            <div className={`auth-check-item ${validation.hasLowercase ? 'passed' : ''}`}>
+                                {validation.hasLowercase ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
+                                <span>At least 1 lowercase letter (a–z)</span>
+                            </div>
+                            <div className={`auth-check-item ${validation.hasNumber ? 'passed' : ''}`}>
+                                {validation.hasNumber ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
+                                <span>At least 1 number (0–9)</span>
+                            </div>
+                            <div className={`auth-check-item ${validation.hasSpecialChar ? 'passed' : ''}`}>
+                                {validation.hasSpecialChar ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
+                                <span>At least 1 special character (!@#$%^&amp;*)</span>
+                            </div>
                             <div className={`auth-check-item ${validation.passwordsMatch && confirmPassword.length > 0 ? 'passed' : ''}`}>
                                 {validation.passwordsMatch && confirmPassword.length > 0 ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
                                 <span>Passwords match exactly</span>

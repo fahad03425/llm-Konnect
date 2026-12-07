@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
     LayoutDashboard,
+    ShieldAlert,
     UploadCloud,
     FolderTree,
     MessageSquare,
@@ -59,7 +60,7 @@ export const LiteRail: React.FC = () => {
                     </button>
                 </div>
 
-                {/* Navigation Items (Order: Home -> Add Data -> My Data -> Ask -> Weekly Report) */}
+                {/* Navigation Items (Order: Home -> Add Data -> My Data -> Ask -> Store Alerts -> Weekly Report) */}
                 <nav id="lite-workspace-navigation" className="nav-menu lite-nav-menu">
                     <NavLink
                         to="/"
@@ -96,6 +97,15 @@ export const LiteRail: React.FC = () => {
                     >
                         <MessageSquare size={20} />
                         <span>Ask</span>
+                    </NavLink>
+
+                    <NavLink
+                        to="/anomalies"
+                        title="Store Alerts"
+                        className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                    >
+                        <ShieldAlert size={20} />
+                        <span>Store Alerts</span>
                     </NavLink>
 
                     <NavLink

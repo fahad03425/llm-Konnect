@@ -11,6 +11,7 @@ import { useReport } from '../../context/ReportContext';
 
 const ROUTE_TITLES: Record<string, string> = {
     '/': 'Home',
+    '/anomalies': 'Store Alerts',
     '/connect': 'Add Data',
     '/files': 'My Data',
     '/chat': 'Ask',
@@ -26,11 +27,7 @@ export const LiteTopBar: React.FC = () => {
     const isPharmacy = user.domain === 'pharmacy';
     const shopName =
         user.organization ||
-        (isPharmacy
-            ? 'Rehman Pharmacy'
-            : user.domain === 'finance'
-                ? 'Crescent Ledger & Advisory'
-                : 'Gul Online Store');
+        (isPharmacy ? 'Rehman Pharmacy' : 'Gul Online Store');
 
     return (
         <header className="lite-topbar">

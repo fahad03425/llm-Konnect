@@ -96,11 +96,10 @@ export const SpeechSettings: React.FC = () => {
                         <label className="settings-label">Spoken Language</label>
                         <select
                             className="settings-input"
-                            value={stt?.selected_language || 'auto'}
+                            value={stt?.selected_language === 'ur' ? 'ur' : 'en'}
                             disabled={saving}
                             onChange={e => void handleLanguageChange(e.target.value as SpeechLanguage)}
                         >
-                            <option value="auto">Auto (English &amp; Urdu)</option>
                             <option value="en">English</option>
                             <option value="ur">Urdu (Roman Urdu)</option>
                         </select>

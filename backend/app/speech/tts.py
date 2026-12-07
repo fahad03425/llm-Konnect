@@ -51,22 +51,50 @@ EDGE_URDU_VOICES: List[Dict[str, str]] = [
 EDGE_URDU_VOICE_BY_NAME: Dict[str, Dict[str, str]] = {v["name"]: v for v in EDGE_URDU_VOICES}
 DEFAULT_EDGE_URDU_VOICE = "ur-PK-UzmaNeural"
 
-# Lightweight fallback Roman Urdu -> Urdu script map (used only if online LLM transliteration is unavailable)
+# Lightweight fallback Roman Urdu -> Urdu script map (used for offline Piper Urdu & when online LLM transliteration is unavailable)
 _ROMAN_TO_URDU_FALLBACK: Dict[str, str] = {
-    "aap": "آپ", "aapki": "آپ کی", "aapka": "آپ کا", "aapke": "آپ کے",
-    "hai": "ہے", "hain": "ہیں", "hoon": "ہوں", "hun": "ہوں",
-    "tha": "تھا", "thi": "تھی", "the": "تھے", "raha": "رہا", "rahi": "رہی", "rahe": "رہے",
-    "ka": "کا", "ki": "کی", "ke": "کے", "ko": "کو", "se": "سے", "mein": "میں", "par": "پر", "pe": "پہ",
+    "aap": "آپ", "aapki": "آپ کی", "aapka": "آپ کا", "aapke": "آپ کے", "aapko": "آپ کو",
+    "hum": "ہم", "humara": "ہمارا", "humari": "ہماری", "humare": "ہمارے", "mera": "میرا", "meri": "میری", "mere": "میرے",
+    "hai": "ہے", "hain": "ہیں", "hoon": "ہوں", "hun": "ہوں", "ho": "ہو",
+    "tha": "تھا", "thi": "تھی", "the": "تھے", "thay": "تھے",
+    "raha": "رہا", "rahi": "رہی", "rahe": "رہے", "rahay": "رہے",
+    "hoga": "ہوگا", "hogi": "ہوگی", "honge": "ہوں گے", "hua": "ہوا", "hui": "ہوئی", "hue": "ہوئے",
+    "ka": "کا", "ki": "کی", "ke": "کے", "ko": "کو", "se": "سے", "say": "سے",
+    "mein": "میں", "main": "میں", "me": "میں", "par": "پر", "pe": "پہ", "per": "پر",
     "aur": "اور", "ya": "یا", "lekin": "لیکن", "magar": "مگر", "bhi": "بھی", "hi": "ہی", "tak": "تک",
-    "ye": "یہ", "yeh": "یہ", "wo": "وہ", "woh": "وہ", "is": "اس", "in": "ان", "un": "ان",
-    "sab": "سب", "sabse": "سب سے", "zyada": "زیادہ", "ziyada": "زیادہ", "kam": "کم", "kul": "کل",
-    "bikri": "بکری", "farokht": "فروخت", "munafa": "منافع", "nuqsan": "نقصان", "qeemat": "قیمت",
-    "tadad": "تعداد", "dawa": "دوا", "dawai": "دوائی", "dawaiyan": "دوائیاں", "rupay": "روپے",
-    "nahi": "نہیں", "nahin": "نہیں", "haan": "ہاں", "ji": "جی", "kya": "کیا", "kyun": "کیوں",
-    "kaise": "کیسے", "liye": "لیے", "pehle": "پہلے", "baad": "بعد", "abhi": "ابھی", "aaj": "آج",
-    "chahiye": "چاہیے", "karna": "کرنا", "karein": "کریں", "sakta": "سکتا", "sakti": "سکتی", "sakte": "سکتے",
-    "behtar": "بہتر", "barha": "بڑھا", "barhane": "بڑھانے", "pichle": "پچھلے", "agle": "اگلے",
-    "mahine": "مہینے", "hafte": "ہفتے", "dinon": "دنوں", "feesad": "فیصد", "shukriya": "شکریہ",
+    "ye": "یہ", "yeh": "یہ", "wo": "وہ", "woh": "وہ", "is": "اس", "iss": "اس", "in": "ان", "un": "ان",
+    "iska": "اس کا", "iski": "اس کی", "iske": "اس کے", "unka": "ان کا", "unki": "ان کی", "unke": "ان کے",
+    "sab": "سب", "sabse": "سب سے", "tamam": "تمام", "saray": "سارے", "sari": "ساری", "sara": "سارا",
+    "zyada": "زیادہ", "ziyada": "زیادہ", "zyadatar": "زیادہ تر", "kam": "کم", "kul": "کل", "total": "ٹوٹل",
+    "bikri": "بکری", "farokht": "فروخت", "munafa": "منافع", "nafa": "نفع", "nuqsan": "نقصان",
+    "qeemat": "قیمت", "kimat": "قیمت", "kharch": "خرچ", "kharcha": "خرچہ", "amdani": "آمدنی", "aamdani": "آمدنی",
+    "bachat": "بچت", "raqam": "رقم", "hisaab": "حساب", "hisab": "حساب", "udhar": "ادھار", "naqad": "نقد",
+    "tadad": "تعداد", "taqreeban": "تقریباً", "ausat": "اوسط", "farak": "فرق", "farq": "فرق",
+    "dawa": "دوا", "dawai": "دوائی", "dawaiyan": "دوائیاں", "adwiyat": "ادویات", "dukan": "دکان", "maal": "مال",
+    "rupay": "روپے", "rupee": "روپے", "rupees": "روپے", "hazar": "ہزار", "lakh": "لاکھ", "crore": "کروڑ",
+    "nahi": "نہیں", "nahin": "نہیں", "na": "نہ", "haan": "ہاں", "han": "ہاں", "ji": "جی",
+    "kya": "کیا", "kia": "کیا", "kyun": "کیوں", "kis": "کس", "kisi": "کسی", "kaun": "کون",
+    "konsa": "کون سا", "konsi": "کون سی", "konse": "کون سے", "kaise": "کیسے", "kaisa": "کیسا", "kaisi": "کیسی",
+    "kitna": "کتنا", "kitni": "کتنی", "kitne": "کتنے", "kitnay": "کتنے", "kab": "کب", "kahan": "کہاں",
+    "liye": "لیے", "liyay": "لیے", "pehle": "پہلے", "pehlay": "پہلے", "baad": "بعد", "abhi": "ابھی", "ab": "اب",
+    "aaj": "آج", "aj": "آج", "kal": "کل", "parson": "پرسوں", "din": "دن", "dinon": "دنوں", "roz": "روز", "rozana": "روزانہ",
+    "hafta": "ہفتہ", "hafte": "ہفتے", "haftay": "ہفتے", "haftawar": "ہفتہ وار",
+    "mahina": "مہینہ", "mahine": "مہینے", "mahinay": "مہینے", "mahana": "ماہانہ", "saal": "سال", "salana": "سالانہ",
+    "pichle": "پچھلے", "pichlay": "پچھلے", "pichli": "پچھلی", "pichla": "پچھلا",
+    "agle": "اگلے", "aglay": "اگلے", "agli": "اگلی", "agla": "اگلا", "guzishta": "گزشتہ",
+    "misal": "مثال", "misaal": "مثال", "maslan": "مثلاً", "jaise": "جیسے", "jaisay": "جیسے",
+    "chahiye": "چاہیے", "chahiyay": "چاہیے", "chahte": "چاہتے", "chahti": "چاہتی", "chahta": "چاہتا",
+    "karna": "کرنا", "karein": "کریں", "karo": "کرو", "karenge": "کریں گے", "kiya": "کیا", "kiye": "کیے",
+    "sakta": "سکتا", "sakti": "سکتی", "sakte": "سکتے", "saktay": "سکتے",
+    "batao": "بتاؤ", "batayein": "بتائیں", "bataiye": "بتائیے", "dekho": "دیکھو", "dekhein": "دیکھیں", "dikhao": "دکھاؤ",
+    "behtar": "بہتر", "behtareen": "بہترین", "barha": "بڑھا", "barhane": "بڑھانے", "barhi": "بڑھی", "barha": "بڑھا",
+    "mojood": "موجود", "baqi": "باقی", "khatam": "ختم", "shuru": "شروع", "band": "بند", "khula": "کھلا",
+    "bohat": "بہت", "bahut": "بہت", "bilkul": "بالکل", "theek": "ٹھیک", "acha": "اچھا", "accha": "اچھا",
+    "zaroor": "ضرور", "zaroori": "ضروری", "sirf": "صرف", "bas": "بس", "phir": "پھر", "agar": "اگر", "toh": "تو",
+    "koi": "کوئی", "kuch": "کچھ", "har": "ہر", "saath": "ساتھ", "sath": "ساتھ", "bina": "بنا", "baghair": "بغیر",
+    "wajah": "وجہ", "tarah": "طرح", "waqt": "وقت", "tareekh": "تاریخ", "masla": "مسئلہ", "jawab": "جواب", "sawal": "سوال",
+    "mila": "ملا", "mili": "ملی", "mile": "ملے", "milay": "ملے", "diya": "دیا", "diye": "دیے", "liya": "لیا",
+    "pata": "پتہ", "maloom": "معلوم", "feesad": "فیصد", "shukriya": "شکریہ", "meharbani": "مہربانی",
 }
 
 # 2. Offline Fast Neural Voice (Piper VITS ONNX — ~3x faster than real-time on CPU, 0 MB VRAM)
@@ -75,6 +103,14 @@ PIPER_ENGLISH_VOICES: List[Dict[str, str]] = [
 ]
 PIPER_VOICE_BY_NAME: Dict[str, Dict[str, str]] = {v["name"]: v for v in PIPER_ENGLISH_VOICES}
 DEFAULT_PIPER_VOICE = "piper:en_US-lessac-medium"
+
+# 2b. Offline Fast Pakistani Urdu Neural Voices (Piper VITS ONNX — 22050 Hz clear studio voices, ~61 MB, 0 MB VRAM)
+PIPER_URDU_VOICES: List[Dict[str, str]] = [
+    {"name": "piper:ur_PK-fasih-medium", "label": "Fasih (Pakistani Urdu Male · Clear Offline Neural)", "culture": "ur-PK", "gender": "Male", "engine": "piper-onnx", "filename": "ur_PK-fasih-medium-model.onnx"},
+    {"name": "piper:ur_PK-aegis_female-medium", "label": "Aegis (Pakistani Urdu Female · Clear Offline Neural)", "culture": "ur-PK", "gender": "Female", "engine": "piper-onnx", "filename": "ur_PK-aegis_female-medium.onnx"},
+]
+PIPER_URDU_VOICE_BY_NAME: Dict[str, Dict[str, str]] = {v["name"]: v for v in PIPER_URDU_VOICES}
+DEFAULT_PIPER_URDU_VOICE = "piper:ur_PK-fasih-medium"
 
 # 3. Optional Offline Kokoro-82M voices (kept if explicitly selected)
 KOKORO_ENGLISH_VOICES: List[Dict[str, str]] = [
@@ -178,6 +214,12 @@ class LocalTTSService:
         self._piper_model: Any = None
         self._piper_last_used: float = 0.0
         self._piper_idle_timer: Optional[threading.Timer] = None
+        # Lazy CPU-only Piper VITS ONNX for Pakistani Urdu (~61 MB, 22050 Hz studio-clear, 0 MB VRAM)
+        self._piper_ur_lock = threading.Lock()
+        self._piper_ur_model: Any = None
+        self._piper_ur_voice_name: Optional[str] = None
+        self._piper_ur_last_used: float = 0.0
+        self._piper_ur_idle_timer: Optional[threading.Timer] = None
         # Lazy CPU-only Kokoro-82M ONNX (optional)
         self._kokoro_lock = threading.Lock()
         self._kokoro_model: Any = None
@@ -192,6 +234,80 @@ class LocalTTSService:
         if cand.is_file() and cand.with_suffix(".onnx.json").is_file():
             return cand.resolve()
         return None
+
+    def find_piper_ur_models(self) -> Dict[str, Path]:
+        base = self._speech_root() / "tts-piper-ur"
+        found: Dict[str, Path] = {}
+        for v in PIPER_URDU_VOICES:
+            cand = base / v["filename"]
+            if cand.is_file() and Path(str(cand) + ".json").is_file():
+                found[v["name"]] = cand.resolve()
+        return found
+
+    def _unload_piper_ur_locked(self) -> None:
+        if self._piper_ur_idle_timer is not None:
+            self._piper_ur_idle_timer.cancel()
+            self._piper_ur_idle_timer = None
+        self._piper_ur_model = None
+        self._piper_ur_voice_name = None
+
+    def _schedule_piper_ur_idle_locked(self) -> None:
+        if self._piper_ur_idle_timer is not None:
+            self._piper_ur_idle_timer.cancel()
+            self._piper_ur_idle_timer = None
+        idle_sec = max(15.0, float(settings.speech_tts_idle_unload_sec))
+        t = threading.Timer(idle_sec, self._maybe_unload_piper_ur)
+        t.daemon = True
+        t.start()
+        self._piper_ur_idle_timer = t
+
+    def _maybe_unload_piper_ur(self) -> None:
+        with self._piper_ur_lock:
+            if self._piper_ur_model is None:
+                return
+            if time.monotonic() - self._piper_ur_last_used >= max(10.0, float(settings.speech_tts_idle_unload_sec) - 1.0):
+                self._unload_piper_ur_locked()
+            else:
+                self._schedule_piper_ur_idle_locked()
+
+    def _synthesize_piper_urdu(
+        self,
+        text: str,
+        *,
+        voice_name: str,
+        model_path: Path,
+        cancel_event: threading.Event,
+    ) -> bytes:
+        from piper import PiperVoice
+        from piper.config import SynthesisConfig
+
+        prepared = self._roman_urdu_to_urdu_script_for_tts(text)
+        if not prepared:
+            raise SpeechServiceError("empty_text", "There is no readable text in this response.", 400)
+
+        with self._piper_ur_lock:
+            if cancel_event.is_set():
+                raise SpeechServiceError("cancelled", "Read-aloud cancelled.", 499)
+
+            if self._piper_ur_model is None or self._piper_ur_voice_name != voice_name:
+                self._piper_ur_model = PiperVoice.load(str(model_path))
+                self._piper_ur_voice_name = voice_name
+
+            self._piper_ur_last_used = time.monotonic()
+            self._schedule_piper_ur_idle_locked()
+
+            if cancel_event.is_set():
+                raise SpeechServiceError("cancelled", "Read-aloud cancelled.", 499)
+
+            syn_cfg = SynthesisConfig(length_scale=1.0, noise_scale=0.667, noise_w_scale=0.8)
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as wf:
+                self._piper_ur_model.synthesize_wav(prepared, wf, syn_config=syn_cfg)
+            wav_bytes = buf.getvalue()
+
+        if len(wav_bytes) < 44 or wav_bytes[:4] != b"RIFF":
+            raise SpeechServiceError("tts_failed", "Piper Urdu voice returned empty audio.", 502)
+        return wav_bytes
 
     def _unload_piper_locked(self) -> None:
         if self._piper_idle_timer is not None:
@@ -827,10 +943,21 @@ class LocalTTSService:
         )
         espeak_path = self.find_espeak_binary()
         mms_dir = self.find_mms_urdu_dir()
+        piper_ur_models = self.find_piper_ur_models()
 
         urdu_voices: List[Dict[str, str]] = []
         if edge_available:
             urdu_voices.extend(dict(v) for v in EDGE_URDU_VOICES)
+        if settings.speech_enabled and piper_ur_models:
+            for v in PIPER_URDU_VOICES:
+                if v["name"] in piper_ur_models:
+                    urdu_voices.append({
+                        "name": v["name"],
+                        "label": v["label"],
+                        "culture": v["culture"],
+                        "gender": v["gender"],
+                        "engine": "piper-onnx",
+                    })
         if settings.speech_enabled and mms_dir is not None:
             urdu_voices.append({
                 "name": "mms-tts-urd-latin",
@@ -845,13 +972,15 @@ class LocalTTSService:
             selected_urdu_voice: Optional[str] = saved_ur
         elif edge_available:
             selected_urdu_voice = DEFAULT_EDGE_URDU_VOICE
+        elif settings.speech_enabled and piper_ur_models:
+            selected_urdu_voice = DEFAULT_PIPER_URDU_VOICE if DEFAULT_PIPER_URDU_VOICE in piper_ur_models else next(iter(piper_ur_models))
         elif settings.speech_enabled and mms_dir is not None:
             selected_urdu_voice = "mms-tts-urd-latin"
         else:
             selected_urdu_voice = "ur" if (settings.speech_enabled and espeak_path is not None) else None
 
         en_ready = bool(settings.speech_enabled and len(english_voices) > 0)
-        ur_ready = bool(settings.speech_enabled and (edge_available or mms_dir is not None or espeak_path is not None))
+        ur_ready = bool(settings.speech_enabled and (edge_available or bool(piper_ur_models) or mms_dir is not None or espeak_path is not None))
         if selected_voice in EDGE_VOICE_BY_NAME and edge_available:
             engine_en = "edge-tts"
         elif selected_voice in PIPER_VOICE_BY_NAME and piper_available:
@@ -862,6 +991,8 @@ class LocalTTSService:
             engine_en = "windows-sapi" if en_ready else None
         if selected_urdu_voice in EDGE_URDU_VOICE_BY_NAME and edge_available:
             engine_ur = "edge-tts"
+        elif selected_urdu_voice in piper_ur_models and settings.speech_enabled:
+            engine_ur = "piper-onnx"
         elif settings.speech_enabled and mms_dir is not None:
             engine_ur = "mms-tts-urd-latin"
         else:
@@ -916,9 +1047,11 @@ class LocalTTSService:
             updates["tts_voice"] = voice_name
         if voice_ur is not None:
             if voice_ur:
+                piper_ur_models = self.find_piper_ur_models()
                 mms_available = self.find_mms_urdu_dir() is not None
                 valid_ur = (
                     (edge_available and voice_ur in EDGE_URDU_VOICE_BY_NAME)
+                    or (voice_ur in piper_ur_models)
                     or (mms_available and voice_ur == "mms-tts-urd-latin")
                 )
                 if not valid_ur:
@@ -1134,15 +1267,22 @@ class LocalTTSService:
         if target_lang == "ur":
             # 1. Online Pakistani Urdu Neural Voice (ur-PK-UzmaNeural / ur-PK-AsadNeural)
             edge_available = _is_online_tts_allowed()
+            piper_ur_models = self.find_piper_ur_models()
+            default_offline_ur = (
+                DEFAULT_PIPER_URDU_VOICE
+                if DEFAULT_PIPER_URDU_VOICE in piper_ur_models
+                else (next(iter(piper_ur_models)) if piper_ur_models else "mms-tts-urd-latin")
+            )
             prefs = load_speech_prefs()
             saved_ur = prefs.get("tts_voice_ur")
+            valid_ur_choices = set(EDGE_URDU_VOICE_BY_NAME) | set(piper_ur_models) | {"mms-tts-urd-latin"}
             chosen_ur = (
                 voice
-                if (voice and voice in EDGE_URDU_VOICE_BY_NAME)
+                if (voice and voice in valid_ur_choices)
                 else (
                     str(saved_ur)
-                    if isinstance(saved_ur, str) and (saved_ur in EDGE_URDU_VOICE_BY_NAME or saved_ur == "mms-tts-urd-latin")
-                    else (DEFAULT_EDGE_URDU_VOICE if edge_available else "mms-tts-urd-latin")
+                    if isinstance(saved_ur, str) and saved_ur in valid_ur_choices
+                    else (DEFAULT_EDGE_URDU_VOICE if edge_available else default_offline_ur)
                 )
             )
             if edge_available and chosen_ur in EDGE_URDU_VOICE_BY_NAME:
@@ -1164,9 +1304,34 @@ class LocalTTSService:
                 except SpeechServiceError:
                     raise
                 except Exception as exc:
-                    logger.warning("Edge Neural Urdu synthesis failed (%s); falling back to local MMS-TTS", exc)
+                    logger.warning("Edge Neural Urdu synthesis failed (%s); falling back to local Piper/MMS-TTS", exc)
 
-            # 2. Offline Neural Roman Urdu (Meta MMS-TTS)
+            # 2. Offline Fast Pakistani Urdu Neural Voice (Piper VITS ONNX — 22050 Hz clear studio voice)
+            if piper_ur_models and chosen_ur != "mms-tts-urd-latin":
+                piper_ur_voice = chosen_ur if chosen_ur in piper_ur_models else default_offline_ur
+                piper_ur_path = piper_ur_models.get(piper_ur_voice)
+                if piper_ur_path is not None:
+                    try:
+                        wav_bytes = self._synthesize_piper_urdu(
+                            cleaned,
+                            voice_name=piper_ur_voice,
+                            model_path=piper_ur_path,
+                            cancel_event=cancel_ev,
+                        )
+                        return {
+                            "wav_bytes": wav_bytes,
+                            "media_type": "audio/wav",
+                            "engine": "piper-onnx",
+                            "language": "ur",
+                            "voice": piper_ur_voice,
+                            "synthesis_ms": int(round((time.perf_counter() - t0) * 1000)),
+                        }
+                    except SpeechServiceError:
+                        raise
+                    except Exception as exc:
+                        logger.warning("Piper Urdu synthesis failed (%s); falling back to local MMS-TTS", exc)
+
+            # 3. Offline Neural Roman Urdu (Meta MMS-TTS)
             mms_dir = self.find_mms_urdu_dir()
             if mms_dir is not None:
                 try:
@@ -1376,25 +1541,49 @@ class LocalTTSService:
                         logger.warning("SAPI TTS warmup skipped: %s", exc)
 
         if language in ("auto", "ur") and not cancel_ev.is_set():
-            mms_dir = self.find_mms_urdu_dir()
-            if mms_dir is not None:
+            piper_ur_models = self.find_piper_ur_models()
+            if piper_ur_models:
+                prefs = load_speech_prefs()
+                saved_ur = prefs.get("tts_voice_ur")
+                target_ur = (
+                    str(saved_ur)
+                    if isinstance(saved_ur, str) and saved_ur in piper_ur_models
+                    else (DEFAULT_PIPER_URDU_VOICE if DEFAULT_PIPER_URDU_VOICE in piper_ur_models else next(iter(piper_ur_models)))
+                )
                 try:
-                    from transformers import AutoTokenizer, VitsModel
+                    from piper import PiperVoice
 
-                    with self._mms_lock:
+                    with self._piper_ur_lock:
                         if not cancel_ev.is_set():
-                            if self._mms_model is None or self._mms_tokenizer is None:
-                                self._mms_tokenizer = AutoTokenizer.from_pretrained(str(mms_dir), local_files_only=True)
-                                model = VitsModel.from_pretrained(str(mms_dir), local_files_only=True)
-                                model.to("cpu")
-                                model.eval()
-                                self._mms_model = model
-                                self._mms_vocab = set(self._mms_tokenizer.get_vocab().keys())
-                            self._mms_last_used = time.monotonic()
-                            self._schedule_mms_idle_locked()
+                            if self._piper_ur_model is None or self._piper_ur_voice_name != target_ur:
+                                self._piper_ur_model = PiperVoice.load(str(piper_ur_models[target_ur]))
+                                self._piper_ur_voice_name = target_ur
+                            self._piper_ur_last_used = time.monotonic()
+                            self._schedule_piper_ur_idle_locked()
                             urdu_warmed = True
                 except Exception as exc:
-                    logger.warning("MMS-TTS Roman Urdu warmup skipped: %s", exc)
+                    logger.warning("Piper-ONNX Urdu warmup skipped: %s", exc)
+
+            if not urdu_warmed:
+                mms_dir = self.find_mms_urdu_dir()
+                if mms_dir is not None:
+                    try:
+                        from transformers import AutoTokenizer, VitsModel
+
+                        with self._mms_lock:
+                            if not cancel_ev.is_set():
+                                if self._mms_model is None or self._mms_tokenizer is None:
+                                    self._mms_tokenizer = AutoTokenizer.from_pretrained(str(mms_dir), local_files_only=True)
+                                    model = VitsModel.from_pretrained(str(mms_dir), local_files_only=True)
+                                    model.to("cpu")
+                                    model.eval()
+                                    self._mms_model = model
+                                    self._mms_vocab = set(self._mms_tokenizer.get_vocab().keys())
+                                self._mms_last_used = time.monotonic()
+                                self._schedule_mms_idle_locked()
+                                urdu_warmed = True
+                    except Exception as exc:
+                        logger.warning("MMS-TTS Roman Urdu warmup skipped: %s", exc)
 
         return {
             "english_warmed": english_warmed,
@@ -1405,6 +1594,8 @@ class LocalTTSService:
     def shutdown(self) -> None:
         with self._piper_lock:
             self._unload_piper_locked()
+        with self._piper_ur_lock:
+            self._unload_piper_ur_locked()
         with self._kokoro_lock:
             self._unload_kokoro_locked()
         with self._sapi_lock:

@@ -21,7 +21,6 @@ interface VoiceModeDockProps {
 }
 
 const LANG_OPTIONS: { value: SpeechLanguage; label: string; title: string }[] = [
-    { value: 'auto', label: 'Auto', title: 'Auto-detect English or Urdu' },
     { value: 'en', label: 'EN', title: 'English' },
     { value: 'ur', label: 'UR', title: 'Urdu (Roman Urdu)' },
 ];
@@ -173,7 +172,7 @@ export const VoiceModeDock: React.FC<VoiceModeDockProps> = ({ variant = 'lite' }
                         className="voice-lang-btn"
                         onClick={cycleLanguage}
                         disabled={voiceModeState === 'transcribing' || voiceModeState === 'warming'}
-                        title={`Voice language: ${currentLangMeta.title}. Click to switch (Auto / EN / UR).`}
+                        title={`Voice language: ${currentLangMeta.title}. Click to switch (EN / UR).`}
                     >
                         {currentLangMeta.label}
                     </button>

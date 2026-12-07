@@ -8,7 +8,11 @@ import {
     ChevronDown,
     ArrowRight,
     Database,
-    RefreshCw
+    RefreshCw,
+    ShieldAlert,
+    Receipt,
+    Package,
+    TrendingUp,
 } from 'lucide-react';
 import {
     type AnomalyFinding,
@@ -19,6 +23,11 @@ import {
     formatShortProvenance,
     sortFindingsBySeverity,
 } from '../../types/anomaly';
+import {
+    type PharmacyAlertCategory,
+    PHARMACY_ALERT_CATEGORIES,
+    getPharmacyLitePresentation,
+} from '../../utils/pharmacyAlerts';
 import { useUser } from '../../context/UserContext';
 import { DrapSafetyCard } from '../regulatory/DrapSafetyCard';
 
@@ -166,6 +175,58 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
 
     const sortedAnomalies = useMemo(() => sortFindingsBySeverity(anomalies || []), [anomalies]);
     const totalAnomalyCount = anomalyScan?.total_anomalies ?? sortedAnomalies.length;
+
+    // Pharmacy Lite summary counts for the compact Home -> Store Alerts card
+    const pharmacyAlertEntries = useMemo(() => {
+        if (!isPharmacy) return [];
+        return sortedAnomalies.map((finding) => ({
+            finding,
+            view: getPharmacyLitePresentation(finding, currency || 'PKR'),
+        }));
+    }, [isPharmacy, sortedAnomalies, currency]);
+
+    const openPharmacyAlerts = useMemo(
+        () => pharmacyAlertEntries.filter((e) => !e.view.isReviewed),
+        [pharmacyAlertEntries]
+    );
+
+    const pharmacyCategoryCounts = useMemo(() => {
+        const counts: Record<PharmacyAlertCategory, number> = {
+            cash_billing: 0,
+            stock_rates: 0,
+            sales_demand: 0,
+        };
+        for (const entry of openPharmacyAlerts) {
+            counts[entry.view.category] += 1;
+        }
+        return counts;
+    }, [openPharmacyAlerts]);
+
+    const pharmacySummary = useMemo(() => {
+        let checkTodayCount = 0;
+        let totalRs = 0;
+        for (const e of openPharmacyAlerts) {
+            const sev = (e.finding.severity || '').toLowerCase();
+            if (sev === 'critical' || sev === 'high') checkTodayCount += 1;
+            if (e.view.rupeeImpact && e.view.rupeeImpact > 0) {
+                totalRs += e.view.rupeeImpact;
+            }
+        }
+        return {
+            openCount: openPharmacyAlerts.length,
+            checkTodayCount,
+            totalRs: Math.round(totalRs),
+        };
+    }, [openPharmacyAlerts]);
+
+    const storeAlertsUrl = useMemo(() => {
+        const qs = new URLSearchParams();
+        if (homeSourcePath) qs.set('source', homeSourcePath);
+        if (trendRange) qs.set('range', trendRange);
+        const s = qs.toString();
+        return s ? `/anomalies?${s}` : '/anomalies';
+    }, [homeSourcePath, trendRange]);
+
     const visibleAnomalies = showAllAnomalies ? sortedAnomalies : sortedAnomalies.slice(0, 3);
     const skippedChecks = useMemo(
         () => (anomalyScan?.coverage || []).filter((c) => c.status !== 'checked'),
@@ -556,145 +617,211 @@ export const LiteDashboard: React.FC<LiteDashboardProps> = ({
                 </div>
             </div>
 
-            {/* Flagged Anomalies Section */}
-            <section
-                className="panel lite-anomalies-panel"
-                aria-labelledby="lite-flagged-anomalies-heading"
-            >
-                <div className="panel-head lite-anomalies-head">
-                    <div className="lite-anomalies-title-wrap">
-                        <div className="lite-anomalies-heading-row">
-                            <AlertTriangle size={16} aria-hidden="true" className="lite-anomalies-icon" />
-                            <h2 id="lite-flagged-anomalies-heading" className="panel-title">
-                                Flagged anomalies
-                            </h2>
-                            {totalAnomalyCount > 0 ? (
-                                <span className="lite-anomalies-count has-flags">
-                                    {totalAnomalyCount} flagged
-                                </span>
-                            ) : (
-                                !loadingAnomalies && !errorAnomalies && (
-                                    <span className="lite-anomalies-count zero-flags">
-                                        0 flagged
+            {/* Store Alerts Compact Summary Card (Pharmacy Lite) / Flagged Anomalies (E-Commerce Lite) */}
+            {isPharmacy ? (
+                <section
+                    className="panel lite-anomalies-panel lite-store-alerts-summary-card"
+                    aria-labelledby="lite-store-alerts-heading"
+                >
+                    <div className="panel-head lite-anomalies-head">
+                        <div className="lite-anomalies-title-wrap">
+                            <div className="lite-anomalies-heading-row">
+                                <ShieldAlert size={18} aria-hidden="true" className="lite-anomalies-icon" />
+                                <h2 id="lite-store-alerts-heading" className="panel-title">
+                                    Store Alerts
+                                </h2>
+                                {pharmacySummary.openCount > 0 ? (
+                                    <span className="lite-anomalies-count has-flags">
+                                        {pharmacySummary.openCount} to check
                                     </span>
-                                )
-                            )}
-                        </div>
-                        <p className="lite-anomalies-scope">
-                            {isPharmacy ? 'Pharmacy' : user.domain === 'finance' ? 'Finance' : 'E-commerce'} · {activeSourceName} · {activeRangeLabel}
-                        </p>
-                    </div>
-
-                    {sortedAnomalies.length > 3 && (
-                        <button
-                            type="button"
-                            className="lite-anomalies-toggle"
-                            onClick={() => setShowAllAnomalies((prev) => !prev)}
-                            aria-expanded={showAllAnomalies}
-                        >
-                            {showAllAnomalies ? 'Show top 3' : `View all (${totalAnomalyCount})`}
-                        </button>
-                    )}
-                </div>
-
-                {loadingAnomalies && sortedAnomalies.length === 0 && !errorAnomalies ? (
-                    <div className="lite-anomalies-state is-loading" role="status">
-                        <RefreshCw size={15} className="animate-spin" aria-hidden="true" />
-                        <span>Scanning {activeSourceName} for anomalies in {activeRangeLabel.toLowerCase()}…</span>
-                    </div>
-                ) : errorAnomalies ? (
-                    <div className="lite-anomalies-state is-error" role="alert">
-                        <div className="lite-anomalies-state-text">
-                            <strong>Anomaly scan failed</strong>
-                            <span>{errorAnomalies}</span>
-                        </div>
-                        <button
-                            type="button"
-                            className="lite-anomalies-retry-btn"
-                            onClick={onRefresh}
-                        >
-                            <RefreshCw size={13} aria-hidden="true" /> Retry
-                        </button>
-                    </div>
-                ) : anomalyScan?.scan_status === 'insufficient_data' && sortedAnomalies.length === 0 ? (
-                    <div className="lite-anomalies-state is-insufficient" role="status">
-                        <Clock size={15} aria-hidden="true" />
-                        <div className="lite-anomalies-state-text">
-                            <strong>Insufficient data for anomaly checks</strong>
-                            <span>
-                                {anomalyScan.insufficient_data_reasons && anomalyScan.insufficient_data_reasons.length > 0
-                                    ? anomalyScan.insufficient_data_reasons.join(' · ')
-                                    : skippedChecks.length > 0
-                                        ? `Checks needing more data: ${skippedChecks.map((c) => `${c.label}${c.reason ? ` (${c.reason})` : ''}`).join('; ')}`
-                                        : 'Connect or widen the date range to run deterministic anomaly checks.'}
-                            </span>
-                        </div>
-                    </div>
-                ) : sortedAnomalies.length === 0 ? (
-                    <div className="lite-anomalies-state is-clean" role="status">
-                        <CheckCircle2 size={16} aria-hidden="true" />
-                        <div className="lite-anomalies-state-text">
-                            <strong>No anomalies flagged</strong>
-                            <span>Completed deterministic scan for {activeSourceName} ({activeRangeLabel.toLowerCase()}).</span>
-                        </div>
-                    </div>
-                ) : (
-                    <>
-                        {loadingAnomalies && (
-                            <div className="lite-anomalies-updating" role="status">
-                                <RefreshCw size={13} className="animate-spin" aria-hidden="true" />
-                                <span>Updating anomaly scan…</span>
+                                ) : (
+                                    !loadingAnomalies && !errorAnomalies && (
+                                        <span className="lite-anomalies-count zero-flags">
+                                            All clear
+                                        </span>
+                                    )
+                                )}
                             </div>
-                        )}
-                        <ul className="lite-anomalies-list">
-                            {visibleAnomalies.map((finding, idx) => {
-                                const sev = (finding.severity || 'medium').toLowerCase();
-                                const titleText = finding.title || formatAnomalyType(finding.anomaly_type);
-                                const provenance = formatShortProvenance(finding);
-                                const obsVal = formatFindingValue(
-                                    finding.observed_value ?? finding.metric_value,
-                                    finding.unit,
-                                    currency || (isPharmacy ? 'PKR' : '')
-                                );
+                            <p className="lite-anomalies-scope">
+                                {loadingAnomalies && pharmacyAlertEntries.length === 0
+                                    ? `Checking your bills, discounts & stock for ${activeRangeLabel.toLowerCase()}…`
+                                    : errorAnomalies
+                                        ? 'Could not run store check — open Store Alerts to retry.'
+                                        : pharmacySummary.openCount > 0
+                                            ? `${pharmacySummary.checkTodayCount > 0 ? `${pharmacySummary.checkTodayCount} urgent to check today` : `${pharmacySummary.openCount} items to check`}${pharmacySummary.totalRs > 0 ? ` · Rs ${pharmacySummary.totalRs.toLocaleString('en-PK')} across flagged bills & discounts` : ''}`
+                                            : `Your bills, discounts, and stock look normal for ${activeRangeLabel.toLowerCase()}.`}
+                            </p>
+                        </div>
+
+                        <Link to={storeAlertsUrl} className="lite-alerts-open-page-btn">
+                            <span>Open Store Alerts</span>
+                            <ArrowRight size={15} aria-hidden="true" />
+                        </Link>
+                    </div>
+
+                    {pharmacySummary.openCount > 0 && !errorAnomalies && (
+                        <div className="lite-alerts-home-pills">
+                            {PHARMACY_ALERT_CATEGORIES.map((cat) => {
+                                const count = pharmacyCategoryCounts[cat.id];
+                                if (count === 0) return null;
+                                const CatIcon =
+                                    cat.id === 'cash_billing'
+                                        ? Receipt
+                                        : cat.id === 'stock_rates'
+                                            ? Package
+                                            : TrendingUp;
                                 return (
-                                    <li key={finding.id || `${finding.anomaly_type}-${idx}`} className="lite-anomaly-list-item">
-                                        <button
-                                            type="button"
-                                            className="lite-anomaly-row"
-                                            onClick={() => onOpenFinding?.(finding)}
-                                        >
-                                            <div className="lite-anomaly-row-main">
-                                                <div className="lite-anomaly-row-top">
-                                                    <span className={`lite-anomaly-sev sev-${sev}`}>
-                                                        {formatSeverityLabel(finding.severity)}
-                                                    </span>
-                                                    <span className="lite-anomaly-title">{titleText}</span>
-                                                </div>
-                                                <div className="lite-anomaly-ref">{provenance}</div>
-                                            </div>
-                                            <div className="lite-anomaly-row-right">
-                                                {obsVal !== 'N/A' && (
-                                                    <span className="lite-anomaly-value">{obsVal}</span>
-                                                )}
-                                                <ArrowRight size={14} aria-hidden="true" className="lite-anomaly-arrow" />
-                                            </div>
-                                        </button>
-                                    </li>
+                                    <Link key={cat.id} to={storeAlertsUrl} className="lite-alerts-home-pill">
+                                        <CatIcon size={13} aria-hidden="true" />
+                                        <span>{cat.label}</span>
+                                        <strong>{count}</strong>
+                                    </Link>
                                 );
                             })}
-                        </ul>
-                    </>
-                )}
+                        </div>
+                    )}
+                </section>
+            ) : (
+                /* Flagged Anomalies Section (E-Commerce Lite) */
+                <section
+                    className="panel lite-anomalies-panel"
+                    aria-labelledby="lite-flagged-anomalies-heading"
+                >
+                    <div className="panel-head lite-anomalies-head">
+                        <div className="lite-anomalies-title-wrap">
+                            <div className="lite-anomalies-heading-row">
+                                <AlertTriangle size={16} aria-hidden="true" className="lite-anomalies-icon" />
+                                <h2 id="lite-flagged-anomalies-heading" className="panel-title">
+                                    Flagged anomalies
+                                </h2>
+                                {totalAnomalyCount > 0 ? (
+                                    <span className="lite-anomalies-count has-flags">
+                                        {totalAnomalyCount} flagged
+                                    </span>
+                                ) : (
+                                    !loadingAnomalies && !errorAnomalies && (
+                                        <span className="lite-anomalies-count zero-flags">
+                                            0 flagged
+                                        </span>
+                                    )
+                                )}
+                            </div>
+                            <p className="lite-anomalies-scope">
+                                E-commerce · {activeSourceName} · {activeRangeLabel}
+                            </p>
+                        </div>
 
-                {skippedChecks.length > 0 && !errorAnomalies && !(anomalyScan?.scan_status === 'insufficient_data' && sortedAnomalies.length === 0) && (
-                    <div className="lite-anomalies-partial" role="note">
-                        <strong>Partial scan coverage:</strong>{' '}
-                        {skippedChecks
-                            .map((c) => `${c.label}${c.reason ? ` (${c.reason})` : ''}`)
-                            .join(' · ')}
+                        {sortedAnomalies.length > 3 && (
+                            <button
+                                type="button"
+                                className="lite-anomalies-toggle"
+                                onClick={() => setShowAllAnomalies((prev) => !prev)}
+                                aria-expanded={showAllAnomalies}
+                            >
+                                {showAllAnomalies ? 'Show top 3' : `View all (${totalAnomalyCount})`}
+                            </button>
+                        )}
                     </div>
-                )}
-            </section>
+
+                    {loadingAnomalies && sortedAnomalies.length === 0 && !errorAnomalies ? (
+                        <div className="lite-anomalies-state is-loading" role="status">
+                            <RefreshCw size={15} className="animate-spin" aria-hidden="true" />
+                            <span>Scanning {activeSourceName} for anomalies in {activeRangeLabel.toLowerCase()}…</span>
+                        </div>
+                    ) : errorAnomalies ? (
+                        <div className="lite-anomalies-state is-error" role="alert">
+                            <div className="lite-anomalies-state-text">
+                                <strong>Anomaly scan failed</strong>
+                                <span>{errorAnomalies}</span>
+                            </div>
+                            <button
+                                type="button"
+                                className="lite-anomalies-retry-btn"
+                                onClick={onRefresh}
+                            >
+                                <RefreshCw size={13} aria-hidden="true" /> Retry
+                            </button>
+                        </div>
+                    ) : anomalyScan?.scan_status === 'insufficient_data' && sortedAnomalies.length === 0 ? (
+                        <div className="lite-anomalies-state is-insufficient" role="status">
+                            <Clock size={15} aria-hidden="true" />
+                            <div className="lite-anomalies-state-text">
+                                <strong>Insufficient data for anomaly checks</strong>
+                                <span>
+                                    {anomalyScan.insufficient_data_reasons && anomalyScan.insufficient_data_reasons.length > 0
+                                        ? anomalyScan.insufficient_data_reasons.join(' · ')
+                                        : skippedChecks.length > 0
+                                            ? `Checks needing more data: ${skippedChecks.map((c) => `${c.label}${c.reason ? ` (${c.reason})` : ''}`).join('; ')}`
+                                            : 'Connect or widen the date range to run deterministic anomaly checks.'}
+                                </span>
+                            </div>
+                        </div>
+                    ) : sortedAnomalies.length === 0 ? (
+                        <div className="lite-anomalies-state is-clean" role="status">
+                            <CheckCircle2 size={16} aria-hidden="true" />
+                            <div className="lite-anomalies-state-text">
+                                <strong>No anomalies flagged</strong>
+                                <span>Completed deterministic scan for {activeSourceName} ({activeRangeLabel.toLowerCase()}).</span>
+                            </div>
+                        </div>
+                    ) : (
+                        <>
+                            {loadingAnomalies && (
+                                <div className="lite-anomalies-updating" role="status">
+                                    <RefreshCw size={13} className="animate-spin" aria-hidden="true" />
+                                    <span>Updating anomaly scan…</span>
+                                </div>
+                            )}
+                            <ul className="lite-anomalies-list">
+                                {visibleAnomalies.map((finding, idx) => {
+                                    const sev = (finding.severity || 'medium').toLowerCase();
+                                    const titleText = finding.title || formatAnomalyType(finding.anomaly_type);
+                                    const provenance = formatShortProvenance(finding);
+                                    const obsVal = formatFindingValue(
+                                        finding.observed_value ?? finding.metric_value,
+                                        finding.unit,
+                                        currency || ''
+                                    );
+                                    return (
+                                        <li key={finding.id || `${finding.anomaly_type}-${idx}`} className="lite-anomaly-list-item">
+                                            <button
+                                                type="button"
+                                                className="lite-anomaly-row"
+                                                onClick={() => onOpenFinding?.(finding)}
+                                            >
+                                                <div className="lite-anomaly-row-main">
+                                                    <div className="lite-anomaly-row-top">
+                                                        <span className={`lite-anomaly-sev sev-${sev}`}>
+                                                            {formatSeverityLabel(finding.severity)}
+                                                        </span>
+                                                        <span className="lite-anomaly-title">{titleText}</span>
+                                                    </div>
+                                                    <div className="lite-anomaly-ref">{provenance}</div>
+                                                </div>
+                                                <div className="lite-anomaly-row-right">
+                                                    {obsVal !== 'N/A' && (
+                                                        <span className="lite-anomaly-value">{obsVal}</span>
+                                                    )}
+                                                    <ArrowRight size={14} aria-hidden="true" className="lite-anomaly-arrow" />
+                                                </div>
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </>
+                    )}
+
+                    {skippedChecks.length > 0 && !errorAnomalies && !(anomalyScan?.scan_status === 'insufficient_data' && sortedAnomalies.length === 0) && (
+                        <div className="lite-anomalies-partial" role="note">
+                            <strong>Partial scan coverage:</strong>{' '}
+                            {skippedChecks
+                                .map((c) => `${c.label}${c.reason ? ` (${c.reason})` : ''}`)
+                                .join(' · ')}
+                        </div>
+                    )}
+                </section>
+            )}
 
             {/* Sales Trend Chart */}
             <div className="card pad home-chart-card" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border-light)', padding: '20px 24px', boxShadow: 'var(--shadow-sm)' }}>

@@ -863,14 +863,14 @@ export default function Dashboard() {
     // Handle deep-linked anomaly findings or report scope restoration (e.g., Lite users sent from reports)
     useEffect(() => {
         const urlDomain = searchParams.get('domain');
-        if ((urlDomain === 'pharmacy' || urlDomain === 'ecommerce' || urlDomain === 'finance') && urlDomain !== user.domain) {
+        if ((urlDomain === 'pharmacy' || urlDomain === 'ecommerce') && urlDomain !== user.domain) {
             setDomain(urlDomain);
         }
         const urlSource = searchParams.get('source');
         if (urlSource && urlSource !== homeSourcePath) {
             setHomeSourcePath(urlSource);
             try {
-                const domKey = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce' || urlDomain === 'finance') ? urlDomain : user.domain;
+                const domKey = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce') ? urlDomain : user.domain;
                 sessionStorage.setItem(`llm_konnect_home_source_${domKey}`, urlSource);
             } catch {}
         }
@@ -881,7 +881,7 @@ export default function Dashboard() {
         const urlFindingId = searchParams.get('finding_id');
         const urlReportId = searchParams.get('report_id');
         if (urlFindingId) {
-            const domKey = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce' || urlDomain === 'finance') ? urlDomain : user.domain;
+            const domKey = (urlDomain === 'pharmacy' || urlDomain === 'ecommerce') ? urlDomain : user.domain;
             const effSource = urlSource || homeSourcePath;
             setDrawerReportId(urlReportId || null);
             const params = new URLSearchParams();
@@ -1549,6 +1549,26 @@ export default function Dashboard() {
                 onClose={handleCloseDrawer}
                 onRescan={() => {
                     void fetchHomeOverview(homeSourcePath, trendRange, trendGranularity, true, false);
+                }}
+                onTriageUpdated={(findingId, status) => {
+                    setAnomalies((prev) =>
+                        prev.map((item) =>
+                            item.id === findingId ? { ...item, triage_status: status } : item
+                        )
+                    );
+                    setAnomalyScan((prev) =>
+                        prev
+                            ? {
+                                  ...prev,
+                                  anomalies: (prev.anomalies || []).map((item) =>
+                                      item.id === findingId ? { ...item, triage_status: status } : item
+                                  ),
+                              }
+                            : prev
+                    );
+                    setDrawerFinding((prev) =>
+                        prev && prev.id === findingId ? { ...prev, triage_status: status } : prev
+                    );
                 }}
             />
         </>

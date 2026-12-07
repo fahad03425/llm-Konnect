@@ -16,7 +16,6 @@ function formatSeconds(sec: number): string {
 }
 
 const LANG_OPTIONS: { value: SpeechLanguage; label: string; title: string }[] = [
-    { value: 'auto', label: 'Auto', title: 'Auto-detect English or Urdu (Urdu outputs in Roman Urdu)' },
     { value: 'en', label: 'EN', title: 'English transcription' },
     { value: 'ur', label: 'UR', title: 'Urdu transcription (outputs in Roman Urdu)' },
 ];
@@ -109,7 +108,7 @@ export const VoiceRecordControls: React.FC<VoiceRecordControlsProps> = ({
                 className="voice-lang-btn"
                 onClick={cycleLanguage}
                 disabled={disabled}
-                title={`Voice language: ${currentLangMeta.title}. Click to switch (Auto / EN / UR).`}
+                title={`Voice language: ${currentLangMeta.title}. Click to switch (EN / UR).`}
                 aria-label={`Voice language ${currentLangMeta.label}. Activate to switch.`}
             >
                 {currentLangMeta.label}

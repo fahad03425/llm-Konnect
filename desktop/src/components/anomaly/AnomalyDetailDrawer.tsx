@@ -24,6 +24,11 @@ import {
     formatFindingValue,
     formatSeverityLabel,
 } from '../../types/anomaly';
+import {
+    formatLitePharmacyTriage,
+    formatLiteRecordLocation,
+    getPharmacyLitePresentation,
+} from '../../utils/pharmacyAlerts';
 import './AnomalyDetailDrawer.css';
 
 export interface AnomalyDetailDrawerProps {
@@ -92,6 +97,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
     const { appMode, user } = useUser();
     const isLite = appMode === 'lite';
     const effDomain = domain || user.domain;
+    const isPharmacyLite = isLite && effDomain === 'pharmacy';
 
     const drawerRef = useRef<HTMLDivElement | null>(null);
     const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -339,27 +345,35 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
 
     const sev = (activeFinding.severity || 'medium').toLowerCase();
     const sevClass = sev === 'critical' || sev === 'high' ? 'high' : sev === 'low' ? 'low' : 'medium';
-    const title = activeFinding.title || formatAnomalyType(activeFinding.anomaly_type);
+    const pharmacyView = isPharmacyLite
+        ? getPharmacyLitePresentation(activeFinding, currency || 'PKR')
+        : null;
+    const title = pharmacyView
+        ? pharmacyView.headline
+        : (activeFinding.title || formatAnomalyType(activeFinding.anomaly_type));
     const ruleReason =
         activeFinding.rule_reason ||
         activeFinding.explanation ||
         activeFinding.description ||
         'Triggered by deterministic statistical anomaly rules.';
-    const plainDescription =
-        activeFinding.description ||
-        activeFinding.explanation ||
-        ruleReason;
+    const plainDescription = pharmacyView
+        ? pharmacyView.summary
+        : (activeFinding.description || activeFinding.explanation || ruleReason);
 
-    const observedDisplay = formatFindingValue(
-        activeFinding.observed_value ?? activeFinding.metric_value,
-        activeFinding.unit,
-        currency
-    );
-    const expectedDisplay = activeFinding.expected_range || (
-        activeFinding.reference_value !== null && activeFinding.reference_value !== undefined
-            ? formatFindingValue(activeFinding.reference_value, activeFinding.unit, currency)
-            : 'Within normal baseline'
-    );
+    const observedDisplay = pharmacyView
+        ? pharmacyView.valueDisplay
+        : formatFindingValue(
+              activeFinding.observed_value ?? activeFinding.metric_value,
+              activeFinding.unit,
+              currency
+          );
+    const expectedDisplay = pharmacyView
+        ? pharmacyView.expectedDisplay
+        : (activeFinding.expected_range || (
+              activeFinding.reference_value !== null && activeFinding.reference_value !== undefined
+                  ? formatFindingValue(activeFinding.reference_value, activeFinding.unit, currency)
+                  : 'Within normal baseline'
+          ));
 
     const refs: AnomalyRecordReference[] = activeFinding.affected_records || [];
     const totalAffected = detailData?.pagination?.total_affected ?? activeFinding.affected_count ?? refs.length ?? 1;
@@ -413,17 +427,17 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                     <div className="anomaly-drawer-header-meta">
                         <div className="anomaly-drawer-badges">
                             <span className={`anomaly-sev-pill ${sevClass}`}>
-                                {formatSeverityLabel(sev)}
+                                {pharmacyView ? pharmacyView.severityLabel : formatSeverityLabel(sev)}
                             </span>
                             <span className="anomaly-type-pill">
-                                {formatAnomalyType(activeFinding.anomaly_type)}
+                                {pharmacyView ? pharmacyView.shortType : formatAnomalyType(activeFinding.anomaly_type)}
                             </span>
                             {reportId && (
                                 <span className="anomaly-scope-pill">Report Scope</span>
                             )}
                             {triageStatus && triageStatus !== 'open' && (
                                 <span className="anomaly-scope-pill" style={{ textTransform: 'capitalize' }}>
-                                    {triageStatus}
+                                    {isPharmacyLite ? formatLitePharmacyTriage(triageStatus) : triageStatus}
                                 </span>
                             )}
                         </div>
@@ -431,7 +445,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                             {title}
                         </h2>
                         <div className="anomaly-drawer-scope-line">
-                            <span>{effDomain.toUpperCase()}</span>
+                            <span>{isPharmacyLite ? pharmacyView?.categoryLabel : effDomain.toUpperCase()}</span>
                             <span>·</span>
                             <span>{scopeSourceLabel}</span>
                             <span>·</span>
@@ -474,22 +488,39 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
 
                     <section className="anomaly-metrics-pair" aria-label="Observed versus expected comparison">
                         <div className="anomaly-metric-box observed">
-                            <span className="anomaly-metric-lbl">Observed value</span>
+                            <span className="anomaly-metric-lbl">
+                                {isPharmacyLite ? 'Recorded in POS' : 'Observed value'}
+                            </span>
                             <strong className="anomaly-metric-val">{observedDisplay}</strong>
                         </div>
                         <div className="anomaly-metric-box expected">
-                            <span className="anomaly-metric-lbl">Expected benchmark / rule</span>
+                            <span className="anomaly-metric-lbl">
+                                {isPharmacyLite ? 'Usual / Normal' : 'Expected benchmark / rule'}
+                            </span>
                             <strong className="anomaly-metric-val">{expectedDisplay}</strong>
                         </div>
                     </section>
 
                     <section className="anomaly-section-card">
-                        <h3>What was flagged</h3>
+                        <h3>{isPharmacyLite ? 'What happened' : 'What was flagged'}</h3>
                         <p className="anomaly-body-text">{plainDescription}</p>
-                        <div className="anomaly-rule-box">
-                            <span className="anomaly-rule-label">Rule-based reason</span>
-                            <p>{ruleReason}</p>
-                        </div>
+                        {isPharmacyLite && pharmacyView ? (
+                            <>
+                                <div className="anomaly-lite-action-box">
+                                    <span className="anomaly-lite-action-label">What to check at the counter</span>
+                                    <p>{pharmacyView.actionTip}</p>
+                                </div>
+                                <details className="anomaly-lite-tech-details">
+                                    <summary>Show technical rule details</summary>
+                                    <p>{ruleReason}</p>
+                                </details>
+                            </>
+                        ) : (
+                            <div className="anomaly-rule-box">
+                                <span className="anomaly-rule-label">Rule-based reason</span>
+                                <p>{ruleReason}</p>
+                            </div>
+                        )}
                     </section>
 
                     {!isLite && (
@@ -537,22 +568,26 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                     <section className="anomaly-section-card">
                         <div className="anomaly-section-head">
                             <h3>
-                                Affected Record References ({totalAffected})
+                                {isPharmacyLite
+                                    ? `Related Bills & Entries (${totalAffected})`
+                                    : `Affected Record References (${totalAffected})`}
                             </h3>
                             {detailLoading && <RefreshCw size={14} className="spin-icon" aria-label="Loading records" />}
                         </div>
 
-                        {activeFinding.unavailable_references_reason && (
+                        {activeFinding.unavailable_references_reason && !isPharmacyLite && (
                             <p className="anomaly-subtle-note">{activeFinding.unavailable_references_reason}</p>
                         )}
 
                         {refs.length === 0 ? (
                             <div className="anomaly-empty-refs">
                                 <p>
-                                    {activeFinding.source_summary ||
-                                        (activeFinding.source_row != null
-                                            ? `Source row #${activeFinding.source_row}${activeFinding.source_file ? ` in ${activeFinding.source_file}` : ''}`
-                                            : 'No granular row references available for this legacy finding.')}
+                                    {isPharmacyLite
+                                        ? (pharmacyView?.referenceText || 'No individual bill lines listed for this alert.')
+                                        : (activeFinding.source_summary ||
+                                            (activeFinding.source_row != null
+                                                ? `Source row #${activeFinding.source_row}${activeFinding.source_file ? ` in ${activeFinding.source_file}` : ''}`
+                                                : 'No granular row references available for this legacy finding.'))}
                                 </p>
                             </div>
                         ) : (
@@ -563,7 +598,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                                             <div className="anomaly-ref-top">
                                                 <span className="anomaly-ref-source">
                                                     {getSourceIcon(ref.source_type)}
-                                                    {formatRecordLocation(ref)}
+                                                    {isPharmacyLite ? formatLiteRecordLocation(ref) : formatRecordLocation(ref)}
                                                 </span>
                                                 {ref.observed_value !== undefined && ref.observed_value !== null && (
                                                     <span className="anomaly-ref-val">
@@ -571,7 +606,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                                                     </span>
                                                 )}
                                             </div>
-                                            {ref.summary && (
+                                            {ref.summary && !isPharmacyLite && (
                                                 <div className="anomaly-ref-summary">{ref.summary}</div>
                                             )}
                                         </li>
@@ -584,7 +619,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                                         className="anomaly-more-btn"
                                         onClick={handleShowMoreLite}
                                     >
-                                        <ChevronDown size={14} /> Show more records
+                                        <ChevronDown size={14} /> {isPharmacyLite ? 'Show more bills' : 'Show more records'}
                                     </button>
                                 )}
 
@@ -617,16 +652,25 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
 
                     <section className="anomaly-section-card">
                         <div className="anomaly-section-head">
-                            <h3>Review Triage Status</h3>
+                            <h3>{isPharmacyLite ? 'Mark Status' : 'Review Triage Status'}</h3>
                             <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'capitalize', color: 'var(--ink-secondary)' }}>
-                                Current: {triageStatus}
+                                {isPharmacyLite
+                                    ? `Status: ${formatLitePharmacyTriage(triageStatus)}`
+                                    : `Current: ${triageStatus}`}
                             </span>
                         </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
                             {(['acknowledged', 'resolved', 'dismissed', 'open'] as const).map((st) => {
                                 const isActive = triageStatus === st;
-                                const label =
-                                    st === 'acknowledged'
+                                const label = isPharmacyLite
+                                    ? st === 'acknowledged'
+                                        ? 'Checked'
+                                        : st === 'resolved'
+                                            ? 'Fixed'
+                                            : st === 'dismissed'
+                                                ? 'Ignore'
+                                                : 'Needs Check'
+                                    : st === 'acknowledged'
                                         ? 'Acknowledge'
                                         : st === 'resolved'
                                             ? 'Mark Resolved'
@@ -659,7 +703,7 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
 
                     <section className="anomaly-section-card ai-explain-card">
                         <div className="anomaly-section-head">
-                            <h3>AI Explanation</h3>
+                            <h3>{isPharmacyLite ? 'Simple AI Explanation' : 'AI Explanation'}</h3>
                             <button
                                 type="button"
                                 className="anomaly-ai-btn"
@@ -669,18 +713,22 @@ export const AnomalyDetailDrawer: React.FC<AnomalyDetailDrawerProps> = ({
                                 {explainLoading ? (
                                     <>
                                         <RefreshCw size={14} className="spin-icon" aria-hidden="true" />
-                                        Generating explanation...
+                                        {isPharmacyLite ? 'Explaining...' : 'Generating explanation...'}
                                     </>
                                 ) : (
                                     <>
                                         <Sparkles size={14} aria-hidden="true" />
-                                        {explainResult ? 'Regenerate AI explanation' : 'Explain with AI'}
+                                        {isPharmacyLite
+                                            ? (explainResult ? 'Explain again' : 'Explain simply with AI')
+                                            : (explainResult ? 'Regenerate AI explanation' : 'Explain with AI')}
                                     </>
                                 )}
                             </button>
                         </div>
                         <p className="anomaly-subtle-note">
-                            On-demand narration grounded to the deterministic finding above. Never modifies detected metrics.
+                            {isPharmacyLite
+                                ? 'Get a plain-language summary of this alert using your store records.'
+                                : 'On-demand narration grounded to the deterministic finding above. Never modifies detected metrics.'}
                         </p>
 
                         {explainError && (

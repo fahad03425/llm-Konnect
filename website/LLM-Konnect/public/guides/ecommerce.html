@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en-PK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Bring in store orders and refunds, check sales, and investigate unusual transactions.">
+  <title>Ecommerce Domain | LLM-Konnect</title>
+  <link rel="icon" type="image/png" href="../assets/llm-konnect-icon.png">
+  <link rel="stylesheet" href="../assets/styles.css">
+  
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html"><img class="brand-mark" src="../assets/llm-konnect-icon.png" width="32" height="32" alt=""> LLM-Konnect</a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a href="../index.html#guides">Guides</a>
+        <a href="../index.html#features">Features</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap guide-main">
+  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html#guides">Guides</a> <span aria-hidden="true">/</span> <span aria-current="page">Ecommerce Domain</span></nav>
+  <header class="article-heading"><h1>Ecommerce Domain</h1><p>Bring in store orders and refunds, check sales, and investigate unusual transactions.</p></header>
+  <div class="guide-layout">
+    <nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#prepare-store-exports">Prepare store exports</a></li><li><a href="#connect-shopify">Connect Shopify</a></li><li><a href="#choose-what-one-row-means">Choose what one row means</a></li><li><a href="#check-sales-and-investigate-refunds">Check sales and investigate refunds</a></li></ul></nav>
+    <article class="guide-article">
+      <section id="prepare-store-exports"><h2>Prepare store exports</h2><p>In the Ecommerce workspace, start with orders. Include order ID, date, and amounts, plus SKU, quantity, and item price if each row is an item. Import refunds, product lists, inventory, and reviews as their own record types where available. Follow the <a href="setup.html#import-excel-or-csv">file import steps</a> for CSV or Excel.</p></section>
+      <section id="connect-shopify"><h2>Connect Shopify</h2><ol><li>In <strong>Connect Source</strong>, choose Shopify. Enter the store name from the <code>myshopify.com</code> address and an Admin API token supplied by your store administrator with the required read permissions.</li><li>Choose the resource you want to bring in, such as orders. If prompted, select whether to keep one row per order or one row per item.</li><li>Use <strong>Test Shopify API</strong>. When the test passes, use the import action and review the preview, mapping, and validation before adding it to the Knowledge Base.</li></ol><p>If you cannot access Shopify or the connector cannot read a resource, ask the store administrator to verify access or use a CSV or Excel export. Keep the token private.</p></section>
+      <section id="choose-what-one-row-means"><h2>Choose what one row means</h2><p>One order for Rs 3,000 can have three item rows. If each row repeats the Rs 3,000 order total, adding those values gives Rs 9,000. In mapping, choose <strong>One order header</strong> for one row per order or <strong>One order line item</strong> for one row per item. For refunds, specify whether a row is a refund event or a refunded item.</p></section>
+      <section id="check-sales-and-investigate-refunds"><h2>Check sales and investigate refunds</h2><ol><li>Open <strong>Dashboard</strong> and compare totals for a known day with the matching store export. Check the currency, reporting timezone, and whether the total includes refunds.</li><li>In <strong>RAG Chatbot</strong>, ask “Which products had the most refunded units last week?” Check the answer against your refund records.</li><li>Open <strong>Weekly Report</strong> and choose a focus such as <strong>Refund &amp; Return Exposure</strong>. For a flagged refund in <strong>Anomalies</strong>, compare order ID, amount, and date with the original order before deciding what happened.</li></ol></section>
+      <nav class="related" aria-label="Related guides"><h2>Related guides</h2><ul><li><a href="setup.html">Setup</a></li><li><a href="rag.html">Chat with your data (RAG)</a></li><li><a href="reports.html">Report Generation</a></li><li><a href="anomalies.html">Anomaly Detection</a></li></ul></nav>
+    </article>
+  </div>
+</main>
+  <footer class="site-footer"><div class="wrap footer-inner"><a class="brand" href="../index.html">LLM-Konnect</a><a href="../index.html#guides">Browse guides <span aria-hidden="true">↗</span></a></div></footer>
+</body>
+</html>

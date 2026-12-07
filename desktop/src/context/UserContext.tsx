@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-export type DomainType = 'pharmacy' | 'ecommerce' | 'finance';
+export type DomainType = 'pharmacy' | 'ecommerce';
 
 export interface DomainMeta {
     id: DomainType;
@@ -37,19 +37,6 @@ export const DOMAIN_METAS: Record<DomainType, DomainMeta> = {
             'What is our top selling product category by revenue?',
             'What is the average order value and return rate?',
             'Show recent orders with pending fulfillment status.'
-        ]
-    },
-    finance: {
-        id: 'finance',
-        name: 'Finance & Accounting',
-        icon: '',
-        description: 'Tally ledgers, SME invoices, expenses, payroll, tax & P&L audits.',
-        color: '#10b981',
-        exampleFiles: ['sample_finance_ledger.csv', 'tally_daybook.xml'],
-        suggestedQueries: [
-            'What is our total revenue, operating expenses, and EBITDA?',
-            'Are there any duplicate invoices or unusual expense spikes?',
-            'Break down expenses by ledger category and payment mode.'
         ]
     }
 };
@@ -107,11 +94,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             if (saved) {
                 const parsed = JSON.parse(saved);
                 const validDomain: DomainType =
-                    parsed.domain === 'ecommerce'
-                        ? 'ecommerce'
-                        : parsed.domain === 'finance'
-                            ? 'finance'
-                            : 'pharmacy';
+                    parsed.domain === 'ecommerce' ? 'ecommerce' : 'pharmacy';
                 return { ...DEFAULT_PROFILE, ...parsed, domain: validDomain };
             }
         } catch (e) {

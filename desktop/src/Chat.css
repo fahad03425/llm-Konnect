@@ -2687,6 +2687,7 @@
 }
 
 .voice-mode-orb {
+    position: relative;
     width: 58px;
     height: 58px;
     border-radius: 50%;
@@ -2712,7 +2713,31 @@
 .voice-mode-orb.is-transcribing,
 .voice-mode-orb.is-warming {
     background: #0d9488;
-    box-shadow: 0 0 0 6px rgba(13, 148, 136, 0.18);
+    opacity: 1;
+    cursor: wait;
+    box-shadow: 0 0 0 6px rgba(13, 148, 136, 0.2);
+    animation: voiceOrbBufferPulse 1.4s infinite ease-in-out;
+}
+
+.voice-mode-orb.is-thinking:disabled,
+.voice-mode-orb.is-transcribing:disabled,
+.voice-mode-orb.is-warming:disabled {
+    opacity: 1;
+    cursor: wait;
+}
+
+.voice-mode-orb.is-thinking::after,
+.voice-mode-orb.is-transcribing::after,
+.voice-mode-orb.is-warming::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    border: 3px solid rgba(13, 148, 136, 0.2);
+    border-top-color: #0f766e;
+    border-right-color: #14b8a6;
+    animation: spin 0.9s linear infinite;
+    pointer-events: none;
 }
 
 .voice-mode-orb.is-paused {
@@ -2729,6 +2754,11 @@
 @keyframes voiceOrbPulse {
     0%, 100% { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.18); }
     50% { box-shadow: 0 0 0 13px rgba(37, 99, 235, 0.06); }
+}
+
+@keyframes voiceOrbBufferPulse {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.22); }
+    50% { box-shadow: 0 0 0 11px rgba(13, 148, 136, 0.06); }
 }
 
 .voice-mode-status {

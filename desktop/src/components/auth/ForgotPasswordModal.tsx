@@ -224,6 +224,22 @@ export const ForgotPasswordModal: React.FC = () => {
                                 {passwordValidation.hasMinLength ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
                                 <span>Minimum 8 characters long</span>
                             </div>
+                            <div className={`auth-check-item ${passwordValidation.hasUppercase ? 'passed' : ''}`}>
+                                {passwordValidation.hasUppercase ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
+                                <span>At least 1 uppercase letter (A–Z)</span>
+                            </div>
+                            <div className={`auth-check-item ${passwordValidation.hasLowercase ? 'passed' : ''}`}>
+                                {passwordValidation.hasLowercase ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
+                                <span>At least 1 lowercase letter (a–z)</span>
+                            </div>
+                            <div className={`auth-check-item ${passwordValidation.hasNumber ? 'passed' : ''}`}>
+                                {passwordValidation.hasNumber ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
+                                <span>At least 1 number (0–9)</span>
+                            </div>
+                            <div className={`auth-check-item ${passwordValidation.hasSpecialChar ? 'passed' : ''}`}>
+                                {passwordValidation.hasSpecialChar ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
+                                <span>At least 1 special character (!@#$%^&amp;*)</span>
+                            </div>
                             <div className={`auth-check-item ${passwordValidation.passwordsMatch && confirmNewPassword.length > 0 ? 'passed' : ''}`}>
                                 {passwordValidation.passwordsMatch && confirmNewPassword.length > 0 ? <Check size={14} /> : <span style={{ width: 14 }}>•</span>}
                                 <span>Passwords match exactly</span>

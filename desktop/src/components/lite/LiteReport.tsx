@@ -6,12 +6,11 @@ import {
     CheckCircle2,
     AlertCircle,
     FileText,
-    ExternalLink,
     RefreshCw,
     Eye,
     Trash2,
-    Cloud,
-    Cpu
+    Cpu,
+    X
 } from 'lucide-react';
 import { useUser } from '../../context/UserContext';
 import { useFilePath } from '../../context/FileContext';
@@ -64,8 +63,6 @@ export const LiteReport: React.FC = () => {
     const [chatModelReady, setChatModelReady] = useState<boolean>(true);
     const [recommendedModel, setRecommendedModel] = useState<string>('phi4-mini');
     const [inferenceMode, setInferenceMode] = useState<'offline' | 'online'>('offline');
-    const [onlineProviderLabel, setOnlineProviderLabel] = useState<string>('');
-    const [onlineModelName, setOnlineModelName] = useState<string>('');
     const {
         weeklyIsGenerating,
         weeklyGenerationStep,
@@ -87,8 +84,7 @@ export const LiteReport: React.FC = () => {
     } = useReport();
 
     const isPharmacy = user.domain === 'pharmacy';
-    const isFinance = user.domain === 'finance';
-    const defaultTitle = `${user.organization || (isPharmacy ? 'Rehman Pharmacy' : isFinance ? 'Crescent Ledger' : 'Gul Store')} · Dynamic report`;
+    const defaultTitle = `${user.organization || (isPharmacy ? 'Rehman Pharmacy' : 'Gul Store')} · Dynamic report`;
 
     const [sources, setSources] = useState<FileOption[]>([]);
     const [history, setHistory] = useState<ReportHistoryItem[]>([]);
@@ -105,6 +101,21 @@ export const LiteReport: React.FC = () => {
     } | null>(null);
     const [drawerFinding, setDrawerFinding] = useState<AnomalyFinding | null>(null);
     const [confirmDeleteStem, setConfirmDeleteStem] = useState<string | null>(null);
+    const [viewerReport, setViewerReport] = useState<{
+        title: string;
+        htmlUrl?: string;
+        pdfUrl?: string;
+        mode: 'html' | 'pdf';
+    } | null>(null);
+
+    useEffect(() => {
+        if (!viewerReport) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setViewerReport(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [viewerReport]);
 
     // Initialize business name
     useEffect(() => {
@@ -170,7 +181,7 @@ export const LiteReport: React.FC = () => {
                     id: r.id || r.stem,
                     stem: r.stem,
                     timestamp: r.created_formatted || 'Recently',
-                    businessName: r.business_name || (isPharmacy ? 'Pharmacy Executive Report' : isFinance ? 'Finance Executive Report' : 'E-Commerce Store Performance'),
+                    businessName: r.business_name || (isPharmacy ? 'Pharmacy Executive Report' : 'E-Commerce Store Performance'),
                     domain: r.domain || user.domain,
                     sourceFile: r.source_file || 'Primary Ledger',
                     verificationPassed: Boolean(r.verification_passed),
@@ -210,8 +221,6 @@ export const LiteReport: React.FC = () => {
                 const data = await res.json();
                 const mode = (data.readiness?.mode || data.online?.mode || 'offline') === 'online' ? 'online' : 'offline';
                 setInferenceMode(mode);
-                setOnlineProviderLabel(data.readiness?.online?.provider_label || data.online?.provider_label || '');
-                setOnlineModelName(data.readiness?.online?.model || data.online?.model || '');
                 const ready = mode === 'online'
                     ? Boolean(data.readiness?.online?.ready ?? data.online?.ready ?? data.readiness?.chat_model?.ready)
                     : Boolean(
@@ -244,12 +253,62 @@ export const LiteReport: React.FC = () => {
         await fetchHistory();
     };
 
-    const handleDownloadPdf = (pdfUrl?: string, forceDownload: boolean = true) => {
+    const toAbsoluteReportUrl = (url?: string) => {
+        if (!url) return '';
+        return url.startsWith('http') ? url : `${API_BASE}${url}`;
+    };
+
+    const handleOpenViewer = (opts: { title?: string; htmlUrl?: string; pdfUrl?: string; preferred?: 'html' | 'pdf' }) => {
+        const htmlUrl = opts.htmlUrl || undefined;
+        const pdfUrl = opts.pdfUrl || undefined;
+        if (!htmlUrl && !pdfUrl) return;
+        const mode: 'html' | 'pdf' =
+            opts.preferred === 'pdf' && pdfUrl
+                ? 'pdf'
+                : htmlUrl
+                    ? 'html'
+                    : 'pdf';
+        setViewerReport({
+            title: opts.title || weeklyBusinessName || defaultTitle,
+            htmlUrl,
+            pdfUrl,
+            mode,
+        });
+    };
+
+    const handleDownloadPdf = async (pdfUrl?: string, forceDownload: boolean = true) => {
         const targetUrl = pdfUrl || weeklyResult?.download_url_pdf;
-        if (targetUrl) {
-            const base = targetUrl.startsWith('http') ? targetUrl : `${API_BASE}${targetUrl}`;
-            const fullUrl = forceDownload ? `${base}${base.includes('?') ? '&' : '?'}download=true` : base;
-            window.open(fullUrl, '_blank');
+        if (!targetUrl) return;
+        const base = toAbsoluteReportUrl(targetUrl);
+        if (!forceDownload) {
+            handleOpenViewer({
+                title: weeklyBusinessName || defaultTitle,
+                htmlUrl: targetUrl.endsWith('.pdf') ? undefined : targetUrl,
+                pdfUrl: targetUrl.endsWith('.pdf') ? targetUrl : weeklyResult?.download_url_pdf || undefined,
+            });
+            return;
+        }
+        const fullUrl = `${base}${base.includes('?') ? '&' : '?'}download=true`;
+        const filename = (targetUrl.split('/').pop() || 'weekly-report.pdf').split('?')[0];
+        try {
+            const res = await fetch(fullUrl);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const blob = await res.blob();
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = objUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+        } catch {
+            const a = document.createElement('a');
+            a.href = fullUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
         }
     };
 
@@ -288,9 +347,7 @@ export const LiteReport: React.FC = () => {
     const isEcommerce = user.domain === 'ecommerce';
     const reportSales = isEcommerce
         ? kpiSnapshot.ecommerce_net_sales?.value ?? kpiSnapshot.gmv?.value
-        : isFinance
-            ? (kpiSnapshot.total_income?.value ?? kpiSnapshot.total_revenue?.value ?? null)
-            : Number(kpiSnapshot.total_revenue?.value ?? kpiSnapshot.rev?.value ?? kpiSnapshot.net_sales?.value ?? 0);
+        : Number(kpiSnapshot.total_revenue?.value ?? kpiSnapshot.rev?.value ?? kpiSnapshot.net_sales?.value ?? 0);
     const reportCurrency = isEcommerce
         ? (kpiSnapshot.ecommerce_net_sales?.unit || kpiSnapshot.gmv?.unit || 'USD')
         : 'PKR';
@@ -300,9 +357,7 @@ export const LiteReport: React.FC = () => {
         : Number(kpiSnapshot.transaction_count?.value ?? kpiSnapshot.total_orders?.value ?? kpiSnapshot.tx?.value ?? 0);
     const reportRisk = isEcommerce
         ? kpiSnapshot.refund_rate_pct_ecom?.value
-        : isFinance
-            ? (kpiSnapshot.expense_ratio_pct?.value ?? kpiSnapshot.savings_rate?.value ?? null)
-            : Number(kpiSnapshot.near_expiry_item_count?.value ?? kpiSnapshot.near_expiry_count?.value ?? 0);
+        : Number(kpiSnapshot.near_expiry_item_count?.value ?? kpiSnapshot.near_expiry_count?.value ?? 0);
 
     const activeStem = useMemo(() => extractReportStem(weeklyResult), [weeklyResult]);
 
@@ -449,15 +504,13 @@ export const LiteReport: React.FC = () => {
                             borderRadius: 9999,
                             fontSize: 'var(--text-size-meta)',
                             fontWeight: 700,
-                            background: inferenceMode === 'online' ? 'rgba(16, 185, 129, 0.12)' : 'var(--surface-subtle)',
-                            color: inferenceMode === 'online' ? '#059669' : 'var(--ink-secondary)',
-                            border: `1px solid ${inferenceMode === 'online' ? 'rgba(16, 185, 129, 0.32)' : 'var(--border-light)'}`,
+                            background: 'var(--surface-subtle)',
+                            color: 'var(--ink-secondary)',
+                            border: '1px solid var(--border-light)',
                         }}
                     >
-                        {inferenceMode === 'online' ? <Cloud size={13} /> : <Cpu size={13} />}
-                        {inferenceMode === 'online'
-                            ? `Online AI Dynamic${onlineModelName ? ` · ${onlineModelName}` : (onlineProviderLabel ? ` · ${onlineProviderLabel}` : '')}`
-                            : 'Offline Dynamic Engine'}
+                        <Cpu size={13} />
+                        Dynamic Engine
                     </span>
                 </div>
 
@@ -525,7 +578,7 @@ export const LiteReport: React.FC = () => {
                 {inferenceMode === 'online' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         <label style={{ fontSize: 'var(--text-size-control)', fontWeight: 600, color: 'var(--ink-secondary)' }}>
-                            Online AI focus guidance (optional)
+                            Focus guidance (optional)
                         </label>
                         <input
                             type="text"
@@ -600,7 +653,7 @@ export const LiteReport: React.FC = () => {
                     <div>
                         <div style={{ fontSize: 'var(--text-size-control)', color: 'var(--ink-secondary)' }}>Dynamic structure</div>
                         <strong style={{ fontSize: '1rem', color: 'var(--ink-primary)' }}>
-                            {inferenceMode === 'online' ? 'Online AI Insights + Verified Ledger' : 'Offline Verified Dynamic BI'}
+                            Verified Dynamic BI
                         </strong>
                         <div style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-tertiary)' }}>
                             Automatically adapts sections and owner recommendations to the selected dataset
@@ -673,20 +726,25 @@ export const LiteReport: React.FC = () => {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                            {weeklyResult.download_url_html && (
+                            {(weeklyResult.download_url_html || weeklyResult.download_url_pdf) && (
                                 <button
                                     type="button"
-                                    onClick={() => handleDownloadPdf(weeklyResult.download_url_html, false)}
+                                    onClick={() => handleOpenViewer({
+                                        title: weeklyBusinessName || defaultTitle,
+                                        htmlUrl: weeklyResult.download_url_html || undefined,
+                                        pdfUrl: weeklyResult.download_url_pdf || undefined,
+                                        preferred: weeklyResult.download_url_html ? 'html' : 'pdf',
+                                    })}
                                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--surface)', color: 'var(--ink-primary)', fontWeight: 600, fontSize: 'var(--text-size-control)', cursor: 'pointer' }}
                                 >
-                                    <ExternalLink size={15} />
+                                    <Eye size={15} />
                                     View Report
                                 </button>
                             )}
                             {weeklyResult.download_url_pdf && (
                                 <button
                                     type="button"
-                                    onClick={() => handleDownloadPdf()}
+                                    onClick={() => void handleDownloadPdf()}
                                     className="button primary"
                                     style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '10px', background: 'var(--accent, #0f9d58)', color: '#ffffff', fontWeight: 600, fontSize: 'var(--text-size-control)', border: 'none', cursor: 'pointer' }}
                                 >
@@ -707,17 +765,17 @@ export const LiteReport: React.FC = () => {
                     {/* Report KPI Metrics */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
                         <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px' }}>
-                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isEcommerce ? 'Net Sales' : isFinance ? 'Total Income' : 'Total Sales'}</small>
+                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isEcommerce ? 'Net Sales' : 'Total Sales'}</small>
                             <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '4px' }}>
-                                {(isEcommerce || isFinance ? reportSales == null : !reportSales)
-                                    ? (isEcommerce || isFinance ? 'Unavailable' : 'Verified')
+                                {(isEcommerce ? reportSales == null : !reportSales)
+                                    ? (isEcommerce ? 'Unavailable' : 'Verified')
                                     : `${currencyPrefix}${Number(reportSales).toLocaleString('en-PK')}`}
                             </div>
                             <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--google-green)', fontWeight: 600 }}>Period aggregate</span>
                         </div>
 
                         <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px' }}>
-                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Completed Bills' : isFinance ? 'Ledger Entries' : 'Total Orders'}</small>
+                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Completed Bills' : 'Total Orders'}</small>
                             <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--ink-primary)', marginTop: '4px' }}>
                                 {(isEcommerce ? reportBills == null : !reportBills)
                                     ? (isEcommerce ? 'Unavailable' : 'Verified')
@@ -727,7 +785,7 @@ export const LiteReport: React.FC = () => {
                         </div>
 
                         <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px' }}>
-                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Expiring Batches' : isFinance ? 'Expense Ratio' : 'Refund Rate'}</small>
+                            <small className="subtle" style={{ color: 'var(--ink-secondary)' }}>{isPharmacy ? 'Expiring Batches' : 'Refund Rate'}</small>
                             <div style={{ fontSize: '1.45rem', fontWeight: 800, color: Number(reportRisk) > 0 ? 'var(--google-amber)' : isEcommerce ? 'var(--ink-primary)' : 'var(--google-green)', marginTop: '4px' }}>
                                 {reportRisk == null ? 'Unavailable' : isPharmacy ? `${reportRisk} items` : `${Number(reportRisk).toFixed(1)}%`}
                             </div>
@@ -816,7 +874,7 @@ export const LiteReport: React.FC = () => {
                                             {rep.downloadPdfUrl ? (
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleDownloadPdf(rep.downloadPdfUrl)}
+                                                    onClick={() => void handleDownloadPdf(rep.downloadPdfUrl)}
                                                     style={{ padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
                                                 >
                                                     <Download size={13} />
@@ -825,11 +883,16 @@ export const LiteReport: React.FC = () => {
                                             ) : rep.downloadHtmlUrl ? (
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleDownloadPdf(rep.downloadHtmlUrl, false)}
+                                                    onClick={() => handleOpenViewer({
+                                                        title: rep.businessName,
+                                                        htmlUrl: rep.downloadHtmlUrl,
+                                                        pdfUrl: rep.downloadPdfUrl,
+                                                        preferred: 'html',
+                                                    })}
                                                     style={{ padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--surface)', fontSize: 'var(--text-size-label)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-primary)' }}
                                                 >
-                                                    <ExternalLink size={13} />
-                                                    HTML
+                                                    <Eye size={13} />
+                                                    View
                                                 </button>
                                             ) : (
                                                 <span style={{ fontSize: 'var(--text-size-label)', color: 'var(--ink-tertiary)' }}>Saved</span>
@@ -871,6 +934,153 @@ export const LiteReport: React.FC = () => {
                     </table>
                 )}
             </div>
+
+            {viewerReport && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={viewerReport.title}
+                    onClick={() => setViewerReport(null)}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        zIndex: 10000,
+                        background: 'rgba(15, 23, 42, 0.55)',
+                        backdropFilter: 'blur(6px)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '20px',
+                    }}
+                >
+                    <div
+                        onClick={e => e.stopPropagation()}
+                        style={{
+                            width: '100%',
+                            maxWidth: '1120px',
+                            height: '88vh',
+                            background: 'var(--surface, #ffffff)',
+                            border: '1px solid var(--border-light, #e2e8f0)',
+                            borderRadius: '14px',
+                            boxShadow: '0 24px 60px rgba(15, 23, 42, 0.3)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '12px',
+                                padding: '12px 18px',
+                                borderBottom: '1px solid var(--border-light, #e2e8f0)',
+                                background: 'var(--surface-subtle, #f8fafc)',
+                                flexShrink: 0,
+                            }}
+                        >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                                <FileText size={16} color="var(--accent, #0f9d58)" style={{ flexShrink: 0 }} />
+                                <strong style={{ fontSize: '0.98rem', color: 'var(--ink-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    {viewerReport.title}
+                                </strong>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                                {viewerReport.htmlUrl && viewerReport.pdfUrl && (
+                                    <div style={{ display: 'inline-flex', borderRadius: '8px', border: '1px solid var(--border-light)', overflow: 'hidden' }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewerReport(prev => prev ? { ...prev, mode: 'html' } : null)}
+                                            style={{
+                                                padding: '6px 12px',
+                                                border: 'none',
+                                                fontSize: 'var(--text-size-label)',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                                background: viewerReport.mode === 'html' ? 'var(--accent, #0f9d58)' : 'var(--surface)',
+                                                color: viewerReport.mode === 'html' ? '#ffffff' : 'var(--ink-secondary)',
+                                            }}
+                                        >
+                                            HTML
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewerReport(prev => prev ? { ...prev, mode: 'pdf' } : null)}
+                                            style={{
+                                                padding: '6px 12px',
+                                                border: 'none',
+                                                fontSize: 'var(--text-size-label)',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                                background: viewerReport.mode === 'pdf' ? 'var(--accent, #0f9d58)' : 'var(--surface)',
+                                                color: viewerReport.mode === 'pdf' ? '#ffffff' : 'var(--ink-secondary)',
+                                            }}
+                                        >
+                                            PDF
+                                        </button>
+                                    </div>
+                                )}
+                                {viewerReport.pdfUrl && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleDownloadPdf(viewerReport.pdfUrl, true)}
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '6px',
+                                            padding: '6px 12px',
+                                            borderRadius: '8px',
+                                            border: 'none',
+                                            background: 'var(--accent, #0f9d58)',
+                                            color: '#ffffff',
+                                            fontSize: 'var(--text-size-label)',
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <Download size={14} />
+                                        Download PDF
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => setViewerReport(null)}
+                                    aria-label="Close report viewer"
+                                    title="Close (Esc)"
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        width: '32px',
+                                        height: '32px',
+                                        borderRadius: '8px',
+                                        border: '1px solid var(--border-light)',
+                                        background: 'var(--surface)',
+                                        color: 'var(--ink-primary)',
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <X size={16} />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div style={{ flex: 1, minHeight: 0, background: '#ffffff' }}>
+                            <iframe
+                                key={`${viewerReport.mode}-${viewerReport.htmlUrl || viewerReport.pdfUrl}`}
+                                src={
+                                    viewerReport.mode === 'pdf' && viewerReport.pdfUrl
+                                        ? `${toAbsoluteReportUrl(viewerReport.pdfUrl)}#view=FitH&toolbar=1`
+                                        : toAbsoluteReportUrl(viewerReport.htmlUrl || viewerReport.pdfUrl)
+                                }
+                                title={viewerReport.title}
+                                style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <AnomalyDetailDrawer
                 isOpen={Boolean(drawerFinding)}

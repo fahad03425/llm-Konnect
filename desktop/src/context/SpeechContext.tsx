@@ -168,7 +168,7 @@ export function SpeechProvider({ children }: { children: React.ReactNode }) {
     const [recordingStatus, setRecordingStatus] = useState<RecordingStatus>('idle');
     const [elapsedSec, setElapsedSec] = useState(0);
     const [audioLevel, setAudioLevel] = useState(0);
-    const [sttLanguage, setSttLanguageState] = useState<SpeechLanguage>('auto');
+    const [sttLanguage, setSttLanguageState] = useState<SpeechLanguage>('en');
     const [sttError, setSttError] = useState<string | null>(null);
 
     const [voiceModeState, setVoiceModeState] = useState<VoiceModeState>('off');
@@ -192,7 +192,7 @@ export function SpeechProvider({ children }: { children: React.ReactNode }) {
     const activeSessionRef = useRef<string>(sessionId);
     const activeDomainRef = useRef<string>(user.domain);
     const recordingStatusRef = useRef<RecordingStatus>('idle');
-    const sttLanguageRef = useRef<SpeechLanguage>('auto');
+    const sttLanguageRef = useRef<SpeechLanguage>('en');
 
     // Hands-free Voice Mode refs
     const voiceModeStateRef = useRef<VoiceModeState>('off');
@@ -304,8 +304,9 @@ export function SpeechProvider({ children }: { children: React.ReactNode }) {
             const data: SpeechCapabilities = await res.json();
             setCapabilities(data);
             if (data?.stt?.selected_language) {
-                setSttLanguageState(data.stt.selected_language);
-                sttLanguageRef.current = data.stt.selected_language;
+                const normalizedLang: SpeechLanguage = data.stt.selected_language === 'ur' ? 'ur' : 'en';
+                setSttLanguageState(normalizedLang);
+                sttLanguageRef.current = normalizedLang;
             }
             return data;
         } catch {
@@ -341,8 +342,9 @@ export function SpeechProvider({ children }: { children: React.ReactNode }) {
                     tts: data.tts || prev?.tts,
                 }));
                 if (data?.stt?.selected_language) {
-                    setSttLanguageState(data.stt.selected_language);
-                    sttLanguageRef.current = data.stt.selected_language;
+                    const normalizedLang: SpeechLanguage = data.stt.selected_language === 'ur' ? 'ur' : 'en';
+                    setSttLanguageState(normalizedLang);
+                    sttLanguageRef.current = normalizedLang;
                 }
                 return true;
             } catch {
